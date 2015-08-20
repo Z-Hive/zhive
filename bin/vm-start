@@ -1,0 +1,59 @@
+#!/bin/bash
+
+set -e
+
+if [ -e "/etc/redmirror/redmirror" ]; then
+	. /etc/redmirror/redmirror
+elif [ -e "/etc/sysconfig/" ]; then
+	. /etc/sysconfig/redmirror
+else
+	echo "Couldn't find redmirror configuration file."
+	exit 1
+fi
+
+VMNAME=$1
+
+if [ -z "$VMNAME" ]; then
+	echo "usage: $0 VMNAME"
+	echo "Start a virtual machine managed by redmirror."
+	exit 1
+fi
+
+LOC=`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`
+rc=$?
+
+if [ $rc -ne 0 ]; then
+	echo "$VMNAME is not a virtual machine managed by redmirror."
+	exit 1
+fi
+
+if ! [ -z "$LOC" ]; then
+	echo "$VMNAME is already running on $LOC."
+	exit 1
+fi
+
+echo "Starting $VMNAME."
+if [ -x "`which crm 2> /dev/null`" ]; then
+	crm resource start $VMNAME
+elif [ -x "`which pcs 2> /dev/null`" ]; then
+	pcs resource enable $VMNAME
+else
+	echo "No cluster management software found!"
+	exit 1
+fi
+
+LOC=`crm_resource --resource $VMNAME --locate --quiet`
+while [ -z "$LOC" ]; do
+	LOC=`crm_resource --resource $VMNAME --locate --quiet`
+	sleep 1
+done
+
+if [ -x "`which crm 2> /dev/null`" ]; then
+	crm configure location migrate-$VMNAME-$LOC $VMNAME 100: $LOC 2> /dev/null || true
+elif [ -x "`which pcs 2> /dev/null`" ]; then
+	pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
+fi
+
+echo "$VMNAME successfully started on $LOC."
+
+exit 0

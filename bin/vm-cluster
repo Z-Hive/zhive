@@ -1,0 +1,170 @@
+#!/bin/bash
+
+if [ -e "/etc/redmirror/redmirror" ]; then
+	. /etc/redmirror/redmirror
+elif [ -e "/etc/sysconfig/" ]; then
+	. /etc/sysconfig/redmirror
+else
+	echo "Couldn't find redmirror configuration file."
+	exit 1
+fi
+
+import_vm()
+{
+	XML=$1
+
+	if ! [ -e "$XML" ]; then
+		echo "No such file $XML"
+		return 1
+	fi
+	NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
+	DISKS=`cat $XML |grep "source dev" |sed "s|<source dev='||" |sed "s|'/>||" |sed 's| ||g'`
+
+	for disk in $DISKS; do
+		if [ -z "`echo $disk |grep '/dev/drbd/by-res'`" ]; then
+			echo "Disk $disk is not supported by the cluster! Must be a DRBD volume."
+			return 1
+		fi
+
+		DRBD=`basename $disk`
+
+		if [ -z "`drbd-overview |grep :$DRBD/`" ]; then
+			echo "DRBD volume $DRBD does not exist!"
+			return 1
+		fi
+
+		ROLE=`drbdadm role $DRBD`
+
+		if [ "$ROLE" = "Secondary/Primary" ]; then
+			ssh $REMOTE_PRIV_HOST "drbdadm secondary $DRBD 2> /dev/null"
+		elif [ "$ROLE" = "Primary/Secondary" ]; then
+			drbdadm secondary "$DRBD" 2> /dev/null
+		elif [ "$ROLE" != "Secondary/Secondary" ]; then
+			echo "It is not safe to add $NAME to the cluster when the role the DRBD $DRBD is $ROLE."
+			echo "Aborting"
+			return 1
+		fi
+
+		ROLE=`drbdadm role $DRBD`
+		if [ "$ROLE" != "Secondary/Secondary" ]; then
+			echo "DRBD volume $DRBD is in use! Refusing to add $NAME to cluster."
+			return 1
+		fi
+	done
+
+	virsh define $XML
+	rc=$?
+
+	if [ $rc -ne 0 ]; then
+		echo "Couldn't define $XML!"
+		return 1
+	fi
+
+	cat $XML | ssh $REMOTE_PRIV_HOST "virsh define /proc/self/fd/0 > /dev/null"
+
+	DISKS=`echo $DISKS |sed 's|/dev/drbd/by-res/||g' |sed 's/ /,/g'`
+
+	if [ -x "`which crm 2> /dev/null`" ]; then
+		crm configure primitive $NAME ocf:ewheelerinc:vm-drbd params config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s"
+	elif [ -x "`which pcs 2> /dev/null`" ]; then
+		pcs resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" stop timeout="180s"
+	else
+		echo "No cluster management software found!"
+		exit 1
+	fi
+
+	LOC=`crm_resource --resource $NAME --locate --quiet`
+
+	COUNT=0
+	while [ -z "$LOC" ]; do
+		COUNT=$(($COUNT+1))
+		sleep 1
+		LOC=`crm_resource --resource $NAME --locate --quiet`
+
+		if [ $COUNT -ge 5 ]; then
+			echo "$NAME failed to start. Issue the command 'crm status' for more information."
+			return 1
+		fi
+	done
+
+	echo "$NAME successfully started on $LOC."
+
+	return 0
+}
+
+delete_vm()
+{
+	VM=$1
+
+	echo "WARNING: You are about to shut down $VM and remove it from the cluster."
+	echo -n "Type CONFIRM if you wish to continue: "
+	read CONF
+
+	if [ "$CONF" != "CONFIRM" ]; then
+		echo "Aborting."
+		exit 1
+	fi
+
+	echo -n "Shutting down $VM"
+	if [ -x "`which crm 2> /dev/null`" ]; then
+		crm resource stop $VM
+	elif [ -x "`which pcs 2> /dev/null`" ]; then
+		pcs resource disable $VM
+	else
+		echo "No cluster management software found!"
+		exit 1
+	fi
+
+	LOC=`crm_resource --resource $VM --locate --quiet`
+	COUNT=0
+	while ! [ -z "$LOC" ]; do
+		echo -n "."
+		COUNT=$(($COUNT+1))
+		sleep 1
+		LOC=`crm_resource --resource $VM --locate --quiet`
+
+		if [ "$COUNT" -ge 180 ]; then
+			echo
+			echo "$VM did not shut down within 180 seconds. Cannot remove from cluster until $VM is shut down."
+			return 1
+		fi
+	done
+	echo
+
+	if [ -x "`which crm 2> /dev/null`" ]; then
+		crm configure delete $VM
+	elif [ -x "`which pcs 2> /dev/null`" ]; then
+		pcs resource delete $VM
+	else
+		echo "No cluster management software found!"
+		exit 1
+	fi
+	rc=$?
+
+	if [ $rc -ne 0 ]; then
+		echo "Could not remove $VM from cluster!"
+		return 1
+	fi
+
+	echo "$VM successfully stopped and removed from the cluster."
+
+	return 0
+}
+
+CMD=$1
+
+case $CMD in
+	import)
+		import_vm $2
+	;;
+	delete)
+		delete_vm $2
+	;;
+	*)
+		echo "Usage: $0 (import|delete) (/path/to/xml|vm-name)"
+		echo "  import takes a path to an XML and delete takes a VM name"
+		exit 1
+	;;
+esac
+
+exit $?

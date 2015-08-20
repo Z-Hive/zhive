@@ -1,0 +1,105 @@
+#!/bin/bash
+
+set -e
+
+SKIP=false
+
+if [ "$1" = '-n' ] ; then
+	SKIP=true
+        shift
+fi
+
+NAME=$1
+DISKSIZE=$2
+
+DISKPATH=/dev/drbd/by-res/$NAME
+
+if [ -z "$NAME" ] ; then
+	echo "usage: $0 NAME DISKSIZE[bBsSkKmMgGtTpPeE]"
+	exit 1
+fi
+
+if [ -z "$DISKSIZE" ] && ! $SKIP ; then
+	echo "ERROR: Cannot create an LV without a size."
+	echo "	If you have already created an LV and wish to proceed, use -n."
+	exit 1
+fi
+
+if [ -e "/etc/drbd.d/$NAME.res" ] ; then
+	echo "ERROR: $NAME already exists: /etc/drbd.d/$NAME.res"
+	exit 1
+fi
+
+# Assign port number = (last used + 1) or 7700 if none used
+LASTPORT=`grep -h address /etc/drbd.d/* 2>/dev/null | cut -f2 -d: | tr -d \; | sort -nu | tail -1`
+LASTPORT=${LASTPORT:-7699}
+PORT=$(( $LASTPORT + 1 ))
+
+# Pull in HV configuration variables needed for the next sections
+if [ -e "/etc/redmirror/redmirror" ]; then
+	. /etc/redmirror/redmirror
+elif [ -e "/etc/sysconfig/" ]; then
+	. /etc/sysconfig/redmirror
+else
+	echo "Couldn't find redmirror configuration file."
+	exit 1
+fi
+
+if $LOCAL_THINP; then
+  LOCAL_VOLSIZER="$LOCAL_THINPOOL -V"
+  LOCAL_HV_VG=""
+else
+  LOCAL_VOLSIZER="-L"
+fi
+
+if $REMOTE_THINP; then
+  REMOTE_VOLSIZER="$REMOTE_THINPOOL -V"
+  REMOTE_HV_VG=""
+else
+  REMOTE_VOLSIZER="-L"
+fi
+
+if ! $SKIP ; then
+	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER $DISKSIZE $LOCAL_HV_VG
+	dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null
+	ssh $REMOTE_HV_PRIV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER $DISKSIZE $REMOTE_HV_VG
+	ssh $REMOTE_HV_PRIV_IP dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null
+fi
+
+SECRET=`dd if=/dev/urandom bs=1 count=30 2>/dev/null | base64 | tr -d / | tr -d +` 
+
+cat <<EOT > /etc/drbd.d/$NAME.res
+resource $NAME
+{
+net {
+shared-secret $SECRET;
+}
+on $HV1_FQDN {
+device minor $PORT;
+disk /dev/$HV1_VG/$NAME-drbd;
+address $HV1_PRIV_IP:$PORT;
+meta-disk internal;
+}
+on $HV2_FQDN {
+device minor $PORT;
+disk /dev/$HV2_VG/$NAME-drbd;
+address $HV2_PRIV_IP:$PORT;
+meta-disk internal;
+}
+}
+EOT
+
+scp /etc/drbd.d/$NAME.res $REMOTE_HV_PRIV_IP:/etc/drbd.d/
+
+if ! $SKIP ; then
+	(echo yes ; echo no) | drbdadm wipe-md $NAME
+	ssh $REMOTE_HV_PRIV_IP "drbdadm wipe-md $NAME < <(echo yes ; echo no)"
+
+	echo $NAME
+	#--peer-max-bio-size 1M (max seems to be 128k)
+	drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME
+	drbdadm up $NAME
+	drbdadm primary --force $NAME
+
+	ssh $REMOTE_HV_PRIV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME"
+fi

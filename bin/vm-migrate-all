@@ -1,0 +1,29 @@
+#!/bin/bash
+
+set -e
+
+if [ -e "/etc/redmirror/redmirror" ]; then
+	. /etc/redmirror/redmirror
+elif [ -e "/etc/sysconfig/" ]; then
+	. /etc/sysconfig/redmirror
+else
+	echo "Couldn't find redmirror configuration file."
+	exit 1
+fi
+
+DEST=$1
+
+if [ -z "$DEST" ]; then
+	echo "usage: $0 DESTINATION"
+	echo "Migrates all VMs to specified location"
+	exit 1
+fi
+
+for i in `crm_resource --list |grep "ocf::ewheelerinc:vm-drbd" |awk '{print $1}'`; do
+	vm-migrate $i $DEST
+	rc=$?
+
+	if [ $rc -ne 0 ]; then
+		echo "Failed to migrate $i to $DEST."
+	fi
+done
