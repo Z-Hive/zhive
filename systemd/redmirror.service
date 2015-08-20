@@ -1,0 +1,29 @@
+[Unit]
+Description=RedMirror manages the required components for a high availability cluster with DRBD, KVM and Pacemaker integration
+
+After=dbus.service
+After=basic.target
+After=syslog.service
+After=network.target
+After=corosync.service
+After=drbd.service
+After=lvm2-pvscan@8:16.service
+After=libvirtd.service
+
+Requires=dbus.service
+Requires=basic.target
+Requires=network.target
+Requires=network-online.target
+#Requires=libvirtd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+ExecStart=/usr/local/bin/redmirror start
+ExecStop=/usr/local/bin/redmirror stop
+
+ExecReload=/usr/local/bin/redmirror reload
+
+[Install]
+WantedBy=multi-user.target
