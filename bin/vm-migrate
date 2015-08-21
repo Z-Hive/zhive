@@ -63,7 +63,7 @@ fi
 
 while [ "`crm_resource --resource $VMNAME --locate --quiet`" != "$DEST" ]; do
 	if [ "`crm_resource --resource $VMNAME -q |grep \"FAILED\"`" ]; then
-		echo "Failed to migrate $VMNAME. Check /var/log/cluster/corosync.log for more information."
+		echo "Failed to migrate $VMNAME. Check /var/log/cluster/corosync.log for more information.  Excerpt:"
 		if [ -x "`which crm 2> /dev/null`" ]; then
 			if [ -z "`crm configure show |grep \"location migrate-$VMNAME-$DEST $VMNAME 100: $DEST\"`" ]; then
 				crm configure location migrate-$VMNAME-$LOC $VMNAME 100: $LOC
@@ -76,6 +76,9 @@ while [ "`crm_resource --resource $VMNAME --locate --quiet`" != "$DEST" ]; do
 			pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
 		fi
 		crm_resource --resource $VMNAME --cleanup > /dev/null 2>&1
+
+		# Excerpt:
+		fgrep "vm-drbd($VMNAME)" /var/log/cluster/corosync.log | tail -n 10
 		exit 1
 	fi
 	sleep 1
