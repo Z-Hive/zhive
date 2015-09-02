@@ -25,10 +25,14 @@ if ! ssh $REMOTE_HV_PRIV_IP true ; then
 	exit 1
 fi
 
-LOC=`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`
-rc=$?
+if ! [ -z "$DEST" ] && [ "$DEST" != "$HV1_PRIV_HOST" ] && [ "$DEST" != "$HV2_PRIV_HOST" ]; then
+	echo "$DEST is not a member of redmirror."
+	exit 1
+fi
 
-if [ $rc -ne 0 ]; then
+LOC=`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`
+
+if [ -z "$LOC" ]; then
 	echo "$VMNAME is not a virtual machine managed by redmirror."
 	exit 1
 fi
