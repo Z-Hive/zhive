@@ -65,9 +65,9 @@ import_vm()
 	DISKS=`echo $DISKS |sed 's|/dev/drbd/by-res/||g' |sed 's/ /,/g'`
 
 	if [ -x "`which crm 2> /dev/null`" ]; then
-		crm configure primitive $NAME ocf:ewheelerinc:vm-drbd params config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s"
+		crm configure primitive $NAME ocf:ewheelerinc:vm-drbd params config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
 	elif [ -x "`which pcs 2> /dev/null`" ]; then
-		pcs resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" stop timeout="180s"
+		pcs resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" stop timeout="180s" op migrate_to timeout="120s"
 	else
 		echo "No cluster management software found!"
 		exit 1
