@@ -724,6 +724,7 @@ VirtualDomain_Migrate_To() {
 			return $OCF_ERR_GENERIC
 		else
 			ocf_log info "$DOMAIN_NAME: live migration to ${target_node} succeeded."
+			drbd_change_role secondary
 			VirtualDomain_Cleanup_Statefile
 			return $OCF_SUCCESS
 		fi
@@ -865,7 +866,7 @@ drbd_change_role()
 				while lsof /dev/drbd/by-res/$DRBD_VOL > /dev/null; do
 					perl -e 'select(undef,undef,undef,0.2)'
 				done
-				$TARGET $DRBDADM $NEW_ROLE $DRBD_VOL
+				$TARGET $DRBDADM secondary $DRBD_VOL
 				drbd_allow_two_primaries $DRBD_VOL false
 			fi
 			# $NEW_ROLL is primary
@@ -874,7 +875,7 @@ drbd_change_role()
 					drbd_allow_two_primaries $DRBD_VOL true
 				fi
 
-				$TARGET $DRBDADM $NEW_ROLE $DRBD_VOL
+				$TARGET $DRBDADM primary $DRBD_VOL
 			fi
 			if [ $COUNT -eq 5 ]; then
 				VirtualDomain_Status
@@ -888,6 +889,9 @@ drbd_change_role()
 			ROLE=`$TARGET $DRBDADM role $DRBD_VOL |tr 'A-Z' 'a-z'`
 			perl -e 'select(undef,undef,undef,0.2)'
 		done
+		if [ "$ROLE" != "primary/primary" ]; then
+			drbd_allow_two_primaries $DRBD_VOL false
+		fi
 	done
 
 	return $OCF_SUCCESS
