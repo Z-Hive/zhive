@@ -12,6 +12,7 @@ fi
 import_vm()
 {
 	XML=$1
+	RUN_ON=$2
 
 	if ! [ -e "$XML" ]; then
 		echo "No such file $XML"
@@ -52,22 +53,38 @@ import_vm()
 		fi
 	done
 
-	virsh define $XML
+	virsh dominfo $NAME > /dev/null 2>&1
 	rc=$?
 
 	if [ $rc -ne 0 ]; then
-		echo "Couldn't define $XML!"
-		return 1
-	fi
+		virsh define $XML
+		rc=$?
 
-	cat $XML | ssh $REMOTE_PRIV_HOST "virsh define /proc/self/fd/0 > /dev/null"
+		if [ $rc -ne 0 ]; then
+			echo "Couldn't define $XML!"
+			return 1
+		fi
+
+		cat $XML | ssh $REMOTE_PRIV_HOST "virsh define /proc/self/fd/0 > /dev/null"
+	fi
 
 	DISKS=`echo $DISKS |sed 's|/dev/drbd/by-res/||g' |sed 's/ /,/g'`
 
 	if [ -x "`which crm 2> /dev/null`" ]; then
 		crm configure primitive $NAME ocf:ewheelerinc:vm-drbd params config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
+
+		if ! [ -z "$RUN_ON" ] && ! [ -z "`crmadmin -N |grep "node: $RUN_ON"`" ]; then
+			crm configure location migrate-$NAME $NAME 100: $RUN_ON
+		else
+			echo "Host $RUN_ON does not exist in redmirror. ignoring."
+		fi
 	elif [ -x "`which pcs 2> /dev/null`" ]; then
 		pcs resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" stop timeout="180s" op migrate_to timeout="120s"
+		if ! [ -z "$RUN_ON" ] && ! [ -z "`crmadmin -N |grep "node: $RUN_ON"`" ]; then
+			pcs constraint location add migrate-$NAME $NAME $RUN_ON 100
+		else
+			echo "Host $RUN_ON does not exist in redmirror. ignoring."
+		fi
 	else
 		echo "No cluster management software found!"
 		exit 1
@@ -155,14 +172,15 @@ CMD=$1
 
 case $CMD in
 	import)
-		import_vm $2
+		import_vm $2 $3
 	;;
 	delete)
 		delete_vm $2
 	;;
 	*)
-		echo "Usage: $0 (import|delete) (/path/to/xml|vm-name)"
+		echo "Usage: $0 (import|delete) (/path/to/xml [host]|vm-name)"
 		echo "  import takes a path to an XML and delete takes a VM name"
+		echo "  [host] is optionally the host the VM should run on"
 		exit 1
 	;;
 esac
