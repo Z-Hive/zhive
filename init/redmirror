@@ -5,32 +5,32 @@
 ACTION=$1
 
 if [ -z $ACTION ]; then
-    echo "Usage: $0 [start|stop]"
-    exit 1
+	echo "Usage: $0 [start|stop]"
+	exit 1
 fi
 
 if [ "$ACTION" = "start" ]; then
 	/etc/redmirror/pre-start.d/* 2> /dev/null
-    STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
+	STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
 	TIMEOUT=300
-    if ! [ -z "$STATUS" ]; then
-        DRBD_GREPFOR='-i Sync[TS]'
-        SIMULTANEOUS=3
-        DRBD_VOLS=`cat /etc/drbd.d/*.res |grep resource |awk '{print $2}'`
-        for i in $DRBD_VOLS; do
-            echo starting connect $i
-            drbdadm up $i 2> /dev/null
+	if ! [ -z "$STATUS" ]; then
+		DRBD_GREPFOR='-i Sync[TS]'
+		SIMULTANEOUS=3
+		DRBD_VOLS=`cat /etc/drbd.d/*.res |grep resource |awk '{print $2}'`
+		for i in $DRBD_VOLS; do
+			echo starting connect $i
+			drbdadm up $i 2> /dev/null
 			sleep 1
-            drbdadm connect $i 2> /dev/null
-            sleep 1
-            LAST=$i
-            NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
-            while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
-                NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
-                sleep 1
-            done
-        done
-    fi
+			drbdadm connect $i 2> /dev/null
+			sleep 1
+			LAST=$i
+			NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+			while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
+				NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+			sleep 1
+			done
+		done
+	fi
 
 	COUNT=0
 	while ! [ -z "`drbdadm dstate all |grep -v 'UpToDate/UpToDate'`" ]; do
@@ -42,29 +42,29 @@ if [ "$ACTION" = "start" ]; then
 		sleep 1
 	done
 
-    service pacemaker start
+	service pacemaker start
 	/etc/redmirror/post-start.d/* 2> /dev/null
 elif [ "$ACTION" = "stop" ]; then
 	/etc/redmirror/pre-stop.d/* 2> /dev/null
-    /etc/init.d/pacemaker stop
+	/etc/init.d/pacemaker stop
 	drbdadm adjust all
 
-    COUNT=1
-    while ! [ -z "`drbdadm role all |grep -P ^Primary`" ]; do
-        drbdadm secondary all
-        sleep 1
-        COUNT=$(($COUNT+1))
-        if [ $COUNT -eq 120 ]; then
-            echo "Pacemaker was not successfully set to standby"
-            shutdown -c
-        fi
-    done
+	COUNT=1
+	while ! [ -z "`drbdadm role all |grep -P ^Primary`" ]; do
+	drbdadm secondary all
+	sleep 1
+	COUNT=$(($COUNT+1))
+	if [ $COUNT -eq 120 ]; then
+		echo "Pacemaker was not successfully set to standby"
+		shutdown -c
+	fi
+	done
 
-    drbdadm down all
+	drbdadm down all
 	/etc/redmirror/post-stop.d/* 2> /dev/null
 else
-    echo "Action $ACTION not supported."
-    exit 1
+	echo "Action $ACTION not supported."
+	exit 1
 fi
 
 exit 0
