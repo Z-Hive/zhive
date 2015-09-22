@@ -4,7 +4,10 @@
 
 redmirror_start()
 {
-	/etc/redmirror/pre-start.d/* 2> /dev/null
+	for i in /etc/redmirror/pre-start.d/*; do
+		/$i 2> /dev/null
+	done
+
 	STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
 	TIMEOUT=300
 	if ! [ -z "$STATUS" ]; then
@@ -37,14 +40,19 @@ redmirror_start()
 	done
 
 	service pacemaker start
-	/etc/redmirror/post-start.d/* 2> /dev/null
+	for i in /etc/redmirror/post-start.d/*; do
+		/$i 2> /dev/null
+	done
+
+	touch /var/lock/subsys/redmirror
 }
 
 redmirror_stop()
 {
-	/etc/redmirror/pre-stop.d/* 2> /dev/null
+	for i in /etc/redmirror/pre-stop.d/*; do
+		/$i 2> /dev/null
+	done
 	/etc/init.d/pacemaker stop
-	drbdadm adjust all
 
 	COUNT=1
 	while ! [ -z "`drbdadm role all |grep -P ^Primary`" ]; do
@@ -58,12 +66,15 @@ redmirror_stop()
 	done
 
 	drbdadm down all
-	/etc/redmirror/post-stop.d/* 2> /dev/null
+	for i in /etc/redmirror/post-stop.d/*; do
+		/$i 2> /dev/null
+	done
+	rm -f /var/lock/subsys/redmirror
 }
 
 case "$1" in
-	start) redmirror_start 2>&1 |logger -t redmirror ;;
-	stop) redmirror_stop 2>&1 |logger -t redmirror ;;
+	start) redmirror_start 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-start ;;
+	stop) redmirror_stop 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-stop ;;
 	*)
 		echo "Action $ACTION not supported."
 		exit 1
