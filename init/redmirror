@@ -4,7 +4,6 @@
 
 redmirror_start()
 {
-	exec >> /var/log/redmirror.log
 	/etc/redmirror/pre-start.d/* 2> /dev/null
 	STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
 	TIMEOUT=300
@@ -43,7 +42,6 @@ redmirror_start()
 
 redmirror_stop()
 {
-	exec >> /var/log/redmirror.log
 	/etc/redmirror/pre-stop.d/* 2> /dev/null
 	/etc/init.d/pacemaker stop
 	drbdadm adjust all
@@ -64,8 +62,8 @@ redmirror_stop()
 }
 
 case "$1" in
-	start) redmirror_start ;;
-	stop) redmirror_stop ;;
+	start) redmirror_start 2>&1 |logger -t redmirror ;;
+	stop) redmirror_stop 2>&1 |logger -t redmirror ;;
 	*)
 		echo "Action $ACTION not supported."
 		exit 1
