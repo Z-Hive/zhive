@@ -12,6 +12,7 @@ fi
 if [ "$ACTION" = "start" ]; then
 	/etc/redmirror/pre-start.d/* 2> /dev/null
     STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
+	TIMEOUT=300
     if ! [ -z "$STATUS" ]; then
         DRBD_GREPFOR='-i Sync[TS]'
         SIMULTANEOUS=3
@@ -31,7 +32,13 @@ if [ "$ACTION" = "start" ]; then
         done
     fi
 
+	COUNT=0
 	while ! [ -z "`drbdadm dstate all |grep -v 'UpToDate/UpToDate'`" ]; do
+		COUNT=$(($COUNT+1))
+		if [ $COUNT-ge $TIMEOUT ]; then
+			echo "DRBDs did not sync within 5 minutes. Exiting."
+			exit 1
+		fi
 		sleep 1
 	done
 
