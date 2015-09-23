@@ -79,12 +79,15 @@ import_vm()
 			echo "Host $RUN_ON does not exist in redmirror. ignoring."
 		fi
 	elif [ -x "`which pcs 2> /dev/null`" ]; then
-		pcs resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" stop timeout="180s" op migrate_to timeout="120s"
+		TEMP=`mktemp`
+		pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" stop timeout="180s" op migrate_to timeout="120s"
 		if ! [ -z "$RUN_ON" ] && ! [ -z "`crmadmin -N |grep "node: $RUN_ON"`" ]; then
-			pcs constraint location add migrate-$NAME $NAME $RUN_ON 100
+			pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100
 		else
 			echo "Host $RUN_ON does not exist in redmirror. ignoring."
 		fi
+		pcs cluster cib-push $TEMP
+		rm -f $TEMP
 	else
 		echo "No cluster management software found!"
 		exit 1
