@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -e
+
 if [ -e "/etc/redmirror/redmirror" ]; then
 	. /etc/redmirror/redmirror
 elif [ -e "/etc/sysconfig/" ]; then
@@ -36,19 +38,9 @@ import_vm()
 
 		ROLE=`drbdadm role $DRBD`
 
-		if [ "$ROLE" = "Secondary/Primary" ]; then
-			ssh $REMOTE_PRIV_HOST "drbdadm secondary $DRBD 2> /dev/null"
-		elif [ "$ROLE" = "Primary/Secondary" ]; then
-			drbdadm secondary "$DRBD" 2> /dev/null
-		elif [ "$ROLE" != "Secondary/Secondary" ]; then
+		if [ "$ROLE" != "Secondary/Secondary" ] && [ "$ROLE" != "Primary/Secondary" ] && [ "$ROLE" != "Secondary/Primary" ]; then
 			echo "It is not safe to add $NAME to the cluster when the role the DRBD $DRBD is $ROLE."
 			echo "Aborting"
-			return 1
-		fi
-
-		ROLE=`drbdadm role $DRBD`
-		if [ "$ROLE" != "Secondary/Secondary" ]; then
-			echo "DRBD volume $DRBD is in use! Refusing to add $NAME to cluster."
 			return 1
 		fi
 	done
@@ -80,7 +72,8 @@ import_vm()
 		fi
 	elif [ -x "`which pcs 2> /dev/null`" ]; then
 		TEMP=`mktemp`
-		pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" stop timeout="180s" op migrate_to timeout="120s"
+		pcs cluster cib $TEMP
+		pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
 		if ! [ -z "$RUN_ON" ] && ! [ -z "`crmadmin -N |grep "node: $RUN_ON"`" ]; then
 			pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100
 		else
