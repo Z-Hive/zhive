@@ -1,0 +1,77 @@
+#!/bin/bash
+
+set -e
+
+. /etc/redmirror/redmirror.conf
+
+RUNNING=false
+
+if [ -e "$GPG_DAEMON_FILE" ]; then
+	PID=`cat "$GPG_DAEMON_FILE" |cut -d ':' -f2`
+	if kill -0 $PID; then
+		RUNNING=true
+	fi
+fi
+
+case $1 in
+	lock)
+		if ! [ -z "$PID" ]; then
+			kill $PID
+		fi
+		rm -f "$GPG_DAEMON_FILE"
+	;;
+	unlock)
+		if $RUNNING; then
+			echo "Daemon is already running."
+			exit 0
+		fi
+
+		gpg-agent --default-cache-ttl $((3600*24*365*10)) --max-cache-ttl $((3600*24*365*10)) --daemon > "$GPG_DAEMON_FILE"
+
+		. $GPG_DAEMON_FILE
+
+		TEMP_GPG=`mktemp`
+		gpg -e -u hvkeys -r hvkeys $TEMP_GPG
+		gpg -d $TEMP_GPG.gpg
+		rm -f "$TEMP_GPG $TEMP_GPG.gpg"
+
+		CLUSTER_VOLS=`crm_resource --list |grep 'ocf::ewheelerinc:vm-drbd' |awk '{print $1}'`
+		for i in $CLUSTER_VOLS; do
+			if ! [ -z "`crm_resource --resource $i --query-xml |grep 'name="crypto"' |grep 'value="true"'`" ] &&
+			[ "`crm_failcount --resource $i -N $HV1_PRIV_HOST --quiet`" != "0" ] &&
+			[ "`crm_failcount --resource $i -N $HV2_PRIV_HOST --quiet`" != "0" ]; then
+				crm_resource --resource $i --cleanup > /dev/null 2>&1
+			fi
+		done
+	;;
+	add-pass)
+		VM_NAME=$2
+
+		. $GPG_DAEMON_FILE
+
+		if [ -z "$VM_NAME" ]; then
+			echo "Usage: $0 $1 <VM_NAME>"
+			exit 1
+		fi
+
+		for i in `cat $VM_LUKS_VOL_DIR/$VM_NAME`; do
+			if ! blockdev --getsz /dev/drbd/by-res/$i 1> /dev/null; then
+				echo "Unable to get size of /dev/drbd/by-res/$i"
+				exit 1
+			fi
+		done
+
+		for i in `cat $VM_LUKS_VOL_DIR/$VM_NAME`; do
+			echo "-------------------------------------------------------------------"
+			echo "Enter new password for $i"
+			echo "-------------------------------------------------------------------"
+			cryptsetup luksAddKey /dev/drbd/by-res/$i --key-file <(gpg -d /$GPG_KEY_DIR/$VM_NAME.gpg)
+		done
+	;;
+	*)
+		echo "Usage: $0 <lock|unlock|add-pass>"
+		exit 1
+	;;
+esac
+
+exit 0

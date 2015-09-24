@@ -2,14 +2,7 @@
 
 set -e
 
-if [ -e "/etc/redmirror/redmirror" ]; then
-	. /etc/redmirror/redmirror
-elif [ -e "/etc/sysconfig/" ]; then
-	. /etc/sysconfig/redmirror
-else
-	echo "Couldn't find redmirror configuration file."
-	exit 1
-fi
+. /etc/redmirror/redmirror.conf
 
 VMNAME=$1
 
@@ -42,8 +35,13 @@ else
 	exit 1
 fi
 
-LOC=`crm_resource --resource $VMNAME --locate --quiet`
+COUNT=0
 while [ -z "$LOC" ]; do
+	COUNT=$(($COUNT+1))
+	if [ $COUNT -ge 10 ]; then
+		echo "$VMNAME did not start after 10 seconds."
+		exit 1
+	fi
 	LOC=`crm_resource --resource $VMNAME --locate --quiet`
 	sleep 1
 done

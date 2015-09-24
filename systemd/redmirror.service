@@ -14,16 +14,13 @@ Requires=dbus.service
 Requires=basic.target
 Requires=network.target
 Requires=network-online.target
-#Requires=libvirtd.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 
-ExecStart=/usr/local/bin/redmirror start
-ExecStop=/usr/local/bin/redmirror stop
-
-ExecReload=/usr/local/bin/redmirror reload
+ExecStart=/etc/redmirror/bin/redmirror start
+ExecStop=/etc/redmirror/bin/redmirror stop
 
 [Install]
 WantedBy=multi-user.target

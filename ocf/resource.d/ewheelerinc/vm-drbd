@@ -35,9 +35,11 @@ DRBDADM="$SUDO drbdadm"
 : ${OCF_FUNCTIONS_DIR=${OCF_ROOT}/lib/heartbeat}
 . ${OCF_FUNCTIONS_DIR}/ocf-shellfuncs
 
+. /etc/redmirror/redmirror.conf
+
 # Include gpg agent for crypto
-if [ -e /dev/shm/gpg.sh ]; then
-	. /dev/shm/gpg.sh
+if [ -e $GPG_DAEMON_FILE ]; then
+	. $GPG_DAEMON_FILE
 fi
 
 # Defaults

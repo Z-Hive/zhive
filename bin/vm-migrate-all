@@ -2,14 +2,7 @@
 
 set -e
 
-if [ -e "/etc/redmirror/redmirror" ]; then
-	. /etc/redmirror/redmirror
-elif [ -e "/etc/sysconfig/" ]; then
-	. /etc/sysconfig/redmirror
-else
-	echo "Couldn't find redmirror configuration file."
-	exit 1
-fi
+. /etc/redmirror/redmirror.conf
 
 DEST=$1
 
@@ -27,3 +20,5 @@ for i in `crm_resource --list |grep "ocf::ewheelerinc:vm-drbd" |awk '{print $1}'
 		echo "Failed to migrate $i to $DEST."
 	fi
 done
+
+exit 0

@@ -103,3 +103,5 @@ if ! $SKIP ; then
 
 	ssh $REMOTE_HV_PRIV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME"
 fi
+
+exit 0

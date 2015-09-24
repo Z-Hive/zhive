@@ -1,0 +1,45 @@
+#!/bin/bash
+
+INPUT=$1
+SNAPSHOT=$2
+
+if [ -z $INPUT ]; then
+	echo "Usage: $0 VG/LV_NAME [SNAPSHOT_NAME|--tag TAG]"
+	echo " SNAPSHOT_NAME and --tag TAG are mutually exclusive."
+	exit 1
+fi
+
+INPUT=`echo $INPUT | sed 's!/dev/!!'`
+
+if [[ ! $INPUT =~ [A-Za-z0-9._-]/[A-Za-z0-9._-] ]]; then
+	echo Error: You must specify VG/LV_NAME
+	exit 1
+fi
+
+VOL=`echo $INPUT |awk -F "/" '{print $2}'`
+
+if ! [ -z "$SNAPSHOT" ] && [ $SNAPSHOT = "--tag" ]; then
+	TAG=$3
+	SNAPSHOT=''
+else
+	TAG='manual'
+fi
+
+if [ -z "$TAG" ]; then
+	echo "--tag options requires that you specify a tag."
+	exit 1
+fi
+
+if [ -z $SNAPSHOT ]; then
+	DATE="`date +%Y-%0m-%0d-%0H-%0M-%0S`"
+	SNAPSHOT="${DATE}_${TAG}_$VOL"
+	FLAG="-ky"
+else
+	FLAG="-kn"
+fi
+
+VG=`echo $INPUT |awk -F "/" '{print $1}'`
+
+lvcreate $FLAG -s -n $SNAPSHOT $VG/$VOL > /dev/null && echo /dev/$VG/$SNAPSHOT
+
+exit 0

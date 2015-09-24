@@ -2,14 +2,7 @@
 
 set -e
 
-if [ -e "/etc/redmirror/redmirror" ]; then
-	. /etc/redmirror/redmirror
-elif [ -e "/etc/sysconfig/" ]; then
-	. /etc/sysconfig/redmirror
-else
-	echo "Couldn't find redmirror configuration file."
-	exit 1
-fi
+. /etc/redmirror/redmirror.conf
 
 VMNAME=$1
 DEST=$2
@@ -66,8 +59,8 @@ else
 fi
 
 while [ "`crm_resource --resource $VMNAME --locate --quiet`" != "$DEST" ]; do
-	if [ "`crm_resource --resource $VMNAME -q |grep \"FAILED\"`" ]; then
-		echo "Failed to migrate $VMNAME. Check /var/log/cluster/corosync.log for more information.  Excerpt:"
+	if [ "`crm_resource --resource $VMNAME --query-xml |grep \"FAILED\"`" ]; then
+		echo "Failed to migrate $VMNAME. Check /var/log/messages for more information."
 		if [ -x "`which crm 2> /dev/null`" ]; then
 			if [ -z "`crm configure show |grep \"location migrate-$VMNAME-$DEST $VMNAME 100: $DEST\"`" ]; then
 				crm configure location migrate-$VMNAME-$LOC $VMNAME 100: $LOC
@@ -79,10 +72,8 @@ while [ "`crm_resource --resource $VMNAME --locate --quiet`" != "$DEST" ]; do
 		elif [ -x "`which pcs 2> /dev/null`" ]; then
 			pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
 		fi
-		crm_resource --resource $VMNAME --cleanup > /dev/null 2>&1
 
-		# Excerpt:
-		fgrep "vm-drbd($VMNAME)" /var/log/cluster/corosync.log | tail -n 10
+		crm_resource --resource $VMNAME --cleanup > /dev/null 2>&1
 		exit 1
 	fi
 	sleep 1

@@ -1,0 +1,84 @@
+#!/bin/bash
+# chkconfig: 2345 99 01
+# description: Redmirror Virtual Cluster
+
+redmirror_start()
+{
+	for i in /etc/redmirror/pre-start.d/*; do
+		/$i 2> /dev/null
+	done
+
+	STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
+	TIMEOUT=300
+	if ! [ -z "$STATUS" ]; then
+		DRBD_GREPFOR='-i Sync[TS]'
+		SIMULTANEOUS=3
+		DRBD_VOLS=`cat /etc/drbd.d/*.res |grep resource |awk '{print $2}'`
+		for i in $DRBD_VOLS; do
+			echo starting connect $i
+			drbdadm up $i 2> /dev/null
+			sleep 1
+			drbdadm connect $i 2> /dev/null
+			sleep 1
+			LAST=$i
+			NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+			while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
+				NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+			sleep 1
+			done
+		done
+	fi
+
+	COUNT=0
+	while ! [ -z "`drbdadm dstate all |grep -v 'UpToDate/UpToDate'`" ]; do
+		COUNT=$(($COUNT+1))
+		if [ $COUNT -ge $TIMEOUT ]; then
+			echo "DRBDs did not sync within 5 minutes. Exiting."
+			exit 1
+		fi
+		sleep 1
+	done
+
+	service pacemaker start
+	for i in /etc/redmirror/post-start.d/*; do
+		/$i 2> /dev/null
+	done
+
+	touch /var/lock/subsys/redmirror
+}
+
+redmirror_stop()
+{
+	for i in /etc/redmirror/pre-stop.d/*; do
+		/$i 2> /dev/null
+	done
+	/etc/init.d/pacemaker stop
+
+	COUNT=1
+	while ! [ -z "`drbdadm role all |grep -P ^Primary`" ]; do
+	drbdadm secondary all
+	sleep 1
+	COUNT=$(($COUNT+1))
+	if [ $COUNT -eq 120 ]; then
+		echo "Pacemaker was not successfully set to standby"
+		shutdown -c
+	fi
+	done
+
+	drbdadm down all
+	for i in /etc/redmirror/post-stop.d/*; do
+		/$i 2> /dev/null
+	done
+	rm -f /var/lock/subsys/redmirror
+}
+
+case "$1" in
+	start) redmirror_start 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-start ;;
+	stop) redmirror_stop 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-stop ;;
+	*)
+		echo "Action $ACTION not supported."
+		exit 1
+	;;
+esac
+
+exit 0

@@ -1,0 +1,16 @@
+REQUIRES='pacemaker corosync pcsd drbd perl cryptsetup'
+ARCH='noarch'
+DESCRIPTION=''
+GROUP='Application'
+LICENSE='Restricted'
+NAME='ewi-redmirror'
+SUMMARY='eWheeler, Inc. Remirror Virtual Cluster'
+TARFILE=''
+TARGET='/'
+URL=''
+VERSION='1'
+FILEPERM='-'
+FILEUSER='root'
+FILEGROUP='root'
+AUTODEPS=false
+CONFIG='/etc/redmirror/redmirror.conf

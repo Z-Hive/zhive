@@ -1,0 +1,43 @@
+#!/bin/bash
+
+set -e
+
+. /etc/redmirror/redmirror.conf
+
+VM_NAME=$1
+KEY_NAME=$2
+
+if [ -z "$VM_NAME" ]; then
+	echo "Usage: `basename $0` VM-NAME [key-name]"
+	exit 1
+fi
+
+if ! [ -e "/$VM_LUKS_VOL_DIR/$VM_NAME" ]; then
+	exit 0
+fi
+
+. $GPG_DAEMON_FILE
+
+if [ -z "$GPG_AGENT_INFO" ]; then
+	echo "GPG agent is not loaded - aborting."
+	exit 1
+fi
+
+
+if [ -z "$KEY_NAME" ]; then
+	KEY_NAME=$VM_NAME
+fi
+
+if ! [ -e "$GPG_KEY_DIR/$VM_NAME.gpg" ]; then
+	echo "$GPG_KEY_DIR/$KEY_NAME.gpg doesn't exist, cannot continue."
+	exit 1
+fi
+
+
+for V in `cat "/$VM_LUKS_VOL_DIR/$VM_NAME"`; do
+	drbdadm primary "$V"
+
+	gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen --allow-discards /dev/drbd/by-res/$V $V-luks  --key-file /proc/self/fd/0  || true
+done
+
+exit 0
