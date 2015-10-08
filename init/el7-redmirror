@@ -9,38 +9,34 @@ redmirror_start()
 	done
 
 	STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
-	TIMEOUT=300
 	if ! [ -z "$STATUS" ]; then
 		DRBD_GREPFOR='-i Sync[TS]'
 		SIMULTANEOUS=3
-		DRBD_VOLS=`cat /etc/drbd.d/*.res |grep resource |awk '{print $2}'`
+		DRBD_VOLS=`drbdadm sh-resources`
+
 		for i in $DRBD_VOLS; do
-			echo starting connect $i
-			drbdadm up $i 2> /dev/null
-			sleep 1
-			drbdadm connect $i 2> /dev/null
-			sleep 1
-			LAST=$i
+			CSTATE=`drbdadm cstate $i 2> /dev/null`
+			DSTATE=`drbdadm dstate $i 2> /dev/null`
+			if [ -z "$CSTATE" ]; then
+				drbdadm up $i 2> /dev/null
+				sleep .5
+			fi
+			if ! [[ "$DSTATE" =~ UpToDate ]]; then
+				echo Connecting $i
+				drbdadm connect $i 2> /dev/null
+			fi
+
 			NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
 			while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
 				NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
-			sleep 1
+				sleep 1
 			done
 		done
 	fi
 
-	COUNT=0
-	while ! [ -z "`drbdadm dstate all |grep -v 'UpToDate/UpToDate'`" ]; do
-		COUNT=$(($COUNT+1))
-		if [ $COUNT -ge $TIMEOUT ]; then
-			echo "DRBDs did not sync within 5 minutes. Exiting."
-			exit 1
-		fi
-		sleep 1
-	done
-
 	systemctl start corosync.service
 	systemctl start pacemaker.service
+
 	for i in /etc/redmirror/post-start.d/*; do
 		/$i 2> /dev/null
 	done
@@ -53,30 +49,37 @@ redmirror_stop()
 	for i in /etc/redmirror/pre-stop.d/*; do
 		/$i 2> /dev/null
 	done
+
 	systemctl stop pacemaker.service
 
 	COUNT=1
-	while ! [ -z "`drbdadm role all |grep -P ^Primary`" ]; do
-	drbdadm secondary all
-	sleep 1
-	COUNT=$(($COUNT+1))
-	if [ $COUNT -eq 120 ]; then
-		echo "Pacemaker was not successfully set to standby"
-		shutdown -c
-	fi
+	while ! [ -z "`drbdadm role all 2> /dev/null |grep -P ^Primary`" ]; do
+		drbdadm secondary all 2> /dev/null
+		sleep 1
+		COUNT=$(($COUNT+1))
+		if [ $COUNT -eq 120 ]; then
+			echo "Pacemaker was not successfully set to standby"
+			shutdown -c
+		fi
 	done
 
 	/usr/share/corosync/corosync stop
-	drbdadm down all
+
+	RUNLEVEL=`runlevel |cut -d ' ' -f2`
+	if [ "$RUNLEVEL" = "0" ] || [ "$RUNLEVEL" = "6" ]; then
+		drbdadm down all
+	fi
+
 	for i in /etc/redmirror/post-stop.d/*; do
 		/$i 2> /dev/null
 	done
+
 	rm -f /var/lock/subsys/redmirror
 }
 
 case "$1" in
-	start) redmirror_start 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-start ;;
-	stop) redmirror_stop 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-stop ;;
+	start) redmirror_start ;;
+	stop) redmirror_stop ;;
 	*)
 		echo "Action $ACTION not supported."
 		exit 1

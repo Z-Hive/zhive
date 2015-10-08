@@ -1,0 +1,5 @@
+#!/bin/bash
+# I don't know that this needs to be here, but it may be useful for some installations
+
+modinfo drbd | fgrep 8.4.3 && rmmod drbd && cd /usr/src/drbd-git/ && make && make install
+modprobe drbd; lsmod |grep drbd || cd /usr/src/drbd-git/ && make && make install && modprobe drbd

@@ -8,51 +8,76 @@ start on runlevel [2345] or started libvirt-bin
 stop on starting rc RUNLEVEL=[016] or stopping libvirt-bin
 
 pre-start script
-    set +e
-    STATUS=`drbd-overview |grep "Unconfigured"`
+	set +e
 
-    if ! [ -z "$STATUS" ]; then
-        modinfo drbd |fgrep 8.4.3 && rmmod drbd && cd /usr/src/drbd-git/ && make && make install
-        modprobe drbd; lsmod |grep drbd || cd /usr/src/drbd-git/ && make && make install && modprobe drbd
+	for i in /etc/redmirror/pre-start.d/*; do
+		/$i 2> /dev/null
+	done
 
-        DRBD_GREPFOR='-i Sync[TS]'
-        SIMULTANEOUS=3
-        DRBD_VOLS=`drbd-overview |awk '{print $1}' |cut -d ':' -f2 |cut -d '/' -f1`
-        for i in $DRBD_VOLS; do
-            echo starting connect $i
-            drbdadm up $i
-            #drbdadm connect $i
-            sleep 1
-            LAST=$i
-            NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
-            while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
-                NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
-                sleep 1
-            done
-        done
-    fi
+	STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
+	if ! [ -z "$STATUS" ]; then
+		DRBD_GREPFOR='-i Sync[TS]'
+		SIMULTANEOUS=3
+		DRBD_VOLS=`drbdadm sh-resources`
 
-    /etc/init.d/pacemaker start && /etc/init.d/corosync start
+		for i in $DRBD_VOLS; do
+			CSTATE=`drbdadm cstate $i 2> /dev/null`
+			DSTATE=`drbdadm dstate $i 2> /dev/null`
+			if [ -z "$CSTATE" ]; then
+				drbdadm up $i 2> /dev/null
+				sleep 1
+			fi
+			if ! [[ "$DSTATE" =~ UpToDate ]]; then
+				echo Connecting $i
+				drbdadm connect $i 2> /dev/null
+			fi
+
+			NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+			while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
+				NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+				sleep 1
+			done
+		done
+	fi
+
+	service pacemaker start
+	service corosync start
+
+	for i in /etc/redmirror/post-start.d/*; do
+		/$i 2> /dev/null
+	done
 end script
 
 pre-stop script
-    service pacemaker stop
+	for i in /etc/redmirror/pre-stop.d/*; do
+		/$i 2> /dev/null
+	done
 
-    COUNT=1
-    while ! [ -z "`drbd-overview |grep -P " Primary/\w+ "`" ]; do
-        drbdadm secondary all
-        sleep 1
-        COUNT=$(($COUNT+1))
-        if [ $COUNT -eq 120 ]; then
-            echo "Pacemaker was not successfully set to standby"
-            shutdown -c
-        fi
-    done
+	service pacemaker stop
 
-    service corosync stop
-    drbdadm down all
+	COUNT=1
+	while ! [ -z "`drbdadm role all 2> /dev/null |grep -P ^Primary`" ]; do
+		drbdadm secondary all 2> /dev/null
+		sleep 1
+		COUNT=$(($COUNT+1))
+		if [ $COUNT -eq 120 ]; then
+			echo "Pacemaker was not successfully set to standby"
+			shutdown -c
+		fi
+	done
+
+	service corosync stop
+
+	RUNLEVEL=`runlevel |cut -d ' ' -f2`
+	if [ "$RUNLEVEL" = "0" ] || [ "$RUNLEVEL" = "6" ]; then
+		drbdadm down all
+	fi
+
+	for i in /etc/redmirror/post-stop.d/*; do
+		/$i 2> /dev/null
+	done
 end script
 
 script
-while true; do sleep 1h; done
+	while true; do sleep 1h; done
 end script
