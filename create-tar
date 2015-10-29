@@ -5,7 +5,7 @@ set -e
 DISTRO=$1
 
 if [ -z "$DISTRO" ]; then
-	echo "Usage: $0 DISTRO"
+	echo "Usage: `basename $0` DISTRO"
 	echo "Current supported: el6 el7"
 	exit 1
 fi
@@ -28,21 +28,32 @@ case $DISTRO in
 	;;
 esac
 
-REDMIRROR_PATH='/usr/src/redmirror/'
+REDMIRROR_PATH='/usr/src/redmirror-git/'
 TAR_PATH="/$REDMIRROR_PATH/tmp/"
 OCF_SCRIPT_PATH="/$OCF_PATH/resource.d/ewheelerinc"
 
-mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,$SYSTEMD_PATH/system,etc/redmirror,etc/init.d,usr/local/bin}
+mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror,etc/init.d,usr/bin}
+
+if [ "$DISTRO" = 'el7' ]; then
+	mkdir -p $TAR_PATH/$SYSTEMD_PATH/system
+	cp -a $REDMIRROR_PATH/systemd/* $TAR_PATH/$SYSTEMD_PATH/system/
+fi
 
 cp -a $REDMIRROR_PATH/init/$DISTRO-redmirror $TAR_PATH/$INIT_PATH/$INIT_NAME
 cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
 cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/etc/redmirror/bin/
-cp -a $REDMIRROR_PATH/systemd/* $TAR_PATH/$SYSTEMD_PATH/system/
+cp -a $REDMIRROR_PATH/ocf/resource.d/ewheelerinc/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH
 
 cd $TAR_PATH/etc/redmirror/bin
 
 for i in *; do
-	ln -s /etc/redmirror/bin/$i $TAR_PATH/usr/local/bin/
+	ln -s /etc/redmirror/bin/$i $TAR_PATH/usr/bin/
 done
+
+cd $REDMIRROR_PATH
+
+tar -C $TAR_PATH -cf ${DISTRO}.tar ./
+
+rm -rf $TAR_PATH
 
 exit 0

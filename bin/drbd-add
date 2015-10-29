@@ -36,14 +36,7 @@ LASTPORT=${LASTPORT:-7699}
 PORT=$(( $LASTPORT + 1 ))
 
 # Pull in HV configuration variables needed for the next sections
-if [ -e "/etc/redmirror/redmirror" ]; then
-	. /etc/redmirror/redmirror
-elif [ -e "/etc/sysconfig/" ]; then
-	. /etc/sysconfig/redmirror
-else
-	echo "Couldn't find redmirror configuration file."
-	exit 1
-fi
+. /etc/redmirror/redmirror.conf
 
 if $LOCAL_THINP; then
   LOCAL_VOLSIZER="$LOCAL_THINPOOL -V"

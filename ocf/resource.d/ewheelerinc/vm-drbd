@@ -472,6 +472,10 @@ VirtualDomain_Start() {
 		return $OCF_ERR_GENERIC
 	fi
 
+	if ! remote_online; then
+		drbd_change_cstate disconnect
+	fi
+
 	drbd_can_start
 	rc=$?
 	if [ $rc -ne $OCF_SUCCESS ]; then
@@ -504,6 +508,10 @@ VirtualDomain_Start() {
 		sleep 1
 	done
 	
+	if ! remote_online; then
+		drbd_change_cstate connect
+	fi
+
 	return $OCF_SUCCESS
 }
 
@@ -845,6 +853,22 @@ drbd_can_migrate()
 	return $OCF_SUCCESS
 }
 
+drbd_change_cstate()
+{
+	NEW_CSTATE=$1
+	TARGET=$2
+
+	if ! [ -z "$TARGET" ]; then
+		TARGET="ssh $TARGET"
+	else
+		TARGET=""
+	fi
+
+	for DRBD_VOL in `echo $OCF_RESKEY_drbd_resource |sed 's/,/ /g'`; do
+		$TARGET $DRBDADM $NEW_CSTATE $DRBD_VOL 2> /dev/null || true
+	done
+}
+
 drbd_change_role()
 {
 	NEW_ROLE=$1
@@ -968,6 +992,19 @@ crypto_close()
 	fi
 
 	$TARGET /root/bin/luks-gpg-close $DOMAIN
+}
+
+#########################################################################################
+########### Helper Functions ############################################################
+#########################################################################################
+
+remote_online()
+{
+	if crm_mon -X1 |grep "name=\"$REMOTE_PRIV_HOST\"" |grep -q 'online="true"'; then
+		return 0
+	fi
+
+	return 1
 }
 
 #######################################################################

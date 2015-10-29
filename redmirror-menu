@@ -1,0 +1,301 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Socket;
+use IO::Handle;
+use Switch;
+use Data::Dumper;
+
+my $menu_vm = {
+	'get_list' => sub { return split /\n/s, popen('virsh list --all |tail -n+3 |head -n-1 |awk \'{print $2" ("$3$4")"}\'') },
+	'checkbox' => 'yes',
+	'select' => { 
+		'select_opts' => {
+			'Migrate' => {
+				'confirm' => "Are you sure you wish to migrate?",
+				#'select' => sub { dialog_msgbox("migrating ". $_[$#_-2]) ; return -2 }
+				'select' => sub { print Dumper($_) && exit; }
+			},
+			'Snapshot' => {
+				'select' => sub { print Dumper($_) && exit; }
+			},
+			'Start' => {
+				'select' => sub { print Dumper($_) && exit; }
+			},
+			'Destroy' => {
+				'select' => sub { print Dumper($_) && exit; }
+			},
+			'Shutdown' => {
+				'select' => sub { print Dumper($_) && exit; }
+			},
+			'Revert' => {
+				'select' => sub { print Dumper($_) && exit; }
+			},
+			'Resize' => {
+				'select' => sub { print Dumper($_) && exit; }
+			}
+		}
+	}
+};
+
+my $main_menu = {
+#	'get_list' => ['Virtual Machines', 'foo'], 
+	'select_opts' => { 
+		'Virtual Machines' => $menu_vm,
+
+		'foo' => {
+			'get_list' => ['bar']
+		}
+	}
+};
+
+run_menu($main_menu);
+
+exit 0;
+
+#############################################################################
+
+sub run_menu
+{
+	my $menu = shift;
+	my @stack = @_;
+
+	my @menu;
+	my @selections;
+	my $selection;
+	my $subsel;
+	my $select;
+
+	if (! defined $menu->{'get_list'}) {
+		@menu = sort keys %{ $menu->{'select_opts'} || {} };
+	}
+	elsif (ref $menu->{'get_list'} eq 'CODE') {
+		@menu = sort $menu->{'get_list'}->(@stack);
+	}
+	elsif (ref $menu->{'get_list'} eq 'ARRAY') {
+		@menu = sort @{ $menu->{'get_list'} };
+	}
+
+	do {
+		$subsel = 0;
+		$selection = 0;
+		
+		if ($menu->{confirm}) {
+			dialog_yesno($menu->{confirm});
+			return 0 - (scalar @stack);
+		}
+
+		if (@menu) {
+			if ($menu->{'checkbox'} eq 'yes') {
+				my $temp = dialog_checklist(join(' > ', @stack), @menu);
+				foreach my $i (split /\s+/, $temp) {
+					$i =~ s/'//g;
+					push(@selections, $menu[$i]);
+				}
+			}
+			else {
+				$selection = dialog_menu(join(' > ', @stack), @menu);
+				print $menu[$selection]."\n";
+				sleep 2;
+			}
+		}
+
+		if ($selection >= 0) {
+			push(@stack, $menu[$selection]);
+
+			if (defined $menu->{'select'}) {
+				$select = $menu->{'select'};
+			}
+			elsif (defined $menu->{'select_opts'} && defined $menu->{'select_opts'}->{$menu[$selection]}) {
+				$select = $menu->{'select_opts'}->{$menu[$selection]};
+			}
+
+			if (ref $select eq 'HASH') {
+				$subsel = run_menu($select, @stack);
+			}
+			elsif (ref $select eq 'CODE') {
+				$selection = $select->(@stack);
+			}
+
+			pop(@stack);
+
+			if ($subsel < -1) {
+				return ++$subsel;
+			}
+		}
+	} while ($subsel < 0);
+
+	return $selection;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
+
+sub popen_stderr
+{
+	my @args = @_;
+	my $output = "";
+	my $fd3_w;
+	my $fd3_r;
+
+	socketpair($fd3_w, $fd3_r, AF_UNIX, SOCK_STREAM, PF_UNSPEC);
+
+	$fd3_w->autoflush(1);
+	$fd3_r->autoflush(1);
+
+	my $child_pid = fork();
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		close $fd3_w;
+		while (<$fd3_r>) {
+			$output .= $_;
+		}
+		close $fd3_r;
+	}
+	else {
+		open STDERR, ">&", $fd3_w;
+		exec @args;
+	}
+
+	return $output;
+}
+
+sub dialog_menu
+{
+	my $title = shift;
+	my @list = @_;
+	my $n = 1;
+	my @args = (
+		"dialog",
+		"--title",
+		$title,
+		"--menu",
+		"Select a task:",
+		"18", "80",
+		scalar(@list),
+		map { ($n++, $_) } @list
+	);
+
+	return (popen_stderr(@args) || 0) - 1;
+}
+
+sub dialog_checklist
+{
+	my $title = shift;
+	my @list = @_;
+	my $n = 1;
+	my @args = (
+		"dialog",
+		"--title",
+		$title,
+		"--single-quoted",
+		"--checklist",
+		"Select a task:",
+		"18", "80",
+		scalar(@list),
+		map { ($n++, $_, 'off') } @list,
+		"--seperate-output"
+	);
+
+	return (popen_stderr(@args) || 0);
+}
+
+# Assumes yes is the first menu item
+sub dialog_yesno
+{
+	system(qw/dialog --yesno /, shift, 0, 0);
+	return 0 if ($?>>8);
+	return 1;
+}
+
+sub dialog_msgbox
+{
+	my $message = shift;
+	my @args = (
+		"dialog",
+		"--msgbox",
+		$message,
+		"10", "60"
+	);
+
+	return (popen_stderr(@args) || 0) - 1;
+}
+
+sub vm_action
+{
+	my $type = shift;
+	my $vm_info = shift;
+	my $action = shift;
+
+	my ($vm, $state) = split /\s+/, $vm_info;
+	$state =~ s/\(//; $state =~ s/\)//;
+
+	my $message;
+
+	if ($state ne "running" && ($action eq "Migrate" || $action eq "Shutdown" || $action eq "Destroy")) {
+		dialog_msgbox("Cannot run action $action on $vm unless it is running. Current state is \"$state\".");
+		return;
+	}
+	if ($state ne "shutoff" && $action eq "Start") {
+		dialog_msgbox("Cannot run action $action on $vm unless it is shutoff. Current state is \"$state\".");
+		return;
+	}
+
+	switch ($action) {
+		case "Migrate" { $message = popen("vm-migrate", "$vm") }
+		case "Resize" { $message = vm_resize($vm) }
+		case "Revert" { $message = vm_revert($vm) }
+		case "Snapshot" { $message = vm_snapshot($vm) }
+		case "Start" { $message = popen("virsh", "start", "$vm") }
+		case "Shutdown" { $message = popen("virsh", "shutdown", "$vm") }
+		case "Destroy" { $message = popen("virsh", "destroy", "$vm") }
+		else { $message = "$action not supported." }
+	}
+
+	dialog_msgbox($message);
+}
+
+sub vm_resize
+{
+	return;
+}
+
+sub vm_revert
+{
+	return;
+}
+
+sub vm_snapshot
+{
+	return;
+}
