@@ -30,7 +30,7 @@ if [ -z "$KEY_NAME" ]; then
 fi
 
 if ! [ -e /$GPG_KEY_DIR/$KEY_NAME.gpg ]; then
-	dd if=/dev/urandom bs=1024 count=1 |base64 --wrap=0 | gpg -e -u hvkeys -r hvkeys -o /$GPG_KEY_DIR/$KEY_NAME.gpg
+	dd if=/dev/urandom bs=1024 count=1 |base64 --wrap=0 | gpg -e -u $GPG_USER -r $GPG_USER -o /$GPG_KEY_DIR/$KEY_NAME.gpg
 else 
 	echo "Key $GPG_KEY_DIR/$KEY_NAME.gpg already exists, Adding existing key and not generating a new one."
 fi
@@ -39,7 +39,7 @@ scp /$GPG_KEY_DIR/$KEY_NAME.gpg $REMOTE_HV_PRIV_IP:/$GPG_KEY_DIR/
 
 TEMP_GPG=`mktemp`
 
-gpg -e -u hvkeys -r hvkeys $TEMP_GPG
+gpg -e -u $GPG_USER -r $GPG_USER $TEMP_GPG
 gpg -d $TEMP_GPG.gpg
 rm -f $TEMP_GPG $TEMP_GPG.gpg
 

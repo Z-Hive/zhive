@@ -977,7 +977,7 @@ crypto_open()
 		TARGET=""
 	fi
 
-	$TARGET /root/bin/luks-gpg-open $DOMAIN
+	$TARGET luks-gpg-open $DOMAIN
 }
 
 crypto_close()
@@ -991,7 +991,7 @@ crypto_close()
 		TARGET=""
 	fi
 
-	$TARGET /root/bin/luks-gpg-close $DOMAIN
+	$TARGET luks-gpg-close $DOMAIN
 }
 
 #########################################################################################
