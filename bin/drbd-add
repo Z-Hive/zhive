@@ -39,23 +39,25 @@ PORT=$(( $LASTPORT + 1 ))
 . /etc/redmirror/redmirror.conf
 
 if $LOCAL_THINP; then
-  LOCAL_VOLSIZER="$LOCAL_THINPOOL -V"
-  LOCAL_HV_VG=""
+  LOCAL_VOLSIZER="-T $LOCAL_HV_VG/$LOCAL_THINPOOL -V"
+  LOCAL_VG=""
 else
   LOCAL_VOLSIZER="-L"
+  LOCAL_VG="$LOCAL_HV_VG"
 fi
 
 if $REMOTE_THINP; then
-  REMOTE_VOLSIZER="$REMOTE_THINPOOL -V"
-  REMOTE_HV_VG=""
+  REMOTE_VOLSIZER="-T $REMOTE_HV_VG/$REMOTE_THINPOOL -V"
+  REMOTE_VG=""
 else
   REMOTE_VOLSIZER="-L"
+  REMOTE_VG=$REMOTE_HV_VG
 fi
 
 if ! $SKIP ; then
-	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER $DISKSIZE $LOCAL_HV_VG
+	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER $DISKSIZE $LOCAL_VG
 	dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null
-	ssh $REMOTE_HV_PRIV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER $DISKSIZE $REMOTE_HV_VG
+	ssh $REMOTE_HV_PRIV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER $DISKSIZE $REMOTE_VG
 	ssh $REMOTE_HV_PRIV_IP dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null
 fi
 
