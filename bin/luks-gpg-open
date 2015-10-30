@@ -33,11 +33,16 @@ if ! [ -e "$GPG_KEY_DIR/$VM_NAME.gpg" ]; then
 	exit 1
 fi
 
+if cryptsetup --help |grep -q -- '--allow-discard'; then
+	ALLOW_DISCARDS='--allow-discards'
+else
+	ALLOW_DISCARDS=''
+fi
 
 for V in `cat "/$VM_LUKS_VOL_DIR/$VM_NAME"`; do
 	drbdadm primary "$V"
 
-	gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen --allow-discards /dev/drbd/by-res/$V $V-luks --key-file /proc/self/fd/0 || true
+	gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen $ALLOW_DISCARDS /dev/drbd/by-res/$V $V-luks --key-file /proc/self/fd/0 || true
 done
 
 exit 0
