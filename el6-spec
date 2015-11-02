@@ -12,4 +12,4 @@ FILEPERM='-'
 FILEUSER='root'
 FILEGROUP='root'
 AUTODEPS=false
-CONFIG='/etc/redmirror/redmirror.conf'
+CONFIG_NOREPLACE='/etc/redmirror/redmirror.conf'

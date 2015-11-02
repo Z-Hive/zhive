@@ -1045,6 +1045,9 @@ if [ -z $DOMAIN_NAME ]; then
 fi
 EMULATOR_STATE="${HA_RSCTMP}/VirtualDomain-${DOMAIN_NAME}-emu.state"
 
+OCF_RESKEY_drbd_resource_default="`virsh domblklist $DOMAIN_NAME --details |grep '/drbd/by-res/' |awk '{print $4}' |cut -d '/' -f5`"
+: ${OCF_RESKEY_drbd_resource=${OCF_RESKEY_drbd_resource_default}}
+
 # Libvirtd is not required to be running during
 # the monitor operations. A statefile is not required
 # either. We can retrieve the domain name from the config.

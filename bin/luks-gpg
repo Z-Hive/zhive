@@ -38,8 +38,7 @@ case $1 in
 		CLUSTER_VOLS=`crm_resource --list |grep 'ocf::ewheelerinc:vm-drbd' |awk '{print $1}'`
 		for i in $CLUSTER_VOLS; do
 			if ! [ -z "`crm_resource --resource $i --query-xml |grep 'name="crypto"' |grep 'value="true"'`" ] &&
-			[ "`crm_failcount --resource $i -N $HV1_PRIV_HOST --quiet`" != "0" ] &&
-			[ "`crm_failcount --resource $i -N $HV2_PRIV_HOST --quiet`" != "0" ]; then
+			[[ ( "`crm_failcount --resource $i -N $HV1_PRIV_HOST --quiet`" != "0" ) || ( "`crm_failcount --resource $i -N $HV2_PRIV_HOST --quiet`" != "0" ) ]]; then
 				crm_resource --resource $i --cleanup > /dev/null 2>&1
 			fi
 		done
