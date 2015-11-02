@@ -59,6 +59,7 @@ redmirror_stop()
 		if [ $COUNT -eq 120 ]; then
 			echo "Pacemaker was not successfully set to standby"
 			shutdown -c
+			exit 1
 		fi
 	done
 
