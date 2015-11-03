@@ -1,5 +1,20 @@
 #!/bin/bash
 
+### This script is designed to be put in /etc/crontab. e.g.:
+## DRBD create snapshots
+# 1 9-18  *  *  1-5 root /usr/bin/drbd-snapshot-all hourly
+# 7  0  *  *  * root /usr/bin/drbd-snapshot-all daily
+# 7  1  *  *  6 root /usr/bin/drbd-snapshot-all weekly
+# 7  2  1  *  * root /usr/bin/drbd-snapshot-all monthly
+# 7 23 31 12  * root /usr/bin/drbd-snapshot-all yearly
+#
+## DRBD cleanup snapshots
+#16  3  *  *  1-5 root /usr/bin/drbd-snapshot-all hourly 9
+#26  3  *  *  * root /usr/bin/drbd-snapshot-all daily 8
+#36  3  *  *  * root /usr/bin/drbd-snapshot-all weekly 5
+#46  3  1  *  * root /usr/bin/drbd-snapshot-all monthly 13
+#56  3 31 12  * root /usr/bin/drbd-snapshot-all yearly 3
+
 TAG=$1
 NUM_TO_KEEP=$2
 
