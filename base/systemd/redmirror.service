@@ -1,5 +1,5 @@
 [Unit]
-Description=RedMirror high availability cluster with DRBD, KVM and Pacemaker integration
+Description=eWheeler, Inc. Redmirror Virtual Environment
 
 After=dbus.service
 After=basic.target

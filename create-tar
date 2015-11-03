@@ -13,7 +13,7 @@ fi
 
 redmirror_base()
 {
-	REDMIRROR_PATH='/usr/src/redmirror-git/redmirror-base'
+	REDMIRROR_PATH='/usr/src/redmirror-git/base'
 	TAR_PATH="/$REDMIRROR_PATH/tmp/"
 
 	case $DISTRO in
@@ -49,7 +49,7 @@ redmirror_base()
 
 redmirror-luks()
 {
-	REDMIRROR_PATH='/usr/src/redmirror-git/redmirror-luks'
+	REDMIRROR_PATH='/usr/src/redmirror-git/luks'
 	TAR_PATH="/$REDMIRROR_PATH/tmp/"
 
 	mkdir -p $TAR_PATH/{usr/bin,etc/redmirror/bin}

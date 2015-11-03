@@ -1,6 +1,6 @@
 #!/bin/bash
 # chkconfig: 2345 99 01
-# description: Redmirror Virtual Cluster
+# description: eWheeler, Inc. Redmirror Virtual Environment
 
 redmirror_start()
 {

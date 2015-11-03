@@ -54,7 +54,7 @@ if [ -x "`which crm 2> /dev/null`" ]; then
 elif [ -x "`which pcs 2> /dev/null`" ]; then
 	pcs constraint location add migrate-$VMNAME $VMNAME $DEST 100
 else
-	echo "No cluster management software found!"
+	echo "No virtual mirror management software found!"
 	exit 1
 fi
 

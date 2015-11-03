@@ -1,0 +1,22 @@
+REQUIRES='redmirror cryptsetup'
+ARCH='noarch'
+DESCRIPTION=''
+GROUP='Application'
+LICENSE='Restricted'
+NAME='redmirror-luks'
+SUMMARY='Crypto integration for Redmirror Virtual Environment'
+TARGET='/'
+URL=''
+VERSION='1.0.1'
+FILEPERM='-'
+FILEUSER='root'
+FILEGROUP='root'
+AUTODEPS=false
+EXCLUDE='
+	/
+	/usr/
+	/usr/bin/
+	/etc/
+	/etc/redmirror/
+	/etc/redmirror/bin/
+	'

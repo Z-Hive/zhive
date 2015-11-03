@@ -15,7 +15,7 @@ import_vm()
 	fi
 
 	if ! [ -z "$RUN_ON" ] && ! crmadmin -N |grep -q "node: $RUN_ON"; then
-		echo "$RUN_ON is not a member of the cluster!"
+		echo "$RUN_ON is not a member of the virtual mirror!"
 		return 1
 	fi
 
@@ -24,7 +24,7 @@ import_vm()
 
 	for disk in $DISKS; do
 		if [ -z "`echo $disk |grep '/dev/drbd/by-res'`" ]; then
-			echo "Disk $disk is not supported by the cluster! Must be a DRBD volume."
+			echo "Disk $disk is not supported by the virtual mirror! Must be a DRBD volume."
 			return 1
 		fi
 
@@ -38,7 +38,7 @@ import_vm()
 		ROLE=`drbdadm role $DRBD`
 
 		if [ "$ROLE" != "Secondary/Secondary" ] && [ "$ROLE" != "Primary/Secondary" ] && [ "$ROLE" != "Secondary/Primary" ]; then
-			echo "It is not safe to add $NAME to the cluster when the role the DRBD $DRBD is $ROLE."
+			echo "It is not safe to add $NAME to the virtual mirror when the role the DRBD $DRBD is $ROLE."
 			echo "Aborting"
 			return 1
 		fi
@@ -72,7 +72,7 @@ import_vm()
 		pcs cluster cib-push $TEMP
 		rm -f $TEMP
 	else
-		echo "No cluster management software found!"
+		echo "No virtual mirror management software found!"
 		exit 1
 	fi
 
@@ -99,7 +99,7 @@ delete_vm()
 {
 	VM=$1
 
-	echo "WARNING: You are about to shut down $VM and remove it from the cluster."
+	echo "WARNING: You are about to shut down $VM and remove it from the virtual mirror."
 	echo -n "Type CONFIRM if you wish to continue: "
 	read CONF
 
@@ -114,7 +114,7 @@ delete_vm()
 	elif [ -x "`which pcs 2> /dev/null`" ]; then
 		pcs resource disable $VM
 	else
-		echo "No cluster management software found!"
+		echo "No virtual mirror management software found!"
 		exit 1
 	fi
 
@@ -128,7 +128,7 @@ delete_vm()
 
 		if [ "$COUNT" -ge 180 ]; then
 			echo
-			echo "$VM did not shut down within 180 seconds. Cannot remove from cluster until $VM is shut down."
+			echo "$VM did not shut down within 180 seconds. Cannot remove from virtual mirror until $VM is shut down."
 			return 1
 		fi
 	done
@@ -139,17 +139,17 @@ delete_vm()
 	elif [ -x "`which pcs 2> /dev/null`" ]; then
 		pcs resource delete $VM
 	else
-		echo "No cluster management software found!"
+		echo "No virtual mirror management software found!"
 		exit 1
 	fi
 	rc=$?
 
 	if [ $rc -ne 0 ]; then
-		echo "Could not remove $VM from cluster!"
+		echo "Could not remove $VM from virtual mirror!"
 		return 1
 	fi
 
-	echo "$VM successfully stopped and removed from the cluster."
+	echo "$VM successfully stopped and removed from the virtual mirror."
 
 	return 0
 }

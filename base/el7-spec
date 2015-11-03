@@ -1,0 +1,27 @@
+REQUIRES='pacemaker corosync pcs drbd84-utils perl qemu-kvm libvirt libvirt-daemon libqb lsof'
+ARCH='noarch'
+DESCRIPTION=''
+GROUP='Application'
+LICENSE='Restricted'
+NAME='redmirror'
+SUMMARY='eWheeler, Inc. Redmirror Virtual Environment'
+TARGET='/'
+URL=''
+VERSION='1.0.1'
+FILEPERM='-'
+FILEUSER='root'
+FILEGROUP='root'
+AUTODEPS=false
+CONFIG_NOREPLACE='/etc/redmirror/redmirror.conf'
+EXCLUDE='
+	/
+	/lib/
+	/lib/systemd/
+	/lib/systemd/system/
+	/lib/ocf/
+	/lib/ocf/resource.d/
+	/usr/
+	/usr/bin/
+	/etc/
+	/etc/init.d/
+	'
