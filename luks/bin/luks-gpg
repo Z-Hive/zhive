@@ -68,7 +68,7 @@ case $1 in
 		done
 	;;
 	*)
-		echo "Usage: $0 <lock|unlock|add-pass>"
+		echo "Usage: `basename $0` <lock|unlock|add-pass>"
 		exit 1
 	;;
 esac

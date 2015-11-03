@@ -7,7 +7,7 @@ set -e
 VMNAME=$1
 
 if [ -z "$VMNAME" ]; then
-	echo "usage: $0 VMNAME"
+	echo "Usage: `basename $0` VMNAME"
 	echo "Select a block device to be resized given a virtual machine name."
 	exit 1
 fi

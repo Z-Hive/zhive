@@ -6,7 +6,7 @@ QCOW=$1
 NAME=$2
 
 if [ -z "$QCOW" ]; then
-	echo "Usage: $0 /path/to/qcow2 [drbd-name]"
+	echo "Usage: `basename $0` /path/to/qcow2 [drbd-name]"
 	exit 1
 fi
 

@@ -15,7 +15,7 @@ DISKSIZE=$2
 DISKPATH=/dev/drbd/by-res/$NAME
 
 if [ -z "$NAME" ] ; then
-	echo "usage: $0 NAME DISKSIZE[bBsSkKmMgGtTpPeE]"
+	echo "Usage: `basename $0` NAME DISKSIZE[bBsSkKmMgGtTpPeE]"
 	exit 1
 fi
 

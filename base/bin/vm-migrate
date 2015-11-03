@@ -8,7 +8,7 @@ VMNAME=$1
 DEST=$2
 
 if [ -z "$VMNAME" ]; then
-	echo "usage: $0 VMNAME [LOCATION]"
+	echo "Usage: `basename $0` VMNAME [LOCATION]"
 	echo "Migrates the given VM to the other hypervisor (or given location if specified)"
 	exit 1
 fi

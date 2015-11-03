@@ -43,7 +43,7 @@ if [ "$HELD_SNAP" != "-" ]; then
 fi
 
 if [ -z "$TAG" ]; then
-	echo "Usage: $0 TAG [NUM_TO_KEEP]"
+	echo "Usage: `basename $0` TAG [NUM_TO_KEEP]"
 	echo "  NUM_TO_KEEP is the number of snapshots to keep for a given tag."
 	echo "  If specified, the oldest snapshots greater than NUM_TO_KEEP are deleted."
 	exit 1

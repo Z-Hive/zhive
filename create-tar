@@ -57,12 +57,25 @@ redmirror-luks()
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/etc/redmirror/bin/
 }
 
+redmirror-thintools()
+{
+	REDMIRROR_PATH='/usr/src/redmirror-git/thintools'
+	TAR_PATH="/$REDMIRROR_PATH/tmp/"
+
+	mkdir -p $TAR_PATH/{usr/bin,etc/redmirror/bin}
+
+	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/etc/redmirror/bin/
+}
+
 case $PACKAGE in
 	redmirror)
 		redmirror_base
 	;;
 	redmirror-luks)
 		redmirror-luks
+	;;
+	redmirror-thintools)
+		redmirror-thintools
 	;;
 esac
 

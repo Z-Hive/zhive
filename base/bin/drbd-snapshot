@@ -4,7 +4,7 @@ INPUT=$1
 SNAPSHOT=$2
 
 if [ -z $INPUT ]; then
-	echo "Usage: $0 VG/LV_NAME [SNAPSHOT_NAME|--tag TAG]"
+	echo "Usage: `basename $0` VG/LV_NAME [SNAPSHOT_NAME|--tag TAG]"
 	echo " SNAPSHOT_NAME and --tag TAG are mutually exclusive."
 	exit 1
 fi

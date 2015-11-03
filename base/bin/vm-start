@@ -7,7 +7,7 @@ set -e
 VMNAME=$1
 
 if [ -z "$VMNAME" ]; then
-	echo "usage: $0 VMNAME"
+	echo "Usage: `basename $0` VMNAME"
 	echo "Start a virtual machine managed by redmirror."
 	exit 1
 fi

@@ -2,7 +2,6 @@
 
 use strict;
 use warnings;
-use Data::Dumper;
 
 my ($old, $new) = @ARGV;
 my $blk_size = 1024*64;
@@ -179,16 +178,11 @@ while (!$done) {
 		$done = 1;
 		last;
 	}
-#	if (($sorted[$index][0] - $line{ooff}) == ($sorted[$index][2] - $line{doff}) && ($sorted[$index][2] - $line{doff}) == $line{len}) {
-#		$line{len} += $sorted[$index][1];
-#	}
-#	else {
-		push @offsets, "$line{ooff}:$line{len}";
-		$size += $line{len};
-		$line{ooff} = $sorted[$index][0];
-		$line{len} = $sorted[$index][1];
-		$line{doff} = $sorted[$index][2];
-#	}
+	push @offsets, "$line{ooff}:$line{len}";
+	$size += $line{len};
+	$line{ooff} = $sorted[$index][0];
+	$line{len} = $sorted[$index][1];
+	$line{doff} = $sorted[$index][2];
 	$index++;
 }
 

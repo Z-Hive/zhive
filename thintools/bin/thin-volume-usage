@@ -1,0 +1,41 @@
+#!/bin/bash
+
+set -e
+
+BLK_SIZE="65536"
+META_DIR="/mnt/thin-meta/"
+VOLS=`lvs data |grep -vP '\d{4}(-\d{2}){5}' |grep data-pool |grep -v twi |awk '{print $1}'`
+
+if [ $((4294967295+1)) != 4294967296 ] || [ $((2147483647+1)) != 2147483648 ]; then
+    echo "Error: Integer overflow"
+    exit 1;
+fi
+
+for VOL in $VOLS; do
+    TOTAL=0
+
+    META_VOLS=`find $META_DIR |grep "_${VOL}.gz" || true`
+
+    if [ -z "$META_VOLS" ]; then
+        continue
+    fi
+
+    echo -n "$VOL "
+    SIZE=$(( $(zcat $META_VOLS |awk -F ':' '{print $3 ":" $2}' |sort -u | perl -lne '
+        my ($o, $c) = split /:/;
+        my $blk_size = '"$BLK_SIZE"';
+        my $cur_o = 0;
+        while ($cur_o < $c) {
+            print $o+$cur_o;
+            $cur_o += $blk_size;
+        }
+    ' |sort -u |wc -l) * $BLK_SIZE/1024/1024))
+    echo $SIZE mb
+    TOTAL=$(($TOTAL+$SIZE))
+done
+
+if [ "$TOTAL" -ne 0 ]; then
+    echo total: $TOTAL mb
+fi
+
+exit 0

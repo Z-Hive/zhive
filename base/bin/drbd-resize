@@ -8,7 +8,7 @@ NEWSIZE=$1
 VMNAME=$2
 
 if [ "$VMNAME" = "" ] ; then
-	echo "usage: $0 [+]NEWSIZE[bBsSkKmMgGtTpPeE] VMNAME"
+	echo "Usage: `basename $0` [+]NEWSIZE[bBsSkKmMgGtTpPeE] VMNAME"
 	exit 1
 fi 
 

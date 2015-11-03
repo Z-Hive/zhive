@@ -1,0 +1,167 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+my $vol_regex = $ARGV[0];
+
+my $dir = "/mnt/thin-meta/";
+
+if (!defined $vol_regex) {
+	print STDERR "Missing regex for devices to parse.\n";
+}
+
+my $block_size = 65536;
+
+my $o = '';
+my $line;
+my $file = "/etc/lvm/backup/data";
+
+system("vgcfgbackup data > /dev/null");
+
+open(my $fh, '<', $file);
+
+while (defined ($line = <$fh>)) {
+    chomp($line);
+    next if not $line;
+    $line =~ s/\s*#.*$//;
+    $line =~ s/([^{\[])$/$1,/;
+    $line =~ s/=/=>/;
+    $line =~ s/(\S+) {/"$1" => {/;
+
+    $o .= $line;
+}
+
+my $vol_meta_hashref = eval("{$o}") or die $@;
+my $vols = $vol_meta_hashref->{data}->{logical_volumes};
+my $id_to_dev;
+
+for my $vol (keys %{$vols}) {
+	if ($vol =~ $vol_regex) {
+		if (!defined($vols->{$vol}->{segment1}) || !defined($vols->{$vol}->{segment1}->{device_id})) {
+			print STDERR "$vol does not appear to be a thing volume.\n";
+		}
+		else {
+			$id_to_dev->{$vols->{$vol}->{segment1}->{device_id}} = $vol;
+		}
+	}
+}
+
+close($fh);
+
+my $metadata_snap = popen("dmsetup status |grep pool-tpool |cut -d ' ' -f8");
+chomp($metadata_snap);
+
+if ($metadata_snap ne "-") {
+	system("dmsetup message /dev/mapper/data-data--pool-tpool 0 release_metadata_snap");
+}
+
+END {
+	my $metadata_snap = popen("dmsetup status |grep pool-tpool |cut -d ' ' -f8");
+	chomp($metadata_snap);
+	if ($metadata_snap ne "-") {
+		system("dmsetup message /dev/mapper/data-data--pool-tpool 0 release_metadata_snap");
+	}
+}
+
+system("dmsetup message /dev/mapper/data-data--pool-tpool 0 reserve_metadata_snap");
+open my $dmp, "thin_dump -f xml --repair -m /dev/mapper/data-data--pool_tmeta |" or die $!;
+
+my $index = 0;
+my $found = 0;
+my $curr_id = -1;
+my $o_offset;
+my $d_offset;
+my $count;
+my @offsets;
+my $out;
+
+while (defined ($line = <$dmp>)) {
+	if (!$found) {
+		# Logically the first if is not necessary, but it is an intentional fast short circuit.
+		if (index($line, "<device") == -1) {
+			next;
+		}
+		elsif ($line =~ m[<device dev_id="(\d+)"] && defined $id_to_dev->{$1}) {
+			$curr_id = $1;
+			print STDERR "Opening $dir/".$id_to_dev->{$curr_id}.".gz\n";
+			open $out, "| gzip >  $dir/".$id_to_dev->{$curr_id}.".gz";
+			$found = 1;
+		}
+		next;
+	}
+
+	# $found is true from here down.
+
+	$count = 0;
+	if ($line =~ m[<range_mapping origin_begin="(\d+)" data_begin="(\d+)" length="(\d+)"]) {
+		$count = $3;
+		$count *= $block_size;
+	}
+	elsif ($line =~ m[<single_mapping origin_block="(\d+)" data_block="(\d+)"]) {
+		$count = $block_size;
+	}
+
+	if ($count) {
+		$o_offset = $1;
+		$o_offset *= $block_size;
+		$d_offset = $2;
+		$d_offset *= $block_size;
+
+		$offsets[$index][0] = $d_offset;
+		$offsets[$index][1] = $o_offset;
+		$offsets[$index][2] = $count;
+		$index += 1;
+
+		if ($index eq 100000) {
+			print $out "". join "", map { "$_->[1]:$_->[2]:$_->[0]\n" } sort { $a->[1] <=> $b->[1] } @offsets;
+			@offsets = ();
+			$index = 0;
+		}
+
+		next;
+	}
+	if ($line =~ m[</device>]) {
+		$found = 0;
+		print $out "". join "", map { "$_->[1]:$_->[2]:$_->[0]\n" } sort { $a->[1] <=> $b->[1] } @offsets;
+		@offsets = ();
+		$index = 0;
+		print STDERR "Closing $dir/".$id_to_dev->{$curr_id}.".gz\n";
+		close($out);
+		delete $id_to_dev->{$curr_id};
+		if (!scalar keys %$id_to_dev) {
+			exit 0;
+		}
+	}
+	else {
+		print STDERR "Unexpected output while parsing!\n$line\n";
+		exit 1;
+	}
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}

@@ -7,7 +7,7 @@ set -e
 DEST=$1
 
 if [ -z "$DEST" ]; then
-	echo "usage: $0 DESTINATION"
+	echo "Usage: `basename $0` DESTINATION"
 	echo "Migrates all VMs to specified location"
 	exit 1
 fi

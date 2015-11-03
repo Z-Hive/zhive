@@ -1,0 +1,155 @@
+#!/bin/bash
+
+TAG=$1
+NUM_TO_KEEP=$2
+
+. /etc/redmirror/redmirror.conf
+
+# These variables can be modified to suit needs
+MIN_SNAPS="3"
+HOST_VG=$LOCAL_HV_VG
+HOST_VG_PATH="/dev/$HOST_VG"
+THINPOOL=`echo $LOCAL_THINPOOL |sed 's/-/--/g'`
+SNAPSHOT_PRIO="ionice -c1 nice --20" # chrt -r"
+
+DRBDS=`drbdadm sh-resources`
+
+# Check to make sure that there isn't a metadata snapshot being held
+HELD_SNAP=`dmsetup status |grep "$HOST_VG-$THINPOOL-tpool" |cut -d ' ' -f8`
+
+if [ "$HELD_SNAP" != "-" ]; then
+	echo "There is currently a metadata snapshot being held. Will not snapshot volumes."
+	exit 1
+fi
+
+# List of LVs to NOT snapshot
+IGNORE_LIST="
+			"
+IGNORE_REGEX=''
+
+if [ -z "$TAG" ]; then
+	echo "Usage: `basename $0` TAG [NUM_TO_KEEP]"
+	echo "  NUM_TO_KEEP is the number of snapshots to keep for a given tag."
+	echo "  If specified, the oldest snapshots greater than NUM_TO_KEEP are deleted."
+	exit 1
+fi
+
+if ! [ -z "$NUM_TO_KEEP" ] &&
+	 [ "$NUM_TO_KEEP" -lt "$MIN_SNAPS" ]; then
+		echo "The number of snapshots specified to be kept is too small! $NUM_TO_KEEP < $MIN_SNAPS."
+		exit 1
+fi
+
+
+# Running lvs repeatedly isn't very efficient, so we do it once and
+# save the output to a temp file and do our searches from the file.
+TEMP=`mktemp`
+SNAPSHOTS=`lvs -o lv_name |grep -- " [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]_${TAG}_" |sed 's/ //g' |sort > $TEMP`
+
+for i in $DRBDS; do
+	SNAPSHOT=true
+
+	# Filter out the volumes in the ignore list.
+	for j in $IGNORE_LIST; do
+		if [ "$i" = "$j" ]; then
+			SNAPSHOT=false
+			break
+		fi
+	done
+
+	if [[ "$i" =~ $IGNORE_REGEX ]]; then
+		SNAPSHOT=false
+	fi
+
+	# If we aren't specifying the number of snapshots to be kept,
+	# we are only creating snapshots - not deleting them.
+	if [ -z "$NUM_TO_KEEP" ]; then
+		if ! $SNAPSHOT; then
+			continue
+		fi
+
+		DATE="`date +%Y-%0m-%0d-%0H-%0M-%0S`"
+		DRBD_SNAPSHOT="${DATE}_${TAG}_$i"
+		DRBD_VOL=`echo $i | sed s/-drbd//g`
+
+		DSTATE=`drbdadm dstate $DRBD_VOL 2> /dev/null`
+		CSTATE=`drbdadm cstate $DRBD_VOL 2> /dev/null`
+		ROLE=`drbdadm role $DRBD_VOL 2> /dev/null`
+
+		# To make sure that the snapshot created is valid, and that it
+		# doesn't interrupt any LVM tasks, we perform a few checks.
+
+		# DRBD volume is not connected
+		if [ "$CSTATE" != "Connected" ]; then
+			# If we are not Connected but we are Primary, we want to snapshot.
+			if [[ "$ROLE" =~ ^Primary ]]; then
+				$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$i > /dev/null
+				continue;
+			fi
+			echo "Skipping volume $i as it is not primary or connected."
+			continue
+		fi
+
+		# DRBD volume is not UpToDate
+		if [ "$DSTATE" != "UpToDate/UpToDate" ] && ! [[ "$ROLE" =~ ^Primary ]]; then
+			echo "Skipping volume $i as it is not UpToDate/UpToDate."
+			continue
+		fi
+
+		# DRBD volume is not currently in use
+		if [ "$ROLE" = "Secondary/Secondary" ]; then
+			#echo "Skipping volume $i as it is not currently in use."
+			continue
+		fi
+
+		# If the tag for the snapshot is not 'hourly', then we want to go ahead and snapshot
+		# it regardless, assuming the above logic is validated
+		if [[ "$ROLE" =~ ^Primary ]] && [ "$TAG" != "hourly" ]; then
+			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$i > /dev/null
+		fi
+
+		# DRBD volume is primary on current node. We only want to snapshot
+		# on the remote node.
+		if [ "$ROLE" = "Primary/Secondary" ]; then
+			continue
+		fi
+
+		if [ "$ROLE" = "Primary/Primary" ]; then
+			echo "Skipping volume $i as it is Primary/Primary."
+			continue
+		fi
+
+		# DRBD volume is Secondary on current HV and is Connected/UpToDate
+		# so we snapshot the volume.
+		if [ "$ROLE" = "Secondary/Primary" ]; then
+			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$i > /dev/null
+		else
+			echo "Unhandle case!"
+			echo "DRBD vol: $i"
+			echo "cstate: $CSTATE"
+			echo "dstate: $DSTATE"
+			echo "role: $ROLE"
+		fi
+
+	# If we are not creating snapshots, we are only deleting them. The number of
+	# snapshots to be deleted is $(($TOTAL-$NUM_TO_KEEP)) and we only want to delete the
+	# oldest snapshots.
+	else
+		SNAPSHOT_COUNT=`cat $TEMP |grep "_${TAG}_$i$" |wc -l`
+
+		if [ "$SNAPSHOT_COUNT" -gt "$NUM_TO_KEEP" ]; then
+			OLD_SNAPSHOTS=`cat $TEMP |grep "_${TAG}_$i$" |sort |head -n $(($SNAPSHOT_COUNT-$NUM_TO_KEEP))`
+		else
+			OLD_SNAPSHOTS=""
+		fi
+
+		for j in $OLD_SNAPSHOTS; do
+			$SNAPSHOT_PRIO lvremove -f $HOST_VG_PATH/$j > /dev/null
+			sleep 10
+		done
+	fi
+done
+
+rm -f $TEMP
+
+exit 0

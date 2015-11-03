@@ -164,7 +164,7 @@ case $CMD in
 		delete_vm $2
 	;;
 	*)
-		echo "Usage: $0 (import|delete) (/path/to/xml [host]|vm-name)"
+		echo "Usage: `basename $0` (import|delete) (/path/to/xml [host]|vm-name)"
 		echo "  import takes a path to an XML and delete takes a VM name"
 		echo "  [host] is optionally the host the VM should run on"
 		exit 1

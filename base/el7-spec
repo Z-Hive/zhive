@@ -1,4 +1,4 @@
-REQUIRES='pacemaker corosync pcs drbd84-utils perl qemu-kvm libvirt libvirt-daemon libqb lsof'
+REQUIRES='pacemaker corosync pcs drbd84-utils perl qemu-kvm libvirt libvirt-daemon libqb lsof device-mapper'
 ARCH='noarch'
 DESCRIPTION=''
 GROUP='Application'
