@@ -1,0 +1,128 @@
+#!/bin/bash
+
+#  Tar2RPM - A Tar to RPM Converter
+#  https://github.com/linuxlefty/tar2rpm
+#  http://linuxlefty.com/linux/convert-tar-rpm-package.html
+# 
+#  Copyright (c) 2014 Peter Naudus
+#  Licensed under the MIT license
+#  See included LICENSE file
+
+if [ -z "$1" ] || [ -z "$2" ]; then
+	echo "Usage: `basename $0` GLOBALS TARFILE"
+	exit 1
+fi
+
+GLOBALS=$1
+TARFILE=$2
+
+# Default values that can be generic
+NAME=`echo $TARFILE |sed 's/.tar$//'`
+RELEASE=$(date +%Y.%m.%d.%H.%M.%S)
+PRINTSPEC=false
+ARCH='noarch'
+DESCRIPTION=''
+GROUP='Applications'
+LICENSE='Restricted'
+REQUIRES=''
+TARGET='/'
+FILEPERM='-'
+FILEUSER='root'
+FILEGROUP='root'
+AUTODEPS=false
+URL=''
+
+# Folders to exclude, since they are system folders. Can be overridden in the spec file.
+EXCLUDE='
+	/
+	/lib/
+	/lib/systemd/
+	/lib/systemd/system/
+	/lib/ocf/
+	/lib/ocf/resource.d/
+	/usr/
+	/usr/bin/
+	/etc/
+	/etc/init.d/
+	'
+
+function spec {
+    echo "Name: $NAME"
+    echo "Summary: $SUMMARY"
+    echo "Version: $VERSION"
+    echo "Group: $GROUP"
+    echo "License: $LICENSE"
+    echo "Release: $RELEASE"
+    echo "Prefix: $TARGET"
+    echo "BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-$(whoami)-%(%{__id_u} -n)"
+    for REQ in $REQUIRES ; do
+        echo "Requires: $REQ"
+    done
+    if [ $AUTODEPS == false ]; then
+        echo "AutoReqProv: no"
+    fi
+    if [ -n "$ARCH" ]; then
+        echo "BuildArch: $ARCH"
+    elif [ -n "$URL" ]; then
+        echo "URL: $URL"
+    fi
+    echo
+    echo "%description"
+    echo $DESCRIPTION
+    echo
+    echo "%build"
+    echo "cp `readlink -f $TARFILE` %{_builddir}/archive.tar"
+    echo
+    echo "%install"
+    echo "mkdir -p \$RPM_BUILD_ROOT$TARGET"
+    echo "mv archive.tar \$RPM_BUILD_ROOT/archive.tar"
+    echo "cd \$RPM_BUILD_ROOT$TARGET"
+    echo "tar -xf \$RPM_BUILD_ROOT/archive.tar"
+    echo "rm \$RPM_BUILD_ROOT/archive.tar"
+    echo
+    echo "%clean"
+    echo "rm -fr \$RPM_BUILD_ROOT"
+    echo
+    echo "%files"
+    while read -ra pathSegments; do
+        for pathSegment in "${pathSegments[@]}"; do
+			SKIP=false
+			for i in $EXCLUDE; do
+				if [ "$i" = "$pathSegment" ]; then
+					SKIP=true
+				fi
+			done
+			if ! $SKIP; then
+				echo "$pathSegment"
+			fi
+        done
+    done <<< "$(tar -tf $TARFILE |grep '/$' |sed 's|./|/|')"
+    while read -ra fileNames; do
+        for fileName in "${fileNames[@]}"; do
+            echo %attr\($FILEPERM, $FILEUSER, $FILEGROUP\) "$fileName"
+        done
+    done <<< "$(tar -tf $TARFILE |grep -v '/$' |sed 's|./|/|')"
+	if [ -n "$CONFIG" ]; then
+		echo "%config $CONFIG"
+	elif [ -n "$CONFIG_NOREPLACE" ]; then
+		echo "%config(noreplace) $CONFIG_NOREPLACE"
+	fi
+}
+
+if ! [ -e "$GLOBALS" ]; then
+	echo Globals file "$GLOBALS does not exist."
+	exit 1
+fi
+
+. $GLOBALS
+
+if ! [ -e "$TARFILE" ]; then
+    echo "Tar file $TARFILE does not exist."
+    exit 1
+fi
+
+FOLDER=`dirname $TARFILE`
+
+spec > $FOLDER/$NAME.spec
+
+exit 0

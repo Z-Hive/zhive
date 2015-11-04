@@ -87,7 +87,7 @@ done
 
 cd $REDMIRROR_PATH
 
-tar -C $TAR_PATH -cf ${DISTRO}.tar ./
+tar -C $TAR_PATH -cf ${PACKAGE}.tar ./
 
 rm -rf $TAR_PATH
 
