@@ -37,7 +37,7 @@ DRBDADM="$SUDO drbdadm"
 
 . /etc/redmirror/redmirror.conf
 
-# Include gpg agent for crypto
+# Include gpg agent for luks
 if [ -e $GPG_DAEMON_FILE ]; then
 	. $GPG_DAEMON_FILE
 fi
@@ -62,18 +62,11 @@ OCF_RESKEY_san_regex_default='(/dev/drbd/by-res/|/dev/mapper/.+-luks)'
 : ${OCF_RESKEY_san_regex=${OCF_RESKEY_san_regex_default}}
 
 # DRBD
-OCF_RESKEY_drbdconf_default="/etc/drbd.conf"
 OCF_RESKEY_drbd_protocol_default="B"
 
-: ${OCF_RESKEY_drbdconf=${OCF_RESKEY_drbdconf_default}}
 : ${OCF_RESKEY_drbd_protocol=${OCF_RESKEY_drbd_protocol_default}}
 
-# CRYPTO
-OCF_RESKEY_crypto_default="false"
-
-: ${OCF_RESKEY_crypto=${OCF_RESKEY_crypto_default}}
-
-CRYPTO_META_PATH="/etc/migrated/vm-luks-volumes/"
+LUKS_META_PATH="/etc/migrated/vm-luks-volumes/"
 #######################################################################
 
 ## I'd very much suggest to make this RA use bash,
@@ -217,35 +210,6 @@ Regular expression of migratable disks. Defaults to '${OCF_RESKEY_san_regex_defa
 Regular expression of migratable disks
 </shortdesc>
 <content type="string" default="${OCF_RESKEY_san_regex_default}"/>
-</parameter>
-
-
-<parameter name="crypto" required="0">
-<longdesc lang="en">
-Set whether or not the virtual machine has a crypto volume. If set to true, the resource will
-manage the locking and unlocking of the volume.
-</longdesc>
-<shortdesc lang="en">
-Set whether or not the virtual machine has a crypto volume.
-</shortdesc>
-<content type="boolean" default="false"/>
-</parameter>
-
-
-<parameter name="drbd_resource" unique="1" required="0">
-<longdesc lang="en">
-Comma-separated list of drbd resources attached to the Virtual machine.
-</longdesc>
-<shortdesc lang="en">drbd resource names</shortdesc>
-<content type="string"/>
-</parameter>
-
-<parameter name="drbdconf">
-<longdesc lang="en">
-Full path to the drbd.conf file.
-</longdesc>
-<shortdesc lang="en">Path to drbd.conf</shortdesc>
-<content type="string" default="${OCF_RESKEY_drbdconf_default}"/>
 </parameter>
 
 <parameter name="drbd_protocol" required="0">
@@ -476,7 +440,7 @@ VirtualDomain_Start() {
 		drbd_change_cstate disconnect
 	fi
 
-	drbd_can_start
+	vm_can_start
 	rc=$?
 	if [ $rc -ne $OCF_SUCCESS ]; then
 		return $rc
@@ -488,11 +452,11 @@ VirtualDomain_Start() {
 		return $OCF_ERR_GENERIC
 	fi
 
-	if ocf_is_true $OCF_RESKEY_crypto; then
-		if validate_crypto; then
-			crypto_open $DOMAIN_NAME
+	if $LUKS; then
+		if validate_luks; then
+			luks_open $DOMAIN_NAME
 		else
-			ocf_log error "Couldn't validate crypto! Check that the GPG agent is running."
+			ocf_log error "Couldn't validate luks! Check that the GPG agent is running."
 			return $OCF_ERR_GENERIC
 		fi
 	fi
@@ -576,8 +540,8 @@ VirtualDomain_Stop() {
 					$OCF_NOT_RUNNING)
 						# This was a graceful shutdown. Clean
 						# up and return.
-						if ocf_is_true $OCF_RESKEY_crypto; then
-							crypto_close $DOMAIN_NAME
+						if $LUKS; then
+							luks_close $DOMAIN_NAME
 						fi
 						drbd_change_role secondary
 						VirtualDomain_Cleanup_Statefile
@@ -598,8 +562,8 @@ VirtualDomain_Stop() {
 			done
 			;;
 		$OCF_NOT_RUNNING)
-			if ocf_is_true $OCF_RESKEY_crypto; then
-				crypto_close $DOMAIN_NAME
+			if $LUKS; then
+				luks_close $DOMAIN_NAME
 			fi
 			drbd_change_role secondary
 			ocf_log info "Domain $DOMAIN_NAME already stopped."
@@ -613,8 +577,8 @@ VirtualDomain_Stop() {
 	ex=$?
 	echo >&2 "$out"
 
-	if ocf_is_true $OCF_RESKEY_crypto; then
-		crypto_close $DOMAIN_NAME
+	if $LUKS; then
+		luks_close $DOMAIN_NAME
 	fi
 	drbd_change_role secondary
 
@@ -690,7 +654,7 @@ VirtualDomain_Migrate_To() {
 		fi
 
 		# Make sure that DRBD is in a state that allows for migration.
-		drbd_can_migrate
+		vm_can_migrate
 		rc=$?
 		if [ $rc -ne $OCF_SUCCESS ]; then
 			return $rc
@@ -702,18 +666,18 @@ VirtualDomain_Migrate_To() {
 			return $rc
 		fi
 
-		for DRBD_VOL in `echo $OCF_RESKEY_drbd_resource |sed 's/,/ /g'`; do
+		for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 			while [ "`$DRBDADM role $DRBD_VOL`" != "Primary/Primary" ]; do
 				perl -e 'select(undef,undef,undef,0.1)'
 			done
 		done
 
-		if ocf_is_true $OCF_RESKEY_crypto; then
-			if validate_crypto $target_node; then
-				ocf_log info "Opening crypto volumes"
-				crypto_open $DOMAIN_NAME $target_node
+		if $LUKS; then
+			if validate_luks $target_node; then
+				ocf_log info "Opening luks volumes"
+				luks_open $DOMAIN_NAME $target_node
 			else
-				ocf_log error "Couldn't validate crypto! Check that the GPG agent is running on ${target_node}."
+				ocf_log error "Couldn't validate luks! Check that the GPG agent is running on ${target_node}."
 				return $OCF_ERR_GENERIC
 			fi
 		fi
@@ -817,9 +781,9 @@ VirtualDomain_Validate_All() {
 ########### DRBD Functions ##############################################################
 #########################################################################################
 
-drbd_can_start()
+vm_can_start()
 {
-	for DRBD_VOL in `echo $OCF_RESKEY_drbd_resource |sed 's/,/ /g'`; do
+	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		role=`$DRBDADM role $DRBD_VOL`
 
 		if [[ "$role" =~ Primary$ ]]; then
@@ -831,9 +795,9 @@ drbd_can_start()
 	return $OCF_SUCCESS
 }
 
-drbd_can_migrate()
+vm_can_migrate()
 {
-	for DRBD_VOL in `echo $OCF_RESKEY_drbd_resource |sed 's/,/ /g'`; do
+	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		cstate=`$DRBDADM cstate $DRBD_VOL`
 		dstate=`$DRBDADM dstate $DRBD_VOL`
 		role=`$DRBDADM role $DRBD_VOL`
@@ -864,7 +828,7 @@ drbd_change_cstate()
 		TARGET=""
 	fi
 
-	for DRBD_VOL in `echo $OCF_RESKEY_drbd_resource |sed 's/,/ /g'`; do
+	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		$TARGET $DRBDADM $NEW_CSTATE $DRBD_VOL 2> /dev/null || true
 	done
 }
@@ -880,7 +844,7 @@ drbd_change_role()
 		TARGET=""
 	fi
 
-	for DRBD_VOL in `echo $OCF_RESKEY_drbd_resource |sed 's/,/ /g'`; do
+	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		ROLE=`$TARGET $DRBDADM role $DRBD_VOL |tr 'A-Z' 'a-z'`
 		COUNT=0
 
@@ -890,7 +854,7 @@ drbd_change_role()
 			# $NEW_ROLE is secondary
 			if [[ "$ROLE" =~ ^primary ]]; then
 				while lsof /dev/drbd/by-res/$DRBD_VOL > /dev/null; do
-					perl -e 'select(undef,undef,undef,0.2)'
+					perl -e 'select(undef,undef,undef,0.1)'
 				done
 				$TARGET $DRBDADM secondary $DRBD_VOL
 				drbd_allow_two_primaries $DRBD_VOL false
@@ -913,7 +877,6 @@ drbd_change_role()
 				return $OCF_ERR_GENERIC
 			fi
 			ROLE=`$TARGET $DRBDADM role $DRBD_VOL |tr 'A-Z' 'a-z'`
-			perl -e 'select(undef,undef,undef,0.2)'
 		done
 		if [ "$ROLE" != "primary/primary" ]; then
 			drbd_allow_two_primaries $DRBD_VOL false
@@ -940,10 +903,10 @@ drbd_allow_two_primaries()
 }
 
 #########################################################################################
-########### CRYPTO Functions ############################################################
+########### LUKS Functions ############################################################
 #########################################################################################
 
-validate_crypto()
+validate_luks()
 {
 	TARGET=$1
 
@@ -966,7 +929,7 @@ validate_crypto()
 	return $OCF_ERR_GENERIC
 }
 
-crypto_open()
+luks_open()
 {
 	DOMAIN=$1
 	TARGET=$2
@@ -980,7 +943,7 @@ crypto_open()
 	$TARGET luks-gpg-open $DOMAIN
 }
 
-crypto_close()
+luks_close()
 {
 	DOMAIN=$1
 	TARGET=$2
@@ -1045,8 +1008,17 @@ if [ -z $DOMAIN_NAME ]; then
 fi
 EMULATOR_STATE="${HA_RSCTMP}/VirtualDomain-${DOMAIN_NAME}-emu.state"
 
-OCF_RESKEY_drbd_resource_default="`virsh domblklist $DOMAIN_NAME --details |grep '/drbd/by-res/' |awk '{print $4}' |cut -d '/' -f5`"
-: ${OCF_RESKEY_drbd_resource=${OCF_RESKEY_drbd_resource_default}}
+# Retrieve the drbd volumes attached to the $DOMAIN_NAME.
+DRBD_RESOURCES="`virsh domblklist $DOMAIN_NAME |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5`"
+
+LUKS=false
+# For each luks volume, determine its drbd volume.
+for i in `virsh domblklist $DOMAIN_NAME |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`; do
+	MINOR=`dmsetup table $i |cut -d ' ' -f7 |cut -d ':' -f2`
+	RESOURCE=`drbdadm sh-resource minor-$MINOR`
+	DRBD_RESOURCES="$DRBD_RESOURCES $RESOURCE"
+	LUKS=true
+done
 
 # Libvirtd is not required to be running during
 # the monitor operations. A statefile is not required
