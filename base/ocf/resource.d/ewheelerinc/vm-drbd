@@ -457,6 +457,7 @@ VirtualDomain_Start() {
 			luks_open $DOMAIN_NAME
 		else
 			ocf_log error "Couldn't validate luks! Check that the GPG agent is running."
+			drbd_change_role secondary
 			return $OCF_ERR_GENERIC
 		fi
 	fi
@@ -678,6 +679,7 @@ VirtualDomain_Migrate_To() {
 				luks_open $DOMAIN_NAME $target_node
 			else
 				ocf_log error "Couldn't validate luks! Check that the GPG agent is running on ${target_node}."
+				drbd_change_role secondary $target_node
 				return $OCF_ERR_GENERIC
 			fi
 		fi
