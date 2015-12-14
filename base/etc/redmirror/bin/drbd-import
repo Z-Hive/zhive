@@ -1,0 +1,44 @@
+#!/bin/bash
+
+set -e
+
+QCOW=$1
+NAME=$2
+
+if [ -z "$QCOW" ]; then
+	echo "Usage: `basename $0` /path/to/qcow2 [drbd-name]"
+	exit 1
+fi
+
+if ! [ -e "$QCOW" ]; then
+	echo "Can't find file $QCOW!"
+	exit 1
+fi
+
+if [ -z "`file $QCOW |grep 'QEMU QCOW Image (v2)'`" ]; then
+	echo "$QCOW is not a QEMU QCOW Image (v2) file!"
+	exit 1
+fi
+
+if [ -z "$NAME" ]; then
+	DRBD=`basename $QCOW |sed 's/.qcow2//'`
+else
+	DRBD=$NAME
+fi
+
+if ! [ -z "`cat /etc/drbd.d/*.res 2>/dev/null |grep "resource " |awk '{print $2}' |grep ^$DRBD$`" ]; then
+	echo "DRBD volume $DRBD already exists! aborting."
+	exit 1
+fi
+ 
+SIZE=`qemu-img info $QCOW |grep "virtual size" |cut -d '(' -f2 |awk '{print $1}'`
+META_SIZE=$(($SIZE/100))
+SIZE="$((($SIZE+$META_SIZE)/1024/1024))m"
+
+drbd-add $DRBD $SIZE
+echo "Copying $QCOW to /dev/drbd/by-res/$DRBD"
+/usr/local/bin/qemu-img_sparse convert -f qcow2 -O raw $QCOW /dev/drbd/by-res/$DRBD
+#qemu-img convert -f qcow2 -O raw $QCOW /dev/drbd/by-res/$DRBD
+drbdadm secondary $DRBD
+
+exit 0

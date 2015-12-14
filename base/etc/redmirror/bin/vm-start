@@ -1,0 +1,57 @@
+#!/bin/bash
+
+set -e
+
+. /etc/redmirror/redmirror.conf
+
+VMNAME=$1
+
+if [ -z "$VMNAME" ]; then
+	echo "Usage: `basename $0` VMNAME"
+	echo "Start a virtual machine managed by redmirror."
+	exit 1
+fi
+
+LOC=`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`
+rc=$?
+
+if [ $rc -ne 0 ]; then
+	echo "$VMNAME is not a virtual machine managed by redmirror."
+	exit 1
+fi
+
+if ! [ -z "$LOC" ]; then
+	echo "$VMNAME is already running on $LOC."
+	exit 1
+fi
+
+echo "Starting $VMNAME."
+if [ -x "`which crm 2> /dev/null`" ]; then
+	crm resource start $VMNAME
+elif [ -x "`which pcs 2> /dev/null`" ]; then
+	pcs resource enable $VMNAME
+else
+	echo "No virtual mirror management software found!"
+	exit 1
+fi
+
+COUNT=0
+while [ -z "$LOC" ]; do
+	COUNT=$(($COUNT+1))
+	if [ $COUNT -ge 10 ]; then
+		echo "$VMNAME did not start after 10 seconds."
+		exit 1
+	fi
+	LOC=`crm_resource --resource $VMNAME --locate --quiet`
+	sleep 1
+done
+
+if [ -x "`which crm 2> /dev/null`" ]; then
+	crm configure location migrate-$VMNAME-$LOC $VMNAME 100: $LOC 2> /dev/null || true
+elif [ -x "`which pcs 2> /dev/null`" ]; then
+	pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
+fi
+
+echo "$VMNAME successfully started on $LOC."
+
+exit 0
