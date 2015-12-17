@@ -441,7 +441,7 @@ VirtualDomain_Start() {
 		return $OCF_ERR_GENERIC
 	fi
 
-	if $LUKS; then
+	if ocf_is_true $LUKS; then
 		if validate_luks; then
 			luks_open $DOMAIN_NAME
 		else
@@ -452,10 +452,12 @@ VirtualDomain_Start() {
 	fi
 
 	snapshotimage="$OCF_RESKEY_snapshot/${DOMAIN_NAME}.state"
+	snapshotblklist="$OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist"
 	if [ -n "$OCF_RESKEY_snapshot" -a -f "$snapshotimage" ]; then
 		$VIRSH restore $snapshotimage
 		if [ $? -eq 0 ]; then
 			rm -f $snapshotimage
+			rm -f $snapshotblklist
 			return $OCF_SUCCESS
 		fi
 		ocf_log error "Failed to restore ${DOMAIN_NAME} from state file in ${OCF_RESKEY_snapshot} directory."
@@ -516,6 +518,7 @@ VirtualDomain_Stop() {
 			ocf_log info "Issuing graceful shutdown request for domain ${DOMAIN_NAME}."
 
 			if [ -n "$OCF_RESKEY_snapshot" ]; then
+				$VIRSH domblklist $DOMAIN_NAME > "$OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist"
 				$VIRSH save $DOMAIN_NAME "$OCF_RESKEY_snapshot/${DOMAIN_NAME}.state"
 				if [ $? -eq 0 ]; then
 					needshutdown=0
@@ -541,7 +544,7 @@ VirtualDomain_Stop() {
 					$OCF_NOT_RUNNING)
 						# This was a graceful shutdown. Clean
 						# up and return.
-						if $LUKS; then
+						if ocf_is_true $LUKS; then
 							luks_close $DOMAIN_NAME
 						fi
 						drbd_change_role secondary
@@ -563,7 +566,7 @@ VirtualDomain_Stop() {
 			done
 			;;
 		$OCF_NOT_RUNNING)
-			if $LUKS; then
+			if ocf_is_true $LUKS; then
 				luks_close $DOMAIN_NAME
 			fi
 			drbd_change_role secondary
@@ -578,7 +581,7 @@ VirtualDomain_Stop() {
 	ex=$?
 	echo >&2 "$out"
 
-	if $LUKS; then
+	if ocf_is_true $LUKS; then
 		luks_close $DOMAIN_NAME
 	fi
 	drbd_change_role secondary
@@ -673,7 +676,7 @@ VirtualDomain_Migrate_To() {
 			done
 		done
 
-		if $LUKS; then
+		if ocf_is_true $LUKS; then
 			if validate_luks $target_node; then
 				ocf_log info "Opening luks volumes"
 				luks_open $DOMAIN_NAME $target_node
@@ -688,6 +691,7 @@ VirtualDomain_Migrate_To() {
 			ssh ${target_node} "$VIRSH dumpxml '$DOMAIN_NAME' > '/tmp/$DOMAIN_NAME-backup.xml' ; $VIRSH undefine '$DOMAIN_NAME' ; $VIRSH define /proc/self/fd/0"
 
 		ocf_log info "$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
+		ocf_log info "Luks is $LUKS"
 		$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}
 		rc=$?
 
@@ -1010,18 +1014,6 @@ if [ -z $DOMAIN_NAME ]; then
 fi
 EMULATOR_STATE="${HA_RSCTMP}/VirtualDomain-${DOMAIN_NAME}-emu.state"
 
-# Retrieve the drbd volumes attached to the $DOMAIN_NAME.
-DRBD_RESOURCES="`virsh domblklist $DOMAIN_NAME |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5`"
-
-LUKS=false
-# For each luks volume, determine its drbd volume.
-for i in `virsh domblklist $DOMAIN_NAME |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`; do
-	MINOR=`dmsetup table $i |cut -d ' ' -f7 |cut -d ':' -f2`
-	RESOURCE=`drbdadm sh-resource minor-$MINOR`
-	DRBD_RESOURCES="$DRBD_RESOURCES $RESOURCE"
-	LUKS=true
-done
-
 # Libvirtd is not required to be running during
 # the monitor operations. A statefile is not required
 # either. We can retrieve the domain name from the config.
@@ -1047,6 +1039,24 @@ if [ ! -r $STATEFILE ]; then
 	ocf_log err "$STATEFILE not found or unreadable. This is unexpected. Cannot determine domain name."
 	exit $OCF_ERR_GENERIC
 fi
+
+# Retrieve the drbd volumes attached to the $DOMAIN_NAME.
+if [ -n "$OCF_RESKEY_snapshot" ] && [ -e "$OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist" ]; then
+	DRBD_RESOURCES="`cat $OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5`"
+	LUKSVOLS=`cat $OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`
+else
+	DRBD_RESOURCES="`virsh domblklist $DOMAIN_NAME |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5`"
+	LUKSVOLS=`virsh domblklist $DOMAIN_NAME |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`
+fi
+
+LUKS=false
+# For each luks volume, determine its drbd volume.
+for i in $LUKSVOLS; do
+	MINOR=`dmsetup table $i |cut -d ' ' -f7 |cut -d ':' -f2`
+	RESOURCE=`drbdadm sh-resource minor-$MINOR`
+	DRBD_RESOURCES="$DRBD_RESOURCES $RESOURCE"
+	LUKS=true
+done
 
 case $1 in
 	start)
