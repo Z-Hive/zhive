@@ -425,17 +425,6 @@ VirtualDomain_Start() {
 		return $OCF_SUCCESS
 	fi
 
-	snapshotimage="$OCF_RESKEY_snapshot/${DOMAIN_NAME}.state"
-	if [ -n "$OCF_RESKEY_snapshot" -a -f "$snapshotimage" ]; then
-		$VIRSH restore $snapshotimage
-		if [ $? -eq 0 ]; then
-			rm -f $snapshotimage
-			return $OCF_SUCCESS
-		fi
-		ocf_log error "Failed to restore ${DOMAIN_NAME} from state file in ${OCF_RESKEY_snapshot} directory."
-		return $OCF_ERR_GENERIC
-	fi
-
 	if ! remote_online; then
 		drbd_change_cstate disconnect
 	fi
@@ -460,6 +449,17 @@ VirtualDomain_Start() {
 			drbd_change_role secondary
 			return $OCF_ERR_GENERIC
 		fi
+	fi
+
+	snapshotimage="$OCF_RESKEY_snapshot/${DOMAIN_NAME}.state"
+	if [ -n "$OCF_RESKEY_snapshot" -a -f "$snapshotimage" ]; then
+		$VIRSH restore $snapshotimage
+		if [ $? -eq 0 ]; then
+			rm -f $snapshotimage
+			return $OCF_SUCCESS
+		fi
+		ocf_log error "Failed to restore ${DOMAIN_NAME} from state file in ${OCF_RESKEY_snapshot} directory."
+		return $OCF_ERR_GENERIC
 	fi
 
 	$VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME}
