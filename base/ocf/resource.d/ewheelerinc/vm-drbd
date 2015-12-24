@@ -849,8 +849,9 @@ drbd_change_role()
 	else
 		TARGET=""
 	fi
-
+	
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
+		#ocf_log info "drbd_change_role: $DRBD_VOL"
 		ROLE=`$TARGET $DRBDADM role $DRBD_VOL |tr 'A-Z' 'a-z'`
 		COUNT=0
 
@@ -859,10 +860,13 @@ drbd_change_role()
 			COUNT=$(($COUNT+1))
 			# $NEW_ROLE is secondary
 			if [[ "$ROLE" =~ ^primary ]]; then
-				while lsof /dev/drbd/by-res/$DRBD_VOL > /dev/null; do
-					perl -e 'select(undef,undef,undef,0.1)'
-				done
-				$TARGET $DRBDADM secondary $DRBD_VOL
+				# loop while volume is in use by user-space process like qemu
+				$TARGET "
+					$DRBDADM secondary $DRBD_VOL || while lsof /dev/drbd/by-res/$DRBD_VOL; do
+						perl -e 'select(undef,undef,undef,0.1)';
+					done;
+					$DRBDADM secondary $DRBD_VOL
+				"
 				drbd_allow_two_primaries $DRBD_VOL false
 			fi
 			# $NEW_ROLL is primary
@@ -1058,18 +1062,23 @@ for i in $LUKSVOLS; do
 	LUKS=true
 done
 
+rc=''
 case $1 in
 	start)
 		VirtualDomain_Start
+		rc=$?
 		;;
 	stop)
 		VirtualDomain_Stop
+		rc=$?
 		;;
 	migrate_to)
 		VirtualDomain_Migrate_To
+		rc=$?
 		;;
 	migrate_from)
 		VirtualDomain_Migrate_From
+		rc=$?
 		;;
 	validate-all)
 		;;
@@ -1078,4 +1087,4 @@ case $1 in
 		exit $OCF_ERR_UNIMPLEMENTED
 		;;
 esac
-exit $?
+exit $rc

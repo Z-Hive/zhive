@@ -4,6 +4,36 @@ set -e
 
 . /etc/redmirror/redmirror.conf
 
+powerdown_all()
+{
+	ssh $REMOTE_HV_PRIV_IP 'shutdown -P now'
+
+	while ping -c1 $REMOTE_HV_PRIV_IP > /dev/null 2>&1; do
+		echo "Waiting for $REMOTE_PRIV_HOST to shut down."
+		sleep 1
+		done
+
+		VMS=`virsh list --name |grep .`
+		FILE='/etc/redmirror/post-start.d/manage_vms'
+
+		(
+		echo '#!/bin/bash'
+
+		for VM in $VMS; do
+			echo "pcs resource manage $vm"
+			echo "pcs resource enable $vm"
+			vm-stop $VM > /dev/null 2>&1
+			pcs resource unmanage $VM > /dev/null 2>&1
+		done
+
+		echo "rm -f $FILE"
+		echo "exit 0"
+		) > $FILE
+		chmod 755 $FILE
+
+		shutdown -P now
+}
+
 import_vm()
 {
 	XML=$1
@@ -163,10 +193,14 @@ case $CMD in
 	delete)
 		delete_vm $2
 	;;
+	powerdown-all)
+		powerdown_all
+	;;
 	*)
-		echo "Usage: `basename $0` (import|delete) (/path/to/xml [host]|vm-name)"
+		echo "Usage: `basename $0` (import|delete|powerdown-all) (/path/to/xml [host]|vm-name)"
 		echo "  import takes a path to an XML and delete takes a VM name"
 		echo "  [host] is optionally the host the VM should run on"
+		echo "  powerdown-all takes no arguments and powers down all virtual machines and both hypervisor nodes."
 		exit 1
 	;;
 esac

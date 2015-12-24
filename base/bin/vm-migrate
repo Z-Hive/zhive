@@ -19,8 +19,8 @@ if ! ssh $REMOTE_HV_PRIV_IP true ; then
 fi
 
 if ! [ -z "$DEST" ] && [ "$DEST" != "$HV1_PRIV_HOST" ] && [ "$DEST" != "$HV2_PRIV_HOST" ]; then
-	echo "$DEST is not a member of redmirror."
-	exit 1
+   echo "$DEST is not a member of redmirror."
+   exit 1
 fi
 
 LOC=`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`
@@ -43,37 +43,15 @@ if [ -z "$DEST" ]; then
 fi
 
 echo "Starting migration of $VMNAME to $DEST."
-if [ -x "`which crm 2> /dev/null`" ]; then
-	if [ -z "`crm configure show |grep \"location migrate-$VMNAME-$DEST $VMNAME 100: $DEST\"`" ]; then
-		crm configure location migrate-$VMNAME-$DEST $VMNAME 100: $DEST
-		crm configure delete migrate-$VMNAME-$LOC 2> /dev/null || true
-	else
-		echo "$VMNAME is already running on $DEST."
-		exit 0
-	fi
-elif [ -x "`which pcs 2> /dev/null`" ]; then
-	pcs constraint location add migrate-$VMNAME $VMNAME $DEST 100
-else
-	echo "No virtual mirror management software found!"
-	exit 1
-fi
+vm-assign $VMNAME $DEST
 
 while [ "`crm_resource --resource $VMNAME --locate --quiet`" != "$DEST" ]; do
-	if [ "`crm_resource --resource $VMNAME --query-xml |grep \"FAILED\"`" ]; then
-		echo "Failed to migrate $VMNAME. Check /var/log/messages for more information."
-		if [ -x "`which crm 2> /dev/null`" ]; then
-			if [ -z "`crm configure show |grep \"location migrate-$VMNAME-$DEST $VMNAME 100: $DEST\"`" ]; then
-				crm configure location migrate-$VMNAME-$LOC $VMNAME 100: $LOC
-				crm configure delete migrate-$VMNAME-$DEST 2> /dev/null || true
-			else
-				echo "$VMNAME is already running on $DEST."
-				exit 0
-			fi
-		elif [ -x "`which pcs 2> /dev/null`" ]; then
-			pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
-		fi
-
+	if [ "`pcs resource failcount show $VMNAME |grep "$DEST: INFINITY"`" ]; then
+		echo "Failed to migrate $VMNAME. Check /var/log/messages for more information.  Excerpt:"
+		vm-assign $VMNAME $LOC
 		crm_resource --resource $VMNAME --cleanup > /dev/null 2>&1
+
+		#fgrep "vm-drbd($VMNAME)" /var/log/messages | tail -n 10
 		exit 1
 	fi
 	sleep 1
