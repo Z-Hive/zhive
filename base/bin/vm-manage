@@ -20,8 +20,8 @@ powerdown_all()
 		echo '#!/bin/bash'
 
 		for VM in $VMS; do
-			echo "pcs resource manage $vm"
-			echo "pcs resource enable $vm"
+			echo "pcs resource manage $VM"
+			echo "pcs resource enable $VM"
 			vm-stop $VM > /dev/null 2>&1
 			pcs resource unmanage $VM > /dev/null 2>&1
 		done
