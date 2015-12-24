@@ -1,0 +1,13 @@
+#!/bin/bash
+
+case "$1" in
+	'--started')
+		pcs resource show |grep vm-drbd |grep Started |awk '{print $1}'
+	;;
+	'--stopped')
+		pcs resource show |grep vm-drbd |grep Stopped |awk '{print $1}'
+	;;
+	*)
+		pcs resource show |grep vm-drbd |awk '{print $1}'
+	;;
+esac
