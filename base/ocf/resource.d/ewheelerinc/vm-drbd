@@ -847,7 +847,7 @@ drbd_change_role()
 	if ! [ -z "$TARGET" ]; then
 		TARGET="ssh $TARGET"
 	else
-		TARGET=""
+		TARGET="eval"
 	fi
 	
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
