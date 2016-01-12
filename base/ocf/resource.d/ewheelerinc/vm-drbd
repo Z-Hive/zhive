@@ -555,6 +555,9 @@ VirtualDomain_Stop() {
 						# Domain is still running, keep
 						# waiting (until shutdown_timeout
 						# expires)
+						if [ $needshutdown -eq 1 ]; then
+							$VIRSH $VIRSH_OPTIONS shutdown ${DOMAIN_NAME}
+						fi
 						sleep 1
 						;;
 					*)

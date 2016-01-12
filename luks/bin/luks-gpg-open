@@ -4,11 +4,29 @@ set -e
 
 . /etc/redmirror/redmirror.conf
 
-VM_NAME=$1
-KEY_NAME=$2
+while [[ $# > 0 ]]; do
+	case $1 in
+		--snapshot)
+			SNAPSHOT=$2
+			shift
+		;;
+		*)
+			if [ -z "$VM_NAME" ]; then
+				VM_NAME=$1
+			elif [ -z "$KEY_NAME" ]; then
+				KEY_NAME=$1
+			else
+				echo "Too many arguments!"
+				exit 1
+			fi
+		;;
+	esac
+	shift
+done
 
 if [ -z "$VM_NAME" ]; then
-	echo "Usage: `basename $0` VM-NAME [key-name]"
+	echo "Usage: `basename $0` VM-NAME [key-name] [--snapshot /path/to/snapshot]"
+	echo "  If a snapshot is specified, the snapshot will be unlocked instead."
 	exit 1
 fi
 
@@ -37,6 +55,16 @@ if cryptsetup --help |grep -q -- '--allow-discard'; then
 	ALLOW_DISCARDS='--allow-discards'
 else
 	ALLOW_DISCARDS=''
+fi
+
+if ! [ -z "$SNAPSHOT" ]; then
+	if [ -e "$SNAPSHOT" ]; then
+		gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen --allow-discards $SNAPSHOT `basename $SNAPSHOT`-luks --key-file /proc/self/fd/0  || true
+		exit 0
+	else
+		echo "$SNAPSHOT does not exist!"
+		exit 1
+	fi
 fi
 
 for V in `cat "/$VM_LUKS_VOL_DIR/$VM_NAME"`; do

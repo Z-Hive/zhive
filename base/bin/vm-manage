@@ -81,7 +81,7 @@ import_vm()
 	DISKS=`echo $DISKS |sed 's|/dev/drbd/by-res/||g' |sed 's/ /,/g'`
 
 	if [ -x "`which crm 2> /dev/null`" ]; then
-		crm configure primitive $NAME ocf:ewheelerinc:vm-drbd params config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
+		crm configure primitive $NAME ocf:ewheelerinc:vm-drbd params config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
 
 		if ! [ -z "$RUN_ON" ]; then
 			crm configure location migrate-$NAME $NAME 100: $RUN_ON
@@ -89,7 +89,7 @@ import_vm()
 	elif [ -x "`which pcs 2> /dev/null`" ]; then
 		TEMP=`mktemp`
 		pcs cluster cib $TEMP
-		pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" drbd_resource="$DISKS" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
+		pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
 
 		if ! [ -z "$RUN_ON" ]; then
 			pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100
