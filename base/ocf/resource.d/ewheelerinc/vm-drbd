@@ -698,14 +698,13 @@ VirtualDomain_Migrate_To() {
 		$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}
 		rc=$?
 
-		while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
-			perl -e 'select(undef,undef,undef,0.1)'
-		done
-
 		if [ $rc -ne 0 ]; then
 			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			return $OCF_ERR_GENERIC
 		else
+			while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
+				perl -e 'select(undef,undef,undef,0.1)'
+			done
 			ocf_log info "$DOMAIN_NAME: live migration to ${target_node} succeeded."
 			drbd_change_role secondary
 			VirtualDomain_Cleanup_Statefile
