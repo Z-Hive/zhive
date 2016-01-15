@@ -45,13 +45,14 @@ fi
 echo "Starting migration of $VMNAME to $DEST."
 vm-assign $VMNAME $DEST
 
-while [ "`crm_resource --resource $VMNAME --locate --quiet`" != "$DEST" ]; do
-	if [ "`pcs resource failcount show $VMNAME |grep "$DEST: INFINITY"`" ]; then
+while ! ssh $DEST virsh list |grep -Pq " ${VMNAME} .*running"; do
+	if crm_resource --resource $VMNAME -q |grep -q FAILED ||
+		pcs resource failcount show $VMNAME |grep -q $DEST; then
+
 		echo "Failed to migrate $VMNAME. Check /var/log/messages for more information.  Excerpt:"
 		vm-assign $VMNAME $LOC
 		crm_resource --resource $VMNAME --cleanup > /dev/null 2>&1
 
-		#fgrep "vm-drbd($VMNAME)" /var/log/messages | tail -n 10
 		exit 1
 	fi
 	sleep 1
