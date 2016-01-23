@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# Check for DRBD resource in cache, regenerate cache if there is no match.
+MAPPING=`cat /var/cache/redmirror/drbd-pacemaker-mapping |grep ":$DRBD_RESOURCE:" |head -n1`
+if [ -z "$MAPPING" ]; then
+	/etc/redmirror/scripts/map-drbd-to-pcs
+	MAPPING=`cat /var/cache/redmirror/drbd-pacemaker-mapping |grep ":$DRBD_RESOURCE:" |head -n1`
+fi
+
+# If there is not Pacemaker resource, then the DRBD volume is not managed by Pacemaker.
+PCS_RESOURCE=`echo $MAPPING |cut -d ':' -f3`
+if [ -z "$PCS_RESOURCE" ]; then
+	exit 1
+fi
+
+if [ -z "`pcs resource failcount show $PCS_RESOURCE |grep 'No Failcounts'`" ]; then
+	pcs resource cleanup $PCS_RESOURCE
+fi
+
+exit $?

@@ -15,6 +15,11 @@ redmirror_start()
 		DRBD_VOLS=`drbdadm sh-resources`
 
 		for i in $DRBD_VOLS; do
+			BACKING_VOL=`drbdadm sh-ll-dev $i`
+			while ! [ -b "$BACKING_VOL" ];  do
+				sleep .5
+			done
+
 			CSTATE=`drbdadm cstate $i 2> /dev/null`
 			DSTATE=`drbdadm dstate $i 2> /dev/null`
 			if [ -z "$CSTATE" ]; then

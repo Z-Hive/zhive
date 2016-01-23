@@ -1,0 +1,90 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use File::Basename;
+use XML::Simple;
+
+my $xml;
+
+$xml = popen('pcs', 'cluster', 'cib', 'scope=resources');
+
+my $pcs = XMLin($xml, ForceArray => ["nvpair"]);
+$pcs = $pcs->{'primitive'};
+
+my @output;
+
+foreach my $pcs_resource (keys %{ $pcs }) {
+	my ($drbd_resource, $start_prio);
+	if ($pcs->{$pcs_resource}->{'type'} eq "vm-drbd") {
+		my $config = $pcs->{$pcs_resource}->{'instance_attributes'}->{'nvpair'}->{'config'}->{'value'};
+
+		my $vm = XMLin($config, ForceArray => ["disk"]);
+		foreach my $disk (@{ $vm->{'devices'}->{'disk'} }) {
+			if (not defined $disk->{'source'}->{'dev'}) {
+				next;
+			}
+			$start_prio = $pcs->{$pcs_resource}->{'meta_attributes'}->{'nvpair'}->{'start_prio'}->{'value'};
+			$drbd_resource = basename($disk->{'source'}->{'dev'});
+			$drbd_resource =~ s/-luks$//;
+			push @output, "$start_prio:$drbd_resource:$pcs_resource";
+		}
+	}
+	elsif ($pcs->{$pcs_resource}->{'type'} eq "ggaoed") {
+		$start_prio = $pcs->{$pcs_resource}->{'meta_attributes'}->{'nvpair'}->{'start_prio'}->{'value'};
+		$drbd_resource = basename($pcs->{$pcs_resource}->{'instance_attributes'}->{'nvpair'}->{'device'}->{'value'});
+		push @output, "$start_prio:$drbd_resource:$pcs_resource";
+	}
+
+	$start_prio = undef;
+	$drbd_resource = undef;
+}
+
+open(OUT, '>', '/var/cache/redmirror/drbd-pacemaker-mapping');
+
+print OUT "# This is an automatically generated file - do not modify!\n";
+print OUT "# start_prio:drbd_resource:pacemaker_resource\n\n";
+
+
+@output = sort @output;
+foreach my $line (@output) {
+	print OUT "$line\n";
+}
+
+print OUT "\n\n# List of all DRBD volumes:\n\n";
+
+my @drbds;
+push @drbds, split(/ /, popen('drbdadm', 'sh-resources'));
+chomp @drbds;
+foreach my $drbd (@drbds) {
+	print OUT ":$drbd:\n";
+}
+
+close(OUT);
+
+sub popen
+{
+	my @args = @_;
+	my $output = '';
+
+	my $child_pid = open(O, '-|');
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(' ', @args) . ')');
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, '>&', STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
