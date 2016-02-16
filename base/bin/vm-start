@@ -25,15 +25,7 @@ if ! [ -z "$LOC" ]; then
 	exit 1
 fi
 
-echo "Starting $VMNAME."
-if [ -x "`which crm 2> /dev/null`" ]; then
-	crm resource start $VMNAME
-elif [ -x "`which pcs 2> /dev/null`" ]; then
-	pcs resource enable $VMNAME
-else
-	echo "No virtual mirror management software found!"
-	exit 1
-fi
+pcs resource enable $VMNAME
 
 COUNT=0
 while [ -z "$LOC" ]; do
@@ -46,11 +38,7 @@ while [ -z "$LOC" ]; do
 	sleep 1
 done
 
-if [ -x "`which crm 2> /dev/null`" ]; then
-	crm configure location migrate-$VMNAME-$LOC $VMNAME 100: $LOC 2> /dev/null || true
-elif [ -x "`which pcs 2> /dev/null`" ]; then
-	pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
-fi
+pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
 
 echo "$VMNAME successfully started on $LOC."
 

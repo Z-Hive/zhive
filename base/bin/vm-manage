@@ -80,26 +80,16 @@ import_vm()
 
 	DISKS=`echo $DISKS |sed 's|/dev/drbd/by-res/||g' |sed 's/ /,/g'`
 
-	if [ -x "`which crm 2> /dev/null`" ]; then
-		crm configure primitive $NAME ocf:ewheelerinc:vm-drbd params config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
+	TEMP=`mktemp`
+	pcs cluster cib $TEMP
+	pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
 
-		if ! [ -z "$RUN_ON" ]; then
-			crm configure location migrate-$NAME $NAME 100: $RUN_ON
-		fi
-	elif [ -x "`which pcs 2> /dev/null`" ]; then
-		TEMP=`mktemp`
-		pcs cluster cib $TEMP
-		pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
-
-		if ! [ -z "$RUN_ON" ]; then
-			pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100
-		fi
-		pcs cluster cib-push $TEMP
-		rm -f $TEMP
-	else
-		echo "No virtual mirror management software found!"
-		exit 1
+	if ! [ -z "$RUN_ON" ]; then
+		pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100
 	fi
+
+	pcs cluster cib-push $TEMP
+	rm -f $TEMP
 
 	LOC=`crm_resource --resource $NAME --locate --quiet`
 
@@ -133,15 +123,7 @@ delete_vm()
 		exit 1
 	fi
 
-	echo -n "Shutting down $VM"
-	if [ -x "`which crm 2> /dev/null`" ]; then
-		crm resource stop $VM
-	elif [ -x "`which pcs 2> /dev/null`" ]; then
-		pcs resource disable $VM
-	else
-		echo "No virtual mirror management software found!"
-		exit 1
-	fi
+	pcs resource disable $VM
 
 	LOC=`crm_resource --resource $VM --locate --quiet`
 	COUNT=0
@@ -159,16 +141,7 @@ delete_vm()
 	done
 	echo
 
-	if [ -x "`which crm 2> /dev/null`" ]; then
-		crm configure delete $VM
-	elif [ -x "`which pcs 2> /dev/null`" ]; then
-		pcs resource delete $VM
-	else
-		echo "No virtual mirror management software found!"
-		exit 1
-	fi
-	rc=$?
-
+	pcs resource delete $VM
 	if [ $rc -ne 0 ]; then
 		echo "Could not remove $VM from virtual mirror!"
 		return 1

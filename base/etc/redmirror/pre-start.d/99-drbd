@@ -1,0 +1,3 @@
+#!/bin/bash
+
+drbd-connect-all-slowly -q &

@@ -8,37 +8,6 @@ redmirror_start()
 		/$i 2> /dev/null
 	done
 
-	STATUS=`drbdadm sh-status |grep '_known=' |grep -v 'Configured'`
-	if ! [ -z "$STATUS" ]; then
-		DRBD_GREPFOR='-i Sync[TS]'
-		SIMULTANEOUS=3
-		DRBD_VOLS=`drbdadm sh-resources`
-
-		for i in $DRBD_VOLS; do
-			BACKING_VOL=`drbdadm sh-ll-dev $i`
-			while ! [ -b "$BACKING_VOL" ];  do
-				sleep .5
-			done
-
-			CSTATE=`drbdadm cstate $i 2> /dev/null`
-			DSTATE=`drbdadm dstate $i 2> /dev/null`
-			if [ -z "$CSTATE" ]; then
-				drbdadm up $i 2> /dev/null
-				sleep .5
-			fi
-			if ! [[ "$DSTATE" =~ UpToDate ]]; then
-				echo Connecting $i
-				drbdadm connect $i 2> /dev/null
-			fi
-
-			NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
-			while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
-				NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
-				sleep 1
-			done
-		done
-	fi
-
 	systemctl start corosync.service
 	systemctl start pacemaker.service
 

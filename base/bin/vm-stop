@@ -26,14 +26,7 @@ if [ -z "$LOC" ]; then
 fi
 
 echo "Stopping $VMNAME."
-if [ -x "`which crm 2> /dev/null`" ]; then
-	crm resource stop $VMNAME
-elif [ -x "`which pcs 2> /dev/null`" ]; then
-	pcs resource disable $VMNAME
-else
-	echo "No virtual mirror management software found!"
-	exit 1
-fi
+pcs resource disable $VMNAME
 
 while ! [ -z "$LOC" ]; do
 	LOC=`crm_resource --resource $VMNAME --locate --quiet`

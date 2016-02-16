@@ -18,20 +18,6 @@ if ! ssh $REMOTE_HV_PRIV_IP true ; then
 	exit 1
 fi
 
-if [ -x "`which crm 2> /dev/null`" ]; then
-	if [ -z "`crm configure show |grep \"location migrate-$VMNAME-$DEST $VMNAME 100: $DEST\"`" ]; then
-		LOC=`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`
-		crm configure location migrate-$VMNAME-$DEST $VMNAME 100: $DEST
-		crm configure delete migrate-$VMNAME-$LOC 2> /dev/null || true
-	else
-		echo "$VMNAME is already assigned to $DEST."
-		exit 0
-	fi
-elif [ -x "`which pcs 2> /dev/null`" ]; then
-	pcs constraint location add migrate-$VMNAME $VMNAME $DEST 100
-else
-	echo "No cluster management software found!"
-	exit 1
-fi
+pcs constraint location add migrate-$VMNAME $VMNAME $DEST 100
 
 exit 0
