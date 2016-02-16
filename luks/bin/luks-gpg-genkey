@@ -6,11 +6,22 @@ set -e
 . $GPG_DAEMON_FILE
 
 FORMAT=false
+KEYFILE=false
 
-if [ "$1" = "--format" ]; then
-	FORMAT=true
+while [[ "$1" =~ ^-- ]]; do
+	case $1 in
+		--format)
+			 FORMAT=true
+		;;
+		--keyfile-stdin)
+			KEYFILE=true
+		;;
+		*)
+			echo "$1 is not a supported option."
+		;;
+	esac
 	shift
-fi
+done
 
 if [ -z "$GPG_AGENT_INFO" ]; then
 	echo "GPG agent is not loaded - aborting."
@@ -49,6 +60,8 @@ if $FORMAT; then
 	echo
 
 	cryptsetup luksFormat /dev/drbd/by-res/$VOL_NAME <(gpg -d /$GPG_KEY_DIR/$KEY_NAME.gpg)
+elif $KEYFILE; then
+	cryptsetup --key-file /proc/self/fd/0 luksAddKey /dev/drbd/by-res/$VOL_NAME <(gpg -d /$GPG_KEY_DIR/$KEY_NAME.gpg)
 else
 	cryptsetup luksAddKey /dev/drbd/by-res/$VOL_NAME <(gpg -d /$GPG_KEY_DIR/$KEY_NAME.gpg)
 fi

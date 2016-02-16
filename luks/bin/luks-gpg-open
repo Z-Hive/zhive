@@ -59,7 +59,7 @@ fi
 
 if ! [ -z "$SNAPSHOT" ]; then
 	if [ -e "$SNAPSHOT" ]; then
-		gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen --allow-discards $SNAPSHOT `basename $SNAPSHOT`-luks --key-file /proc/self/fd/0  || true
+		gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen --allow-discards $SNAPSHOT `basename $SNAPSHOT`-luks --key-file /proc/self/fd/0 || true
 		exit 0
 	else
 		echo "$SNAPSHOT does not exist!"
