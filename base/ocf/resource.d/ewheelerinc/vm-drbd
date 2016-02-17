@@ -867,7 +867,7 @@ drbd_change_role()
 					$DRBDADM secondary $DRBD_VOL || while lsof /dev/drbd/by-res/$DRBD_VOL; do
 						perl -e 'select(undef,undef,undef,0.1)';
 					done;
-					$DRBDADM secondary $DRBD_VOL
+					$DRBDADM secondary $DRBD_VOL 2> /dev/null
 				"
 				drbd_allow_two_primaries $DRBD_VOL false
 			fi
@@ -877,13 +877,13 @@ drbd_change_role()
 					drbd_allow_two_primaries $DRBD_VOL true
 				fi
 
-				$TARGET $DRBDADM primary $DRBD_VOL
+				$TARGET $DRBDADM primary $DRBD_VOL 2> /dev/null
 			fi
 			if [ $COUNT -eq 5 ]; then
 				VirtualDomain_Status
 				rc=$?
 				if [ $rc -eq $OCF_NOT_RUNNING ]; then
-					$TARGET $DRBDADM secondary $DRBD_VOL
+					$TARGET $DRBDADM secondary $DRBD_VOL 2> /dev/null
 				fi
 				drbd_allow_two_primaries $DRBD_VOL false
 				return $OCF_ERR_GENERIC
