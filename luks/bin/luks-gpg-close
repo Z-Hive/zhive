@@ -22,7 +22,7 @@ fi
 
 for V in `cat "/$VM_LUKS_VOL_DIR/$VM_NAME"`; do
 	COUNT=0
-	while ! [ -z "`lsof /dev/mapper/$V-luks`" ]; do
+	while lsof /dev/mapper/$V-luks > /dev/null 2>&1; do
 		COUNT=$(($COUNT+1))
 		sleep 1
 		if [ $COUNT -ge 5 ]; then

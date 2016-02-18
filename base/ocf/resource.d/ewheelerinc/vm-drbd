@@ -864,7 +864,7 @@ drbd_change_role()
 			if [[ "$ROLE" =~ ^primary ]]; then
 				# loop while volume is in use by user-space process like qemu
 				$TARGET "
-					$DRBDADM secondary $DRBD_VOL || while lsof /dev/drbd/by-res/$DRBD_VOL; do
+					$DRBDADM secondary $DRBD_VOL 2> /dev/null || while lsof /dev/drbd/by-res/$DRBD_VOL > /dev/null 2>&1; do
 						perl -e 'select(undef,undef,undef,0.1)';
 					done;
 					$DRBDADM secondary $DRBD_VOL 2> /dev/null
@@ -924,10 +924,11 @@ validate_luks()
 
 	if ! [ -z "$TARGET" ]; then
 		TARGET="ssh $TARGET"
-		GPG_AGENT_INFO=$($TARGET ". /dev/shm/gpg.sh; echo \$GPG_AGENT_INFO")
 	else
-		TARGET=""
+		TARGET="eval"
 	fi
+
+	GPG_AGENT_INFO=$($TARGET "test -e /dev/shm/gpg.sh && . /dev/shm/gpg.sh; echo -n \$GPG_AGENT_INFO")
 
 	if [ -z $GPG_AGENT_INFO ]; then
 		return $OCF_ERR_GENERIC
