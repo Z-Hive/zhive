@@ -464,10 +464,11 @@ VirtualDomain_Start() {
 		return $OCF_ERR_GENERIC
 	fi
 
-	$VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME}
+	OUTPUT=$($VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME} 2>&1)
 	rc=$?
 	if [ $rc -ne 0 ]; then
 		ocf_log error "Failed to start virtual domain ${DOMAIN_NAME}."
+		ocf_log error "Output: $OUTPUT"
 		return $OCF_ERR_GENERIC
 	fi
 
@@ -695,11 +696,12 @@ VirtualDomain_Migrate_To() {
 
 		ocf_log info "$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
 		ocf_log info "Luks is $LUKS"
-		$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}
+		OUTPUT=$($VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri} 2>&1)
 		rc=$?
 
 		if [ $rc -ne 0 ]; then
 			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
+			ocf_log error "Output: $OUTPUT"
 			return $OCF_ERR_GENERIC
 		else
 			while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
