@@ -11,7 +11,7 @@ if [ -z "$PACKAGE" ]; then
 	exit 1
 fi
 
-redmirror_base()
+redmirror-base()
 {
 	REDMIRROR_PATH='/usr/src/redmirror-git/base'
 	TAR_PATH="/$REDMIRROR_PATH/tmp/"
@@ -67,13 +67,24 @@ redmirror-thintools()
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/etc/redmirror/bin/
 }
 
+redmirror-repo()
+{
+	REDMIRROR_PATH='/usr/src/redmirror-git/repo'
+	TAR_PATH="/$REDMIRROR_PATH/tmp/"
+
+	mkdir -p $TAR_PATH/{etc/pki/rpm-gpg,etc/yum.repos.d}
+
+	cp $REDMIRROR_PATH/redmirror-ewi.repo $TAR_PATH/etc/yum.repos.d/
+	gpg --armor --export >  $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
+}
+
 case $PACKAGE in
 	redmirror)
-		if [ ! -e "$DIST" ]; then
+		if [ -z "$DIST" ]; then
 			echo "Distribution is required for package redmirror!"
 			exit 1
 		fi
-		redmirror_base
+		redmirror-base
 	;;
 	redmirror-luks)
 		redmirror-luks
@@ -81,15 +92,20 @@ case $PACKAGE in
 	redmirror-thintools)
 		redmirror-thintools
 	;;
+	redmirror-repo)
+		redmirror-repo
+	;;
 esac
 
-cd $TAR_PATH/etc/redmirror/bin
+if [ $PACKAGE != 'redmirror-repo' ]; then
+	cd $TAR_PATH/etc/redmirror/bin
 
-for i in *; do
-	ln -s /etc/redmirror/bin/$i $TAR_PATH/usr/bin/
-done
+	for i in *; do
+		ln -s /etc/redmirror/bin/$i $TAR_PATH/usr/bin/
+	done
 
-SCRIPTS=$(ls)
+	SCRIPTS=$(ls)
+fi
 
 cd $REDMIRROR_PATH
 
