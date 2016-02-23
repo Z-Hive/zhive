@@ -1,0 +1,150 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use XML::Simple;
+
+my $resource = shift;
+my $action = shift;
+my $op = shift;
+my $timeout = shift;
+
+if (!defined $resource || defined $action && (!defined $op || !defined $timeout)) {
+	usage();
+	exit 1;
+}
+
+system("pcs resource show $resource > /dev/null 2>&1");
+if ($? >> 8 == 1) {
+	print STDERR "Resource $resource is not defined in the virtual mirror.\n";
+	exit 1;
+}
+
+if (defined $action) {
+	if ($action eq 'set') {
+		set_op($resource, $op, $timeout);
+	}
+	else {
+		print STDERR "Action $action is not supported.\n";
+		exit 1;
+	}
+}
+else {
+	list_timeouts($resource);
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: $0 resource [set OP TIMEOUT]\n";
+}
+
+sub set_op
+{
+	my $r = shift;
+	my $op = shift;
+	my $to = shift;
+
+	if (!validate('op', $op)) {
+		print STDERR "$op is an unknown operation.\n";
+		exit 1;
+	}
+	if (!validate('timeout', $to)) {
+		print STDERR "$to is not a valid timeout.\n";
+		exit 1;
+	}
+
+	my $hash = get_timeout($r, $op);
+
+	if ($to eq $hash->{'timeout'}) {
+		print STDERR "The op $op for $r is already set to $to.\n";
+		return;
+	}
+
+	system('pcs', 'resource', 'op', 'remove', $r, $op, 'interval=' . $hash->{'interval'}, 'timeout=' . $hash->{'timeout'});
+	system('pcs', 'resource', 'op', 'add', $r, $op, 'interval=' . $hash->{'interval'}, "timeout=$to");
+}
+
+sub get_timeout
+{
+	my $r = shift;
+	my $op = shift;
+
+	my $xml = get_xml($r);
+	my $hash;
+	
+	$hash->{'interval'} = $xml->{'operations'}->{'op'}->{$op}->{'interval'};
+	$hash->{'timeout'} = $xml->{'operations'}->{'op'}->{$op}->{'timeout'};
+
+	return $hash;
+}
+
+sub list_timeouts
+{
+	my $r = shift;
+
+	my $xml = get_xml($r);
+
+	foreach my $op (keys $xml->{'operations'}->{'op'}) {
+		print "$op: " . $xml->{'operations'}->{'op'}->{$op}->{'timeout'} . "\n";
+	}
+}
+
+sub validate
+{
+	my $type = shift;
+	my $var = shift;
+
+	if ($type eq 'op') {
+		$var =~ m/^(migrate_to|stop|monitor|start)$/ || return 0;
+	}
+	elsif ($type = 'timeout') {
+		$var =~ m/^[1-9]\d*s?$/ || return 0;
+	}
+	else {
+		print STDERR "Unknown type $type.\n";
+		return 0;
+	}
+
+	return 1;
+}
+
+sub get_xml
+{
+	my $r = shift;
+
+	my $xml = popen('crm_resource', '--resource', $r, '-q');
+	my $ref = XMLin($xml);
+
+	return $ref;
+}
+
+sub popen
+{
+    my @args = @_;
+    my $output = '';
+
+    my $child_pid = open(O, '-|');
+
+    if (!defined $child_pid) {
+        Error("Could not fork: $!(" . join(' ', @args) . ')');
+        return undef;
+    }
+
+    if ($child_pid) {
+        while (<O>) {
+			if ($_ =~ m/^\s*</) {
+				$output .= $_;
+			}
+        }
+        close(O);
+    }
+    else {
+        open STDERR, '>&', STDOUT;
+        close STDIN;
+        exec @args;
+    }
+
+    return $output;
+}
