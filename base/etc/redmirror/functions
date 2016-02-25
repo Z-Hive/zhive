@@ -43,11 +43,11 @@ fi
 
 check_vg()
 {
-	test -e /dev/$LOCAL_HV_VG || return 1
-	ssh $REMOTE_HV_IP test -e /dev/$REMOTE_HV_VG || return 1
+	LOCAL_MAPPER=$LOCAL_HV_VG-`echo $LOCAL_HV_THINPOOL |sed 's/-/--/'`
+	REMOTE_MAPPER=$REMOTE_HV_VG-`echo $REMOTE_HV_THINPOOL |sed 's/-/--/'`
 
-	test -e /dev/$LOCAL_HV_VG/$LOCAL_HV_THINPOOL || return 1
-	ssh $REMOTE_HV_IP test -e /dev/$REMOTE_HV_VG/$REMOTE_HV_THINPOOL || return 1
+	test -e /dev/mapper/$LOCAL_MAPPER || return 1
+	ssh $REMOTE_HV_IP test -e /dev/mapper/$REMOTE_MAPPER || return 1
 
 	return 0
 }

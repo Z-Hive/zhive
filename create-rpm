@@ -40,7 +40,7 @@ redmirror-base()
 
 	OCF_SCRIPT_PATH="/$OCF_PATH/resource.d/ewheelerinc"
 
-	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror,etc/init.d,usr/bin}
+	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror/bin,etc/init.d,usr/bin}
 
 	cp -a $REDMIRROR_PATH/init/$DIST-redmirror $TAR_PATH/$INIT_PATH/$INIT_NAME
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
