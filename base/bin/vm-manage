@@ -2,7 +2,7 @@
 
 set -e
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 powerdown_all()
 {
@@ -24,7 +24,7 @@ powerdown_all()
 	) > $FILE
 	chmod 755 $FILE
 
-	ssh $REMOTE_HV_PRIV_IP 'shutdown -P now'
+	ssh $REMOTE_HV_IP 'shutdown -P now'
 
 	shutdown -P now
 }
@@ -75,7 +75,7 @@ import_vm()
 			return 1
 		fi
 
-		cat $XML | ssh $REMOTE_PRIV_HOST "virsh define /proc/self/fd/0 > /dev/null"
+		cat $XML | ssh $REMOTE_HV_IP "virsh define /proc/self/fd/0 > /dev/null"
 	fi
 
 	DISKS=`echo $DISKS |sed 's|/dev/drbd/by-res/||g' |sed 's/ /,/g'`

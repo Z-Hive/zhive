@@ -1,23 +1,26 @@
 #!/bin/bash
 
-set -e
-
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 VMNAME=$1
 DEST=$2
 
-if [ -z "$VMNAME" ]; then
-	echo "usage: $0 VMNAME [LOCATION]"
-	echo "Migrates the given VM to the other hypervisor (or given location if specified)"
+if [ -z "$VMNAME" ] || [ -z "$DEST" ]; then
+	echo "Usage: $0 VMNAME LOCATION"
+	echo "  Assigns VMNAME to LOCATION."
 	exit 1
 fi
 
-if ! ssh $REMOTE_HV_PRIV_IP true ; then
-	echo "Cannot ssh to ${REMOTE_PRIV_HOST}. Aborting."
+if ! pcs resource show $VMNAME &> /dev/null; then
+	echo "$VMNAME is not a VM managed by Redmirror."
 	exit 1
 fi
 
-pcs constraint location add migrate-$VMNAME $VMNAME $DEST 100
+if [ "$DEST" = "$LOCAL_HV_FQDN" ] || [ "$DEST" = "$REMOTE_HV_FQDN" ]; then
+	pcs constraint location add migrate-$VMNAME $VMNAME $DEST 100
+else
+	echo "$DEST is not a member of Redmirror."
+	exit 1
+fi
 
 exit 0

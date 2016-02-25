@@ -35,7 +35,7 @@ DRBDADM="$SUDO drbdadm"
 : ${OCF_FUNCTIONS_DIR=${OCF_ROOT}/lib/heartbeat}
 . ${OCF_FUNCTIONS_DIR}/ocf-shellfuncs
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 # Include gpg agent for luks
 if [ -e $GPG_DAEMON_FILE ]; then
@@ -978,7 +978,7 @@ luks_close()
 
 remote_online()
 {
-	if crm_mon -X1 |grep "name=\"$REMOTE_PRIV_HOST\"" |grep -q 'online="true"'; then
+	if crm_mon -X1 |grep "name=\"$REMOTE_HV_FQDN\"" |grep -q 'online="true"'; then
 		return 0
 	fi
 

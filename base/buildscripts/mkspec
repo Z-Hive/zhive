@@ -1,5 +1,7 @@
 #!/bin/bash
 
+echo '# https://fedoraproject.org/wiki/SELinux_Policy_Modules_Packaging_Draft'
+echo '# https://wiki.centos.org/HowTos/SELinux'
 echo 'Name: redmirror'
 echo 'Summary: eWheeler, Inc. Redmirror Virtual Environment'
 echo "Version: $VERSION"
@@ -24,6 +26,9 @@ echo 'Requires: libqb'
 echo 'Requires: lsof'
 echo 'Requires: device-mapper'
 echo 'Requires: libcgroup-tools'
+echo 'Requires: selinux-policy >= %{selinux_policyver}'
+echo 'Requires(post):   /usr/sbin/semodule, redmirror'
+echo 'Requires(preun): /usr/sbin/semodule'
 echo 'AutoReqProv: no'
 echo ''
 echo '%description'
@@ -41,6 +46,14 @@ echo ''
 echo '%clean'
 echo 'rm -fr $RPM_BUILD_ROOT'
 echo ''
+echo '%post'
+echo '/usr/sbin/semodule -s targeted \'
+echo '	-i /etc/selinux/targeted/modules/active/modules/redmirror.pp'
+echo ''
+echo '%preun'
+echo '/usr/sbin/semodule -s targeted \'
+echo '	-r redmirror'
+echo ''
 echo '%files'
 echo '%defattr (-, root, root)'
 echo '/etc/redmirror'
@@ -54,4 +67,6 @@ fi
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
 done
-echo '%config(noreplace) /etc/redmirror/redmirror.conf'
+echo '/etc/redmirror/redmirror.conf.example'
+echo '/etc/redmirror/functions'
+echo '/etc/selinux/targeted/modules/active/modules/redmirror.pp'

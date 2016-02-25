@@ -2,7 +2,7 @@
 
 set -e
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 VMNAME=$1
 
@@ -12,12 +12,12 @@ if [ -z "$VMNAME" ]; then
 	exit 1
 fi
 
-if [ "`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`" != "$LOCAL_PRIV_HOST" ]; then
-	LOCAL="ssh $REMOTE_PRIV_HOST"
+if [ "`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`" != "$LOCAL_HV_FQDN" ]; then
+	LOCAL="ssh $REMOTE_HV_IP"
 	REMOTE=""
 else
 	LOCAL=""
-	REMOTE="ssh $REMOTE_PRIV_HOST"
+	REMOTE="ssh $REMOTE_HV_IP"
 fi
 
 DISK_LIST=`$LOCAL virsh domblklist $VMNAME |grep -vP "^(Target|-|\s+)" |awk '{print $2}' |grep -vP '^-$'`

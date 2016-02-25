@@ -2,6 +2,8 @@
 
 set -e
 
+. /etc/redmirror/functions
+
 SKIP=false
 
 if [ "$1" = '-n' ] ; then
@@ -35,30 +37,14 @@ LASTPORT=`grep -h address /etc/drbd.d/* 2>/dev/null | cut -f2 -d: | tr -d \; | s
 LASTPORT=${LASTPORT:-7699}
 PORT=$(( $LASTPORT + 1 ))
 
-# Pull in HV configuration variables needed for the next sections
-. /etc/redmirror/redmirror.conf
-
-if $LOCAL_THINP; then
-  LOCAL_VOLSIZER="-T $LOCAL_HV_VG/$LOCAL_THINPOOL -V"
-  LOCAL_VG=""
-else
-  LOCAL_VOLSIZER="-L"
-  LOCAL_VG="$LOCAL_HV_VG"
-fi
-
-if $REMOTE_THINP; then
-  REMOTE_VOLSIZER="-T $REMOTE_HV_VG/$REMOTE_THINPOOL -V"
-  REMOTE_VG=""
-else
-  REMOTE_VOLSIZER="-L"
-  REMOTE_VG=$REMOTE_HV_VG
-fi
+LOCAL_VOLSIZER="-T $LOCAL_HV_VG/$LOCAL_HV_THINPOOL -V"
+REMOTE_VOLSIZER="-T $REMOTE_HV_VG/$REMOTE_HV_THINPOOL -V"
 
 if ! $SKIP ; then
-	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER $DISKSIZE $LOCAL_VG
+	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER $DISKSIZE
 	dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null
-	ssh $REMOTE_HV_PRIV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER $DISKSIZE $REMOTE_VG
-	ssh $REMOTE_HV_PRIV_IP dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null
+	ssh $REMOTE_HV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER $DISKSIZE $REMOTE_VG
+	ssh $REMOTE_HV_IP dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null
 fi
 
 SECRET=`dd if=/dev/urandom bs=1 count=30 2>/dev/null | base64 | tr -d / | tr -d +` 
@@ -69,26 +55,26 @@ resource $NAME
 net {
 shared-secret $SECRET;
 }
-on $HV1_FQDN {
+on $LOCAL_HV_FQDN {
 device minor $PORT;
-disk /dev/$HV1_VG/$NAME-drbd;
-address $HV1_PRIV_IP:$PORT;
+disk /dev/$LOCAL_HV_VG/$NAME-drbd;
+address $LOCAL_HV_IP:$PORT;
 meta-disk internal;
 }
-on $HV2_FQDN {
+on $REMOTE_HV_FQDN {
 device minor $PORT;
-disk /dev/$HV2_VG/$NAME-drbd;
-address $HV2_PRIV_IP:$PORT;
+disk /dev/$REMOTE_HV_VG/$NAME-drbd;
+address $REMOTE_HV_IP:$PORT;
 meta-disk internal;
 }
 }
 EOT
 
-scp /etc/drbd.d/$NAME.res $REMOTE_HV_PRIV_IP:/etc/drbd.d/
+scp /etc/drbd.d/$NAME.res $REMOTE_HV_IP:/etc/drbd.d/
 
 if ! $SKIP ; then
 	(echo yes ; echo no) | drbdadm wipe-md $NAME
-	ssh $REMOTE_HV_PRIV_IP "drbdadm wipe-md $NAME < <(echo yes ; echo no)"
+	ssh $REMOTE_HV_IP "drbdadm wipe-md $NAME < <(echo yes ; echo no)"
 
 	echo $NAME
 	#--peer-max-bio-size 1M (max seems to be 128k)
@@ -96,7 +82,7 @@ if ! $SKIP ; then
 	drbdadm up $NAME
 	drbdadm primary --force $NAME
 
-	ssh $REMOTE_HV_PRIV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME"
+	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME"
 fi
 
 exit 0

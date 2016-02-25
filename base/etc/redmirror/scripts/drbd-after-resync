@@ -1,6 +1,6 @@
 #!/bin/bash
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 # Check for DRBD resource in cache, regenerate cache if there is no match.
 MAPPING=`grep -m1 ":$DRBD_RESOURCE:" $DRBD_PCS_CACHE 2> /dev/null`

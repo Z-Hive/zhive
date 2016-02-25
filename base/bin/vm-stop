@@ -2,7 +2,7 @@
 
 set -e
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 VMNAME=$1
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 if [ -z "$1" ]; then
 	echo "Usage: `basename $0` VM1 [VM2 ...]"

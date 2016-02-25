@@ -18,13 +18,13 @@
 TAG=$1
 NUM_TO_KEEP=$2
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 # These variables can be modified to suit needs
 MIN_SNAPS="3"
 HOST_VG=$LOCAL_HV_VG
 HOST_VG_PATH="/dev/$HOST_VG"
-THINPOOL=`echo $LOCAL_THINPOOL |sed 's/-/--/g'`
+THINPOOL=`echo $LOCAL_HV_THINPOOL |sed 's/-/--/g'`
 SNAPSHOT_PRIO="ionice -c1 nice --20" # chrt -r"
 
 DRBDS=`drbdadm sh-resources`

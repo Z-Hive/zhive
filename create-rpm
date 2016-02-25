@@ -28,8 +28,9 @@ redmirror-base()
 			INIT_NAME='redmirror'
 			SYSTEMD_PATH='/lib/systemd/'
 
-			mkdir -p $TAR_PATH/$SYSTEMD_PATH/system
+			mkdir -p $TAR_PATH/{$SYSTEMD_PATH/system,/etc/selinux/targeted/modules/active/modules/}
 			cp -a $REDMIRROR_PATH/systemd/* $TAR_PATH/$SYSTEMD_PATH/system/
+			cp $REDMIRROR_PATH/selinux/redmirror.pp $TAR_PATH/etc/selinux/targeted/modules/active/modules/
 		;;
 		*)
 			echo "$DIST is not supported."
@@ -109,7 +110,7 @@ fi
 
 cd $REDMIRROR_PATH
 
-if [ -e "$DIST" ]; then
+if ! [ -z "$DIST" ]; then
 	SUBRELEASE=".$DIST"
 else
 	SUBRELEASE=''

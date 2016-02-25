@@ -1,0 +1,23 @@
+# This is an example configuration file for Redmirror Virtual Cluster.
+
+# Set the name of the local volume group.
+# Must match the name of the volume group used for virtual machine logical volumes.
+# The default is 'data'.
+LOCAL_HV_VG=
+
+# If the remote volume group has a different name than the local volume group, set it here.
+# The default is 'data' or if set, LOCAL_HV_VG.
+# This means that if LOCAL_HV_VG is set, you must specify the name of
+#  REMOTE_HV_VG if it differs from LOCAL_HV_VG even if it is 'data-pool'.
+REMOTE_HV_VG=
+
+# Set the name of the local volume group thinpool.
+# Must match the name of the volume group's thinpool.
+# The default is data-pool.
+LOCAL_HV_THINPOOL=
+
+# Set the name of the remote volume group thinpool.
+# The default is 'data-pool' or if set, LOCAL_HV_THINPOOL.
+# This means that if LOCAL_HV_THINPOOL is set, you must specify the name of
+#  REMOTE_HV_THINPOOL if it differs from LOCAL_HV_THINPOOL even if it is 'data-pool'.
+REMOTE_HV_THINPOOL=

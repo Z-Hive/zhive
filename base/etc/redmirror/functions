@@ -1,0 +1,64 @@
+# Functions and macros for Redmirror Virtual Infrastructure
+
+if [ -e '/etc/redmirror/redmirror.conf' ]; then
+	. /etc/redmirror/redmirror.conf
+fi
+
+GPG_KEY_DIR='/etc/redmirror/vm-luks-keys/'
+VM_LUKS_VOL_DIR='/etc/redmirror/vm-luks-volumes/'
+GPG_DAEMON_FILE='/dev/shm/gpg.sh'
+
+DRBD_PCS_CACHE='/var/cache/redmirror/drbd-pacemaker-mapping'
+
+HV_VG_DEFAULT='data'
+HV_THINPOOL_DEFAULT='data-pool'
+: ${LOCAL_HV_VG=${HV_VG_DEFAULT}}
+: ${LOCAL_HV_THINPOOL=${HV_THINPOOL_DEFAULT}}
+: ${REMOTE_HV_VG=${LOCAL_HV_VG}}
+: ${REMOTE_HV_THINPOOL=${LOCAL_HV_THINPOOL}}
+
+HV1_FQDN=`crm_node -l |grep ^1 |cut -d ' ' -f2`
+HV2_FQDN=`crm_node -l |grep ^2 |cut -d ' ' -f2`
+HV1_IP=`corosync-cfgtool -a 1 |cut -d ' ' -f1`
+HV2_IP=`corosync-cfgtool -a 2 |cut -d ' ' -f1`
+
+LOCAL_HV_FQDN=`crm_node -n`
+if [ -z "$LOCAL_HV_FQDN" ]; then
+	echo "ERROR: You must set up Pacemaker before you can use any of the Redmirror scripts."
+	exit 1
+fi
+
+if [ "$HV1_FQDN" = "$LOCAL_HV_FQDN" ]; then
+	LOCAL_HV_IP=$HV1_IP
+	REMOTE_HV_FQDN=$HV2_FQDN
+	REMOTE_HV_IP=$HV2_IP
+elif [ "$HV2_FQDN" = "$LOCAL_HV_FQDN" ]; then
+	LOCAL_HV_IP=$HV2_IP
+	REMOTE_HV_FQDN=$HV1_FQDN
+	REMOTE_HV_IP=$HV1_FQDN
+else
+	echo "ERROR: Something went wrong! Couldn't determine the local HV name in the Virtual Mirror!"
+	exit 1
+fi
+
+check_vg()
+{
+	test -e /dev/$LOCAL_HV_VG || return 1
+	ssh $REMOTE_HV_IP test -e /dev/$REMOTE_HV_VG || return 1
+
+	test -e /dev/$LOCAL_HV_VG/$LOCAL_HV_THINPOOL || return 1
+	ssh $REMOTE_HV_IP test -e /dev/$REMOTE_HV_VG/$REMOTE_HV_THINPOOL || return 1
+
+	return 0
+}
+
+if ! check_vg; then
+	echo "ERROR: VG or thinpool is misconfigured locally or remotely. Please verify configuration:"
+	echo "  $LOCAL_HV_FQDN:"
+	echo "    VG: $LOCAL_HV_VG"
+	echo "    thinpool: $LOCAL_HV_THINPOOL"
+	echo "  $REMOTE_HV_FQDN:"
+	echo "    VG: $REMOTE_HV_VG"
+	echo "    thinpool: $REMOTE_HV_THINPOOL"
+	exit 1
+fi

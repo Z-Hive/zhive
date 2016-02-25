@@ -2,7 +2,7 @@
 
 set -e
 
-. /etc/redmirror/redmirror.conf
+. /etc/redmirror/functions
 
 DEST=$1
 
