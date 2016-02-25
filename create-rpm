@@ -46,6 +46,8 @@ redmirror-base()
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/etc/redmirror/bin/
 	cp -a $REDMIRROR_PATH/ocf/resource.d/ewheelerinc/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH
+
+	rm -f $TAR_PATH/etc/redmirror/redmirror.conf &> /dev/null
 }
 
 redmirror-luks()
