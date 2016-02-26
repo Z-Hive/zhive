@@ -24,7 +24,6 @@
 #		usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}
 #
 #######################################################################
-#set >> /tmp/${OCF_RESOURCE_INSTANCE}.log
 
 #SUDO=sudo
 SUDO=""
@@ -694,8 +693,8 @@ VirtualDomain_Migrate_To() {
 		$VIRSH dumpxml "$DOMAIN_NAME" | \
 			ssh ${target_node} "$VIRSH dumpxml '$DOMAIN_NAME' > '/tmp/$DOMAIN_NAME-backup.xml' ; $VIRSH undefine '$DOMAIN_NAME' ; $VIRSH define /proc/self/fd/0"
 
-		ocf_log info "$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
-		ocf_log info "Luks is $LUKS"
+		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
+		ocf_log debug "Luks is $LUKS"
 		OUTPUT=$($VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri} 2>&1)
 		rc=$?
 
