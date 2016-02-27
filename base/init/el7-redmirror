@@ -8,7 +8,6 @@ redmirror_start()
 		/$i 2> /dev/null
 	done
 
-	systemctl start corosync.service
 	systemctl start pacemaker.service
 
 	for i in /etc/redmirror/post-start.d/*; do
@@ -37,8 +36,6 @@ redmirror_stop()
 			exit 1
 		fi
 	done
-
-	/usr/share/corosync/corosync stop
 
 	RUNLEVEL=`runlevel |cut -d ' ' -f2`
 	if [ "$RUNLEVEL" = "0" ] || [ "$RUNLEVEL" = "6" ]; then
