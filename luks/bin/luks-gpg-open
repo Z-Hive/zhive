@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 . /etc/redmirror/functions
 
 while [[ $# > 0 ]]; do

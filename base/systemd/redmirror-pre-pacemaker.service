@@ -11,8 +11,8 @@ Before=pacemaker.service
 WantedBy=multi-user.target
 
 [Service]
-Type=oneshot
+Type=forking
 RemainAfterExit=yes
 
 ExecStart=/usr/libexec/redmirror pre-start
-ExecStop=/usrs/libexec/redmirror post-stop
+ExecStop=/usr/libexec/redmirror post-stop

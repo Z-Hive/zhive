@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 PACKAGE=$1
 DIST=$2
 
@@ -39,13 +37,13 @@ redmirror-base()
 		;;
 	esac
 
-	OCF_SCRIPT_PATH="/$OCF_PATH/resource.d/ewheelerinc"
+	OCF_SCRIPT_PATH="/$OCF_PATH/resource.d/redmirror"
 
 	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror/bin,etc/init.d,usr/bin}
 
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/etc/redmirror/bin/
-	cp -a $REDMIRROR_PATH/ocf/resource.d/ewheelerinc/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH
+	cp -a $REDMIRROR_PATH/ocf/resource.d/redmirror/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH
 
 	rm -f $TAR_PATH/etc/redmirror/redmirror.conf &> /dev/null
 }

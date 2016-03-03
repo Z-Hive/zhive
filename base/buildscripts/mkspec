@@ -57,18 +57,17 @@ echo ''
 echo '%files'
 echo '%defattr (-, root, root)'
 echo '/etc/redmirror'
+echo '/usr/lib/ocf/resource.d/redmirror'
+echo '/etc/redmirror/redmirror.conf.example'
+echo '/etc/redmirror/functions'
+for SCRIPT in $SCRIPTS; do
+echo "/usr/bin/$SCRIPT"
+done
 if [ "$DIST" = 'el7' ]; then
 echo '/usr/libexec/redmirror'
-echo '/usr/lib/ocf/resource.d/ewheelerinc'
 echo '/usr/lib/systemd/system/redmirror.service'
 echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
 echo '/etc/selinux/targeted/modules/active/modules/redmirror.pp'
 elif [ "$DIST" = 'el6' ]; then
 echo '/etc/init.d/redmirror'
-echo '/usr/lib/ocf/resource.d/ewheelerinc'
 fi
-for SCRIPT in $SCRIPTS; do
-echo "/usr/bin/$SCRIPT"
-done
-echo '/etc/redmirror/redmirror.conf.example'
-echo '/etc/redmirror/functions'

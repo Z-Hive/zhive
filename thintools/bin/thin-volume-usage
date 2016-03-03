@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 BLK_SIZE="65536"
 META_DIR="/mnt/thin-meta/"
 VOLS=`lvs data |grep -vP '\d{4}(-\d{2}){5}' |grep data-pool |grep -v twi |awk '{print $1}'`

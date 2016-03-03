@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 . /etc/redmirror/functions
 
 DEST=$1
@@ -12,7 +10,7 @@ if [ -z "$DEST" ]; then
 	exit 1
 fi
 
-for i in `crm_resource --list |grep "ocf::ewheelerinc:vm-drbd" |awk '{print $1}'`; do
+for i in `crm_resource --list |grep "ocf::redmirror:vm-drbd" |awk '{print $1}'`; do
 	vm-migrate $i $DEST
 	rc=$?
 

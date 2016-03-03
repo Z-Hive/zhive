@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 . /etc/redmirror/functions
 
 powerdown_all()
@@ -48,12 +46,17 @@ import_vm()
 	DISKS=`cat $XML |grep "source dev" |sed "s|<source dev='||" |sed "s|'/>||" |sed 's| ||g'`
 
 	for disk in $DISKS; do
-		if [ -z "`echo $disk |grep '/dev/drbd/by-res'`" ]; then
-			echo "Disk $disk is not supported by the virtual mirror! Must be a DRBD volume."
-			return 1
+		if [[ "$disk" =~ -luks$ ]]; then
+			DRBD_MINOR=`dmsetup table $disk |cut -d ' ' -f7 |cut -d ':' -f2`
+			DRBD=`drbdadm sh-resource minor-$DRBD_MINOR`
+		else
+			DRBD=`basename $disk`
 		fi
 
-		DRBD=`basename $disk`
+		if ! drbdadm sh-minor $DRBD &> /dev/null; then
+			echo "Disk $DRBD is not supported by the virtual mirror! Must be a DRBD volume."
+			return 1
+		fi
 
 		if [ -z "`drbd-overview |grep :$DRBD/`" ]; then
 			echo "DRBD volume $DRBD does not exist!"
@@ -82,7 +85,7 @@ import_vm()
 
 	TEMP=`mktemp`
 	pcs cluster cib $TEMP
-	pcs -f $TEMP resource create $NAME ocf:ewheelerinc:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to timeout="120s"
+	pcs -f $TEMP resource create $NAME ocf:redmirror:vm-drbd config="/etc/libvirt/qemu/${NAME}.xml" hypervisor="qemu:///system" migration_transport="ssh" meta allow-migrate="true" op start timeout="120s" op stop timeout="180s" op migrate_to on-fail="block" timeout="120s"
 
 	if ! [ -z "$RUN_ON" ]; then
 		pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100

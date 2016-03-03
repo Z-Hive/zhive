@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 QCOW=$1
 NAME=$2
 

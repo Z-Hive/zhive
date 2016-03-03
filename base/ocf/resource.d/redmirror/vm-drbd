@@ -81,7 +81,7 @@ meta_data() {
 		cat <<EOF
 <?xml version="1.0"?>
 <!DOCTYPE resource-agent SYSTEM "ra-api-1.dtd">
-<resource-agent name="VirtualDomain">
+<resource-agent name="vm-drbd">
 <version>1.1</version>
 
 <longdesc lang="en">
@@ -468,7 +468,6 @@ VirtualDomain_Start() {
 	if [ $rc -ne 0 ]; then
 		ocf_log error "Failed to start virtual domain ${DOMAIN_NAME}."
 		ocf_log error "Output: $OUTPUT"
-		ocf_exit_reason "Failed to start virtual domain ${DOMAIN_NAME}."
 		return $OCF_ERR_GENERIC
 	fi
 
@@ -505,14 +504,13 @@ VirtualDomain_Stop() {
 			MANUAL_STOP=`crm_resource -q --resource $OCF_RESOURCE_INSTANCE |grep 'name="target-role" value="Stopped"'`
 			if [ -z "$MANUAL_STOP" ]; then
 				RUNLEVEL=`runlevel |cut -d ' ' -f2`
-				ocf_exit_reason "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}. runlevel: $RUNLEVEL"
-				
 				if [ $RUNLEVEL -eq 0 ] || [ $RUNLEVEL -eq 6 ]; then
 					ocf_log error "Detected shutdown of $HOSTNAME. Aborting shutdown, as ${DOMAIN_NAME} is still running."
 					PREV_RUNLEVEL=`runlevel |cut -d ' ' -f1`
 					init $PREV_RUNLEVEL
 				fi
 
+				ocf_exit_reason "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}."
 				return $OCF_ERR_GENERIC
 			fi
 
@@ -702,7 +700,6 @@ VirtualDomain_Migrate_To() {
 		if [ $rc -ne 0 ]; then
 			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			ocf_log error "Output: $OUTPUT"
-			ocf_exit_reason "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			return $OCF_ERR_GENERIC
 		else
 			while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
@@ -714,7 +711,7 @@ VirtualDomain_Migrate_To() {
 			return $OCF_SUCCESS
 		fi
 	else
-		ocf_exit_reason "$DOMAIN_NAME: migrate_to: Not active locally!"
+		ocf_exit_reason "$DOMAIN_NAME not active locally!"
 		return $OCF_ERR_GENERIC
 	fi
 }
@@ -742,7 +739,7 @@ VirtualDomain_Monitor() {
 				# A monitor script returned a non-success exit
 				# code. Stop iterating over the list of scripts, log a
 				# warning message, and propagate $OCF_ERR_GENERIC.
-				ocf_exit_reason "Monitor command \"${script}\" for domain ${DOMAIN_NAME} returned ${script_rc} with output: ${script_output}"
+				ocf_log warn "Monitor command \"${script}\" for domain ${DOMAIN_NAME} returned ${script_rc} with output: ${script_output}"
 				rc=$OCF_ERR_GENERIC
 				break
 			else

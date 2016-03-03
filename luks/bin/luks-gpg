@@ -47,7 +47,7 @@ case $1 in
 			exit 0
 		fi
 
-		VM_VOLS=`crm_resource --list |grep 'ocf::ewheelerinc:vm-drbd' |awk '{print $1}'`
+		VM_VOLS=`crm_resource --list |grep 'ocf::redmirror:vm-drbd' |awk '{print $1}'`
 		for i in $VM_VOLS; do
 			if crm_failcount --resource $i -N $REMOTE_HV_FQDN --quiet &> /dev/null; then
 				echo "Cleaning up resource ${i}..."
