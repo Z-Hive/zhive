@@ -59,7 +59,7 @@ echo '%defattr (-, root, root)'
 echo '/etc/redmirror'
 if [ "$DIST" = 'el7' ]; then
 echo '/usr/libexec/redmirror'
-echo '/lib/ocf/resource.d/ewheelerinc'
+echo '/usr/lib/ocf/resource.d/ewheelerinc'
 echo '/usr/lib/systemd/system/redmirror.service'
 echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
 echo '/etc/selinux/targeted/modules/active/modules/redmirror.pp'

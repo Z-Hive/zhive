@@ -24,7 +24,7 @@ redmirror-base()
 			cp -a $REDMIRROR_PATH/init/el6-redmirror $TAR_PATH/etc/init.d/redmirror
 		;;
 		el7)
-			OCF_PATH='/lib/ocf/'
+			OCF_PATH='/usr/lib/ocf/'
 			INIT_NAME='redmirror'
 			SYSTEMD_PATH='/usr/lib/systemd/'
 
