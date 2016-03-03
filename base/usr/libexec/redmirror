@@ -9,7 +9,7 @@ pre_start()
 
 start()
 {
-	while [ -z "$(crm_node -n)" ]; do
+	while ! crm_node -n &> /dev/null; do
 		sleep 1
 	done
 

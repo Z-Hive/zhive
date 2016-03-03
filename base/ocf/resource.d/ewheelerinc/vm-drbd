@@ -444,8 +444,8 @@ VirtualDomain_Start() {
 		if validate_luks; then
 			luks_open $DOMAIN_NAME
 		else
-			ocf_log error "Couldn't validate luks! Check that the GPG agent is running."
 			drbd_change_role secondary
+			ocf_exit_reason "Couldn't validate luks! Check that the GPG agent is running."
 			return $OCF_ERR_GENERIC
 		fi
 	fi
@@ -459,7 +459,7 @@ VirtualDomain_Start() {
 			rm -f $snapshotblklist
 			return $OCF_SUCCESS
 		fi
-		ocf_log error "Failed to restore ${DOMAIN_NAME} from state file in ${OCF_RESKEY_snapshot} directory."
+		ocf_exit_reason "Failed to restore ${DOMAIN_NAME} from state file in ${OCF_RESKEY_snapshot} directory."
 		return $OCF_ERR_GENERIC
 	fi
 
@@ -468,6 +468,7 @@ VirtualDomain_Start() {
 	if [ $rc -ne 0 ]; then
 		ocf_log error "Failed to start virtual domain ${DOMAIN_NAME}."
 		ocf_log error "Output: $OUTPUT"
+		ocf_exit_reason "Failed to start virtual domain ${DOMAIN_NAME}."
 		return $OCF_ERR_GENERIC
 	fi
 
@@ -504,7 +505,7 @@ VirtualDomain_Stop() {
 			MANUAL_STOP=`crm_resource -q --resource $OCF_RESOURCE_INSTANCE |grep 'name="target-role" value="Stopped"'`
 			if [ -z "$MANUAL_STOP" ]; then
 				RUNLEVEL=`runlevel |cut -d ' ' -f2`
-				ocf_log error "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}. runlevel: $RUNLEVEL"
+				ocf_exit_reason "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}. runlevel: $RUNLEVEL"
 				
 				if [ $RUNLEVEL -eq 0 ] || [ $RUNLEVEL -eq 6 ]; then
 					ocf_log error "Detected shutdown of $HOSTNAME. Aborting shutdown, as ${DOMAIN_NAME} is still running."
@@ -684,8 +685,8 @@ VirtualDomain_Migrate_To() {
 				ocf_log info "Opening luks volumes"
 				luks_open $DOMAIN_NAME $target_node
 			else
-				ocf_log error "Couldn't validate luks! Check that the GPG agent is running on ${target_node}."
 				drbd_change_role secondary $target_node
+				ocf_exit_reason "Couldn't validate luks! Check that the GPG agent is running on ${target_node}."
 				return $OCF_ERR_GENERIC
 			fi
 		fi
@@ -701,6 +702,7 @@ VirtualDomain_Migrate_To() {
 		if [ $rc -ne 0 ]; then
 			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			ocf_log error "Output: $OUTPUT"
+			ocf_exit_reason "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			return $OCF_ERR_GENERIC
 		else
 			while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
@@ -712,7 +714,7 @@ VirtualDomain_Migrate_To() {
 			return $OCF_SUCCESS
 		fi
 	else
-		ocf_log error "$DOMAIN_NAME: migrate_to: Not active locally!"
+		ocf_exit_reason "$DOMAIN_NAME: migrate_to: Not active locally!"
 		return $OCF_ERR_GENERIC
 	fi
 }
@@ -740,7 +742,7 @@ VirtualDomain_Monitor() {
 				# A monitor script returned a non-success exit
 				# code. Stop iterating over the list of scripts, log a
 				# warning message, and propagate $OCF_ERR_GENERIC.
-				ocf_log warn "Monitor command \"${script}\" for domain ${DOMAIN_NAME} returned ${script_rc} with output: ${script_output}"
+				ocf_exit_reason "Monitor command \"${script}\" for domain ${DOMAIN_NAME} returned ${script_rc} with output: ${script_output}"
 				rc=$OCF_ERR_GENERIC
 				break
 			else
@@ -761,13 +763,13 @@ VirtualDomain_Validate_All() {
 	done
 
 	if [ -z $OCF_RESKEY_config ]; then
-		ocf_log error "Missing configuration parameter \"config\"."
+		ocf_exit_reason "Missing configuration parameter \"config\"."
 		return $OCF_ERR_CONFIGURED
 	fi
 
 	if ocf_is_true $OCF_RESKEY_force_stop; then
 		if [ -n "$OCF_RESKEY_snapshot" ]; then
-			ocf_log error "The 'force_stop' and 'snapshot' options can not be used together."
+			ocf_exit_reason "The 'force_stop' and 'snapshot' options can not be used together."
 			return $OCF_ERR_CONFIGURED
 		fi
 	fi
@@ -780,7 +782,7 @@ VirtualDomain_Validate_All() {
 		elif [ "$__OCF_ACTION" = "stop" ]; then
 			ocf_log info "Configuration file $OCF_RESKEY_config not readable, resource considered stopped."
 		else
-			ocf_log error "Configuration file $OCF_RESKEY_config does not exist or is not readable."
+			ocf_exit_reason "Configuration file $OCF_RESKEY_config does not exist or is not readable."
 			return $OCF_ERR_INSTALLED
 		fi
 	fi
@@ -1017,7 +1019,7 @@ fi
 # Retrieve the domain name from the xml file.
 DOMAIN_NAME=`egrep '[[:space:]]*<name>.*</name>[[:space:]]*$' ${OCF_RESKEY_config} | sed -e 's/[[:space:]]*<name>\(.*\)<\/name>[[:space:]]*$/\1/' 2>/dev/null`
 if [ -z $DOMAIN_NAME ]; then
-	ocf_log err "This is unexpected. Cannot determine domain name."
+	ocf_exit_reason "This is unexpected. Cannot determine domain name."
 	exit $OCF_ERR_GENERIC
 fi
 EMULATOR_STATE="${HA_RSCTMP}/VirtualDomain-${DOMAIN_NAME}-emu.state"

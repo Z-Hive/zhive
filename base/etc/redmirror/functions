@@ -43,7 +43,7 @@ elif [ "$HV2_FQDN" = "$LOCAL_HV_FQDN" ]; then
 	REMOTE_HV_FQDN=$HV1_FQDN
 	REMOTE_HV_IP=$HV1_IP
 else
-	echo "ERROR: Something went wrong! Couldn't determine the local HV name in the Virtual Mirror!"
+	echo "ERROR: Couldn't determine the local HV name in the Virtual Mirror! Please ensure that corosync is running."
 	exit 1
 fi
 

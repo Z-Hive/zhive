@@ -1,7 +1,5 @@
 #!/bin/bash
 
-set -e
-
 . /etc/redmirror/functions
 
 RUNNING=false
@@ -26,6 +24,16 @@ case $1 in
 			exit 0
 		fi
 
+		FORCE=false
+		if [ "$2" = '--force' ]; then
+			FORCE=true
+		fi
+
+		if ! systemctl status pacemaker.service &> /dev/null && ! $FORCE; then
+			echo "Pacemaker is not running. Refusing to unlock without --force."
+			exit 1
+		fi
+
 		gpg-agent --default-cache-ttl $((3600*24*365*10)) --max-cache-ttl $((3600*24*365*10)) --daemon > "$GPG_DAEMON_FILE"
 
 		. $GPG_DAEMON_FILE
@@ -35,9 +43,14 @@ case $1 in
 		gpg -d $TEMP_GPG.gpg
 		rm -f "$TEMP_GPG $TEMP_GPG.gpg"
 
+		if $FORCE; then
+			exit 0
+		fi
+
 		VM_VOLS=`crm_resource --list |grep 'ocf::ewheelerinc:vm-drbd' |awk '{print $1}'`
 		for i in $VM_VOLS; do
 			if crm_failcount --resource $i -N $REMOTE_HV_FQDN --quiet &> /dev/null; then
+				echo "Cleaning up resource ${i}..."
 				crm_resource --resource $i --cleanup &> /dev/null
 			fi
 		done
@@ -67,7 +80,7 @@ case $1 in
 		done
 	;;
 	*)
-		echo "Usage: `basename $0` <lock|unlock|add-pass>"
+		echo "Usage: `basename $0` <lock|unlock [--force]|add-pass>"
 		exit 1
 	;;
 esac
