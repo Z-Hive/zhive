@@ -49,15 +49,22 @@ echo ''
 echo '%post'
 echo '/usr/sbin/semodule -s targeted \'
 echo '	-i /etc/selinux/targeted/modules/active/modules/redmirror.pp'
+echo '[ -d /etc/systemd/system/pacemaker.service.requires ] || mkdir /etc/systemd/system/pacemaker.service.requires'
+echo 'cd /etc/systemd/system/pacemaker.service.requires'
+echo 'ln -s /usr/lib/systemd/system/redmirror-pre-pacemaker.service .'
+echo 'systemctl daemon-reload'
 echo ''
 echo '%files'
 echo '%defattr (-, root, root)'
 echo '/etc/redmirror'
-echo '/etc/init.d/redmirror'
 if [ "$DIST" = 'el7' ]; then
+echo '/usr/libexec/redmirror'
 echo '/lib/ocf/resource.d/ewheelerinc'
-echo '/lib/systemd/system/redmirror.service'
+echo '/usr/lib/systemd/system/redmirror.service'
+echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
+echo '/etc/selinux/targeted/modules/active/modules/redmirror.pp'
 elif [ "$DIST" = 'el6' ]; then
+echo '/etc/init.d/redmirror'
 echo '/usr/lib/ocf/resource.d/ewheelerinc'
 fi
 for SCRIPT in $SCRIPTS; do
@@ -65,4 +72,3 @@ echo "/usr/bin/$SCRIPT"
 done
 echo '/etc/redmirror/redmirror.conf.example'
 echo '/etc/redmirror/functions'
-echo '/etc/selinux/targeted/modules/active/modules/redmirror.pp'

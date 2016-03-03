@@ -30,6 +30,8 @@ fi
 
 if [ -z "$1" ]; then
 	echo "Usage: `basename $0` DRBD-NAME [key-name]"
+	echo "  --format - formats specified volume"
+	echo "  --keyfile-stdin - takes keyfile from stdin"
 	exit 1
 fi
 

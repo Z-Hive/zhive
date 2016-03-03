@@ -2,6 +2,8 @@
 
 . /etc/redmirror/functions
 
+modprobe drbd
+
 while ! ssh $REMOTE_HV_IP true; do
 	sleep 1
 done

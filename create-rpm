@@ -19,17 +19,18 @@ redmirror-base()
 	case $DIST in
 		el6)
 			OCF_PATH='/usr/lib/ocf/'
-			INIT_PATH='/etc/init.d/'
 			INIT_NAME='redmirror'
+
+			cp -a $REDMIRROR_PATH/init/el6-redmirror $TAR_PATH/etc/init.d/redmirror
 		;;
 		el7)
 			OCF_PATH='/lib/ocf/'
-			INIT_PATH='/etc/init.d/'
 			INIT_NAME='redmirror'
-			SYSTEMD_PATH='/lib/systemd/'
+			SYSTEMD_PATH='/usr/lib/systemd/'
 
-			mkdir -p $TAR_PATH/{$SYSTEMD_PATH/system,/etc/selinux/targeted/modules/active/modules/}
+			mkdir -p $TAR_PATH/{$SYSTEMD_PATH/system,/etc/selinux/targeted/modules/active/modules,/usr/libexec}
 			cp -a $REDMIRROR_PATH/systemd/* $TAR_PATH/$SYSTEMD_PATH/system/
+			cp $REDMIRROR_PATH/usr/libexec/redmirror $TAR_PATH/usr/libexec/redmirror
 			cp $REDMIRROR_PATH/selinux/redmirror.pp $TAR_PATH/etc/selinux/targeted/modules/active/modules/
 		;;
 		*)
@@ -42,7 +43,6 @@ redmirror-base()
 
 	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror/bin,etc/init.d,usr/bin}
 
-	cp -a $REDMIRROR_PATH/init/$DIST-redmirror $TAR_PATH/$INIT_PATH/$INIT_NAME
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/etc/redmirror/bin/
 	cp -a $REDMIRROR_PATH/ocf/resource.d/ewheelerinc/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH

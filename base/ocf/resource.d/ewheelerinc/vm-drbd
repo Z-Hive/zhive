@@ -865,7 +865,7 @@ drbd_change_role()
 			if [[ "$ROLE" =~ ^primary ]]; then
 				# loop while volume is in use by user-space process like qemu
 				$TARGET "
-					$DRBDADM secondary $DRBD_VOL 2> /dev/null || while lsof /dev/drbd/by-res/$DRBD_VOL > /dev/null 2>&1; do
+					while lsof /dev/drbd/by-res/$DRBD_VOL &> /dev/null; do
 						perl -e 'select(undef,undef,undef,0.1)';
 					done;
 					$DRBDADM secondary $DRBD_VOL 2> /dev/null

@@ -1,18 +1,13 @@
 [Unit]
-Description=eWheeler, Inc. Redmirror Virtual Environment
+Description=Redmirror Virtual Environment
 
-After=dbus.service
-After=basic.target
-After=syslog.service
-After=network.target
-After=corosync.service
-After=libvirtd.service
+After=pacemaker.service
+After=libvirt-guests.service
+After=sshd.service
 
-Requires=dbus.service
-Requires=basic.target
-Requires=network.target
-Requires=network-online.target
-Requires=corosync.service
+Requires=pacemaker.service
+Requires=libvirt-guests.service
+Requires=sshd.service
 
 [Install]
 WantedBy=multi-user.target
@@ -21,5 +16,6 @@ WantedBy=multi-user.target
 Type=oneshot
 RemainAfterExit=yes
 
-ExecStart=/etc/init.d/redmirror start
-ExecStop=/etc/init.d/redmirror stop
+ExecStart=/usr/libexec/redmirror start
+ExecStartPost=/usr/libexec/redmirror post-start
+ExecStop=/usr/libexec/redmirror stop

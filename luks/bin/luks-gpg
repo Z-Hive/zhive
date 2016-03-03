@@ -37,9 +37,8 @@ case $1 in
 
 		VM_VOLS=`crm_resource --list |grep 'ocf::ewheelerinc:vm-drbd' |awk '{print $1}'`
 		for i in $VM_VOLS; do
-			if crm_resource --resource $i --query-xml |grep 'name="crypto"' |grep -q 'value="true"' &&
-			[[ ( "`crm_failcount --resource $i -N $LOCAL_HV_FQDN --quiet`" != "0" ) || ( "`crm_failcount --resource $i -N $REMOTE_HV_FQDN --quiet`" != "0" ) ]]; then
-				crm_resource --resource $i --cleanup > /dev/null 2>&1
+			if crm_failcount --resource $i -N $REMOTE_HV_FQDN --quiet &> /dev/null; then
+				crm_resource --resource $i --cleanup &> /dev/null
 			fi
 		done
 	;;

@@ -1,32 +1,44 @@
 #!/bin/bash
-# chkconfig: 2345 99 01
-# description: eWheeler, Inc. Redmirror Virtual Environment
 
-redmirror_start()
+pre_start()
 {
 	for i in /etc/redmirror/pre-start.d/*; do
 		/$i 2> /dev/null
 	done
+}
 
-	systemctl start pacemaker.service
+start()
+{
+	. /etc/redmirror/functions
 
+	pcs cluster unstandby $LOCAL_HV_FQDN
+
+}
+
+post_start()
+{
 	for i in /etc/redmirror/post-start.d/*; do
 		/$i 2> /dev/null
 	done
-
-	touch /var/lock/subsys/redmirror
 }
 
-redmirror_stop()
+pre_stop()
 {
 	for i in /etc/redmirror/pre-stop.d/*; do
 		/$i 2> /dev/null
 	done
+}
 
-	systemctl stop pacemaker.service
+stop()
+{
+	pre_stop
+
+	. /etc/redmirror/functions
+
+	pcs cluster standby $LOCAL_HV_FQDN
 
 	COUNT=1
-	while ! [ -z "`drbdadm role all 2> /dev/null |grep -P ^Primary`" ]; do
+	while drbdadm role all 2> /dev/null |grep -q ^Primary; do
 		drbdadm secondary all 2> /dev/null
 		sleep 1
 		COUNT=$(($COUNT+1))
@@ -41,17 +53,22 @@ redmirror_stop()
 	if [ "$RUNLEVEL" = "0" ] || [ "$RUNLEVEL" = "6" ]; then
 		drbdadm down all
 	fi
+}
 
+post_stop()
+{
 	for i in /etc/redmirror/post-stop.d/*; do
 		/$i 2> /dev/null
 	done
-
-	rm -f /var/lock/subsys/redmirror
 }
 
 case "$1" in
-	start) redmirror_start ;;
-	stop) redmirror_stop ;;
+	pre-start) pre_start ;;
+	start) start ;;
+	post-start) post_start ;;
+	pre-stop) pre_stop ;;
+	stop) stop ;;
+	post-stop) post_stop ;;
 	*)
 		echo "Action $ACTION not supported."
 		exit 1
