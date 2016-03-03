@@ -9,10 +9,13 @@ pre_start()
 
 start()
 {
-	. /etc/redmirror/functions
+	while [ -z "$(crm_node -n)" ]; do
+		sleep 1
+	done
+
+	LOCAL_HV_FQDN=$(crm_node -n)
 
 	pcs cluster unstandby $LOCAL_HV_FQDN
-
 }
 
 post_start()
