@@ -468,6 +468,7 @@ VirtualDomain_Start() {
 	if [ $rc -ne 0 ]; then
 		ocf_log error "Failed to start virtual domain ${DOMAIN_NAME}."
 		ocf_log error "Output: $OUTPUT"
+		ocf_exit_reason "$OUTPUT"
 		return $OCF_ERR_GENERIC
 	fi
 
@@ -656,6 +657,7 @@ VirtualDomain_Migrate_To() {
 		WRONG_DISKS=`$VIRSH domblklist $DOMAIN_NAME |grep -vP "^(Target|-)" |awk '{print $2}' |grep -vP "^-$" |grep -vP "$OCF_RESKEY_san_regex"`
 		if ! [ -z "$WRONG_DISKS" ]; then
 			ocf_log error "Some disks attached to $DOMAIN_NAME do not match resource option san_regex='$OCF_RESKEY_san_regex': $WRONG_DISKS"
+			ocf_exit_reason "Not all disks attached are allowed."
 			return $OCF_ERR_GENERIC
 		fi
 
@@ -700,6 +702,7 @@ VirtualDomain_Migrate_To() {
 		if [ $rc -ne 0 ]; then
 			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			ocf_log error "Output: $OUTPUT"
+			ocf_exit_reason "$OUTPUT"
 			return $OCF_ERR_GENERIC
 		else
 			while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
@@ -811,12 +814,12 @@ vm_can_migrate()
 		role=`$DRBDADM role $DRBD_VOL`
 
 		if [ "$cstate" != "Connected" ] || [ "$dstate" != "UpToDate/UpToDate" ]; then
-			ocf_log error "The DRBD volume isn't in sync! cstate: $cstate, dstate: $dstate"
+			ocf_exit_reason "DRBD $DRBD_VOL isn't in sync! cstate: $cstate, dstate: $dstate"
 
 			return $OCF_ERR_GENERIC
 		fi
 		if [[ "$role" =~ Primary$ ]]; then
-			ocf_log error "The DRBD volume is already primary on the far end! role: $role"
+			ocf_exit_reason "DRBD $DRBD_VOL is already primary on the far end! role: $role"
 
 			return $OCF_ERR_GENERIC
 		fi

@@ -9,7 +9,7 @@ my $xml;
 
 $xml = popen('pcs', 'cluster', 'cib', 'scope=resources');
 
-my $pcs = XMLin($xml, ForceArray => ["nvpair"]);
+my $pcs = XMLin($xml, ForceArray => ["nvpair"], ForceArray => ["primitive"]);
 $pcs = $pcs->{'primitive'};
 
 my @output;
@@ -40,7 +40,8 @@ foreach my $pcs_resource (keys %{ $pcs }) {
 	$drbd_resource = undef;
 }
 
-open(OUT, '>', '/var/cache/redmirror/drbd-pacemaker-mapping');
+open(OUT, '>', '/var/cache/redmirror/drbd-pacemaker-mapping')
+	or die "Couldn't open file: $!";
 
 print OUT "# This is an automatically generated file - do not modify!\n";
 print OUT "# start_prio:drbd_resource:pacemaker_resource\n\n";
