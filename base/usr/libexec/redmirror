@@ -2,33 +2,52 @@
 
 pre_start()
 {
+	echo 'Waiting for Corosync membership.'
+	while ! crm_node -n &> /dev/null; do
+		sleep 1
+	done
+
+	while [ -z "$(corosync-cfgtool -a 1 2> /dev/null)" ] || [ -z "$(corosync-cfgtool -a 2 2> /dev/null)" ]; do
+		sleep 1
+	done
+	echo 'Corosync membership established.'
+
+	. /etc/redmirror/functions
+
+	echo "Testing ssh access to root@$REMOTE_HV_IP."
+	while ! ssh "$REMOTE_HV_IP" true; do
+		sleep 1
+	done
+	echo "Success."
+
 	for i in /etc/redmirror/pre-start.d/*; do
-		/$i 2> /dev/null
+		[ -x "$i" ] && "$i"
 	done
 }
 
 start()
 {
-	while ! crm_node -n &> /dev/null; do
-		sleep 1
-	done
-
 	LOCAL_HV_FQDN=$(crm_node -n)
 
-	pcs cluster unstandby $LOCAL_HV_FQDN
+	echo 'Waiting for Pacemaker.'
+	while ! pcs cluster unstandby $LOCAL_HV_FQDN &> /dev/null; do
+		sleep 1
+	done
+	echo 'Pacemaker is ready.'
+
 }
 
 post_start()
 {
 	for i in /etc/redmirror/post-start.d/*; do
-		/$i 2> /dev/null
+		[ -x "$i" ] && "$i"
 	done
 }
 
 pre_stop()
 {
 	for i in /etc/redmirror/pre-stop.d/*; do
-		/$i 2> /dev/null
+		[ -x "$i" ] && "$i"
 	done
 }
 
@@ -61,7 +80,7 @@ stop()
 post_stop()
 {
 	for i in /etc/redmirror/post-stop.d/*; do
-		/$i 2> /dev/null
+		[ -x "$i" ] && "$i"
 	done
 }
 

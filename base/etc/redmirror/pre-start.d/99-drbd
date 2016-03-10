@@ -4,11 +4,7 @@
 
 modprobe drbd
 
-while ! ssh $REMOTE_HV_IP true; do
-	sleep 1
-done
-
-for i in $(ssh $REMOTE_HV_IP cat /proc/drbd |grep '/Primary ' |cut -d ':' -f1); do
+for i in $(ssh $REMOTE_HV_IP cat /proc/drbd |grep ':Primary/' |cut -d ':' -f1); do
 	drbdadm new-resource minor-$i
 	drbdadm new-minor minor-$i
 	drbdadm attach minor-$i
