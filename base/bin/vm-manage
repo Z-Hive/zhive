@@ -13,8 +13,8 @@ powerdown_all()
 	for VM in $VMS; do
 		echo "pcs resource manage $VM"
 		echo "pcs resource enable $VM"
-		vm-stop $VM > /dev/null 2>&1
-		pcs resource unmanage $VM > /dev/null 2>&1
+		vm-stop $VM > /dev/null
+		pcs resource unmanage $VM
 	done
 
 	echo "rm -f $FILE"

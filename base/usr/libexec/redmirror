@@ -23,6 +23,17 @@ pre_start()
 	for i in /etc/redmirror/pre-start.d/*; do
 		[ -x "$i" ] && "$i"
 	done
+
+	modprobe drbd
+
+	for i in $(ssh $REMOTE_HV_IP cat /proc/drbd 2> /dev/null |grep ':Primary/' |cut -d ':' -f1); do
+		drbdadm new-resource minor-$i
+		drbdadm new-minor minor-$i
+		drbdadm attach minor-$i
+		drbdadm outdate minor-$i
+	done
+
+	drbd-connect-all-slowly -q &
 }
 
 start()

@@ -38,8 +38,6 @@ start()
 		sleep 1
 	done
 
-	pcs constraint location add migrate-$VMNAME $VMNAME $LOC 100
-
 	echo "$VMNAME successfully started on $LOC."
 }
 
