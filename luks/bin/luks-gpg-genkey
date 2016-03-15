@@ -27,59 +27,44 @@ if [ -z "$GPG_AGENT_INFO" ]; then
 fi
 
 if [ -z "$1" ]; then
-	echo "Usage: `basename $0` DRBD-NAME [key-name]"
+	echo "Usage: `basename $0` VOL"
 	echo "  --format - formats specified volume"
 	echo "  --keyfile-stdin - takes keyfile from stdin"
 	exit 1
 fi
 
-VOL_NAME=$1
-KEY_NAME=$2
+VOL=$1
+VOL_NAME=$(basename $VOL)
 
-if [ -z "$KEY_NAME" ]; then
-	KEY_NAME=$VOL_NAME
+if ! [ -e "$VOL" ]; then
+	echo "$VOL does not exist."
+	exit 1
 fi
 
-if ! [ -e /$GPG_KEY_DIR/$KEY_NAME.gpg ]; then
-	dd if=/dev/urandom bs=1024 count=1 |base64 --wrap=0 | gpg -e -u $GPG_USER -r $GPG_USER -o /$GPG_KEY_DIR/$KEY_NAME.gpg
+if ! [ -e "/$GPG_KEY_DIR/${VOL_NAME}.gpg" ]; then
+	dd if=/dev/urandom bs=1024 count=1 |base64 --wrap=0 | gpg -e -u $GPG_USER -r $GPG_USER -o /$GPG_KEY_DIR/${VOL_NAME}.gpg
 else 
-	echo "Key $GPG_KEY_DIR/$KEY_NAME.gpg already exists, Adding existing key and not generating a new one."
+	echo "Key $GPG_KEY_DIR/${VOL_NAME}.gpg already exists, adding existing key and not generating a new one."
 fi
 
-scp /$GPG_KEY_DIR/$KEY_NAME.gpg $REMOTE_HV_IP:/$GPG_KEY_DIR/
+scp /$GPG_KEY_DIR/${VOL_NAME}.gpg $REMOTE_HV_IP:/$GPG_KEY_DIR/
 
 TEMP_GPG=`mktemp`
 
 gpg -e -u $GPG_USER -r $GPG_USER $TEMP_GPG
-gpg -d $TEMP_GPG.gpg
-rm -f $TEMP_GPG $TEMP_GPG.gpg
+gpg -d ${TEMP_GPG}.gpg
+rm -f $TEMP_GPG ${TEMP_GPG}.gpg
 
 if $FORMAT; then
 	echo
 	echo "Waiting for TTY input:"
 	echo
 
-	cryptsetup luksFormat /dev/drbd/by-res/$VOL_NAME <(gpg -d /$GPG_KEY_DIR/$KEY_NAME.gpg)
+	cryptsetup luksFormat $VOL <(gpg -d /$GPG_KEY_DIR/${VOL_NAME}.gpg)
 elif $KEYFILE; then
-	cryptsetup --key-file /proc/self/fd/0 luksAddKey /dev/drbd/by-res/$VOL_NAME <(gpg -d /$GPG_KEY_DIR/$KEY_NAME.gpg)
+	cryptsetup --key-file /proc/self/fd/0 luksAddKey $VOL <(gpg -d /$GPG_KEY_DIR/${VOL_NAME}.gpg)
 else
-	cryptsetup luksAddKey /dev/drbd/by-res/$VOL_NAME <(gpg -d /$GPG_KEY_DIR/$KEY_NAME.gpg)
-fi
-
-EXISTS=false
-if [ "$?" -eq 0 ]; then
-	if [ -f "/$VM_LUKS_VOL_DIR/$KEY_NAME" ]; then
-		for i in `cat /$VM_LUKS_VOL_DIR/$KEY_NAME`; do
-			if [ "$i" = "$VOL_NAME" ]; then
-				EXISTS=true
-			fi
-		done
-	fi
-
-	if ! $EXISTS; then
-		echo $VOL_NAME >> /$VM_LUKS_VOL_DIR/$KEY_NAME
-		ssh $REMOTE_HV_IP "echo $VOL_NAME >> /$VM_LUKS_VOL_DIR/$KEY_NAME"
-	fi
+	cryptsetup luksAddKey $VOL <(gpg -d /$GPG_KEY_DIR/${VOL_NAME}.gpg)
 fi
 
 exit 0

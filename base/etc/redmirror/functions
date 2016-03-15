@@ -5,7 +5,6 @@ if [ -e '/etc/redmirror/redmirror.conf' ]; then
 fi
 
 GPG_KEY_DIR='/etc/redmirror/vm-luks-keys/'
-VM_LUKS_VOL_DIR='/etc/redmirror/vm-luks-volumes/'
 GPG_DAEMON_FILE='/dev/shm/gpg.sh'
 
 DRBD_PCS_CACHE='/var/cache/redmirror/drbd-pacemaker-mapping'

@@ -1,36 +1,33 @@
 #!/bin/bash
 
+RET=0
+
 . /etc/redmirror/functions
 
-VM_NAME=$1
-KEY_NAME=$2
-
-if [ -z "$VM_NAME" ]; then
-	echo "Usage: `basename $0` VM-NAME [key-name]"
+if [ -z "$1" ]; then
+	echo "Usage: `basename $0` VOL1 [VOL2 ...]"
 	exit 1
 fi
 
-if ! [ -e "/$VM_LUKS_VOL_DIR/$VM_NAME" ]; then
-	exit 0
-fi
+for VOL in $@; do
+	if ! [ -e "$VOL" ]; then
+		echo "$VOL does not exist."
+		RET=1
+		continue
+	fi
 
-if [ -z "$KEY_NAME" ]; then
-	KEY_NAME=$VM_NAME
-fi
-
-for V in `cat "/$VM_LUKS_VOL_DIR/$VM_NAME"`; do
 	COUNT=0
-	while lsof /dev/mapper/$V-luks > /dev/null 2>&1; do
+	while lsof $VOL &> /dev/null; do
 		COUNT=$(($COUNT+1))
 		sleep 1
 		if [ $COUNT -ge 5 ]; then
-			echo "/dev/mapper/$V-luks is currently in use. Cannot close."
-			exit 1
+			echo "$VOL is currently in use. Cannot close."
+			RET=1
+			continue
 		fi
 	done
-	cryptsetup luksClose /dev/mapper/$V-luks
 
-	drbdadm secondary $V
+	cryptsetup luksClose $VOL
 done
 
-exit 0
+exit $RET

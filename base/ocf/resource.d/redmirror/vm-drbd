@@ -442,7 +442,7 @@ VirtualDomain_Start() {
 
 	if ocf_is_true $LUKS; then
 		if validate_luks; then
-			luks_open $DOMAIN_NAME
+			luks_open localhost $LUKS_DRBDS
 		else
 			drbd_change_role secondary
 			ocf_exit_reason "Couldn't validate luks! Check that the GPG agent is running."
@@ -545,7 +545,7 @@ VirtualDomain_Stop() {
 						# This was a graceful shutdown. Clean
 						# up and return.
 						if ocf_is_true $LUKS; then
-							luks_close $DOMAIN_NAME
+							luks_close $LUKSVOLS
 						fi
 						drbd_change_role secondary
 						VirtualDomain_Cleanup_Statefile
@@ -570,7 +570,7 @@ VirtualDomain_Stop() {
 			;;
 		$OCF_NOT_RUNNING)
 			if ocf_is_true $LUKS; then
-				luks_close $DOMAIN_NAME
+				luks_close $LUKSVOLS
 			fi
 			drbd_change_role secondary
 			ocf_log info "Domain $DOMAIN_NAME already stopped."
@@ -585,7 +585,7 @@ VirtualDomain_Stop() {
 	echo >&2 "$out"
 
 	if ocf_is_true $LUKS; then
-		luks_close $DOMAIN_NAME
+		luks_close $LUKSVOLS
 	fi
 	drbd_change_role secondary
 
@@ -683,7 +683,7 @@ VirtualDomain_Migrate_To() {
 		if ocf_is_true $LUKS; then
 			if validate_luks $target_node; then
 				ocf_log info "Opening luks volumes"
-				luks_open $DOMAIN_NAME $target_node
+				luks_open $target_node $LUKS_DRBDS
 			else
 				drbd_change_role secondary $target_node
 				ocf_exit_reason "Couldn't validate luks! Check that the GPG agent is running on ${target_node}."
@@ -947,30 +947,24 @@ validate_luks()
 
 luks_open()
 {
-	DOMAIN=$1
-	TARGET=$2
+	TARGET=$1
+	shift
+	LUKS_DRBDS=$@
 
-	if ! [ -z "$TARGET" ]; then
-		TARGET="ssh $TARGET"
-	else
+	if [ "$TARGET" = 'localhost' ]; then
 		TARGET=""
+	else
+		TARGET="ssh $TARGET"
 	fi
 
-	$TARGET luks-gpg-open $DOMAIN
+	$TARGET luks-gpg-open $LUKS_DRBDS
 }
 
 luks_close()
 {
-	DOMAIN=$1
-	TARGET=$2
+	LUKS_VOLS=$@
 
-	if ! [ -z "$TARGET" ]; then
-		TARGET="ssh $TARGET"
-	else
-		TARGET=""
-	fi
-
-	$TARGET luks-gpg-close $DOMAIN
+	luks-gpg-close $LUKSVOLS
 }
 
 #########################################################################################
@@ -1064,6 +1058,7 @@ LUKS=false
 for i in $LUKSVOLS; do
 	MINOR=`dmsetup table $i |cut -d ' ' -f7 |cut -d ':' -f2`
 	RESOURCE=`drbdadm sh-resource minor-$MINOR`
+	LUKS_DRBDS="/dev/drbd/by-res/$RESOURCE $LUKS_DRBDS"
 	DRBD_RESOURCES="$DRBD_RESOURCES $RESOURCE"
 	LUKS=true
 done

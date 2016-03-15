@@ -2,34 +2,9 @@
 
 . /etc/redmirror/functions
 
-while [[ $# > 0 ]]; do
-	case $1 in
-		--snapshot)
-			SNAPSHOT=$2
-			shift
-		;;
-		*)
-			if [ -z "$VM_NAME" ]; then
-				VM_NAME=$1
-			elif [ -z "$KEY_NAME" ]; then
-				KEY_NAME=$1
-			else
-				echo "Too many arguments!"
-				exit 1
-			fi
-		;;
-	esac
-	shift
-done
-
-if [ -z "$VM_NAME" ]; then
-	echo "Usage: `basename $0` VM-NAME [key-name] [--snapshot /path/to/snapshot]"
-	echo "  If a snapshot is specified, the snapshot will be unlocked instead."
+if [ -z "$1" ]; then
+	echo "Usage: `basename $0` VOL1 [VOL2 ...]"
 	exit 1
-fi
-
-if ! [ -e "/$VM_LUKS_VOL_DIR/$VM_NAME" ]; then
-	exit 0
 fi
 
 . $GPG_DAEMON_FILE
@@ -39,36 +14,33 @@ if [ -z "$GPG_AGENT_INFO" ]; then
 	exit 1
 fi
 
-
-if [ -z "$KEY_NAME" ]; then
-	KEY_NAME=$VM_NAME
-fi
-
-if ! [ -e "$GPG_KEY_DIR/$VM_NAME.gpg" ]; then
-	echo "$GPG_KEY_DIR/$KEY_NAME.gpg doesn't exist, cannot continue."
-	exit 1
-fi
-
 if cryptsetup --help |grep -q -- '--allow-discard'; then
 	ALLOW_DISCARDS='--allow-discards'
 else
 	ALLOW_DISCARDS=''
 fi
 
-if ! [ -z "$SNAPSHOT" ]; then
-	if [ -e "$SNAPSHOT" ]; then
-		gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen --allow-discards $SNAPSHOT `basename $SNAPSHOT`-luks --key-file /proc/self/fd/0 || true
-		exit 0
-	else
-		echo "$SNAPSHOT does not exist!"
+for i in $@; do
+	if ! [ -e "$i" ]; then
+		echo "$i does not exist."
 		exit 1
 	fi
-fi
 
-for V in `cat "/$VM_LUKS_VOL_DIR/$VM_NAME"`; do
-	drbdadm primary "$V"
+	VOL=$(basename $i)
+	VOL_PATH=$(dirname $i)
 
-	gpg --yes --no-tty -d $GPG_KEY_DIR/$KEY_NAME.gpg | cryptsetup luksOpen $ALLOW_DISCARDS /dev/drbd/by-res/$V $V-luks --key-file /proc/self/fd/0 || true
+	KEY="$GPG_KEY_DIR/${VOL}.gpg"
+
+	if ! [ -e "$KEY" ]; then
+		KEY="$GPG_KEY_DIR/$(echo $VOL |perl -lne 's/\d{4}(-\d{2}){5}_[^_]+_//; s/-drbd$//; print').gpg"
+	fi
+
+	if ! [ -e "$KEY" ]; then
+		echo "Could not find key for ${VOL}."
+		exit 1
+	fi
+
+	gpg --yes --no-tty -d $KEY | cryptsetup luksOpen $ALLOW_DISCARDS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 || true
 done
 
 exit 0
