@@ -65,7 +65,6 @@ OCF_RESKEY_drbd_protocol_default="B"
 
 : ${OCF_RESKEY_drbd_protocol=${OCF_RESKEY_drbd_protocol_default}}
 
-LUKS_META_PATH="/etc/migrated/vm-luks-volumes/"
 #######################################################################
 
 ## I'd very much suggest to make this RA use bash,
