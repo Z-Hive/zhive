@@ -1055,8 +1055,12 @@ fi
 LUKS=false
 # For each luks volume, determine its drbd volume.
 for i in $LUKSVOLS; do
-	MINOR=`dmsetup table $i |cut -d ' ' -f7 |cut -d ':' -f2`
-	RESOURCE=`drbdadm sh-resource minor-$MINOR`
+	if ! [ -e "$i" ]; then
+		RESOURCE=$(basename $i -luks)
+	else
+		MINOR=`dmsetup table $i |cut -d ' ' -f7 |cut -d ':' -f2`
+		RESOURCE=`drbdadm sh-resource minor-$MINOR`
+	fi
 	LUKS_DRBDS="/dev/drbd/by-res/$RESOURCE $LUKS_DRBDS"
 	DRBD_RESOURCES="$DRBD_RESOURCES $RESOURCE"
 	LUKS=true
