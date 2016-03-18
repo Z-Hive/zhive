@@ -65,10 +65,10 @@ echo "/usr/bin/$SCRIPT"
 done
 if [ "$DIST" = 'el7' ]; then
 echo '/usr/libexec/redmirror'
-echo '/usr/libexec/drbd-after-resync'
 echo '/usr/libexec/map-drbd-to-pcs'
 echo '/usr/lib/systemd/system/redmirror.service'
 echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
+echo '/etc/drbd.d/handlers/after-resync-target.d/cleanup-pacemaker-resource'
 echo '/etc/selinux/targeted/modules/active/modules/redmirror.pp'
 elif [ "$DIST" = 'el6' ]; then
 echo '/etc/init.d/redmirror'

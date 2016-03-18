@@ -2,8 +2,6 @@
 
 . /etc/redmirror/functions
 
-[ -x /usr/libexec/snap-after-resync-target ] && /usr/libexec/snap-after-resync-target
-
 # Check for DRBD resource in cache, regenerate cache if there is no match.
 MAPPING=`grep -m1 ":$DRBD_RESOURCE:" $DRBD_PCS_CACHE 2> /dev/null`
 if [ -z "$MAPPING" ]; then

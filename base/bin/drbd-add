@@ -25,8 +25,8 @@ if [ -z "$DISKSIZE" ] && ! $SKIP ; then
 	exit 1
 fi
 
-if [ -e "/etc/drbd.d/$NAME.res" ] ; then
-	echo "ERROR: $NAME already exists: /etc/drbd.d/$NAME.res"
+if [ -e "/etc/drbd.d/${NAME}.res" ] ; then
+	echo "ERROR: $NAME already exists: /etc/drbd.d/${NAME}.res"
 	exit 1
 fi
 
@@ -47,7 +47,7 @@ fi
 
 SECRET=`dd if=/dev/urandom bs=1 count=30 2>/dev/null | base64 | tr -d / | tr -d +` 
 
-cat <<EOT > /etc/drbd.d/$NAME.res
+cat <<EOT > /etc/drbd.d/${NAME}.res
 resource $NAME
 {
 net {
@@ -68,7 +68,7 @@ meta-disk internal;
 }
 EOT
 
-scp /etc/drbd.d/$NAME.res $REMOTE_HV_IP:/etc/drbd.d/
+scp /etc/drbd.d/${NAME}.res $REMOTE_HV_IP:/etc/drbd.d/
 
 if ! $SKIP ; then
 	(echo yes ; echo no) | drbdadm wipe-md $NAME
