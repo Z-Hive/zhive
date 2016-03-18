@@ -49,7 +49,7 @@ redmirror-luks()
 	REDMIRROR_PATH='/usr/src/redmirror-git/luks'
 	TAR_PATH="/$REDMIRROR_PATH/tmp/"
 
-	mkdir -p $TAR_PATH/{usr/bin}
+	mkdir -p $TAR_PATH/usr/bin
 
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
 }

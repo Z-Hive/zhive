@@ -40,7 +40,7 @@ fi
 # List of LVs to NOT snapshot
 IGNORE_LIST="
 			"
-IGNORE_REGEX=''
+IGNORE_REGEX=' '
 
 if [ -z "$TAG" ]; then
 	echo "Usage: `basename $0` TAG [NUM_TO_KEEP]"
@@ -62,17 +62,18 @@ TEMP=`mktemp`
 SNAPSHOTS=`lvs -o lv_name |grep -- " [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]_${TAG}_" |sed 's/ //g' |sort > $TEMP`
 
 for i in $DRBDS; do
+	VOLUME=$(basename `drbdadm sh-ll-dev $i`)
 	SNAPSHOT=true
 
 	# Filter out the volumes in the ignore list.
 	for j in $IGNORE_LIST; do
-		if [ "$i" = "$j" ]; then
+		if [ "$VOLUME" = "$j" ]; then
 			SNAPSHOT=false
 			break
 		fi
 	done
 
-	if [[ "$i" =~ $IGNORE_REGEX ]]; then
+	if [[ "$VOLUME" =~ "$IGNORE_REGEX" ]]; then
 		SNAPSHOT=false
 	fi
 
@@ -84,8 +85,8 @@ for i in $DRBDS; do
 		fi
 
 		DATE="`date +%Y-%0m-%0d-%0H-%0M-%0S`"
-		DRBD_SNAPSHOT="${DATE}_${TAG}_$i"
-		DRBD_VOL=`echo $i | sed s/-drbd//g`
+		DRBD_SNAPSHOT="${DATE}_${TAG}_$VOLUME"
+		DRBD_VOL=$i
 
 		DSTATE=`drbdadm dstate $DRBD_VOL 2> /dev/null`
 		CSTATE=`drbdadm cstate $DRBD_VOL 2> /dev/null`
@@ -98,7 +99,7 @@ for i in $DRBDS; do
 		if [ "$CSTATE" != "Connected" ]; then
 			# If we are not Connected but we are Primary, we want to snapshot.
 			if [[ "$ROLE" =~ ^Primary ]]; then
-				$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$i > /dev/null
+				$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME > /dev/null
 				continue;
 			fi
 			echo "Skipping volume $i as it is not primary or connected."
@@ -120,7 +121,7 @@ for i in $DRBDS; do
 		# If the tag for the snapshot is not 'hourly', then we want to go ahead and snapshot
 		# it regardless, assuming the above logic is validated
 		if [[ "$ROLE" =~ ^Primary ]] && [ "$TAG" != "hourly" ]; then
-			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$i > /dev/null
+			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME > /dev/null
 		fi
 
 		# DRBD volume is primary on current node. We only want to snapshot
@@ -137,7 +138,7 @@ for i in $DRBDS; do
 		# DRBD volume is Secondary on current HV and is Connected/UpToDate
 		# so we snapshot the volume.
 		if [ "$ROLE" = "Secondary/Primary" ]; then
-			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$i > /dev/null
+			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME > /dev/null
 		else
 			echo "Unhandle case!"
 			echo "DRBD vol: $i"
@@ -150,10 +151,10 @@ for i in $DRBDS; do
 	# snapshots to be deleted is $(($TOTAL-$NUM_TO_KEEP)) and we only want to delete the
 	# oldest snapshots.
 	else
-		SNAPSHOT_COUNT=`cat $TEMP |grep "_${TAG}_$i$" |wc -l`
+		SNAPSHOT_COUNT=`cat $TEMP |grep "_${TAG}_$VOLUME$" |wc -l`
 
 		if [ "$SNAPSHOT_COUNT" -gt "$NUM_TO_KEEP" ]; then
-			OLD_SNAPSHOTS=`cat $TEMP |grep "_${TAG}_$i$" |sort |head -n $(($SNAPSHOT_COUNT-$NUM_TO_KEEP))`
+			OLD_SNAPSHOTS=`cat $TEMP |grep "_${TAG}_$VOLUME$" |sort |head -n $(($SNAPSHOT_COUNT-$NUM_TO_KEEP))`
 		else
 			OLD_SNAPSHOTS=""
 		fi
