@@ -5,7 +5,7 @@
 # Check for DRBD resource in cache, regenerate cache if there is no match.
 MAPPING=`grep -m1 ":$DRBD_RESOURCE:" $DRBD_PCS_CACHE 2> /dev/null`
 if [ -z "$MAPPING" ]; then
-	/etc/redmirror/scripts/map-drbd-to-pcs
+	/usr/libexec/map-drbd-to-pcs
 	MAPPING=`grep -m1 ":$DRBD_RESOURCE:" $DRBD_PCS_CACHE 2> /dev/null`
 fi
 
