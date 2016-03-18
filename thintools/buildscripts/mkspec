@@ -31,6 +31,9 @@ echo '%files'
 echo '%defattr (-, root, root)'
 echo '%config(noreplace) /etc/cron.d/redmirror-thintools'
 echo '/usr/libexec/thin_metadump-cron'
+echo '/usr/libexec/drbd-trigger-snapshot'
+echo '/usr/libexec/snap-after-resync-target'
+echo '/usr/libexec/snap-before-resync-target'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
 done

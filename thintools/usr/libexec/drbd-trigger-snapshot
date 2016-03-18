@@ -1,0 +1,10 @@
+#!/bin/bash
+
+TAG=$(basename $0)
+TAG=${TAG#snap-}
+
+VOLUME=$(drbdadm sh-ll-dev $DRBD_RESOURCE)
+
+lv-snapshot $VOLUME --tag $TAG
+
+exit $?
