@@ -29,7 +29,8 @@ echo 'rm -fr $RPM_BUILD_ROOT'
 echo ''
 echo '%files'
 echo '%defattr (-, root, root)'
+echo '%config(noreplace) /etc/cron.d/redmirror-thintools'
+echo '/usr/libexec/thin_metadump-cron'
 for SCRIPT in $SCRIPTS; do
-echo "/etc/redmirror/bin/$SCRIPT"
 echo "/usr/bin/$SCRIPT"
 done

@@ -1,7 +1,5 @@
 #!/bin/bash
 
-pwd
-
 if [ ! -f .release ]
 then
 	echo 1 > .release

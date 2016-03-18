@@ -1,0 +1,126 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use Getopt::Long;
+
+my ($vol_regex, $dir, $vol_grp, $thin_pool);
+
+my $block_size = 65536;
+
+GetOptions (
+	'regex=s'		=> \$vol_regex,
+	'metadir=s'		=> \$dir,
+	'volgroup=s'	=> \$vol_grp,
+	'thinpool=s'	=> \$thin_pool,
+	'blocksize=i'	=> \$block_size
+);
+
+if (! defined($vol_regex) ||
+	! defined($dir) ||
+	! defined($vol_grp) ||
+	! defined($thin_pool) ||
+	! defined($block_size)) {
+	print STDERR "Usage: $0 --regex REGEX --metadir METADIR --volgroup VOLGROUP --thinpool THINPOOL --blocksize BLOCKSIZE\n";
+	exit 1;
+}
+
+my $vol_grp_mapper = $vol_grp;
+$vol_grp_mapper =~ s/-/--/g;
+
+my $thin_pool_mapper = $thin_pool;
+$thin_pool_mapper =~ s/-/--/g;
+
+if (! -d $dir) {
+	print STDERR "No such directory $dir.\n";
+	exit 1;
+}
+
+my $o = '';
+my $line;
+my $file = "/etc/lvm/backup/$vol_grp";
+
+system("vgcfgbackup $vol_grp > /dev/null");
+
+open(my $fh, '<', $file);
+
+while (defined ($line = <$fh>)) {
+    chomp($line);
+    next if not $line;
+    $line =~ s/\s*#.*$//;
+    $line =~ s/([^{\[])$/$1,/;
+    $line =~ s/=/=>/;
+    $line =~ s/(\S+) {/"$1" => {/;
+
+    $o .= $line;
+}
+
+my $vol_meta_hashref = eval("{$o}") or die $@;
+my $vols = $vol_meta_hashref->{$vol_grp}->{logical_volumes};
+my $id_to_dev;
+
+for my $vol (keys %{$vols}) {
+	if ($vol =~ $vol_regex) {
+		if (!defined($vols->{$vol}->{segment1}) || !defined($vols->{$vol}->{segment1}->{device_id})) {
+			print STDERR "$vol does not appear to be a thin volume.\n";
+		}
+		else {
+			$id_to_dev->{$vols->{$vol}->{segment1}->{device_id}} = $vol;
+		}
+	}
+}
+
+close($fh);
+
+my $metadata_snap = popen("dmsetup status |grep $vol_grp_mapper-$thin_pool_mapper-tpool |cut -d ' ' -f8");
+chomp($metadata_snap);
+
+if ($metadata_snap ne "-") {
+	system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 release_metadata_snap");
+}
+
+END {
+	if (defined($vol_grp_mapper) && defined($thin_pool_mapper)) {
+		my $metadata_snap = popen("dmsetup status |grep $vol_grp_mapper-$thin_pool_mapper-tpool |cut -d ' ' -f8");
+		chomp($metadata_snap);
+		if ($metadata_snap ne "-") {
+			system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 release_metadata_snap");
+		}
+	}
+}
+
+system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 reserve_metadata_snap");
+
+foreach my $id (keys %$id_to_dev) {
+	my $gz_file = "$dir/".$id_to_dev->{$id}.".gz";
+	if (! -e $gz_file) {
+		system("thin_dump -f old -d $id -m /dev/mapper/$vol_grp_mapper-${thin_pool_mapper}_tmeta |sort -n |gzip > $gz_file");
+	}
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}

@@ -1,8 +1,0 @@
-#!/bin/bash
-
-DATE="`date +%Y-%0m-%0d`"
-REGEX="(^${DATE}(-\d{2}){3}_daily_.*-drbd$)";
-
-perl /usr/bin/parse-vg-meta "$REGEX" 2> /dev/null
-
-exit 0

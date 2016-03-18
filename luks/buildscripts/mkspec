@@ -31,6 +31,5 @@ echo ''
 echo '%files'
 echo '%defattr (-, root, root)'
 for SCRIPT in $SCRIPTS; do
-echo "/etc/redmirror/bin/$SCRIPT"
 echo "/usr/bin/$SCRIPT"
 done

@@ -9,11 +9,19 @@ GPG_DAEMON_FILE='/dev/shm/gpg.sh'
 
 DRBD_PCS_CACHE='/var/cache/redmirror/drbd-pacemaker-mapping'
 
+THINMETA_DIR_DEFAULT='/mnt/thin-meta/'
+: ${LOCAL_THINMETA_DIR=${THINMETA_DIR_DEFAULT}}
+: ${REMOTE_THINMETA_DIR=${LOCAL_THINMETA_DIR}}
+
+THINDUMP_REGEX_DEFAULT="(^$(date +%Y-%0m-%0d)(-\d{2}){3}_daily_.*-drbd$)"
+: ${THINDUMP_REGEX=${THINDUMP_REGEX_DEFAULT}}
+
 HV_VG_DEFAULT='data'
-HV_THINPOOL_DEFAULT='data-pool'
 : ${LOCAL_HV_VG=${HV_VG_DEFAULT}}
-: ${LOCAL_HV_THINPOOL=${HV_THINPOOL_DEFAULT}}
 : ${REMOTE_HV_VG=${LOCAL_HV_VG}}
+
+HV_THINPOOL_DEFAULT='data-pool'
+: ${LOCAL_HV_THINPOOL=${HV_THINPOOL_DEFAULT}}
 : ${REMOTE_HV_THINPOOL=${LOCAL_HV_THINPOOL}}
 
 # We assume that nodes 1 and 2 are the only hypervisors
