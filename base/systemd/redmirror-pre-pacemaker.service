@@ -2,8 +2,10 @@
 Description=Redmirror Virtual Environment Pre-Start
 
 After=corosync.service
+After=sshd.service
 
 Requires=corosync.service
+Requires=sshd.service
 
 Before=pacemaker.service
 
