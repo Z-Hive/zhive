@@ -60,7 +60,16 @@ redmirror-thintools()
 	REDMIRROR_PATH='/usr/src/redmirror-git/thintools'
 	TAR_PATH="/$REDMIRROR_PATH/tmp/"
 
-	mkdir -p $TAR_PATH/{usr/bin,usr/libexec,etc/cron.d,etc/drbd.d/handlers/{before,after}-resync-target.d}
+	mkdir -p $TAR_PATH/{usr/bin,usr/libexec,etc/cron.d}
+
+	pushd .
+	cd $REDMIRROR_PATH/etc/drbd.d/handlers
+
+	for i in *; do
+		mkdir -p $TAR_PATH/etc/drbd.d/handlers/$i
+	done
+
+	popd
 
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
 	cp -a $REDMIRROR_PATH/usr/libexec/* $TAR_PATH/usr/libexec/
