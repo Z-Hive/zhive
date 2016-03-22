@@ -132,6 +132,8 @@ for i in $DRBDS; do
 			echo "role: $ROLE"
 		fi
 
+		sleep 1
+
 	# If we are not creating snapshots, we are only deleting them. The number of
 	# snapshots to be deleted is $(($TOTAL-$NUM_TO_KEEP)) and we only want to delete the
 	# oldest snapshots.
