@@ -37,6 +37,7 @@ echo '/etc/drbd.d/handlers/before-resync-target.d/50-snap-before-resync-target'
 echo '/etc/drbd.d/handlers/after-resync-target.d/50-snap-after-resync-target'
 echo '/usr/libexec/thin_metadump-cron'
 echo '/usr/libexec/drbd-trigger-snapshot'
+echo '/usr/libexec/drbd-snapshot-all'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
 done

@@ -80,14 +80,9 @@ for i in $DRBDS; do
 		# To make sure that the snapshot created is valid, and that it
 		# doesn't interrupt any LVM tasks, we perform a few checks.
 
-		# DRBD volume is not connected
-		if [ "$CSTATE" != "Connected" ]; then
-			# If we are not Connected but we are Primary, we want to snapshot.
-			if [[ "$ROLE" =~ ^Primary ]]; then
-				$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME > /dev/null
-				continue;
-			fi
-			echo "Skipping volume $i as it is not primary or connected."
+		# DRBD volume is not Connected and not Primary
+		if [ "$CSTATE" != "Connected" ] && ! [[ "$ROLE" =~ ^Primary ]]; then
+			echo "Skipping volume $i as it is not Primary or Connected."
 			continue
 		fi
 
@@ -97,40 +92,30 @@ for i in $DRBDS; do
 			continue
 		fi
 
-		# DRBD volume is not currently in use
-		if [ "$ROLE" = "Secondary/Secondary" ]; then
-			#echo "Skipping volume $i as it is not currently in use."
-			continue
+		if [ "$CSTATE" = "Connected" ] && [ "$DSTATE" = "UpToDate/UpToDate" ]; then
+			# DRBD volume is not currently in use
+			if [ "$ROLE" = "Secondary/Secondary" ]; then
+				continue
+			fi
+
+			# DRBD volume is Primary on current node. We only want to snapshot
+			# on the remote node.
+			if [ "$ROLE" = "Primary/Secondary" ]; then
+				continue
+			fi
+
+			if [ "$ROLE" = "Primary/Primary" ]; then
+				echo "Skipping volume $i as it is Primary/Primary."
+				continue
+			fi
+
+			# If the DRBD volume is Primary and the tag 'hourly', do not snapshot.
+			if [[ "$ROLE" =~ ^Primary ]] && [ "$TAG" = "hourly" ]; then
+				continue
+			fi
 		fi
 
-		# If the tag for the snapshot is not 'hourly', then we want to go ahead and snapshot
-		# it regardless, assuming the above logic is validated
-		if [[ "$ROLE" =~ ^Primary ]] && [ "$TAG" != "hourly" ]; then
-			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME > /dev/null
-		fi
-
-		# DRBD volume is primary on current node. We only want to snapshot
-		# on the remote node.
-		if [ "$ROLE" = "Primary/Secondary" ]; then
-			continue
-		fi
-
-		if [ "$ROLE" = "Primary/Primary" ]; then
-			echo "Skipping volume $i as it is Primary/Primary."
-			continue
-		fi
-
-		# DRBD volume is Secondary on current HV and is Connected/UpToDate
-		# so we snapshot the volume.
-		if [ "$ROLE" = "Secondary/Primary" ]; then
-			$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME > /dev/null
-		else
-			echo "Unhandle case!"
-			echo "DRBD vol: $i"
-			echo "cstate: $CSTATE"
-			echo "dstate: $DSTATE"
-			echo "role: $ROLE"
-		fi
+		$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME &> /dev/null
 
 		sleep 1
 
@@ -147,7 +132,7 @@ for i in $DRBDS; do
 		fi
 
 		for j in $OLD_SNAPSHOTS; do
-			$SNAPSHOT_PRIO lvremove -f $HOST_VG_PATH/$j > /dev/null
+			$SNAPSHOT_PRIO lvremove -f $HOST_VG_PATH/$j &> /dev/null
 			sleep 10
 		done
 	fi

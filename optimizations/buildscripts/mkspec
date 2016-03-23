@@ -1,0 +1,40 @@
+#!/bin/bash
+
+echo 'Name: redmirror-optimizations'
+echo 'Summary: eWheeler, Inc. Redmirror Virtual Environment system optimizations.'
+echo "Version: $VERSION"
+echo "Release: $PKGRELEASE"
+echo "BuildArch: $ARCH"
+echo 'Group: Application'
+echo 'License: Restricted'
+echo 'Prefix: /'
+echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
+echo 'Requires: initscripts'
+echo 'Requires: procps-ng'
+echo 'AutoReqProv: no'
+echo ''
+echo '%description'
+echo ''
+echo '%build'
+echo "cp /usr/src/redmirror-git/optimizations/$TARBALL %{_builddir}/$TARBALL"
+echo ''
+echo '%install'
+echo 'mkdir -p $RPM_BUILD_ROOT/'
+echo "mv $TARBALL"' $RPM_BUILD_ROOT/'"$TARBALL"
+echo 'cd $RPM_BUILD_ROOT/'
+echo 'tar -xf $RPM_BUILD_ROOT/'"$TARBALL"
+echo 'rm $RPM_BUILD_ROOT/'"$TARBALL"
+echo ''
+echo '%post'
+echo '/sbin/sysctl -p &> /dev/null'
+echo ''
+echo '%postun'
+echo '/sbin/sysctl -p &> /dev/null'
+echo ''
+echo '%clean'
+echo 'rm -fr $RPM_BUILD_ROOT'
+echo ''
+echo '%files'
+echo '%defattr (-, root, root)'
+echo '%config(noreplace) /etc/sysctl.d/50-net-optimizations.conf'
+echo '%config(noreplace) /etc/modprobe.d/dm_bufio.conf'

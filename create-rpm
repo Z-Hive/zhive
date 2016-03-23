@@ -88,6 +88,16 @@ redmirror-repo()
 	gpg --armor --export >  $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
 }
 
+redmirror-optimizations()
+{
+	REDMIRROR_PATH='/usr/src/redmirror-git/optimizations'
+	TAR_PATH="/$REDMIRROR_PATH/tmp/"
+
+	mkdir -p $TAR_PATH/etc/{modprobe.d,sysctl.d}
+
+	cp -a $REDMIRROR_PATH/etc/ $TAR_PATH/
+}
+
 case $PACKAGE in
 	redmirror)
 		if [ -z "$DIST" ]; then
@@ -104,6 +114,9 @@ case $PACKAGE in
 	;;
 	redmirror-repo)
 		redmirror-repo
+	;;
+	redmirror-optimizations)
+		redmirror-optimizations
 	;;
 esac
 
