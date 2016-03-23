@@ -35,7 +35,7 @@ redmirror-base()
 		;;
 	esac
 
-	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror/{pre-start.d,post-start.d,pre-stop.d,post-stop.d},/etc/drbd.d/handlers/after-resync-target.d,usr/bin,/var/cache/redmirror}
+	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror/{pre-start.d,post-start.d,pre-stop.d,post-stop.d},usr/bin,/var/cache/redmirror,/etc/drbd.d/handlers/after-resync-target.d}
 
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
@@ -67,6 +67,7 @@ redmirror-thintools()
 
 	for i in *; do
 		mkdir -p $TAR_PATH/etc/drbd.d/handlers/$i
+		cp -a $i/* $TAR_PATH/etc/drbd.d/handlers/$i/
 	done
 
 	popd
@@ -74,8 +75,6 @@ redmirror-thintools()
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
 	cp -a $REDMIRROR_PATH/usr/libexec/* $TAR_PATH/usr/libexec/
 	cp -a $REDMIRROR_PATH/etc/cron.d/* $TAR_PATH/etc/cron.d/
-	cp -a $REDMIRROR_PATH/etc/drbd.d/handlers/before-resync-target.d/* $TAR_PATH/etc/drbd.d/handlers/before-resync-target.d/
-	cp -a $REDMIRROR_PATH/etc/drbd.d/handlers/after-resync-target.d/* $TAR_PATH/etc/drbd.d/handlers/after-resync-target.d/
 }
 
 redmirror-repo()
