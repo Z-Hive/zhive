@@ -708,6 +708,9 @@ VirtualDomain_Migrate_To() {
 				perl -e 'select(undef,undef,undef,0.1)'
 			done
 			ocf_log info "$DOMAIN_NAME: live migration to ${target_node} succeeded."
+			if ocf_is_true $LUKS; then
+				luks_close $LUKS_DRBDS
+			fi
 			drbd_change_role secondary
 			VirtualDomain_Cleanup_Statefile
 			return $OCF_SUCCESS
@@ -956,7 +959,7 @@ luks_open()
 		TARGET="ssh $TARGET"
 	fi
 
-	$TARGET luks-gpg-open $LUKS_DRBDS
+	$TARGET luks-gpg-open $LUKS_DRBDS 2> /dev/null
 }
 
 luks_close()
