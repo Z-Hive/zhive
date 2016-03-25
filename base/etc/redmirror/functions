@@ -4,12 +4,12 @@ if [ -e '/etc/redmirror/redmirror.conf' ]; then
 	. /etc/redmirror/redmirror.conf
 fi
 
-GPG_KEY_DIR='/etc/redmirror/vm-luks-keys/'
+GPG_KEY_DIR='/etc/redmirror/vm-luks-keys'
 GPG_DAEMON_FILE='/dev/shm/gpg.sh'
 
 DRBD_PCS_CACHE='/var/cache/redmirror/drbd-pacemaker-mapping'
 
-THINMETA_DIR_DEFAULT='/mnt/thin-meta/'
+THINMETA_DIR_DEFAULT='/mnt/thin-meta'
 : ${LOCAL_THINMETA_DIR=${THINMETA_DIR_DEFAULT}}
 : ${REMOTE_THINMETA_DIR=${LOCAL_THINMETA_DIR}}
 
