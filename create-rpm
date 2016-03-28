@@ -35,12 +35,13 @@ redmirror-base()
 		;;
 	esac
 
-	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror/{pre-start.d,post-start.d,pre-stop.d,post-stop.d},usr/bin,/var/cache/redmirror,/etc/drbd.d/handlers/after-resync-target.d}
+	mkdir -p $TAR_PATH/{$OCF_SCRIPT_PATH,etc/redmirror/{pre-start.d,post-start.d,pre-stop.d,post-stop.d},usr/bin,/var/cache/redmirror,/etc/drbd.d/handlers/after-resync-target.d,lib/sysctl.d}
 
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
 	cp -a $REDMIRROR_PATH/ocf/resource.d/redmirror/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH
 	cp -a $REDMIRROR_PATH/etc/drbd.d/handlers/after-resync-target.d/* $TAR_PATH/etc/drbd.d/handlers/after-resync-target.d/
+	cp -a $REDMIRROR_PATH/lib/sysctl.d/* $TAR_PATH/lib/sysctl.d/
 
 	rm -f $TAR_PATH/etc/redmirror/redmirror.conf &> /dev/null
 }
