@@ -25,14 +25,20 @@ HV_THINPOOL_DEFAULT='data-pool'
 : ${REMOTE_HV_THINPOOL=${LOCAL_HV_THINPOOL}}
 
 # We assume that nodes 1 and 2 are the only hypervisors
-HV1_FQDN=$(crm_node -N 1)
-HV2_FQDN=$(crm_node -N 2)
+HV1_CRM_NODE_DEFAULT=1
+HV2_CRM_NODE_DEFAULT=2
+
+: ${HV1_CRM_NODE=${HV1_CRM_NODE_DEFAULT}}
+: ${HV2_CRM_NODE=${HV2_CRM_NODE_DEFAULT}}
+
+HV1_FQDN=$(crm_node -N $HV1_CRM_NODE)
+HV2_FQDN=$(crm_node -N $HV2_CRM_NODE)
 
 # Get first IP of each node
-HV1_IP=$(corosync-cfgtool -a 1)
+HV1_IP=$(corosync-cfgtool -a $HV1_CRM_NODE)
 HV1_IP=${HV1_IP%% *}
 
-HV2_IP=$(corosync-cfgtool -a 2)
+HV2_IP=$(corosync-cfgtool -a $HV2_CRM_NODE)
 HV2_IP=${HV2_IP%% *}
 
 LOCAL_HV_FQDN=$(crm_node -n)
