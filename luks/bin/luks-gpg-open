@@ -40,7 +40,7 @@ for i in $@; do
 		exit 1
 	fi
 
-	gpg --yes --no-tty -d $KEY | cryptsetup luksOpen $ALLOW_DISCARDS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 || true
+	gpg --yes --no-tty -d $KEY | cryptsetup luksOpen $ALLOW_DISCARDS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2> /dev/null || true
 done
 
 exit 0

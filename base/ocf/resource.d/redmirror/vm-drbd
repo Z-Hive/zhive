@@ -959,7 +959,7 @@ luks_open()
 		TARGET="ssh $TARGET"
 	fi
 
-	$TARGET luks-gpg-open $LUKS_DRBDS 2> /dev/null
+	$TARGET luks-gpg-open $LUKS_DRBDS
 }
 
 luks_close()
