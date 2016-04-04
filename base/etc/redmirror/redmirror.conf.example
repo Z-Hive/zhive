@@ -27,3 +27,8 @@ REMOTE_HV_THINPOOL=
 # configured through GPG. If there are any spaces, GPG_USER needs to be quoted.
 # E.g., GPG_USER="redmirror virtualization"
 GPG_USER=
+
+# If you wish to ignore certain volumes when issuing hourly|daily|monthly|yearly|... snapshots,
+# then set this variable with an apppropriate bash regular expressions. This regex parses LV names.
+# E.g., SNAPSHOT_IGNORE_REGEX='^backup2.ewheeler.net_[0-9]+-drbd$'
+SNAPSHOT_IGNORE_REGEX=

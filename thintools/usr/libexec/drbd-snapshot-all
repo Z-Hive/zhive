@@ -22,11 +22,6 @@ if [ "$HELD_SNAP" != "-" ]; then
 	exit 1
 fi
 
-# List of LVs to NOT snapshot
-IGNORE_LIST="
-			"
-IGNORE_REGEX=' '
-
 if [ -z "$TAG" ]; then
 	echo "Usage: `basename $0` TAG [NUM_TO_KEEP]"
 	echo "  NUM_TO_KEEP is the number of snapshots to keep for a given tag."
@@ -58,7 +53,7 @@ for i in $DRBDS; do
 		fi
 	done
 
-	if [[ "$VOLUME" =~ "$IGNORE_REGEX" ]]; then
+	if [[ "$VOLUME" =~ "$SNAPSHOT_IGNORE_REGEX" ]]; then
 		SNAPSHOT=false
 	fi
 
