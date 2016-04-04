@@ -29,6 +29,9 @@ while drbdadm sh-status |grep ^_cstate |grep -vqP '(Connected|WFConnection|Sync)
 			continue
 		fi
 
+		# TODO: keep track of per-connection state and timeout individually
+		sleep 4
+
 		LAST=$i
 		NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
 		while [ $NVOLUMES -ge $SIMULTANEOUS ]; do

@@ -60,9 +60,10 @@ else
 	exit 1
 fi
 
-LOCAL_MAPPER="$LOCAL_HV_VG-${LOCAL_HV_THINPOOL//-/--}"
+LOCAL_MAPPER="${LOCAL_HV_VG//-/--}-${LOCAL_HV_THINPOOL//-/--}"
 if ! [ -e "/dev/mapper/$LOCAL_MAPPER" ]; then
-	echo "ERROR: VG or thinpool is misconfigured. Please verify configuration:"
+	echo "ERROR: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:"
+	echo "  mapper: $LOCAL_MAPPER"
 	echo "  VG: $LOCAL_HV_VG"
 	echo "  thinpool: $LOCAL_HV_THINPOOL"
 	exit 1
