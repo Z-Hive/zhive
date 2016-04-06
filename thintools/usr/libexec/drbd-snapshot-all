@@ -93,12 +93,6 @@ for i in $DRBDS; do
 				continue
 			fi
 
-			# DRBD volume is Primary on current node. We only want to snapshot
-			# on the remote node.
-			if [ "$ROLE" = "Primary/Secondary" ]; then
-				continue
-			fi
-
 			if [ "$ROLE" = "Primary/Primary" ]; then
 				echo "Skipping volume $i as it is Primary/Primary."
 				continue
