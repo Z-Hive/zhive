@@ -24,6 +24,12 @@ redmirror-base()
 		el7)
 			SYSTEMD_PATH='/usr/lib/systemd/'
 
+			cd $REDMIRROR_PATH/selinux
+			cat policy-template |audit2allow -m redmirror > redmirror.te
+			checkmodule -M -m -o redmirror.mod redmirror.te
+			semodule_package -o redmirror.pp -m redmirror.mod
+			cd $REDMIRROR_PATH
+
 			mkdir -p $TAR_PATH/{$SYSTEMD_PATH/system,/etc/selinux/targeted/modules/active/modules,/usr/libexec}
 			cp -a $REDMIRROR_PATH/systemd/* $TAR_PATH/$SYSTEMD_PATH/system/
 			cp -a $REDMIRROR_PATH/usr/libexec/* $TAR_PATH/usr/libexec/

@@ -63,8 +63,9 @@ echo '/etc/drbd.d/handlers/after-resync-target.d/cleanup-pacemaker-resource'
 echo '/etc/modprobe.d/kvm.conf'
 echo '/usr/lib/ocf/resource.d/redmirror'
 echo '/var/cache/redmirror'
-echo '/usr/libexec/redmirror'
 echo '/usr/libexec/map-drbd-to-pcs'
+echo '/usr/libexec/redmirror'
+echo '/usr/libexec/redvars'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
 done
