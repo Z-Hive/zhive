@@ -57,7 +57,6 @@ redmirror-base()
 	cp -a $REDMIRROR_PATH/etc/modprobe.d/* $TAR_PATH/etc/modprobe.d/
 
 	rm $TAR_PATH/etc/redmirror/redmirror.conf &> /dev/null
-	rm $TAR_PATH/usr/bin/vm-attach &> /dev/null
 }
 
 redmirror-luks()

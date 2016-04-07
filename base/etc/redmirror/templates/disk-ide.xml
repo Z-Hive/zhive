@@ -2,7 +2,7 @@
   <driver name='qemu' type='raw' cache='none' io='native' discard='unmap'/>
   <source dev='$src_vol'/>
   <target dev='hd$disk_letter' bus='ide'/>
-  <serial>$unit</serial>
-  <alias name='ide0-0-0-$unit'/>
+  <serial>drive-ide0-0-0-$unit</serial>
+  <alias name='drive-ide0-0-0-$unit'/>
   <address type='drive' controller='0' bus='0' target='0' unit='$unit'/>
 </disk>

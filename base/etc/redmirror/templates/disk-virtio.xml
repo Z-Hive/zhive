@@ -2,4 +2,6 @@
   <driver name='qemu' type='raw' cache='none' io='native' discard='unmap'/>
   <source dev='$src_vol'/>
   <target dev='vd$disk_letter' bus='virtio'/>
+  <serial>0-0-0-$unit</serial>
+  <alias name='virtio0-0-0-$unit'/>
 </disk>
