@@ -13,7 +13,8 @@ sub usage
 	print STDERR "    --disk /path/to/disk\n\n";
 	print STDERR "  Options for nic:\n";
 	print STDERR "    --model bridge\n";
-	print STDERR "    --mac MAC_ADDR\n\n";
+	print STDERR "    --mac MAC_ADDR\n";
+	print STDERR "    --src SOURCE\n\n";
 	print STDERR "  Options for all:\n";
 	print STDERR "    --live\n";
 	print STDERR "    --config\n";
@@ -25,65 +26,49 @@ sub usage
 sub attach_disk
 {
 	my $redvars = shift;
-	my $host = shift;
 	my $ssh = shift;
-	my ($disk, $model, $live, $config, $persistent, $flag);
+	my $opt = shift;
 
-	GetOptions(
-		"disk=s"		=> \$disk,
-		"model=s"		=> \$model,
-		"live"			=> \$live,
-		"config"		=> \$config,
-		"persistent"	=> \$persistent
-	);
-
-	if ( ($live && $config) || $persistent ) {
-		$flag = '--persistent';
-	}
-	elsif ($live) {
-		$flag = '--live';
-	}
-	elsif ($config) {
-		$flag = '--config';
-	}
-	else {
-		$flag = '';
-	}
-
-	if (!defined($disk)) {
+	if (!defined($opt->{disk})) {
 		print STDERR "Missing --disk option.\n";
 		return 1;
 	}
 
-	if (! -b $disk) {
-		print STDERR "$disk does not appear to be a block device.\n";
+	if (! -b $opt->{disk}) {
+		print STDERR $opt->{disk} . "does not appear to be a block device.\n";
 		return 1;
 	}
 
-	if (!defined ($model)) {
+	if (!defined ($opt->{model})) {
 		print STDERR "Missing --model option.\n";
 		return 1;
 	}
 
-	if ($model !~ /^(virtio|scsi|ide)$/) {
-		print STDERR "$model is not a valid model.\n";
+	my $prefix;
+	if ($opt->{model} eq 'virtio') {
+		$prefix = 'vd';
+	}
+	elsif ($opt->{model} eq 'scsi') {
+		$prefix = 'sd';
+	}
+	elsif ($opt->{model} eq 'ide') {
+		print STDERR 'Disk model ' . $opt->{model} . "is not currently supported.\n";
+		return 1;
+	}
+	else {
+		print STDERR $opt->{model} . "is not a valid model.\n";
 		return 1;
 	}
 
-	if ($model = 'ide') {
-		print STDERR "Disk model $model is not currently supported.\n";
-		return 1;
-	}
-
-	my $disk_num = 1 + popen("$ssh virsh domblklist $host |grep -P '^[hsv]d' |wc -l");
+	my $disk_num = get_first_drive_num($opt->{host}, $ssh, $prefix);
 
 	my %vars;
-	$vars{'src_vol'}		= $disk;
+	$vars{'src_vol'}		= $opt->{disk};
 	$vars{'unit'}			= $disk_num;
 	$vars{'disk_letter'}	= itoa26($disk_num);
 
 	my $xml;
-	open(FILE, "<", "/etc/redmirror/templates/disk-$model.xml");
+	open(FILE, "<", '/etc/redmirror/templates/disk-' . $opt->{model} . '.xml');
 	local($/);
 	$xml = <FILE>;
 	close(FILE);
@@ -92,17 +77,59 @@ sub attach_disk
 		$xml =~ s/\$$var/$vars{$var}/gs;
 	}
 
-	system("echo \"$xml\" | $ssh virsh attach-device $host /proc/self/fd/0 $flag > /dev/null");
+	system("echo \"$xml\" | $ssh virsh attach-device " . $opt->{host} .  ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
 
-	return 0;
+	return ($? >> 8);
 }
 
-#sub attach_nic()
-#{
-#	print "foo\n";
-#}
+sub attach_nic
+{
+	my $redvars = shift;
+	my $ssh = shift;
+	my $opt = shift;
 
-sub get_redvars {
+	if (!defined ($opt->{src})) {
+		print STDERR "Missing option --src.\n";
+		return 1;
+	}
+
+	if (!defined($opt->{model})) {
+		$opt->{model} = 'bridge';
+	}
+
+	my %vars;
+	$vars{'mac_addr'}	= $opt->{mac};
+	$vars{'src'}		= $opt->{src};
+
+	my $xml;
+	open(FILE, "<", '/etc/redmirror/templates/network-' . $opt->{model} . '.xml');
+	local($/);
+	$xml = <FILE>;
+	close(FILE);
+
+	if (!defined $opt->{mac}) {
+		$xml =~ s|<mac address='\$mac_addr'/>||;
+	}
+	foreach my $var (keys %vars) {
+		$xml =~ s/\$$var/$vars{$var}/gs;
+	}
+
+	if ($opt->{model} eq 'bridge') {
+		system("$ssh brctl show |grep -Pq '^" . $opt->{src} . "\\s+'");
+
+		if (($? >> 8) != 0) {
+			print STDERR "Could not find bridge " . $opt->{src} . ".\n";
+			return 1;
+		}
+	}
+
+	system("echo \"$xml\" | $ssh virsh attach-device " . $opt->{host} . ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
+
+	return ($? >> 8);
+}
+
+sub get_redvars
+{
 	my $vars;
 	my $raw_vars = popen('/usr/libexec/redvars');
 
@@ -113,6 +140,60 @@ sub get_redvars {
 	}
 
 	return $vars;
+}
+
+sub get_first_drive_num
+{
+	my $host = shift;
+	my $ssh = shift;
+	my $prefix = shift;
+
+	my $comm;
+	if (defined($ssh)) {
+		$comm = "(virsh domblklist $host; virsh domblklist $host --inactive) |sort -u |grep ^$prefix |cut -d ' ' -f1 |sed 's/^$prefix//'";
+	}
+	else {
+		$comm = "$ssh '(virsh domblklist $host; virsh domblklist $host --inactive)' |sort -u |grep ^$prefix |cut -d ' ' -f1 |sed 's/^$prefix//'";
+	}
+
+	my $attached = popen($comm);
+
+	my $num = 1;
+	foreach my $used_letter (split /\n/, $attached) {
+		my $letter = itoa26($num);
+		if ($letter ne $used_letter) {
+			last;
+		}
+		$num++;
+	}
+
+	return $num;
+}
+
+sub sanitize
+{
+	my $opt = shift;
+
+	foreach my $key (keys %$opt) {
+		my $regex;
+		if ($key =~ /(host|src|model)/) {
+			$regex = '[a-zA-Z0-9_-]+';
+		}
+		elsif ($key eq 'disk') {
+			$regex = '[a-zA-Z0-9_\/-]+';
+		}
+		elsif ($key eq 'mac') {
+			$regex = '([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}';
+		}
+		else {
+			undef $regex;
+		}
+
+		if (defined($regex) && defined($opt->{$key}) && $opt->{$key} !~ /^$regex$/) {
+			print "Variable $key failed sanitization.\n";
+			exit 1;
+		}
+	}
 }
 
 sub itoa26
@@ -159,6 +240,12 @@ sub popen
 
 my $host = shift;
 my $type = shift;
+
+if (!defined($host) || !defined($type)) {
+    usage();
+    exit 1;
+}
+
 my $location = popen('vm-locate', '--ip', $host);
 chomp($location);
 my $redvars = get_redvars;
@@ -169,7 +256,7 @@ if ($location !~ /^(\d{1,3}\.){3}\d{1,3}$/) {
 }
 
 my $ssh;
-if ($location = $redvars->{LOCAL_HV_IP}) {
+if ($location eq $redvars->{LOCAL_HV_IP}) {
 	$ssh = '';
 }
 else {
@@ -183,15 +270,42 @@ if ($host ne $reported_name) {
 	exit 1;
 }
 
-my $ret;
+my ($opt, $ret);
+
+$opt->{host} = $host;
+
+GetOptions(
+	"disk=s"        => \$opt->{disk},
+	"mac=s"         => \$opt->{mac},
+	"model=s"       => \$opt->{model},
+	"src=s"         => \$opt->{src},
+	"live"          => \$opt->{live},
+	"config"        => \$opt->{config},
+	"persistent"    => \$opt->{persistent}
+);
+
+sanitize($opt);
+
+if ( ($opt->{live} && $opt->{config}) || $opt->{persistent} ) {
+	$opt->{flag} = '--persistent';
+}
+elsif ($opt->{live}) {
+	$opt->{flag} = '--live';
+}
+elsif ($opt->{config}) {
+	$opt->{flag} = '--config';
+}
+else {
+	$opt->{flag} = '';
+}
 
 switch ($type) {
 	case 'disk' {
-		$ret = attach_disk($redvars, $host, $ssh, @ARGV);
+		$ret = attach_disk($redvars, $ssh, $opt);
 	}
-#	case 'nic' {
-#		$ret = attach_nic($redvars, $host, $ssh, @ARGV);
-#	}
+	case 'nic' {
+		$ret = attach_nic($redvars, $ssh, $opt);
+	}
 	else {
 		$ret = usage();
 	}
