@@ -24,14 +24,8 @@ redmirror-base()
 		el7)
 			SYSTEMD_PATH='/usr/lib/systemd/'
 
-			cd $REDMIRROR_PATH/selinux
-			checkmodule -M -m -o redmirror.mod redmirror.te
-			semodule_package -o redmirror.pp -m redmirror.mod
-			cd $REDMIRROR_PATH
-
-			mkdir -p $TAR_PATH/{$SYSTEMD_PATH/system,/etc/selinux/targeted/modules/active/modules,/usr/libexec,/usr/share/doc/redmirror}
+			mkdir -p $TAR_PATH/$SYSTEMD_PATH/system
 			cp -a $REDMIRROR_PATH/systemd/* $TAR_PATH/$SYSTEMD_PATH/system/
-			cp -a $REDMIRROR_PATH/usr/* $TAR_PATH/usr/
 		;;
 		*)
 			echo "$DIST is not supported."
@@ -41,13 +35,14 @@ redmirror-base()
 
 	mkdir -p $TAR_PATH/$OCF_SCRIPT_PATH
 	mkdir -p $TAR_PATH/etc/redmirror/{pre-start.d,post-start.d,pre-stop.d,post-stop.d}
-	mkdir -p $TAR_PATH/usr/bin
+	mkdir -p $TAR_PATH/usr/
 	mkdir -p $TAR_PATH/var/cache/redmirror
 	mkdir -p $TAR_PATH/etc/drbd.d/handlers/after-resync-target.d
 	mkdir -p $TAR_PATH/lib/sysctl.d
 	mkdir -p $TAR_PATH/etc/modprobe.d
 
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
+	cp -a $REDMIRROR_PATH/usr/* $TAR_PATH/usr/
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
 	cp -a $REDMIRROR_PATH/ocf/resource.d/redmirror/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH
 	cp -a $REDMIRROR_PATH/etc/drbd.d/handlers/after-resync-target.d/* $TAR_PATH/etc/drbd.d/handlers/after-resync-target.d/
