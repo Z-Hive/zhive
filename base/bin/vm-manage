@@ -43,36 +43,8 @@ import_vm()
 	fi
 
 	NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
-	DISKS=`cat $XML |grep "source dev" |sed "s|<source dev='||" |sed "s|'/>||" |sed 's| ||g'`
 
-	for disk in $DISKS; do
-		if [[ "$disk" =~ -luks$ ]]; then
-			DRBD_MINOR=`dmsetup table $disk |cut -d ' ' -f7 |cut -d ':' -f2`
-			DRBD=`drbdadm sh-resource minor-$DRBD_MINOR`
-		else
-			DRBD=`basename $disk`
-		fi
-
-		if ! drbdadm sh-minor $DRBD &> /dev/null; then
-			echo "Disk $DRBD is not supported by the virtual mirror! Must be a DRBD volume."
-			return 1
-		fi
-
-		if [ -z "`drbd-overview |grep :$DRBD/`" ]; then
-			echo "DRBD volume $DRBD does not exist!"
-			return 1
-		fi
-
-		ROLE=`drbdadm role $DRBD`
-
-		if [ "$ROLE" != "Secondary/Secondary" ] && [ "$ROLE" != "Primary/Secondary" ] && [ "$ROLE" != "Secondary/Primary" ]; then
-			echo "It is not safe to add $NAME to the virtual mirror when the role the DRBD $DRBD is $ROLE."
-			echo "Aborting"
-			return 1
-		fi
-	done
-
-	if ! virsh dominfo $NAME > /dev/null 2>&1; then
+	if ! virsh dominfo $NAME &> /dev/null; then
 		if ! virsh define $XML; then
 			echo "Couldn't define $XML!"
 			return 1
@@ -80,8 +52,6 @@ import_vm()
 
 		cat $XML | ssh $REMOTE_HV_IP "virsh define /proc/self/fd/0 > /dev/null"
 	fi
-
-	DISKS=`echo $DISKS |sed 's|/dev/drbd/by-res/||g' |sed 's/ /,/g'`
 
 	TEMP=`mktemp`
 	pcs cluster cib $TEMP
