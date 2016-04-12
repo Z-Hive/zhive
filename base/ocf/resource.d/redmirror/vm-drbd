@@ -462,11 +462,10 @@ VirtualDomain_Start() {
 		return $OCF_ERR_GENERIC
 	fi
 
-	OUTPUT=$($VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME} 2>&1)
-	rc=$?
-	if [ $rc -ne 0 ]; then
-		ocf_log error "Failed to start virtual domain ${DOMAIN_NAME}."
-		ocf_log error "Output: $OUTPUT"
+	OUTPUT=$($VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME} 2>&1 |grep -v "error: Failed to start")
+	OUTPUT=$(echo $OUTPUT |sed "s/error: //")
+	if ! [[ "$OUTPUT" =~ "Domain $DOMAIN_NAME started" ]]; then
+		ocf_log error "Failed to start virtual domain ${DOMAIN_NAME}: $OUTPUT"
 		ocf_exit_reason "$OUTPUT"
 		return $OCF_ERR_GENERIC
 	fi

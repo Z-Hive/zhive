@@ -40,7 +40,13 @@ for i in $@; do
 		exit 1
 	fi
 
-	gpg --yes --no-tty -d $KEY | cryptsetup luksOpen $ALLOW_DISCARDS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2> /dev/null || true
+	OUTPUT=$(gpg --yes --no-tty -d $KEY 2> /dev/null | cryptsetup luksOpen $ALLOW_DISCARDS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2>&1)
+	rc=$?
+
+	if [ $rc -ne 0 ]; then
+		echo "Failed to open $VOL: $OUTPUT"
+		exit 1
+	fi
 done
 
 exit 0
