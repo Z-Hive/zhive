@@ -4,7 +4,7 @@
   <vcpu placement='static'>$ncpus</vcpu>
   <os>
     <type arch='x86_64' machine='pc'>hvm</type>
-	<boot dev='hd'/>
+    <boot dev='hd'/>
   </os>
   <features>
     <acpi/>
@@ -22,7 +22,7 @@
   <devices>
     <emulator>/usr/libexec/qemu-kvm</emulator>
     <controller type='scsi' index='0' model='virtio-scsi'>
-	  <driver queues='4'/>
+      <driver queues='4'/>
       <address type='pci' domain='0x0000' bus='0x00' slot='0x06' function='0x0'/>
     </controller>
     <controller type='scsi' index='1'>

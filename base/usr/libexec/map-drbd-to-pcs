@@ -5,10 +5,7 @@ use warnings;
 use File::Basename;
 use XML::Simple;
 
-my $xml;
-
-$xml = popen('pcs', 'cluster', 'cib', 'scope=resources');
-
+my $xml = popen('pcs', 'cluster', 'cib', 'scope=resources');
 my $pcs = XMLin($xml, ForceArray => ["nvpair"], ForceArray => ["primitive"]);
 $pcs = $pcs->{'primitive'};
 
