@@ -15,7 +15,8 @@ DISKSIZE=$2
 DISKPATH=/dev/drbd/by-res/$NAME
 
 if [ -z "$NAME" ] ; then
-	echo "Usage: `basename $0` NAME DISKSIZE[bBsSkKmMgGtTpPeE]"
+	echo "Usage: `basename $0` [-n] NAME DISKSIZE[bBsSkKmMgGtTpPeE]"
+	echo "-n skips creation of the lower level device and assumes one exists. DISKSIZE will be ignored."
 	exit 1
 fi
 
@@ -82,6 +83,9 @@ if ! $SKIP ; then
 
 	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME"
 	drbdadm secondary $NAME
+else
+	drbdadm up $NAME
+	ssh $REMOTE_HV_IP drbdadm up $NAME
 fi
 
 exit 0

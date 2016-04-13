@@ -73,8 +73,8 @@ import_vm()
 		LOC=`crm_resource --resource $NAME --locate --quiet`
 
 		if [ $COUNT -ge 5 ]; then
-			echo "$NAME failed to start. Issue the command 'crm status' for more information."
-			return 1
+			echo "$NAME not yet started. Issue the command 'pcs status' for more information."
+			COUNT=0
 		fi
 	done
 

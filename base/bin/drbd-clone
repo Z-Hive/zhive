@@ -1,0 +1,24 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+RESOURCE=$1
+NAME=$2
+
+if [ -z "$RESOURCE" ] || [ -z "$NAME" ]; then
+	echo "Usage: `basename $0` DRBD_TO_CLONE NAME"
+	exit 1
+fi
+
+DISK=$(drbdadm sh-ll-dev $RESOURCE 2> /dev/null)
+
+if [ -z "$DISK" ]; then
+	echo "Cannot find resource definition for $RESOURCE."
+	exit 1
+fi
+
+lv-snapshot $DISK $NAME-drbd
+ssh $REMOTE_HV_IP lv-snapshot $DISK $NAME-drbd
+drbd-add -n $NAME
+
+exit 0
