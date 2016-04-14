@@ -3,10 +3,15 @@
 . /etc/redmirror/functions
 
 VMNAME=$1
+DISK=$2
+SIZE=$3
 
 if [ -z "$VMNAME" ]; then
-	echo "Usage: `basename $0` VMNAME"
-	echo "Select a block device to be resized given a virtual machine name."
+	echo "Usage: `basename $0` VMNAME [DISK_PATH] [[+]SIZE[bBsSkKmMgGtTpPeE]]"
+	echo "  Select a block device to be resized given a virtual machine name."
+	echo "  If DISK_PATH or SIZE are not specified, you will be prompted to select appropriate values."
+	echo "  SIZE can be prefixed with a + to indicated what you would like to increase DISK_PATH by SIZE."
+	echo "  Default unit for SIZE is m"
 	exit 1
 fi
 
@@ -23,7 +28,7 @@ NUM=`echo $DISK_LIST |wc -w`
 re="^[1-$NUM]$"
 CHOICE=""
 
-while ! [[ "$CHOICE" =~ $re ]]; do
+while [ -z "$DISK" ] && ! [[ "$CHOICE" =~ $re ]]; do
 	echo "Which disk would you like to resize:"
 
 	COUNT=1
@@ -39,16 +44,48 @@ while ! [[ "$CHOICE" =~ $re ]]; do
 	fi
 done
 
-echo
-echo "Enter either the new total size or amount to extend $DISK by."
-echo "Supported format: [+]NEWSIZE[bBsSkKmMgGtTpPeE] (default unit is m)"
+if [[ $DISK =~ /dev/mapper/ ]]; then
+	LUKS=$DISK
+	DRBD_MINOR=`$LOCAL dmsetup table $DISK |cut -d ' ' -f 7 |cut -d ':' -f2`
+	rc=$?
 
-read SIZE
+	if [ $rc -ne 0 ]; then
+		echo "Can't determine volume type for $DISK! Cannot resize."
+		exit 1
+	fi
+
+	DISK="/dev/drbd/by-res/`drbdadm dump minor-$DRBD_MINOR |grep ^resource |awk '{print $2}'`"
+	rc=$?
+	if [ $rc -ne 0 ] || [ $DISK = '/dev/drbd/by-res/' ]; then
+		echo "Couldn't determine underlying volume of $LUKS!"
+		exit 1
+	fi
+fi
+
+if [ -z "$SIZE" ]; then
+	echo
+	echo "Enter either the new total size or amount to extend $DISK by."
+	echo "Supported format: [+]NEWSIZE[bBsSkKmMgGtTpPeE] (default unit is m)"
+
+	read SIZE
+fi
+
+if ! $REMOTE true; then
+	echo "Cannot connect to remote via $REMOTE. Aborting resize."
+	exit 1
+fi
 
 $LOCAL lvextend -L "$SIZE" "/dev/$LOCAL_HV_VG/`basename $DISK`-drbd"
 $REMOTE lvextend -L "$SIZE" "/dev/$REMOTE_HV_VG/`basename $DISK`-drbd"
-$LOCAL drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean resize "$VMNAME"
-$REMOTE drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean resize "$VMNAME"
+$LOCAL drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize "`basename $DISK`"
+$REMOTE drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize "`basename $DISK`" 
+
+if ! [ -z "$LUKS" ]; then
+	$LOCAL cryptsetup resize $LUKS
+
+	# Need to set DISK back to LUKS so that blockdev --getsize64 reads the correct block device
+	DISK=$LUKS
+fi
 
 NEW_SIZE=`$LOCAL blockdev --getsize64 $DISK`
 if ! [ -z "$NEW_SIZE" ] && [ $NEW_SIZE -gt 0 ]; then
