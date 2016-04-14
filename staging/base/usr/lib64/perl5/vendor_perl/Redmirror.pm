@@ -3,6 +3,16 @@ use warnings;
 
 package Redmirror;
 
+BEGIN {
+	use Exporter ();
+
+	our ($VERSION, @EXPORT, @EXPORT_OK, @ISA);
+
+	$VERSION = 1.00;
+	@ISA = qw(Exporter);
+	@EXPORT_OK = @EXPORT = qw(popen Error);
+}
+
 sub get_types
 {
 	return {
@@ -15,7 +25,9 @@ sub get_types
 
 sub get_var_types
 {
-	return { };
+	return {
+			redvars	=> 'HASH'
+		};
 }
 
 sub new
@@ -25,6 +37,7 @@ sub new
 	my $self = \%args; # Use attributes supplied in the first argument hashref
 	# require $class;
 	bless $self, $class;
+	$self->get_redvars();
 	if ($self->sanitize_data()) {
 		return $self;
 	}
@@ -32,6 +45,34 @@ sub new
 #        Error("Failed sanatization", $self);
         return undef;
     }
+}
+
+sub get_redvars
+{
+	my $self = shift;
+
+	my $raw_vars = popen('/usr/libexec/redvars');
+	foreach my $line (split /\n/, $raw_vars) {
+		 if ($line =~ /^([^=]+)=(.+)$/) {
+			 $self->{'redvars'}->{$1} = $2;
+		 }
+	}
+}
+
+sub get_vm
+{
+	my $self = shift;
+	my $name = shift;
+
+	return Redmirror::VM->new(name => $name);
+}
+
+sub get_hv
+{
+	my $self = shift;
+	my $name = shift;
+
+	return Redmirror::HV->new(name => $name);
 }
 
 sub sanitize_data
@@ -70,7 +111,7 @@ sub sanitize_data
 			}
 
 			if ($data !~ m[$types->{ $expected_type }]) {
-				Error("$class\->$key failed sanitization for type '$expected_type'.");
+				Error("$class\->$key failed sanitization for type '$expected_type': $data");
 				$ret = 0;
 			}
 		}
@@ -82,6 +123,34 @@ sub sanitize_data
 
 	return $ret;
 }
+
+sub popen
+{
+	my @args = @_;
+	my $output = '';
+
+	my $child_pid = open(O, '-|');
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(' ', @args) . ')');
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, '>&', STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
+
 
 sub Error
 {
