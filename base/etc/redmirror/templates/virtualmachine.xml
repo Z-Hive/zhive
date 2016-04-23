@@ -1,5 +1,5 @@
 <domain type='kvm'>
-  <name>$vm_name</name>
+  <name>$name</name>
   <memory unit='MiB'>$maxmem_mb</memory>
   <currentMemory unit='MiB'>$memory_mb</currentMemory>
   <vcpu placement='static'>$ncpus</vcpu>

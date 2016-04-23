@@ -28,3 +28,7 @@ type=AVC msg=audit(1459981483.290:4702): avc:  denied  { write open } for  pid=5
 type=AVC msg=audit(1459981483.290:4703): avc:  denied  { unlink } for  pid=5210 comm="drbd" name="sh-thd-1459998596" dev="dm-6" ino=43 scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:object_r:tmp_t:s0 tclass=file permissive=1
 
 type=AVC msg=audit(1459926638.874:14540): avc:  denied  { connectto } for  pid=10084 comm="crm_node" path=006370670000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:system_r:cluster_t:s0 tclass=unix_stream_socket permissive=0
+
+# Some cron jobs call drbd, crashes can leave stale files with incorrect tags in /var/lock so we need the cronjob_lock tagA
+type=AVC msg=audit(1461370103.025:218): avc:  denied  { read write } for  pid=4900 comm="drbdsetup-84" name="drbd-147-7700" dev="tmpfs" ino=20134 scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:object_r:system_cronjob_lock_t:s0 tclass=file permissive=0
+
