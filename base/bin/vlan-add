@@ -12,7 +12,12 @@ if ! [[ "$VLAN" =~ ^[0-9]+$ ]]; then
 fi
 
 CONF_DIR='/etc/sysconfig/network-scripts/'
-VLAN_INTERFACE='team0'
+
+if ! [ -e "$CONF_DIR/ifcfg-$VLAN_INTERFACE" ]; then
+	echo "$VLAN_INTERFACE does not exist on your system ($VLAN_INTERFACE_DEFAULT is the default)."
+	echo "Try setting VLAN_INTERFACE= in /etc/redmirror/redmirror.conf"
+	exit 1
+fi
 
 if [ -e "$CONF_DIR/ifcfg-vlanbr$VLAN" ] || [ -e "$CONF_DIR/ifcfg-$VLAN_INTERFACE.$VLAN" ]; then
 	echo "Vlan $VLAN already exists: " $CONFDIR/ifcfg-*$VLAN
