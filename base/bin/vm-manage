@@ -44,6 +44,11 @@ import_vm()
 
 	NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
 
+	if [[ "$NAME" =~ ^[0-9] ]]; then
+		echo "Name of VM cannot start with a number ($NAME)."
+		return 1
+	fi
+
 	if ! virsh dominfo $NAME &> /dev/null; then
 		if ! virsh define $XML; then
 			echo "Couldn't define $XML!"

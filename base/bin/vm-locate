@@ -2,37 +2,46 @@
 
 . /etc/redmirror/functions
 
-if [ -z "$1" ]; then
-	echo "Usage: $(basename $0) [--ip] VMNAME" 1>&2
+if [ "$1" = '--help' ]; then
+	echo "Usage: $(basename $0) [--ip] [--all] [VMNAME]" 1>&2
 	exit 1
 fi
 
-IP=false
-if [ "$1" = '--ip' ]; then
-	IP=true
-	shift
-fi
+if [ -z "$1" ] || [ "$1" = '--all' ]; then
+	STATUS=$(pcs status)
+	for i in $LOCAL_HV_FQDN $REMOTE_HV_FQDN Stopped; do
+		for j in $(echo "$STATUS" |grep ocf:: |grep $i |awk '{print $1}'); do
+			echo "$i $j"
+		done
+	done
+else
+	IP=false
+	if [ "$1" = '--ip' ]; then
+		IP=true
+		shift
+	fi
 
-VMNAME=$1
+	VMNAME=$1
 
-LOC=$(crm_resource --resource $VMNAME --locate -Q 2> /dev/null)
-
-if [ -z "$LOC" ]; then
-	echo "$VMNAME does not exist in Redmirror." 1>&2
-	exit 1
-fi
-
-if $IP; then
-	if [ "$LOCAL_HV_FQDN" = "$LOC" ]; then
-		echo $LOCAL_HV_IP
-	elif [ "$REMOTE_HV_FQDN" = "$LOC" ]; then
-		echo $REMOTE_HV_IP
-	else
-		echo "Could not find IP that matches hostname $LOC!" 1>&2
+	LOC=$(crm_resource --resource $VMNAME --locate --quiet 2> /dev/null)
+	if [ "$?" -ne 0 ]; then
+		echo "$VMNAME does not exist in Redmirror." 1>&2
 		exit 1
 	fi
-else
-	echo $LOC
+
+	if [ -n "$LOC" ]; then
+		if $IP; then
+			if [ "$LOCAL_HV_FQDN" = "$LOC" ]; then
+				echo $LOCAL_HV_IP
+			elif [ "$REMOTE_HV_FQDN" = "$LOC" ]; then
+				echo $REMOTE_HV_IP
+			fi
+		else
+			echo "$LOC"
+		fi
+	else
+		echo "Stopped"
+	fi
 fi
 
 exit 0
