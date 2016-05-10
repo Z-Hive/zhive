@@ -1,0 +1,5 @@
+#!/bin/bash
+
+drbdadm disk-options --disk-flushes=no --md-flushes=no $DRBD_RESOURCE
+
+exit $?
