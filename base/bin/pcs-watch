@@ -1,0 +1,39 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+if [ -z "$1" ]; then
+exec watch --color $0 watch
+fi
+
+cleanup() {
+	rm -f $TEMP
+}
+trap cleanup EXIT
+
+pcs_status()
+{
+	TEMP=$1
+
+	pcs status > "$TEMP"
+	OCFS=$(cat $TEMP |grep ocf:: |awk '{print $2}' |sort -ru)
+
+	for i in $OCFS; do
+		if [ -n "$(cat "$TEMP" |grep "$i" |grep 'FAILED')" ]; then
+			echo "$i failed:"
+			cat "$TEMP" |grep "$i" |grep 'FAILED' |awk '{print $2, $3}' |column -t |sort
+			echo
+		fi
+		for j in $LOCAL_HV_FQDN $REMOTE_HV_FQDN 'Stopped'; do
+			if [ -z "$(cat "$TEMP" |grep "$i" |grep "$j" |grep -v 'FAILED' |awk '{print $1, $3}')" ]; then
+				continue
+			fi
+			echo "$i $j:"
+			cat "$TEMP" |grep "$i" |grep "$j" |grep -v 'FAILED' |awk '{print $1, $3}' |column -t |sort
+			echo
+		done
+	done
+}
+
+TEMP=$(mktemp)
+pcs_status $TEMP
