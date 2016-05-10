@@ -672,7 +672,7 @@ VirtualDomain_Migrate_To() {
 			return $rc
 		fi
 
-		drbd_change_role primary ${target_node}
+		drbd_change_role primary $target_node
 		rc=$?
 		if [ $rc -ne $OCF_SUCCESS ]; then
 			return $rc
@@ -704,6 +704,11 @@ VirtualDomain_Migrate_To() {
 		rc=$?
 
 		if [ $rc -ne 0 ]; then
+			if ocf_is_true $LUKS; then
+				luks_close $target_node $LUKS_DRBDS
+			fi
+			drbd_change_role secondary $target_node
+
 			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			ocf_log error "Output: $OUTPUT"
 			ocf_exit_reason "$OUTPUT"
