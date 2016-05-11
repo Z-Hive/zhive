@@ -74,6 +74,8 @@ stop()
 
 	pcs cluster standby $LOCAL_HV_FQDN
 
+	luks-gpg-close /dev/mapper/*-luks
+
 	COUNT=1
 	while drbdadm role all 2> /dev/null |grep -q ^Primary; do
 		drbdadm secondary all 2> /dev/null
