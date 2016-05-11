@@ -35,5 +35,5 @@ SNAPSHOT_IGNORE_REGEX=
 
 # FREE_SWAP_DIVISOR is the number to divide the available swap by when calculating the total available
 # memory on the system when deciding whether or not it is safe to migrate a virtual machine to it.
-# This is intentionally conservative for users that swap to zram. Defaults is 3.
+# This is intentionally conservative for users that swap to zram. Default is 3.
 FREE_SWAP_DIVISOR=
