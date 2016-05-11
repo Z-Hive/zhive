@@ -820,6 +820,19 @@ vm_can_start()
 
 vm_can_migrate()
 {
+	RSS=$(virsh dommemstat $DOMAIN_NAME |grep ^rss |cut -d ' ' -f2)
+	RSS_INFLATE=$(((110 * $RSS) / 100))
+
+	MEMSTATS=$(ssh $REMOTE_HV_IP cat /proc/meminfo)
+	SWAP_FREE=$(echo "$MEMSTATS" |grep ^SwapFree |awk '{print $2}')
+	MEM_FREE=$(echo "$MEMSTATS" |grep ^MemAvailable |awk '{print $2}')
+	TOTAL_FREE=$(($SWAP_FREE / $FREE_SWAP_DIVISOR + $MEM_FREE))
+
+	if [ $RSS_INFLATE -ge $TOTAL_FREE ]; then
+		ocf_exit_reason "Insufficient memory on $REMOTE_HV_FQDN to migrate: $RSS_INFLATE vs $TOTAL_FREE"
+		return $OCF_ERR_GENERIC
+	fi
+
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		cstate=`$DRBDADM cstate $DRBD_VOL`
 		dstate=`$DRBDADM dstate $DRBD_VOL`

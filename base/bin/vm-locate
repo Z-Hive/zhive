@@ -4,6 +4,7 @@
 
 if [ "$1" = '--help' ]; then
 	echo "Usage: $(basename $0) [--ip] [--all] [VMNAME]" 1>&2
+	echo "  --ip is only used in conjunction with VMNAME" 1>&2
 	exit 1
 fi
 

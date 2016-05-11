@@ -32,3 +32,8 @@ GPG_USER=
 # then set this variable with an apppropriate bash regular expressions. This regex parses LV names.
 # E.g., SNAPSHOT_IGNORE_REGEX='^backup2.ewheeler.net_[0-9]+-drbd$'
 SNAPSHOT_IGNORE_REGEX=
+
+# FREE_SWAP_DIVISOR is the number to divide the available swap by when calculating the total available
+# memory on the system when deciding whether or not it is safe to migrate a virtual machine to it.
+# This is intentionally conservative for users that swap to zram. Defaults is 3.
+FREE_SWAP_DIVISOR=
