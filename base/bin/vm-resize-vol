@@ -6,92 +6,110 @@ VMNAME=$1
 DISK=$2
 SIZE=$3
 
-if [ -z "$VMNAME" ]; then
-	echo "Usage: `basename $0` VMNAME [DISK_PATH] [[+]SIZE[bBsSkKmMgGtTpPeE]]"
-	echo "  Select a block device to be resized given a virtual machine name."
-	echo "  If DISK_PATH or SIZE are not specified, you will be prompted to select appropriate values."
-	echo "  SIZE can be prefixed with a + to indicated what you would like to increase DISK_PATH by SIZE."
-	echo "  Default unit for SIZE is m"
+usage()
+{
+	echo "Usage: `basename $0` VMNAME DISKPATH [+]SIZE[bBsSkKmMgGtTpPeE]" 1>&2
+	echo "  Units for SIZE defaults to m" 1>&2
+}
+
+if [ -z "$VMNAME" ] || [ -z "$DISK" ] || [ -z "$SIZE" ]; then
+	usage
 	exit 1
 fi
 
-if [ "`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`" != "$LOCAL_HV_FQDN" ]; then
+if ! [[ "$SIZE" =~ ^[+]*[1-9][0-9]*[bBsSkKmMgGtTpPeE]$ ]]; then
+	echo "Invalid size format ($SIZE)." 1>&2
+	exit 1
+fi
+
+LOCATION=$(crm_resource --resource $VMNAME --locate --quiet 2> /dev/null)
+if [ "$LOCATION" = "$LOCAL_HV_FQDN" ]; then
+	LOCAL=""
+	REMOTE="ssh $REMOTE_HV_IP"
+elif [ "$LOCATION" = "$REMOTE_HV_FQDN" ]; then
 	LOCAL="ssh $REMOTE_HV_IP"
 	REMOTE=""
 else
-	LOCAL=""
-	REMOTE="ssh $REMOTE_HV_IP"
-fi
-
-DISK_LIST=`$LOCAL virsh domblklist $VMNAME |grep -vP "^(Target|-|\s+)" |awk '{print $2}' |grep -vP '^-$'`
-NUM=`echo $DISK_LIST |wc -w`
-re="^[1-$NUM]$"
-CHOICE=""
-
-while [ -z "$DISK" ] && ! [[ "$CHOICE" =~ $re ]]; do
-	echo "Which disk would you like to resize:"
-
-	COUNT=1
-	for disk in $DISK_LIST; do
-		echo $COUNT: $disk
-		COUNT=$(($COUNT+1))
-	done
-	read CHOICE
-	if ! [[ "$CHOICE" =~ $re ]]; then
-		echo "Invalid selection, please try again."
-	else
-		DISK=`echo $DISK_LIST |cut -d ' ' -f$CHOICE`
-	fi
-done
-
-if [[ $DISK =~ /dev/mapper/ ]]; then
-	LUKS=$DISK
-	DRBD_MINOR=`$LOCAL dmsetup table $DISK |cut -d ' ' -f 7 |cut -d ':' -f2`
-	rc=$?
-
-	if [ $rc -ne 0 ]; then
-		echo "Can't determine volume type for $DISK! Cannot resize."
-		exit 1
-	fi
-
-	DISK="/dev/drbd/by-res/`drbdadm dump minor-$DRBD_MINOR |grep ^resource |awk '{print $2}'`"
-	rc=$?
-	if [ $rc -ne 0 ] || [ $DISK = '/dev/drbd/by-res/' ]; then
-		echo "Couldn't determine underlying volume of $LUKS!"
-		exit 1
-	fi
-fi
-
-if [ -z "$SIZE" ]; then
-	echo
-	echo "Enter either the new total size or amount to extend $DISK by."
-	echo "Supported format: [+]NEWSIZE[bBsSkKmMgGtTpPeE] (default unit is m)"
-
-	read SIZE
-fi
-
-if ! $REMOTE true; then
-	echo "Cannot connect to remote via $REMOTE. Aborting resize."
+	echo "$VMNAME is not managed by Redmirror." 1>&2
 	exit 1
 fi
 
-$LOCAL lvextend -L "$SIZE" "/dev/$LOCAL_HV_VG/`basename $DISK`-drbd"
-$REMOTE lvextend -L "$SIZE" "/dev/$REMOTE_HV_VG/`basename $DISK`-drbd"
-$LOCAL drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize "`basename $DISK`"
-$REMOTE drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize "`basename $DISK`" 
+if ! ssh $REMOTE_HV_IP true; then
+	echo "Cannot connect to remote via ${REMOTE_HV_IP}. Aborting resize." 1>&2
+	exit 1
+fi
+
+DISK_LIST=$($LOCAL virsh domblklist $VMNAME |grep -vP "^(Target|-|\s+)" |awk '{print $2}' |grep -vP '^-$')
+if [ -z "$(echo $DISK_LIST |grep $DISK)" ]; then
+	echo "$DISK is not a disk attached to ${VMNAME}." 1>&2
+	exit 1
+fi
+
+if [[ $DISK =~ /dev/mapper/ ]]; then
+	LUKS=$DISK
+	DRBD_MINOR=$($LOCAL dmsetup table $DISK |cut -d ' ' -f 7 |cut -d ':' -f2)
+	rc=$?
+
+	if [ $rc -ne 0 ]; then
+		echo "Can't determine volume type for $DISK! Cannot resize." 1>&2
+		exit 1
+	fi
+
+	DISK="/dev/drbd/by-res/$(drbdadm dump minor-$DRBD_MINOR |grep ^resource |awk '{print $2}')"
+	rc=$?
+	if [ $rc -ne 0 ] || [ $DISK = '/dev/drbd/by-res/' ]; then
+		echo "Couldn't determine underlying volume of $LUKS!" 1>&2
+		exit 1
+	fi
+fi
+
+VOLNAME=$(basename $DISK)
+CSTATE=$(drbdadm cstate $VOLNAME 2> /dev/null)
+DSTATE=$(drbdadm dstate $VOLNAME 2> /dev/null)
+
+if [ "$CSTATE" != 'Connected' ]; then
+	echo "Cannot resize volume as DRBD is not connected." 1>&2
+	exit 1
+fi
+if [ "$DSTATE" != 'UpToDate/UpToDate' ]; then
+	echo "Cannot resize volume as DRBD is not UpToDate." 1>&2
+	exit 1
+fi
+
+if ! $LOCAL lvextend -L "$SIZE" "/dev/$LOCAL_HV_VG/$VOLNAME-drbd" &> /dev/null; then
+	echo "Failed to resize logical volume locally to ${VMNAME}." 1>&2
+	exit 1
+fi
+if ! $REMOTE lvextend -L "$SIZE" "/dev/$REMOTE_HV_VG/$VOLNAME-drbd" &> /dev/null; then
+	echo "Failed to resize logical volume remotely to ${VMNAME}, but volume was resized locally." 1>&2
+	exit 1
+fi
+if ! $LOCAL drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize "$VOLNAME"; then
+	echo "Failed to resize DRBD volume locally to ${VMNAME}." 1>&2
+	exit 1
+fi
+if ! $REMOTE drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize "$VOLNAME"; then
+	echo "Failed to resize DRBD volume remotely to ${VMNAME}, but volume was resized locally." 1>&2
+	exit 1
+fi
 
 if ! [ -z "$LUKS" ]; then
-	$LOCAL cryptsetup resize $LUKS
+	if ! $LOCAL cryptsetup resize $LUKS &> /dev/null; then
+		echo "Failed to resize LUKS volume." 1>&2
+		exit 1
+	fi
 
 	# Need to set DISK back to LUKS so that blockdev --getsize64 reads the correct block device
 	DISK=$LUKS
 fi
 
 NEW_SIZE=`$LOCAL blockdev --getsize64 $DISK`
-if ! [ -z "$NEW_SIZE" ] && [ $NEW_SIZE -gt 0 ]; then
-	$LOCAL virsh blockresize "$VMNAME" "$DISK" "${NEW_SIZE}B"
-else
-	echo "Cant get size of $DISK."
+if [ -z "$NEW_SIZE" ] || [ $NEW_SIZE -le 0 ]; then
+	echo "Failed to get new size of ${DISK}."
+	exit 1
+fi
+if ! $LOCAL virsh blockresize "$VMNAME" "$DISK" "${NEW_SIZE}B"; then
+	echo "Failed to pass new volume size to ${VMNAME}." 1>&2
 	exit 1
 fi
 

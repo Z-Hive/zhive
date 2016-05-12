@@ -8,6 +8,11 @@ if [ -z "$1" ]; then
 	exit 1
 fi
 
+WAIT=true
+if [ "$1" = '--nowait' ]; then
+	WAIT=false
+fi
+
 start()
 {
 	VMNAME=$1
@@ -29,11 +34,14 @@ start()
 
 	COUNT=0
 	while [ -z "$LOC" ]; do
-		COUNT=$(($COUNT+1))
-		if [ $COUNT -ge 10 ]; then
-			echo "$VMNAME did not start after 10 seconds."
-			exit 1
+		if ! $WAIT; then
+			COUNT=$(($COUNT+1))
+			if [ $COUNT -ge 10 ]; then
+				echo "$VMNAME did not start after 10 seconds."
+				exit 1
+			fi
 		fi
+
 		LOC=`crm_resource --resource $VMNAME --locate --quiet`
 		sleep 1
 	done
