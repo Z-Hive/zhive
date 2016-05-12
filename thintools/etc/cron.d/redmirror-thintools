@@ -35,3 +35,4 @@ MAILTO=root
 20  2  *  *  * root /usr/libexec/drbd-snapshot-all split-brain 3
 30  2  *  *  * root /usr/libexec/drbd-snapshot-all pri-lost 3
 40  2  *  *  * root /usr/libexec/drbd-snapshot-all pri-lost-after-sb 3
+40  2  *  *  * root /usr/libexec/drbd-snapshot-all on-stop 3
