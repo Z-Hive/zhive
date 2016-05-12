@@ -17,7 +17,7 @@ if [ -z "$VMNAME" ] || [ -z "$DISK" ] || [ -z "$SIZE" ]; then
 	exit 1
 fi
 
-if ! [[ "$SIZE" =~ ^[+]*[1-9][0-9]*[bBsSkKmMgGtTpPeE]$ ]]; then
+if ! [[ "$SIZE" =~ ^[+]*[1-9][0-9]*[bBsSkKmMgGtTpPeE]*$ ]]; then
 	echo "Invalid size format ($SIZE)." 1>&2
 	exit 1
 fi

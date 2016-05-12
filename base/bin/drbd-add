@@ -15,19 +15,19 @@ DISKSIZE=$2
 DISKPATH=/dev/drbd/by-res/$NAME
 
 if [ -z "$NAME" ] ; then
-	echo "Usage: `basename $0` [-n] NAME DISKSIZE[bBsSkKmMgGtTpPeE]"
-	echo "-n skips creation of the lower level device and assumes one exists. DISKSIZE will be ignored."
+	echo "Usage: `basename $0` [-n] NAME DISKSIZE[bBsSkKmMgGtTpPeE]" 1>&2
+	echo "-n skips creation of the lower level device and assumes one exists. DISKSIZE will be ignored." 1>&2
 	exit 1
 fi
 
 if [ -z "$DISKSIZE" ] && ! $SKIP ; then
-	echo "ERROR: Cannot create an LV without a size."
-	echo "	If you have already created an LV and wish to proceed, use -n."
+	echo "ERROR: Cannot create an LV without a size." 1>&2
+	echo "	If you have already created an LV and wish to proceed, use -n." 1>&2
 	exit 1
 fi
 
 if [ -e "/etc/drbd.d/${NAME}.res" ] ; then
-	echo "ERROR: $NAME already exists: /etc/drbd.d/${NAME}.res"
+	echo "ERROR: $NAME already exists: /etc/drbd.d/${NAME}.res" 1>&2
 	exit 1
 fi
 
@@ -35,16 +35,6 @@ fi
 LASTPORT=`grep -h address /etc/drbd.d/* 2>/dev/null | cut -f2 -d: | tr -d \; | sort -nu | tail -1`
 LASTPORT=${LASTPORT:-7699}
 PORT=$(( $LASTPORT + 1 ))
-
-LOCAL_VOLSIZER="-T $LOCAL_HV_VG/$LOCAL_HV_THINPOOL -V"
-REMOTE_VOLSIZER="-T $REMOTE_HV_VG/$REMOTE_HV_THINPOOL -V"
-
-if ! $SKIP ; then
-	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER $DISKSIZE
-	dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null
-	ssh $REMOTE_HV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER $DISKSIZE $REMOTE_VG
-	ssh $REMOTE_HV_IP dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null
-fi
 
 SECRET=`dd if=/dev/urandom bs=1 count=30 2>/dev/null | base64 | tr -d / | tr -d +` 
 
@@ -72,6 +62,15 @@ EOT
 scp /etc/drbd.d/${NAME}.res $REMOTE_HV_IP:/etc/drbd.d/
 
 if ! $SKIP ; then
+	LOCAL_VOLSIZER="-T $LOCAL_HV_VG/$LOCAL_HV_THINPOOL -V"
+	REMOTE_VOLSIZER="-T $REMOTE_HV_VG/$REMOTE_HV_THINPOOL -V"
+
+	# First we create the volume much smaller than desired, to avoid initial DRBD sync
+	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER 4m
+	dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null
+	ssh $REMOTE_HV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER 4m
+	ssh $REMOTE_HV_IP dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null
+
 	(echo yes ; echo no) | drbdadm wipe-md $NAME
 	ssh $REMOTE_HV_IP "drbdadm wipe-md $NAME < <(echo yes ; echo no)"
 
@@ -82,6 +81,17 @@ if ! $SKIP ; then
 	drbdadm primary --force $NAME
 
 	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME"
+
+	while [ "$(drbdadm dstate $NAME)" != 'UpToDate/UpToDate' ]; do
+		sleep 1
+	done
+
+	# Then we resize the volume to the proper size and assume clean
+	lvextend -L $DISKSIZE /dev/$LOCAL_HV_VG/$NAME-drbd
+	ssh $REMOTE_HV_IP "lvextend -L $DISKSIZE /dev/$REMOTE_HV_VG/$NAME-drbd"
+
+	drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize $NAME
+	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize $NAME"
 	drbdadm secondary $NAME
 else
 	drbdadm up $NAME
