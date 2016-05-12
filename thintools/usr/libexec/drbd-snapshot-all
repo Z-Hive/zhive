@@ -76,14 +76,14 @@ for i in $DRBDS; do
 		# doesn't interrupt any LVM tasks, we perform a few checks.
 
 		# DRBD volume is not Connected and not Primary
-		if [ "$CSTATE" != "Connected" ] && ! [[ "$ROLE" =~ ^Primary ]]; then
-			echo "Skipping volume $i as it is not Primary or Connected."
+		if [ "$CSTATE" != "Connected" ] && [[ "$ROLE" =~ ^Secondary ]]; then
+			echo "Skipping volume $i: Disconnected and Secondary."
 			continue
 		fi
 
 		# DRBD volume is not UpToDate
-		if [ "$DSTATE" != "UpToDate/UpToDate" ] && ! [[ "$ROLE" =~ ^Primary ]]; then
-			echo "Skipping volume $i as it is not UpToDate/UpToDate."
+		if [ "$DSTATE" != "UpToDate/UpToDate" ] && [[ "$ROLE" =~ ^Secondary ]]; then
+			echo "Skipping volume $i: Secondary and not UpToDate/UpToDate."
 			continue
 		fi
 
@@ -93,17 +93,13 @@ for i in $DRBDS; do
 				continue
 			fi
 
-			if [ "$ROLE" = "Primary/Primary" ]; then
-				echo "Skipping volume $i as it is Primary/Primary."
-				continue
-			fi
-
 			# If the DRBD volume is Primary and the tag 'hourly', do not snapshot.
 			if [[ "$ROLE" =~ ^Primary ]] && [ "$TAG" = "hourly" ]; then
 				continue
 			fi
 		fi
 
+		# If Primary and disconnected, this will fall through and snapshot.
 		$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME &> /dev/null
 
 		sleep 1
