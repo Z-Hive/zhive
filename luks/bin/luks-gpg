@@ -49,7 +49,7 @@ case $1 in
 
 		VM_VOLS=`crm_resource --list |grep 'ocf::redmirror:vm-drbd' |grep FAILED |awk '{print $1}'`
 		for i in $VM_VOLS; do
-			if [ -z "$(virsh domblklist $i |grep -luks$)" ]; then
+			if [ -z "$(virsh domblklist $i |grep -- -luks$)" ]; then
 				continue
 			fi
 
