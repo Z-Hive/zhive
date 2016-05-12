@@ -552,6 +552,7 @@ VirtualDomain_Stop() {
 							luks_close $LUKSVOLS
 						fi
 						drbd_change_role secondary
+						lv_snapshot_vols
 						VirtualDomain_Cleanup_Statefile
 						return $OCF_SUCCESS
 						;;
@@ -577,6 +578,7 @@ VirtualDomain_Stop() {
 				luks_close $LUKSVOLS
 			fi
 			drbd_change_role secondary
+			lv_snapshot_vols
 			ocf_log info "Domain $DOMAIN_NAME already stopped."
 			return $OCF_SUCCESS
 	esac
@@ -592,6 +594,7 @@ VirtualDomain_Stop() {
 		luks_close $LUKSVOLS
 	fi
 	drbd_change_role secondary
+	lv_snapshot_vols
 
 	# unconditionally clean up.
 	VirtualDomain_Cleanup_Statefile
@@ -940,6 +943,14 @@ drbd_allow_two_primaries()
 	fi
 
 	$DRBDADM net-options --allow-two-primaries=$OPT --protocol=$PROTOCOL $DRBD_VOL
+}
+
+lv_snapshot_vols()
+{
+	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
+		LV=$(drbdadm sh-ll-dev $DRBD_VOL)
+		lv-snapshot $LV --tag 'on-stop' &> /dev/null
+	done
 }
 
 #########################################################################################
