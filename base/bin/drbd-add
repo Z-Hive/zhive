@@ -66,10 +66,10 @@ if ! $SKIP ; then
 	REMOTE_VOLSIZER="-T $REMOTE_HV_VG/$REMOTE_HV_THINPOOL -V"
 
 	# First we create the volume much smaller than desired, to avoid initial DRBD sync
-	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER 4m
+	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER 12m
 	dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null
-	ssh $REMOTE_HV_IP lvcreate -n $NAME-drbd $REMOTE_VOLSIZER 4m
-	ssh $REMOTE_HV_IP dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null
+	ssh $REMOTE_HV_IP "lvcreate -n $NAME-drbd $REMOTE_VOLSIZER 12m"
+	ssh $REMOTE_HV_IP "dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null"
 
 	(echo yes ; echo no) | drbdadm wipe-md $NAME
 	ssh $REMOTE_HV_IP "drbdadm wipe-md $NAME < <(echo yes ; echo no)"
