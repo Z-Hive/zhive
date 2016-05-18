@@ -42,6 +42,8 @@ fi
 
 VG=`echo $INPUT |awk -F "/" '{print $1}'`
 
+fsync /dev/$VG/$VOL
+
 if lvcreate $FLAG -s -n $SNAPSHOT $VG/$VOL > /dev/null && $ECHO; then
 	echo /dev/$VG/$SNAPSHOT
 fi

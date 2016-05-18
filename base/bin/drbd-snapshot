@@ -1,0 +1,39 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+RESOURCE=$1
+NEW_RES_NAME=$2
+
+if [ -z "$RESOURCE" ] || [ -z "$NEW_RES_NAME" ]; then
+	echo "Usage: `basename $0` RESOURCE_TO_SNAP [NEW_RES_NAME|--tag TAG]"
+	exit 1
+fi
+
+if [ "$NEW_RES_NAME" = '--tag' ]; then
+	ARGS="--tag $3"
+else
+	ARGS="$NEW_RES_NAME-drbd"
+fi
+
+DISK=$(drbdadm sh-ll-dev $RESOURCE 2> /dev/null)
+
+if [ -z "$DISK" ]; then
+	echo "Cannot find resource definition for $RESOURCE."
+	exit 1
+fi
+
+if [[ "`drbdadm role $RESOURCE`" =~ ^Primary ]]; then
+	fsync /dev/drbd/by-res/$RESOURCE
+elif [ "`drbdadm role $RESOURCE`" != "Secondary/Secondary" ]; then
+	ssh $REMOTE_HV_IP fsync /dev/drbd/by-res/$RESOURCE
+fi
+
+drbdadm disconnect $RESOURCE
+
+lv-snapshot $DISK $ARGS
+ssh $REMOTE_HV_IP lv-snapshot $DISK $ARGS
+
+drbdadm connect $RESOURCE
+
+exit 0
