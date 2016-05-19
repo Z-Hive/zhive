@@ -1,5 +1,5 @@
 <disk type='block' device='disk'>
-  <driver name='qemu' type='raw' cache='writeback' io='native' discard='unmap'/>
+  <driver name='qemu' type='raw' cache='writeback' discard='unmap'/>
   <source dev='$src_vol'/>
   <target dev='sd$disk_letter' bus='scsi'/>
   <serial>drive-scsi0-0-0-$unit</serial>
