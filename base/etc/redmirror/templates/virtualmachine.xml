@@ -22,6 +22,12 @@
   <on_crash>restart</on_crash>
   <devices>
     <emulator>/usr/libexec/qemu-kvm</emulator>
+	<disk type='block' device='cdrom'>
+	  <driver name='qemu' type='raw'/>
+  	  <target dev='hdc' bus='ide'/>
+	  <readonly/>
+	  <address type='drive' controller='0' bus='1' target='0' unit='0'/>
+	</disk>
     <controller type='scsi' index='0' model='virtio-scsi'>
       <driver queues='4'/>
       <address type='pci' domain='0x0000' bus='0x00' slot='0x06' function='0x0'/>
