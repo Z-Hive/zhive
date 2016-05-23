@@ -61,37 +61,90 @@ EOT
 
 scp /etc/drbd.d/${NAME}.res $REMOTE_HV_IP:/etc/drbd.d/
 
+function gcd()
+{
+	a=$1
+	b=$2
+	while true; do
+		if [ $a -eq 0 ]; then
+			echo $b
+			break
+		fi
+		b=$(($b % $a))
+		if [ $b -eq 0 ]; then
+			echo $a
+			break
+		fi
+		a=$(($a % $b))
+	done
+}
+
+function lcm()
+{
+	a=$1
+	b=$2
+
+	gcd=$(gcd $a $b)
+	if [ $gcd -eq 0 ]; then
+		echo 0
+		return
+	fi
+
+	echo $(($a / $gcd * $b))
+}
+
+
 if ! $SKIP ; then
 	LOCAL_VOLSIZER="-T $LOCAL_HV_VG/$LOCAL_HV_THINPOOL -V"
 	REMOTE_VOLSIZER="-T $REMOTE_HV_VG/$REMOTE_HV_THINPOOL -V"
 
-	# First we create the volume much smaller than desired, to avoid initial DRBD sync
-	lvcreate -n $NAME-drbd $LOCAL_VOLSIZER 12m
-	dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null
-	ssh $REMOTE_HV_IP "lvcreate -n $NAME-drbd $REMOTE_VOLSIZER 12m"
-	ssh $REMOTE_HV_IP "dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null"
+	# First we create the volume much smaller than desired using the LCM of the extent size on both sides
+	# to avoid initial DRBD sync. We assume in units of k that the fraction to the right of the decimal
+	# is 0.
+	LOCAL_EXT_SIZE=$(vgs $LOCAL_HV_VG -o vg_extent_size --noheading --units k |cut -d . -f1)
+	REMOTE_EXT_SIZE=$(ssh $REMOTE_HV_IP vgs $REMOTE_HV_VG -o vg_extent_size --noheading --units k |cut -d . -f1)
+	if [ -z "$LOCAL_EXT_SIZE" ] || [ -z "$REMOTE_EXT_SIZE" ]; then
+		echo "Warning: Could not determine extent size on one or both hypervisors."
+		echo "  Using 1GB as the initial volume size."
+		INIT_SIZE='1g'
+	else
+		INIT_SIZE=$(lcm $LOCAL_EXT_SIZE $REMOTE_EXT_SIZE)
+		if [ $INIT_SIZE -le 0 ]; then
+			echo "Unexpected LCM for extent size ($INIT_SIZE). Using 1g for initial size instead."
+			INIT_SIZE='1g'
+		else
+			INIT_SIZE="${INIT_SIZE}k"
+		fi
+	fi
+
+	(lvcreate -n $NAME-drbd $LOCAL_VOLSIZER $INIT_SIZE && dd if=/dev/zero bs=1M count=1 of=/dev/$LOCAL_HV_VG/$NAME-drbd 2>/dev/null) &
+	ssh $REMOTE_HV_IP "lvcreate -n $NAME-drbd $REMOTE_VOLSIZER $INIT_SIZE && dd if=/dev/zero bs=1M count=1 of=/dev/$REMOTE_HV_VG/$NAME-drbd 2>/dev/null" &
+	wait
 
 	(echo yes ; echo no) | drbdadm wipe-md $NAME
 	ssh $REMOTE_HV_IP "drbdadm wipe-md $NAME < <(echo yes ; echo no)"
 
 	echo $NAME
 	#--peer-max-bio-size 1M (max seems to be 128k)
-	drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME
-	drbdadm up $NAME
+	(drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME && drbdadm up $NAME) &
+	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME" &
+	wait
+
 	drbdadm primary --force $NAME
 
-	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --peer-max-bio-size 1M create-md $NAME < <(echo yes ; echo no); drbdadm up $NAME"
-
 	while [ "$(drbdadm dstate $NAME)" != 'UpToDate/UpToDate' ]; do
-		sleep 1
+		sleep .1
 	done
 
 	# Then we resize the volume to the proper size and assume clean
-	lvextend -L $DISKSIZE /dev/$LOCAL_HV_VG/$NAME-drbd
-	ssh $REMOTE_HV_IP "lvextend -L $DISKSIZE /dev/$REMOTE_HV_VG/$NAME-drbd"
+	lvextend -L $DISKSIZE /dev/$LOCAL_HV_VG/$NAME-drbd &
+	ssh $REMOTE_HV_IP "lvextend -L $DISKSIZE /dev/$REMOTE_HV_VG/$NAME-drbd" &
+	wait
 
-	drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize $NAME
-	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize $NAME"
+	drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize $NAME &
+	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize $NAME" &
+	wait
+
 	drbdadm secondary $NAME
 else
 	drbdadm up $NAME
