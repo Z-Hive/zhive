@@ -1,0 +1,42 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+RES=$1
+
+if [ -z "$RES" ]; then
+	echo "Usage: $(basename $0) RESOURCE"
+	exit 1
+fi
+
+ROLE=$(drbdadm role $RES 2> /dev/null)
+if [ -z "$ROLE" ]; then
+	echo "DRBD volume $RES does not exist."
+	exit 1
+fi
+
+if [ "$ROLE" != "Secondary/Secondary" ]; then
+	echo "The role of the DRBD volume must be Secondary/Secondary to delete. Refusing to continue."
+	exit 1
+fi
+
+echo "You are about to delete DRBD resource ${RES}. Press enter twice to continue."
+read _
+read _
+
+drbdadm down $RES &
+ssh $REMOTE_HV_IP drbdadm down $RES &
+wait
+
+LOCAL_LL_DEV=$(drbdadm sh-ll-dev $RES)
+REMOTE_LL_DEV=$(ssh $REMOTE_HV_IP drbdadm sh-ll-dev $RES)
+
+lvremove -f $LOCAL_LL_DEV &
+ssh $REMOTE_HV_IP lvremove -f $REMOTE_LL_DEV &
+wait
+
+rm /etc/drbd.d/${RES}.res &
+ssh $REMOTE_HV_IP rm /etc/drbd.d/${RES}.res &
+wait
+
+exit 0
