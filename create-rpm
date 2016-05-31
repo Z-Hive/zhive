@@ -85,17 +85,6 @@ redmirror-thintools()
 	cp -a $REDMIRROR_PATH/etc/cron.d/* $TAR_PATH/etc/cron.d/
 }
 
-redmirror-repo()
-{
-	REDMIRROR_PATH='/usr/src/redmirror-git/repo'
-	TAR_PATH="/$REDMIRROR_PATH/tmp/"
-
-	mkdir -p $TAR_PATH/{etc/pki/rpm-gpg,etc/yum.repos.d}
-
-	cp $REDMIRROR_PATH/redmirror-ewi.repo $TAR_PATH/etc/yum.repos.d/
-	gpg --armor --export >  $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
-}
-
 redmirror-optimizations()
 {
 	REDMIRROR_PATH='/usr/src/redmirror-git/optimizations'
@@ -120,18 +109,17 @@ case $PACKAGE in
 	redmirror-thintools)
 		redmirror-thintools
 	;;
-	redmirror-repo)
-		redmirror-repo
-	;;
 	redmirror-optimizations)
 		redmirror-optimizations
 	;;
+	*)
+		echo "Package $PACKAGE not found."
+		exit 1
+	;;
 esac
 
-if [ $PACKAGE != 'redmirror-repo' ]; then
-	cd $TAR_PATH/usr/bin
-	SCRIPTS=$(ls)
-fi
+cd $TAR_PATH/usr/bin
+SCRIPTS=$(ls)
 
 cd $REDMIRROR_PATH
 
