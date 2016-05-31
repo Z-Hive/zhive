@@ -91,6 +91,7 @@ stop()
 	RUNLEVEL=`runlevel |cut -d ' ' -f2`
 	if [ "$RUNLEVEL" = "0" ] || [ "$RUNLEVEL" = "6" ]; then
 		drbdadm down all
+		drbdadm sh-ll-dev all |xargs fsync
 	fi
 }
 
