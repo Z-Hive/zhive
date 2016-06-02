@@ -18,7 +18,7 @@ DRBDS=`drbdadm sh-resources`
 HELD_SNAP=`dmsetup status |grep "$HOST_VG-$THINPOOL-tpool" |cut -d ' ' -f8`
 
 if [ "$HELD_SNAP" != "-" ]; then
-	echo "There is currently a metadata snapshot being held. Will not snapshot volumes."
+	echo "There is currently a metadata snapshot being held. Will not snapshot or delete volumes."
 	exit 1
 fi
 
