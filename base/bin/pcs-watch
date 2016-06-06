@@ -21,7 +21,7 @@ pcs_status()
 	for i in $OCFS; do
 		if [ -n "$(cat "$TEMP" |grep "$i" |grep 'FAILED')" ]; then
 			echo "$i failed:"
-			cat "$TEMP" |grep "$i" |grep 'FAILED' |awk '{print $2, $3}' |column -t |sort
+			cat "$TEMP" |grep "$i" |grep 'FAILED' |awk '{print $1, $3}' |column -t |sort
 			echo
 		fi
 		for j in $LOCAL_HV_FQDN $REMOTE_HV_FQDN 'Stopped'; do
