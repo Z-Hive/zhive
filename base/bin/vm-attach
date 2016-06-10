@@ -34,8 +34,9 @@ sub attach_disk
 		return 1;
 	}
 
+	# This test should be performed on the host the machine is running on.
 	if (! -b $opt->{disk}) {
-		print STDERR $opt->{disk} . "does not appear to be a block device.\n";
+		print STDERR $opt->{disk} . " does not appear to be a block device.\n";
 		return 1;
 	}
 
@@ -177,10 +178,10 @@ sub sanitize
 	foreach my $key (keys %$opt) {
 		my $regex;
 		if ($key =~ /(host|src|model)/) {
-			$regex = '[a-zA-Z0-9_-]+';
+			$regex = '[a-zA-Z0-9_.-]+';
 		}
 		elsif ($key eq 'disk') {
-			$regex = '[a-zA-Z0-9_\/-]+';
+			$regex = '[a-zA-Z0-9_./-]+';
 		}
 		elsif ($key eq 'mac') {
 			$regex = '([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}';
