@@ -9,6 +9,9 @@ GPG_DAEMON_FILE='/dev/shm/gpg.sh'
 
 DRBD_PCS_CACHE='/var/cache/redmirror/drbd-pacemaker-mapping'
 
+# These are default values that should be defined in redmirror.conf. Do not
+# modify this file as it will be replaced by the package manager on update.
+
 THINMETA_DIR_DEFAULT='/mnt/thin-meta'
 : ${LOCAL_THINMETA_DIR=${THINMETA_DIR_DEFAULT}}
 : ${REMOTE_THINMETA_DIR=${LOCAL_THINMETA_DIR}}
@@ -27,6 +30,10 @@ HV_THINPOOL_DEFAULT='data-pool'
 VLAN_INTERFACE_DEFAULT='eth0'
 : ${VLAN_INTERFACE=${VLAN_INTERFACE_DEFAULT}}
 
+# When migrating a machine, we check the remote free memory and include SWAP as
+# a part of that calculation. The amount of swap free is divided by $FREE_SWAP_DIVISOR
+# and only that amount of SWAP is factored in as available.
+# If FREE_SWAP_DIVISOR=1 in redmirror.conf, then 100% of swap will be counted.
 FREE_SWAP_DIVISOR_DEFAULT=3
 : ${FREE_SWAP_DIVISOR=${FREE_SWAP_DIVISOR_DEFAULT}}
 
