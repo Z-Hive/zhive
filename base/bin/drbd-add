@@ -3,11 +3,18 @@
 . /etc/redmirror/functions
 
 SKIP=false
+LUKS=false
 
-if [ "$1" = '-n' ] ; then
-	SKIP=true
-        shift
-fi
+while [[ "$1" =~ ^- ]]; do
+	if [ "$1" = '-n' ] ; then
+		SKIP=true
+		shift
+	fi
+	if [ "$1" = '--luks' ]; then
+		LUKS=true
+		shift
+	fi
+done
 
 NAME=$1
 DISKSIZE=$2
@@ -15,8 +22,19 @@ DISKSIZE=$2
 DISKPATH=/dev/drbd/by-res/$NAME
 
 if [ -z "$NAME" ] ; then
-	echo "Usage: `basename $0` [-n] NAME DISKSIZE[bBsSkKmMgGtTpPeE]" 1>&2
+	echo "Usage: `basename $0` [-n] [--luks] NAME DISKSIZE[bBsSkKmMgGtTpPeE]" 1>&2
 	echo "-n skips creation of the lower level device and assumes one exists. DISKSIZE will be ignored." 1>&2
+	echo "--luks will format the DRBD with luks. --luks is mutually exclusive witht -n"
+	exit 1
+fi
+
+if $SKIP && $LUKS; then
+	echo "Options -n and --luks are mutually exclusive."
+	exit 1
+fi
+
+if $LUKS && ! [ -x "$(which luks-gpg-genkey 2> /dev/null)" ]; then
+	echo "Option --luks can only be used if redmirror-luks is installed"
 	exit 1
 fi
 
@@ -145,6 +163,9 @@ if ! $SKIP ; then
 	ssh $REMOTE_HV_IP "drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize $NAME" &
 	wait
 
+	if $LUKS; then
+		echo YES | luks-gpg-genkey --format /dev/drbd/by-res/$NAME
+	fi
 	drbdadm secondary $NAME
 else
 	drbdadm up $NAME
