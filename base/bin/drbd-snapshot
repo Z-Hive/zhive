@@ -2,6 +2,12 @@
 
 . /etc/redmirror/functions
 
+# Anything starting with a - is passed directly to lv-snapshot
+while [[ "$1" =~ ^- ]]; do
+	LV_ARGS="$LV_ARGS $1"
+	shift
+done
+
 RESOURCE=$1
 NEW_RES_NAME=$2
 
@@ -31,8 +37,9 @@ fi
 
 drbdadm disconnect $RESOURCE
 
-lv-snapshot $DISK $ARGS
-ssh $REMOTE_HV_IP lv-snapshot $DISK $ARGS
+lv-snapshot $LV_ARGS $DISK $ARGS &
+ssh $REMOTE_HV_IP lv-snapshot $LV_ARGS $DISK $ARGS &
+wait
 
 drbdadm connect $RESOURCE
 
