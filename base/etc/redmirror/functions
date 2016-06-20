@@ -56,7 +56,7 @@ HV2_IP=${HV2_IP%% *}
 
 LOCAL_HV_FQDN=$(crm_node -n)
 if [ -z "$LOCAL_HV_FQDN" ]; then
-	echo "ERROR: You must set up Pacemaker before you can use any of the Redmirror scripts."
+	echo "ERROR: You must set up Pacemaker before you can use any of the Redmirror scripts." 1>&2
 	exit 1
 fi
 
@@ -69,15 +69,15 @@ elif [ "$HV2_FQDN" = "$LOCAL_HV_FQDN" ]; then
 	REMOTE_HV_FQDN=$HV1_FQDN
 	REMOTE_HV_IP=$HV1_IP
 else
-	echo "ERROR: Couldn't determine the local HV name in the Virtual Mirror! Please ensure that corosync is running."
+	echo "ERROR: Couldn't determine the local HV name in the Virtual Mirror! Please ensure that corosync is running." 1>&2
 	exit 1
 fi
 
 LOCAL_MAPPER="${LOCAL_HV_VG//-/--}-${LOCAL_HV_THINPOOL//-/--}"
 if ! [ -e "/dev/mapper/$LOCAL_MAPPER" ]; then
-	echo "ERROR: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:"
-	echo "  mapper: $LOCAL_MAPPER"
-	echo "  VG: $LOCAL_HV_VG"
-	echo "  thinpool: $LOCAL_HV_THINPOOL"
+	echo "ERROR: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:" 1>&2
+	echo "  mapper: $LOCAL_MAPPER" 1>&2
+	echo "  VG: $LOCAL_HV_VG" 1>&2
+	echo "  thinpool: $LOCAL_HV_THINPOOL" 1>&2
 	exit 1
 fi
