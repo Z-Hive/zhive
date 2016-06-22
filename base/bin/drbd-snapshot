@@ -3,7 +3,9 @@
 . /etc/redmirror/functions
 
 LOCAL_ONLY=false
+REMOTE_ONLY=false
 DISCONNECT=false
+RECONNECT=true
 
 # Anything starting with a - is passed directly to lv-snapshot
 # except for --disconnect and --local
@@ -12,8 +14,15 @@ while [[ "$1" =~ ^- ]]; do
 		--local)
 			LOCAL_ONLY=true
 		;;
+		--remote)
+			REMOTE_ONLY=true
+		;;
 		--disconnect)
 			DISCONNECT=true
+		;;
+		--no-reconnect)
+			DISCONNECT=true
+			RECONNECT=false
 		;;
 		*)
 			LV_ARGS="$LV_ARGS $1"
@@ -22,12 +31,17 @@ while [[ "$1" =~ ^- ]]; do
 	shift
 done
 
+if $LOCAL_ONLY || $REMOTE_ONLY; then
+	DISCONNECT=false
+fi
+
 RESOURCE=$1
 NEW_RES_NAME=$2
 
 if [ -z "$RESOURCE" ] || [ -z "$NEW_RES_NAME" ]; then
-	echo "Usage: `basename $0` [--local|--disconnect] RESOURCE_TO_SNAP [SNAPSHOT_NAME|--tag TAG]"
-	echo "  if --local and --disconnect are both specified, --disconnect will be ignored."
+	echo "Usage: `basename $0` [--local|--remote|--disconnect|--no-reconnect] RESOURCE_TO_SNAP [SNAPSHOT_NAME|--tag TAG]"
+	echo "  if --local|--remote and --disconnect are both specified, --disconnect will be ignored."
+	echo "  --no-reconnect also assumes --disconnect."
 	exit 1
 fi
 
@@ -44,23 +58,25 @@ if [ -z "$DISK" ]; then
 	exit 1
 fi
 
-if [[ "`drbdadm role $RESOURCE`" =~ ^Primary ]]; then
+if [[ "`drbdadm role $RESOURCE`" =~ ^Primary ]] && ! $REMOTE_ONLY; then
 	fsync /dev/drbd/by-res/$RESOURCE
 elif [ "`drbdadm role $RESOURCE`" != "Secondary/Secondary" ] && ! $LOCAL_ONLY; then
 	ssh $REMOTE_HV_IP fsync /dev/drbd/by-res/$RESOURCE
 fi
 
-if $DISCONNECT && ! $LOCAL_ONLY; then
+if $DISCONNECT; then
 	drbdadm disconnect $RESOURCE
 fi
 
-lv-snapshot $LV_ARGS $DISK $ARGS &
+if ! $REMOTE_ONLY; then
+	lv-snapshot $LV_ARGS $DISK $ARGS &
+fi
 if ! $LOCAL_ONLY; then
 	ssh $REMOTE_HV_IP lv-snapshot $LV_ARGS $DISK $ARGS &
 fi
 wait
 
-if $DISCONNECT && ! $LOCAL_ONLY; then
+if $DISCONNECT && $RECONNECT; then
 	drbdadm connect $RESOURCE
 fi
 
