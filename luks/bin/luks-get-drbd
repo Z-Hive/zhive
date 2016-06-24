@@ -13,7 +13,7 @@ if ! [ -b "$LUKS_VOL" ]; then
 fi
 
 MINOR=$(dmsetup table $LUKS_VOL |cut -d ' ' -f7 |cut -d ':' -f2)
-if [ -z "$MINOR" ] then
+if [ -z "$MINOR" ]; then
 	echo "Could not determine minor number of ${LUKS_VOL}!" 1>&2
 	exit 1
 fi
@@ -22,6 +22,8 @@ RESOURCE=$(drbdadm sh-resource minor-$MINOR)
 if [ -z "$RESOURCE" ]; then
 	echo "Could not determine DRBD resource for ${LUKS_VOL}!" 1>&2
 	echo "Perhaps $LUKS_VOL does not have a DRBD resource." 1>&2
+	exit 1
+fi
 
 echo $RESOURCE
 
