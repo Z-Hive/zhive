@@ -31,14 +31,15 @@ ionice -c2 -n0 -p $$ &> /dev/null
 SUDO=""
 VIRSH="$SUDO virsh"
 DRBDADM="$SUDO drbdadm"
-LOCKFILE="${HA_RSCTMP}/vm-drbd_monitor.lock"
-LOCKFD=99
 
 # Initialization:
 : ${OCF_FUNCTIONS_DIR=${OCF_ROOT}/lib/heartbeat}
 . ${OCF_FUNCTIONS_DIR}/ocf-shellfuncs
 
 . /etc/redmirror/functions
+
+LOCKFILE="${HA_RSCTMP}/vm-drbd_monitor.lock"
+LOCKFD=99
 
 # Include gpg agent for luks
 if [ -e $GPG_DAEMON_FILE ]; then
