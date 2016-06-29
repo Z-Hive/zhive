@@ -31,6 +31,8 @@ ionice -c2 -n0 -p $$ &> /dev/null
 SUDO=""
 VIRSH="$SUDO virsh"
 DRBDADM="$SUDO drbdadm"
+LOCKFILE="${HA_RSCTMP}/vm-drbd_monitor.lock"
+LOCKFD=99
 
 # Initialization:
 : ${OCF_FUNCTIONS_DIR=${OCF_ROOT}/lib/heartbeat}
@@ -353,12 +355,18 @@ pid_status()
 }
 
 VirtualDomain_Status() {
+	_prepare_locking
+
 	local try=0
 	rc=$OCF_ERR_GENERIC
 	status="no state"
 	while [ "$status" = "no state" ]; do
 		try=$(($try + 1 ))
+
+		exlock
 		status=$($VIRSH $VIRSH_OPTIONS domstate $DOMAIN_NAME 2>&1|tr 'A-Z' 'a-z')
+		unlock
+
 		case "$status" in
 			*"error:"*"domain not found"*|"shut off")
 				# shut off: domain is defined, but not started, will not happen if
@@ -1015,6 +1023,15 @@ remote_online()
 
 	return 1
 }
+
+_lock() { flock -$1 $LOCKFD; }
+_no_more_locking() { _lock u; _lock xn && rm -f $LOCKFILE; }
+_prepare_locking() { eval "exec $LOCKFD>\"$LOCKFILE\""; trap _no_more_locking EXIT; }
+
+exlock_now()        { _lock xn; }  # obtain an exclusive lock immediately or fail
+exlock()            { _lock x; }   # obtain an exclusive lock
+shlock()            { _lock s; }   # obtain a shared lock
+unlock()            { _lock u; }   # drop a lock
 
 #######################################################################
 
