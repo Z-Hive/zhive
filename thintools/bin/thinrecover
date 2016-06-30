@@ -18,7 +18,7 @@ GetOptions (
 if (! $tdata ||  ! $offset_file || ! $outfile) {
 	print "Usage: $0 --tdata /path/to/tdata --offsets /path/to/offset_file.gz --output /path/to/output_file\n";
 	print "  --output can be a block device or a file. Note that only non-zero blocks are written, so\n";
-	print "   if you are writing to a block device, it must be zeroed first.\n";
+	print "   if you are writing to a block device, it must be zeroed first (if you care).\n";
 	exit 1
 }
 

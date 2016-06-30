@@ -2,6 +2,7 @@
 
 use strict;
 use warnings;
+use POSIX;
 use Getopt::Long;
 
 my ($vol_regex, $dir, $vol_grp, $thin_pool);
@@ -41,6 +42,8 @@ my $line;
 my $file = "/etc/lvm/backup/$vol_grp";
 
 system("vgcfgbackup $vol_grp > /dev/null");
+
+system( strftime("gzip $file -c > $dir/%F-%H-%M-%S_$vol_grp.vgmeta.gz", localtime) );
 
 open(my $fh, '<', $file);
 
