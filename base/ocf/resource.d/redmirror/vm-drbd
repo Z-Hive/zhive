@@ -850,9 +850,12 @@ vm_can_migrate()
 		dstate=`$DRBDADM dstate $DRBD_VOL`
 		role=`$DRBDADM role $DRBD_VOL`
 
-		if [ "$cstate" != "Connected" ] || [ "$dstate" != "UpToDate/UpToDate" ]; then
-			ocf_exit_reason "DRBD $DRBD_VOL isn't in sync! cstate: $cstate, dstate: $dstate"
-
+		if [ "$cstate" != "Connected" ];then
+			ocf_exit_reason "DRBD $DRBD_VOL is not connected!"
+			return $OCF_ERR_GENERIC
+		fi
+		if ! [[ "$dstate" =~ UpToDate$ ]]; then
+			ocf_exit_reason "DRBD $DRBD_VOL is not UpToDate on the migration target!"
 			return $OCF_ERR_GENERIC
 		fi
 		if [[ "$role" =~ Primary$ ]]; then
