@@ -20,10 +20,11 @@ while drbdadm sh-status |grep ^_cstate |grep -vqP '(Connected|WFConnection|Sync)
 		CSTATE=`drbdadm cstate $i 2> /dev/null`
 		if [ -z "$CSTATE" ]; then
 			drbdadm up $i 2> /dev/null
-			sleep .5
+			sleep 3
 			drbdadm connect $i 2> /dev/null
 		elif ! [[ "$CSTATE" =~ Connected|WFConnection|Sync* ]]; then
 			$QUIET || echo Connecting $i
+			sleep 3
 			drbdadm connect $i 2> /dev/null
 		else
 			continue
