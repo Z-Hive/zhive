@@ -1,5 +1,7 @@
-#!/bin/bash
+#!/bin/sh
 
-drbdadm disk-options --disk-flushes=yes --md-flushes=yes $DRBD_RESOURCE
+# Backgrounded to keep from deadlocking the drbdadm call for the handler from the kernel.
 
-exit $?
+drbdadm disk-options --disk-flushes=yes --md-flushes=yes $DRBD_RESOURCE &
+
+exit 0
