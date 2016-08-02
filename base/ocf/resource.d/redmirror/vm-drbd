@@ -1128,8 +1128,10 @@ case $1 in
 		rc=$?
 		;;
 	migrate_to)
+		sem_down $MIGRATION_SEMAPHORE
 		VirtualDomain_Migrate_To
 		rc=$?
+		sem_up $MIGRATION_SEMAPHORE
 		;;
 	migrate_from)
 		VirtualDomain_Migrate_From

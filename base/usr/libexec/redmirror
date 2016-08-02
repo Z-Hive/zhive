@@ -42,6 +42,7 @@ pre_start()
 
 start()
 {
+	sem_init $MIGRATION_SEMAPHORE $CONCURRENT_MIGRATIONS
 	LOCAL_HV_FQDN=$(crm_node -n)
 
 	echo 'Waiting for Pacemaker.'
