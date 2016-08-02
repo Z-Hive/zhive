@@ -138,19 +138,19 @@ sem_down() {
 		exit 1
 	fi
 	
-	exec {LOCKFD}>>$LOCKFILE
+	exec {LOCKFD}>>"$LOCKFILE"
 
 	DONE=false
 	while ! $DONE; do
 		exlock $LOCKFD
-		SEM_NUM=$(cat $LOCKFILE)
+		SEM_NUM=$(cat "$LOCKFILE")
 		if [ -z "$SEM_NUM" ]; then
 			echo >&2 "You must prepare a lock before it can be used!"
 			exit 1
 		fi
 
 		if [ "$SEM_NUM" -gt 0 ]; then
-			echo $(($SEM_NUM - 1)) > $LOCKFILE
+			echo $(($SEM_NUM - 1)) > "$LOCKFILE"
 			DONE=true
 		fi
 		unlock $LOCKFD
@@ -165,7 +165,7 @@ sem_up() {
 	local LOCKFILE=$1
 	local LOCKFD
 
-	exec {LOCKFD}>>$LOCKFILE
+	exec {LOCKFD}>>"$LOCKFILE"
 
 	if [ -z "$LOCKFILE" ]; then
 		echo >&2 "Lockfile is required."
@@ -173,8 +173,8 @@ sem_up() {
 	fi
 
 	exlock $LOCKFD
-	SEM_NUM=$(cat $LOCKFILE)
-	echo $(($SEM_NUM + 1)) > $LOCKFILE
+	SEM_NUM=$(cat "$LOCKFILE")
+	echo $(($SEM_NUM + 1)) > "$LOCKFILE"
 	unlock $LOCKFD
 
 	exec {LOCKFD}>&-
