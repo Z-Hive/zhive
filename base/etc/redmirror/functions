@@ -99,10 +99,9 @@ _lock() {
 		echo "Could not obtain lock - missing file descriptor" >&2
 	fi
 }
-_no_more_locking() { _lock u; _lock xn && rm -f $1; }
 _prepare_locking() {
 	if [ "$1" -ge 10 ] && [ -n "$2" ]; then
-		eval "exec $1>>\"$2\""; trap _no_more_locking $2 EXIT
+		eval "exec $1>>\"$2\""; trap "_lock u $1" EXIT
 	else
 		echo "Could not prepare lock - missing argument(s)" >&2
 	fi
