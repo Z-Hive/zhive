@@ -38,17 +38,19 @@ fi
 RESOURCE=$1
 NEW_RES_NAME=$2
 
-if [ -z "$RESOURCE" ] || [ -z "$NEW_RES_NAME" ]; then
+if [ -z "$RESOURCE" ]; then
 	echo "Usage: `basename $0` [--local|--remote|--disconnect|--no-reconnect] RESOURCE_TO_SNAP [SNAPSHOT_NAME|--tag TAG]"
 	echo "  if --local|--remote and --disconnect are both specified, --disconnect will be ignored."
 	echo "  --no-reconnect also assumes --disconnect."
 	exit 1
 fi
 
-if [ "$NEW_RES_NAME" = '--tag' ]; then
-	ARGS="--tag $3"
-else
-	ARGS="$NEW_RES_NAME-drbd"
+if [ -n "$NEW_RES_NAME" ]; then
+	if [ "$NEW_RES_NAME" = '--tag' ]; then
+		ARGS="--tag $3"
+	else
+		ARGS="$NEW_RES_NAME-drbd"
+	fi
 fi
 
 DISK=$(drbdadm sh-ll-dev $RESOURCE 2> /dev/null)
