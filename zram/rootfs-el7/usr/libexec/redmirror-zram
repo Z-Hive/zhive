@@ -1,7 +1,5 @@
 #!/bin/bash
 
-. /etc/redmirror/functions
-
 start()
 {
 	MEMTOTAL_KB=$(grep MemTotal /proc/meminfo |awk '{print $2}')
@@ -17,6 +15,7 @@ start()
 stop()
 {
 	swapoff /dev/zram0
+	echo 1 > /sys/block/zram0/reset
 }
 
 case "$1" in
