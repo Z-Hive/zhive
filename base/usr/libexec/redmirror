@@ -48,6 +48,7 @@ start()
 {
 	. /etc/redmirror/functions
 
+	mkdir -p "$(dirname $MIGRATION_SEMAPHORE)"
 	sem_init $MIGRATION_SEMAPHORE $CONCURRENT_MIGRATIONS
 
 	echo 'Waiting for Pacemaker.'

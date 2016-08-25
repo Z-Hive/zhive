@@ -64,7 +64,7 @@ HV2_IP=${HV2_IP%% *}
 
 LOCAL_HV_FQDN=$(crm_node -n)
 if [ -z "$LOCAL_HV_FQDN" ]; then
-	echo "ERROR: You must set up Pacemaker before you can use any of the Redmirror scripts." 1>&2
+	echo >&2 "ERROR: You must set up Pacemaker before you can use any of the Redmirror scripts."
 	exit 1
 fi
 
@@ -77,16 +77,16 @@ elif [ "$HV2_FQDN" = "$LOCAL_HV_FQDN" ]; then
 	REMOTE_HV_FQDN=$HV1_FQDN
 	REMOTE_HV_IP=$HV1_IP
 else
-	echo "ERROR: Couldn't determine the local HV name in the Virtual Mirror! Please ensure that corosync is running." 1>&2
+	echo >&2 "ERROR: Couldn't determine the local HV name in the Virtual Mirror! Please ensure that corosync is running."
 	exit 1
 fi
 
 LOCAL_MAPPER="${LOCAL_HV_VG//-/--}-${LOCAL_HV_THINPOOL//-/--}"
 if ! [ -e "/dev/mapper/$LOCAL_MAPPER" ]; then
-	echo "ERROR: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:" 1>&2
-	echo "  mapper: $LOCAL_MAPPER" 1>&2
-	echo "  VG: $LOCAL_HV_VG" 1>&2
-	echo "  thinpool: $LOCAL_HV_THINPOOL" 1>&2
+	echo >&2 "ERROR: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:"
+	echo >&2 "  mapper: $LOCAL_MAPPER"
+	echo >&2 "  VG: $LOCAL_HV_VG"
+	echo >&2 "  thinpool: $LOCAL_HV_THINPOOL"
 	exit 1
 fi
 
@@ -96,14 +96,14 @@ _lock() {
 	if [ "$2" -ge 10 ]; then
 		flock -$1 $2;
 	else
-		echo "Could not obtain lock - missing file descriptor" >&2
+		echo >&2 "Could not obtain lock - missing file descriptor"
 	fi
 }
 _prepare_locking() {
 	if [ "$1" -ge 10 ] && [ -n "$2" ]; then
 		eval "exec $1>>\"$2\""; trap "_lock u $1" EXIT
 	else
-		echo "Could not prepare lock - missing argument(s)" >&2
+		echo >&2 "Could not prepare lock - missing argument(s)"
 	fi
 }
 
@@ -116,6 +116,10 @@ sem_init() {
 	local LOCKFILE=$1
 	local SEMAPHORE=$2
 
+	if ! [ -d "$(dirname $LOCKFILE)" ]; then
+		echo >&2 "Directory for $LOCKFILE does not exist."
+		exit 1
+	fi
 	if [ -z "$LOCKFILE" ]; then
 		echo >&2 "Lockfile is required."
 		exit 1
