@@ -40,7 +40,9 @@ redmirror-base()
 	mkdir -p $TAR_PATH/etc/drbd.d/handlers/{before,after}-resync-target.d
 	mkdir -p $TAR_PATH/lib/sysctl.d
 	mkdir -p $TAR_PATH/etc/modprobe.d
+	mkdir -p $TAR_PATH/etc/systemd/
 
+	cp -a $REDMIRROR_PATH/etc/systemd/* $TAR_PATH/etc/systemd/
 	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
 	cp -a $REDMIRROR_PATH/usr/* $TAR_PATH/usr/
 	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
