@@ -15,14 +15,14 @@ MAILTO=root
 30  0  *  *  * root /usr/libexec/thin_metadump-cron
 
 # DRBD create snapshots
- 0 6-18  *  *  1-5 root /usr/libexec/drbd-snapshot-all hourly
- 0 23  *  *  * root /usr/libexec/drbd-snapshot-all daily
+ 0  *  *  *  * root /usr/libexec/drbd-snapshot-all hourly
+10 23  *  *  * root /usr/libexec/drbd-snapshot-all daily
 30 23  *  *  6 root /usr/libexec/drbd-snapshot-all weekly
 45 23  1  *  * root /usr/libexec/drbd-snapshot-all monthly
 59 23 31 12  * root /usr/libexec/drbd-snapshot-all yearly
 
 # DRBD cleanup snapshots
- 0  1  *  *  1-5 root /usr/libexec/drbd-snapshot-all hourly 9
+ 5  1  *  *  * root /usr/libexec/drbd-snapshot-all hourly 36
 10  1  *  *  * root /usr/libexec/drbd-snapshot-all daily 8
 20  1  *  *  * root /usr/libexec/drbd-snapshot-all weekly 5
 30  1  1  *  * root /usr/libexec/drbd-snapshot-all monthly 13
