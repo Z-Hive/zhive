@@ -7,22 +7,18 @@ use Getopt::Long;
 
 my ($vol_regex, $dir, $vol_grp, $thin_pool);
 
-my $block_size = 65536;
-
 GetOptions (
 	'regex=s'		=> \$vol_regex,
 	'metadir=s'		=> \$dir,
 	'volgroup=s'	=> \$vol_grp,
 	'thinpool=s'	=> \$thin_pool,
-	'blocksize=i'	=> \$block_size
 );
 
 if (! defined($vol_regex) ||
 	! defined($dir) ||
 	! defined($vol_grp) ||
 	! defined($thin_pool) ||
-	! defined($block_size)) {
-	print STDERR "Usage: $0 --regex REGEX --metadir METADIR --volgroup VOLGROUP --thinpool THINPOOL --blocksize BLOCKSIZE\n";
+	print STDERR "Usage: $0 --regex REGEX --metadir METADIR --volgroup VOLGROUP --thinpool THINPOOL\n";
 	exit 1;
 }
 
@@ -97,7 +93,7 @@ system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 re
 foreach my $id (keys %$id_to_dev) {
 	my $gz_file = "$dir/".$id_to_dev->{$id}.".gz";
 	if (! -e $gz_file) {
-		system("thin_dump -f old -d $id -m /dev/mapper/$vol_grp_mapper-${thin_pool_mapper}_tmeta |sort -n |gzip > $gz_file");
+		system("thin_dump -f custom=/usr/lib64/ewheeler_emitter.so --dev-id $id -m /dev/mapper/$vol_grp_mapper-${thin_pool_mapper}_tmeta |sort -n |gzip > $gz_file");
 	}
 }
 
