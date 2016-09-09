@@ -14,10 +14,12 @@ GetOptions (
 	'thinpool=s'	=> \$thin_pool,
 );
 
-if (! defined($vol_regex) ||
-	! defined($dir) ||
-	! defined($vol_grp) ||
-	! defined($thin_pool) ||
+if (
+	! defined($vol_regex)
+	|| ! defined($dir)
+	|| ! defined($vol_grp)
+	|| ! defined($thin_pool)
+	) {
 	print STDERR "Usage: $0 --regex REGEX --metadir METADIR --volgroup VOLGROUP --thinpool THINPOOL\n";
 	exit 1;
 }
