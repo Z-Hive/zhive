@@ -4,17 +4,28 @@ set -e
 
 . /etc/redmirror/functions
 
-VLAN=$1
+if [[ "$1" =~ \. ]]; then
+	VLAN_INTERFACE=$(echo $1 |cut -d . -f1)
+	VLAN=$(echo $1 |cut -d . -f2)
+else
+	VLAN=$1
+fi
 
 if ! [[ "$VLAN" =~ ^[0-9]+$ ]]; then
-	echo "Usage: `basename $0` VLAN"
+	echo "Usage: `basename $0` [ethX.]VLAN"
 	exit 1
 fi
 
 CONF_DIR='/etc/sysconfig/network-scripts/'
 
+if [ -z "$VLAN_INTERFACE" ]; then
+	echo "You must set \$VLAN_INTERFACE in /etc/redmirror/redmirror.conf,"
+	echo "  or pass the interface on the command line."
+	exit 1
+fi
+
 if ! [ -e "$CONF_DIR/ifcfg-$VLAN_INTERFACE" ]; then
-	echo "$VLAN_INTERFACE does not exist on your system ($VLAN_INTERFACE_DEFAULT is the default)."
+	echo "$VLAN_INTERFACE does not exist on your system."
 	echo "Try setting VLAN_INTERFACE= in /etc/redmirror/redmirror.conf"
 	exit 1
 fi
