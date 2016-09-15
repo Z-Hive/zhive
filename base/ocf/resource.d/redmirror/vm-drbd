@@ -709,8 +709,7 @@ VirtualDomain_Migrate_To() {
 			fi
 		fi
 
-		$VIRSH dumpxml "$DOMAIN_NAME" | \
-			ssh ${target_node} "$VIRSH dumpxml '$DOMAIN_NAME' > '/tmp/$DOMAIN_NAME-backup.xml' ; $VIRSH undefine '$DOMAIN_NAME' ; $VIRSH define /proc/self/fd/0"
+		$VIRSH dumpxml "$DOMAIN_NAME" | ssh ${target_node} "$VIRSH define /proc/self/fd/0"
 
 		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
 		ocf_log debug "Luks is $LUKS"
