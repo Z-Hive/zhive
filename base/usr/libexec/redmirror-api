@@ -1,0 +1,64 @@
+#!/usr/bin/perl
+
+use Sys::Syslog qw(:standard :macros);
+use strict;
+use warnings;
+
+my @args = @ARGV;
+my @literal_args;
+my $args = join(' ', @ARGV);
+
+openlog("redmirror-api", 'pid', LOG_USER);
+
+my $cmds = {
+	true => sub { exit 0 },
+	cat => {
+		'/proc/meminfo' => sub { exec(@_) },
+	},
+	virsh => {
+		list => sub { exec(@ARGV) },
+		domstate => sub { exec(@ARGV) },
+	},
+	drbdadm => {
+		role => sub { exec(@ARGV) },
+		secondary => sub { exec(@ARGV) },
+		primary => sub { exec(@ARGV) },
+	},
+	while_file_in_use => sub {
+			my $file = $ARGV[1];
+			my $done = 0;
+
+			open(STDOUT, '>', '/dev/null');
+			open(STDERR, '>', '/dev/null');
+			while (-e $file && !$done) {
+				system('lsof', $file);
+				$done = ($? >> 8);
+				select(undef,undef,undef,0.1) if !$done;
+			}
+			exit;
+		},
+	'sh' => {
+		'-c' => sub {
+					if ($args =~ m!/var/run/libvirt/libvirt-sock!) {
+						exec(qw|socat - UNIX-CONNECT:/var/run/libvirt/libvirt-sock|);
+					}
+				}
+	},
+};
+
+my $h = $cmds;
+my $a;
+
+syslog(LOG_INFO, "$args");
+while ($h = $h->{$a = (shift @args)}) {
+	push @literal_args, $a;
+	if (ref($h) eq 'CODE') {
+
+		$h->(@literal_args);
+		syslog(LOG_WARNING, "Bug, all functions should exit: $args");
+		exit 1;
+	}
+}
+
+syslog(LOG_WARNING, "Unsupported API: $args");
+exit 1;
