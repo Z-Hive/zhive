@@ -18,6 +18,9 @@ my $cmds = {
 	virsh => {
 		list => sub { exec(@ARGV) },
 		domstate => sub { exec(@ARGV) },
+		# validate that these are safe
+		start => sub { exec(@ARGV) },
+		stop => sub { exec(@ARGV) },
 	},
 	drbdadm => {
 		role => sub { exec(@ARGV) },
