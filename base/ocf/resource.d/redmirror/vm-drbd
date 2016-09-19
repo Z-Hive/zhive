@@ -29,8 +29,8 @@ ionice -c2 -n0 -p $$ &> /dev/null
 
 #SUDO=sudo
 SUDO=""
-VIRSH="$SUDO virsh"
-DRBDADM="$SUDO drbdadm"
+VIRSH="${SUDO}virsh"
+DRBDADM="${SUDO}drbdadm"
 
 # Initialization:
 : ${OCF_FUNCTIONS_DIR=${OCF_ROOT}/lib/heartbeat}
@@ -457,11 +457,9 @@ VirtualDomain_Start() {
 	fi
 
 	if ocf_is_true $LUKS; then
-		if validate_luks; then
-			luks_open localhost $LUKS_DRBDS
-		else
+		if ! luks_open localhost $LUKS_DRBDS; then
 			drbd_change_role secondary
-			ocf_exit_reason "Couldn't validate luks! Check that the GPG agent is running."
+			ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running."
 			return $OCF_ERR_GENERIC
 		fi
 	fi
@@ -699,12 +697,9 @@ VirtualDomain_Migrate_To() {
 		done
 
 		if ocf_is_true $LUKS; then
-			if validate_luks $target_node; then
-				ocf_log info "Opening luks volumes"
-				luks_open $target_node $LUKS_DRBDS
-			else
+			if ! luks_open $target_node $LUKS_DRBDS; then
 				drbd_change_role secondary $target_node
-				ocf_exit_reason "Couldn't validate luks! Check that the GPG agent is running on ${target_node}."
+				ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running on ${target_node}."
 				return $OCF_ERR_GENERIC
 			fi
 		fi
@@ -911,8 +906,8 @@ drbd_change_role()
 #					while lsof /dev/drbd/by-res/$DRBD_VOL &> /dev/null; do
 #						perl -e 'select(undef,undef,undef,0.1)';
 #					done;
-				$TARGET "while_file_in_use /dev/drbd/by-res/$DRBD_VOL"
-				$TARGET	"$DRBDADM secondary $DRBD_VOL 2> /dev/null"
+				$TARGET while_file_in_use /dev/drbd/by-res/$DRBD_VOL
+				$TARGET	$DRBDADM secondary $DRBD_VOL 2> /dev/null
 
 				drbd_allow_two_primaries $DRBD_VOL false
 			fi
@@ -971,30 +966,6 @@ lv_snapshot_vols()
 ########### LUKS Functions ############################################################
 #########################################################################################
 
-validate_luks()
-{
-	TARGET=$1
-
-	if ! [ -z "$TARGET" ]; then
-		TARGET="ssh $TARGET"
-	else
-		TARGET="eval"
-	fi
-
-	GPG_AGENT_INFO=$($TARGET "test -e /dev/shm/gpg.sh && . /dev/shm/gpg.sh; echo -n \$GPG_AGENT_INFO")
-
-	if [ -z $GPG_AGENT_INFO ]; then
-		return $OCF_ERR_GENERIC
-	fi
-
-	GPG_PID=`echo $GPG_AGENT_INFO |cut -d ':' -f2`
-	if $TARGET kill -0 $GPG_PID 2> /dev/null; then
-		return $OCF_SUCCESS
-	fi
-
-	return $OCF_ERR_GENERIC
-}
-
 luks_open()
 {
 	TARGET=$1
@@ -1008,6 +979,8 @@ luks_open()
 	fi
 
 	$TARGET luks-gpg-open $LUKS_DRBDS
+
+	return $?
 }
 
 luks_close()
