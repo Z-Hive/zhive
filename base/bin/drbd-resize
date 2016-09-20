@@ -3,16 +3,90 @@
 . /etc/redmirror/functions
 
 NEWSIZE=$1
-VMNAME=$2
+DRBD_RES=$2
 
-if [ "$VMNAME" = "" ] ; then
+if [ "$DRBD_RES" = "" ] ; then
 	echo "Usage: `basename $0` [+]NEWSIZE[bBsSkKmMgGtTpPeE] DRBD_RES"
 	exit 1
 fi 
 
-lvextend -L "$NEWSIZE" "/dev/$LOCAL_HV_VG/$VMNAME-drbd"
-ssh $REMOTE_HV_IP lvextend -L "$NEWSIZE" "/dev/$REMOTE_HV_VG/$VMNAME-drbd"
-drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean resize "$VMNAME"
-ssh $REMOTE_HV_IP drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean resize "$VMNAME"
+if [ "$(drbdadm cstate $DRBD_RES)" != 'Connected' ]; then
+	echo >&2 "Resource $DRBD_RES not connected, cannot resize."
+	exit 1
+fi
+
+if [ "$(drbdadm dstate $DRBD_RES)" != 'UpToDate/UpToDate' ]; then
+	echo >&2 "Resource $DRBD_RES not UpToDate/UpToDate, cannot resize."
+	exit 1
+fi
+
+AUTO_PRIMARY=false
+if ! [[ "$(drbdadm role $DRBD_RES)" =~ Primary ]]; then
+	AUTO_PRIMARY=true
+	drbdadm primary $DRBD_RES
+fi
+
+# Redhat, please fix this! We can then get rid of the grep -v
+# https://www.redhat.com/archives/linux-lvm/2016-April/msg00032.html
+{
+	if ! lvextend -L "$NEWSIZE" "/dev/$LOCAL_HV_VG/$DRBD_RES-drbd"; then
+		echo "Failed to resize logical volume locally for DRBD resource $DRBD_RES."
+		exit 1
+	fi
+	if ! ssh $REMOTE_HV_IP lvextend -L "$NEWSIZE" "/dev/$REMOTE_HV_VG/$DRBD_RES-drbd"; then
+		echo "Failed to resize logical volume remotely for DRBD resource $DRBD_RES, but resize succeeded locally."
+		exit 1
+	fi
+	if ! drbdadm -- --al-stripes $DRBD_AL_STRIPES --al-stripe-size-kB $DRBD_AL_STRIPE_SIZE_KB --assume-clean resize "$DRBD_RES"; then
+		echo "Failed to resize DRBD volume $DRBD_RES."
+		exit 1
+	fi
+} 2> >(grep -v 'WARNING: Sum of all thin volume sizes')
+
+# If we set primary above for the purposes of resize, then exit since no VM is running
+if $AUTO_PRIMARY; then
+	drbdadm secondary $DRBD_RES
+	exit 0
+fi
+
+# Check if a VM is running and resize down the stack
+VMNAME=$(fgrep :$DRBD_RES: $DRBD_PCS_CACHE |cut -d : -f3)
+if [ -z "$VMNAME" ]; then
+	echo >&2 "Warning: No VM found for $DRBD_RES"
+	exit 0
+fi
+
+VM_LOCATION=$(vm-locate $VM_NAME)
+if [ "$VM_LOCATION" = "$LOCAL_HV_FQDN" ]; then
+	TARGET=""
+elif [ "$VM_LOCATION" = "$REMOTE_HV_FQDN" ]; then
+	TARGET="ssh $REMOTE_HV_IP"
+elif [ "$VM_LOCATION" = "Stopped" ]; then
+	exit 0
+else
+	echo >&2 "Warning: Unknown VM location $VM_LOCATION."
+	exit 0
+fi
+
+# Resize LUKS if applicable
+if [ -e "/etc/redmirror/vm-luks-keys/${DRBD_RES}.gpg" ]; then
+	if ! $TARGET cryptsetup resize "/dev/mapper/$DRBD_RES-luks" &> /dev/null; then
+		echo >&2 "Warning: Failed to resize LUKS volume."
+		exit 0
+	fi
+	DISK="/dev/mapper/$DRBD_RES-luks"
+else
+	DISK="/dev/drbd/by-res/$DRBD_RES"
+fi
+
+# Apply resize to virtual machine
+NEW_SIZE=$($TARGET blockdev --getsize64 $DISK)
+if [ -z "$NEW_SIZE" ] || [ $NEW_SIZE -le 0 ]; then
+	echo >&2 "Warning: Failed to get new size of ${DISK}."
+	exit 0
+fi
+if ! $TARGET virsh blockresize "$VMNAME" "$DISK" "${NEW_SIZE}B"; then
+	echo >&2 "Warning: Failed to pass new volume size of $DRBD_RES to ${VMNAME}."
+fi
 
 exit 0

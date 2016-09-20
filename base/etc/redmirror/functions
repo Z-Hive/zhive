@@ -42,6 +42,14 @@ CONCURRENT_MIGRATIONS_DEFAULT=$(( $(grep -c ^processor /proc/cpuinfo) / 2 ))
 FREE_SWAP_DIVISOR_DEFAULT=3
 : ${FREE_SWAP_DIVISOR=${FREE_SWAP_DIVISOR_DEFAULT}}
 
+## DRBD metadata stripe information: Used for DRBD resizes and creation
+# DRBD_AL_STRIPES: Number of data disks
+DRBD_AL_STRIPES_DEFAULT=1
+: ${DRBD_AL_STRIPES=${DRBD_AL_STRIPES_DEFAULT}}
+# DRBD_AL_STRIP_SIZE_KB: Chunk size of thin pool (should align with your RAID stripe size, too)
+DRBD_AL_STRIPE_SIZE_KB_DEFAULT=64
+: ${DRBD_AL_STRIPE_SIZE_KB=${DRBD_AL_STRIPE_SIZE_KB_DEFAULT}}
+
 # We assume that nodes 1 and 2 are the only hypervisors
 HV1_CRM_NODE_DEFAULT=1
 HV2_CRM_NODE_DEFAULT=2

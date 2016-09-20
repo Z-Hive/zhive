@@ -88,10 +88,6 @@ if ! $LOCAL drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --as
 	echo "Failed to resize DRBD volume locally to ${VMNAME}." 1>&2
 	exit 1
 fi
-if ! $REMOTE drbdadm -- --al-stripes 6 --al-stripe-size-kB 64 --assume-clean --assume-peer-has-space resize "$VOLNAME"; then
-	echo "Failed to resize DRBD volume remotely to ${VMNAME}, but volume was resized locally." 1>&2
-	exit 1
-fi
 
 if ! [ -z "$LUKS" ]; then
 	if ! $LOCAL cryptsetup resize $LUKS &> /dev/null; then

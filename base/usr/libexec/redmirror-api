@@ -11,11 +11,19 @@ my $args = join(' ', @ARGV);
 openlog("redmirror-api", 'pid', LOG_USER);
 
 my $cmds = {
+	scp => sub { unsafe_exec(@ARGV) },
+
+
 	true => sub { exit 0 },
 	cat => {
 		'/proc/meminfo' => sub { exec(@_) },
 	},
-	scp => sub { unsafe_exec(@ARGV) },
+	blockdev => {
+		'--getsize64'	=> sub { exec(@ARGV) },
+	},
+	cryptsetup => {
+		resize		=> sub { exec(@ARGV) },
+	},
 	virsh => {
 		list		=> sub { exec(@ARGV) },
 		domstate	=> sub { exec(@ARGV) },

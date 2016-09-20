@@ -39,7 +39,7 @@ foreach my $pcs_resource (keys %{ $pcs }) {
 open(OUT, '>', '/var/cache/redmirror/drbd-pacemaker-mapping')
 	or die "Couldn't open file: $!";
 
-print OUT "# This is an automatically generated file - do not modify!\n";
+print OUT "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
 print OUT "# start_prio:drbd_resource:pacemaker_resource\n\n";
 
 # Numeric sort keys on the first colon delimited field so that they can stay in prio order
