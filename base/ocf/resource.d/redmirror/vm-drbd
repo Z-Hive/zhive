@@ -888,7 +888,7 @@ drbd_change_role()
 	if ! [ -z "$TARGET" ]; then
 		TARGET="ssh $TARGET"
 	else
-		TARGET="/usr/libexec/redmirror-api"
+		TARGET="redmirror-api"
 	fi
 	
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
@@ -901,11 +901,6 @@ drbd_change_role()
 			COUNT=$(($COUNT+1))
 			# $NEW_ROLE is secondary
 			if [[ "$ROLE" =~ ^primary ]]; then
-				# loop while volume is in use by user-space process like qemu
-#				$TARGET "
-#					while lsof /dev/drbd/by-res/$DRBD_VOL &> /dev/null; do
-#						perl -e 'select(undef,undef,undef,0.1)';
-#					done;
 				$TARGET while_file_in_use /dev/drbd/by-res/$DRBD_VOL
 				$TARGET	$DRBDADM secondary $DRBD_VOL 2> /dev/null
 

@@ -41,7 +41,7 @@ fi
 		echo "Failed to resize DRBD volume $DRBD_RES."
 		exit 1
 	fi
-} 2> >(grep -v 'WARNING: Sum of all thin volume sizes')
+} 2> >(egrep -v 'WARNING: Sum of all thin volume sizes|For thin pool auto extension|File descriptor.*leaked')
 
 # If we set primary above for the purposes of resize, then exit since no VM is running
 if $AUTO_PRIMARY; then

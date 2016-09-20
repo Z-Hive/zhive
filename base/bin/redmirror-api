@@ -4,9 +4,7 @@ use Sys::Syslog qw(:standard :macros);
 use strict;
 use warnings;
 
-my @args = @ARGV;
-my @literal_args;
-my $args = join(' ', @ARGV);
+my $ARGS;
 
 openlog("redmirror-api", 'pid', LOG_USER);
 
@@ -40,46 +38,67 @@ my $cmds = {
 		role		=> sub { exec(@ARGV) },
 		secondary	=> sub { exec(@ARGV) },
 		primary		=> sub { exec(@ARGV) },
+		'--'		=> sub {
+				exec(@ARGV) if $ARGS =~ /create-md/;
+			}
 	},
 	'luks-gpg-open'		=> sub { exec(@ARGV) },
 	'luks-gpg-close'	=> sub { exec(@ARGV) },
-	while_file_in_use	=> sub {
-			my $file = $ARGV[1];
-			my $done = 0;
 
-			open(STDOUT, '>', '/dev/null');
-			open(STDERR, '>', '/dev/null');
-			while (-e $file && !$done) {
-				system('lsof', $file);
-				$done = ($? >> 8);
-				select(undef,undef,undef,0.1) if !$done;
-			}
-			exit;
-		},
 	'sh' => {
 		'-c' => sub {
-					if ($args =~ m!/var/run/libvirt/libvirt-sock!) {
-						exec(qw|socat - UNIX-CONNECT:/var/run/libvirt/libvirt-sock|);
-					}
+				if ($ARGS =~ m!/var/run/libvirt/libvirt-sock!) {
+					exec(qw|socat - UNIX-CONNECT:/var/run/libvirt/libvirt-sock|);
 				}
+			}
+	},
+	'redmirror-api' => {
+		while_file_in_use	=> sub {
+				my $file = $ARGV[1];
+				my $done = 0;
+
+				open(STDOUT, '>', '/dev/null');
+				open(STDERR, '>', '/dev/null');
+				while (-e $file && !$done) {
+					system('lsof', $file);
+					$done = ($? >> 8);
+					select(undef,undef,undef,0.1) if !$done;
+				}
+				exit;
+			},
 	},
 };
+
+# This allows the script to be called as either:
+#   redmirror-api redmirror-api while_file_in_use
+#     or
+#   redmirror-api while_file_in_use
+#
+# This allows configurations that override authorized_keys to always call redmirror-api
+#   to support API calls transparently, or not.
+if (defined($cmds->{'redmirror-api'}->{$ARGS[0]})) {
+	unshift @ARGS, 'redmirror-api';
+}
 
 my $h = $cmds;
 my $a;
 
-syslog(LOG_INFO, "$args");
+my @literal_args;
+my @args = @ARGV;
+$ARGS = join(' ', @ARGV);
+
+syslog(LOG_INFO, "$ARGS");
 while ($h = $h->{$a = (shift @args)}) {
 	push @literal_args, $a;
 	if (ref($h) eq 'CODE') {
 
 		$h->(@literal_args);
-		syslog(LOG_WARNING, "Bug, all functions should exit: $args");
+		syslog(LOG_WARNING, "Bug, all functions should exit: $ARGS");
 		exit 1;
 	}
 }
 
-syslog(LOG_WARNING, "Unsupported API: $args");
+syslog(LOG_WARNING, "Unsupported API: $ARGS");
 
 exit 1;
 
