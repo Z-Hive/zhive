@@ -43,7 +43,7 @@ fi
 echo "Starting migration of $VMNAME to $DEST."
 vm-assign $VMNAME $DEST
 
-while ! redmirror-api --host $DEST virsh list |grep -Pq " $VMNAME .*running"; do
+while [ "$(vm-locate $VMNAME)" != "$DEST" ]; do
 	if crm_resource --resource $VMNAME -q |grep -q FAILED ||
 		pcs resource failcount show $VMNAME |grep -q $DEST; then
 
@@ -53,7 +53,7 @@ while ! redmirror-api --host $DEST virsh list |grep -Pq " $VMNAME .*running"; do
 
 		exit 1
 	fi
-	sleep 1
+	sleep .1
 done
 
 echo "$VMNAME successfully migrated to $DEST."
