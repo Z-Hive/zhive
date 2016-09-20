@@ -56,7 +56,7 @@ if [ -z "$VMNAME" ]; then
 	exit 0
 fi
 
-VM_LOCATION=$(vm-locate $VM_NAME)
+VM_LOCATION=$(vm-locate $VMNAME)
 if [ "$VM_LOCATION" = "$LOCAL_HV_FQDN" ]; then
 	TARGET=""
 elif [ "$VM_LOCATION" = "$REMOTE_HV_FQDN" ]; then

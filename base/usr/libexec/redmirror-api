@@ -27,13 +27,14 @@ my $cmds = {
 	virsh => {
 		list		=> sub { exec(@ARGV) },
 		domstate	=> sub { exec(@ARGV) },
+		blockresize	=> sub { exec(@ARGV) },
 		dumpxml		=> sub { exec(@ARGV) },
 		# validate that these are safe
 		start		=> sub { exec(@ARGV) },
 		shutdown	=> sub { exec(@ARGV) },
 	},
-	lvs			=> sub { exec(@ARGV) },
-	lvextend	=> sub { exec(@ARGV) },
+	lvs				=> sub { exec(@ARGV) },
+	lvextend		=> sub { exec(@ARGV) },
 	'lv-snapshot'	=> sub { exec(@ARGV) },
 	drbdadm => {
 		role		=> sub { exec(@ARGV) },
@@ -42,7 +43,7 @@ my $cmds = {
 	},
 	'luks-gpg-open'		=> sub { exec(@ARGV) },
 	'luks-gpg-close'	=> sub { exec(@ARGV) },
-	while_file_in_use => sub {
+	while_file_in_use	=> sub {
 			my $file = $ARGV[1];
 			my $done = 0;
 
