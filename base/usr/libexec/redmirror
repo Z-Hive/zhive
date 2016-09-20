@@ -26,15 +26,15 @@ pre_start()
 	# Functions must be dotted only after corosync has started.
 	. /etc/redmirror/functions
 
-	echo "Testing ssh access to root@$REMOTE_HV_IP."
-	while ! ssh "$REMOTE_HV_IP" true; do
+	echo "Testing access to root@$REMOTE_HV_IP."
+	while ! redmirror-api --host "$REMOTE_HV_IP" true; do
 		sleep 1
 	done
 	echo "Success."
 
 	modprobe drbd
 
-	for i in $(ssh $REMOTE_HV_IP cat /proc/drbd 2> /dev/null |grep ':Primary/' |cut -d ':' -f1); do
+	for i in $(redmirror-api --host $REMOTE_HV_IP cat /proc/drbd 2> /dev/null |grep ':Primary/' |cut -d ':' -f1); do
 		drbdadm new-resource minor-$i
 		drbdadm new-minor minor-$i
 		drbdadm attach minor-$i

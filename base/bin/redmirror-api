@@ -6,6 +6,11 @@ use warnings;
 
 my $ARGS;
 
+if ($ARGV[0] eq '--host') {
+	shift @ARGV;
+	exec('ssh', @ARGV);
+}
+
 openlog("redmirror-api", 'pid', LOG_USER);
 
 my $cmds = {
@@ -15,6 +20,7 @@ my $cmds = {
 	true => sub { exit 0 },
 	cat => {
 		'/proc/meminfo' => sub { exec(@_) },
+		'/proc/drbd' => sub { exec(@_) },
 	},
 	blockdev => {
 		'--getsize64'	=> sub { exec(@ARGV) },
@@ -25,12 +31,14 @@ my $cmds = {
 	virsh => {
 		list		=> sub { exec(@ARGV) },
 		domstate	=> sub { exec(@ARGV) },
+		define		=> sub { exec(@ARGV) },
 		blockresize	=> sub { exec(@ARGV) },
 		dumpxml		=> sub { exec(@ARGV) },
 		# validate that these are safe
 		start		=> sub { exec(@ARGV) },
 		shutdown	=> sub { exec(@ARGV) },
 	},
+	fsync			=> sub { exec(@ARGV) },
 	lvs				=> sub { exec(@ARGV) },
 	lvextend		=> sub { exec(@ARGV) },
 	'lv-snapshot'	=> sub { exec(@ARGV) },
@@ -76,8 +84,8 @@ my $cmds = {
 #
 # This allows configurations that override authorized_keys to always call redmirror-api
 #   to support API calls transparently, or not.
-if (defined($cmds->{'redmirror-api'}->{$ARGS[0]})) {
-	unshift @ARGS, 'redmirror-api';
+if (defined($cmds->{'redmirror-api'}->{$ARGV[0]})) {
+	unshift @ARGV, 'redmirror-api';
 }
 
 my $h = $cmds;

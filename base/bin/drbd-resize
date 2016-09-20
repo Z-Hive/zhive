@@ -33,7 +33,7 @@ fi
 		echo "Failed to resize logical volume locally for DRBD resource $DRBD_RES."
 		exit 1
 	fi
-	if ! ssh $REMOTE_HV_IP lvextend -L "$NEWSIZE" "/dev/$REMOTE_HV_VG/$DRBD_RES-drbd"; then
+	if ! redmirror-api --host $REMOTE_HV_IP lvextend -L "$NEWSIZE" "/dev/$REMOTE_HV_VG/$DRBD_RES-drbd"; then
 		echo "Failed to resize logical volume remotely for DRBD resource $DRBD_RES, but resize succeeded locally."
 		exit 1
 	fi
@@ -60,7 +60,7 @@ VM_LOCATION=$(vm-locate $VMNAME)
 if [ "$VM_LOCATION" = "$LOCAL_HV_FQDN" ]; then
 	TARGET=""
 elif [ "$VM_LOCATION" = "$REMOTE_HV_FQDN" ]; then
-	TARGET="ssh $REMOTE_HV_IP"
+	TARGET="redmirror-api --host $REMOTE_HV_IP"
 elif [ "$VM_LOCATION" = "Stopped" ]; then
 	exit 0
 else

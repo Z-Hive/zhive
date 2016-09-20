@@ -63,7 +63,7 @@ fi
 if [[ "`drbdadm role $RESOURCE`" =~ ^Primary ]] && ! $REMOTE_ONLY; then
 	fsync /dev/drbd/by-res/$RESOURCE
 elif [ "`drbdadm role $RESOURCE`" != "Secondary/Secondary" ] && ! $LOCAL_ONLY; then
-	ssh $REMOTE_HV_IP fsync /dev/drbd/by-res/$RESOURCE
+	redmirror-api --host $REMOTE_HV_IP fsync /dev/drbd/by-res/$RESOURCE
 fi
 
 if $DISCONNECT; then
@@ -74,7 +74,7 @@ if ! $REMOTE_ONLY; then
 	lv-snapshot $LV_ARGS $DISK $ARGS &
 fi
 if ! $LOCAL_ONLY; then
-	ssh $REMOTE_HV_IP lv-snapshot $LV_ARGS $DISK $ARGS &
+	redmirror-api --host $REMOTE_HV_IP lv-snapshot $LV_ARGS $DISK $ARGS &
 fi
 wait
 

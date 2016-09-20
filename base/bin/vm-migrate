@@ -11,8 +11,8 @@ if [ -z "$VMNAME" ]; then
 	exit 1
 fi
 
-if ! ssh $REMOTE_HV_IP true ; then
-	echo "Cannot ssh to ${REMOTE_HV_FQDN}. Aborting."
+if ! redmirror-api --host $REMOTE_HV_IP true ; then
+	echo "Cannot connect to ${REMOTE_HV_FQDN}. Aborting."
 	exit 1
 fi
 
@@ -43,7 +43,7 @@ fi
 echo "Starting migration of $VMNAME to $DEST."
 vm-assign $VMNAME $DEST
 
-while ! ssh $DEST virsh list |grep -Pq " $VMNAME .*running"; do
+while ! redmirror-api --host $DEST virsh list |grep -Pq " $VMNAME .*running"; do
 	if crm_resource --resource $VMNAME -q |grep -q FAILED ||
 		pcs resource failcount show $VMNAME |grep -q $DEST; then
 

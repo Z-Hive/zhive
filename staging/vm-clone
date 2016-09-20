@@ -37,6 +37,6 @@ for disk in $(virsh domblklist $TO_CLONE |grep -P '^[svh]d\w' |awk '{print $2}' 
 done
 
 virsh dumpxml $TO_CLONE | egrep -v '<uuid>|<mac address' | perl -pe "s!<name>[^<]+</name>!<name>$NEW_VM</name>!g; s!/dev/drbd/by-res/[^'\'']+!/dev/drbd/by-res/$NEW_VM!" |virsh define /proc/self/fd/0
-virsh dumpxml $NEW_VM | ssh $REMOTE_HV_PRIV_IP 'virsh define /proc/self/fd/0'
+virsh dumpxml $NEW_VM | redmirror-api --host $REMOTE_HV_PRIV_IP 'virsh define /proc/self/fd/0'
 
 exit 0

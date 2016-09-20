@@ -704,7 +704,7 @@ VirtualDomain_Migrate_To() {
 			fi
 		fi
 
-		$VIRSH dumpxml "$DOMAIN_NAME" | ssh ${target_node} "$VIRSH define /proc/self/fd/0"
+		$VIRSH dumpxml "$DOMAIN_NAME" | redmirror-api --host ${target_node} "$VIRSH define /proc/self/fd/0"
 
 		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
 		ocf_log debug "Luks is $LUKS"
@@ -831,7 +831,7 @@ vm_can_migrate()
 	RSS=$(virsh dommemstat $DOMAIN_NAME |grep ^rss |cut -d ' ' -f2)
 	RSS_INFLATE=$(((110 * $RSS) / 100))
 
-	MEMSTATS=$(ssh $REMOTE_HV_IP cat /proc/meminfo)
+	MEMSTATS=$(redmirror-api --host $REMOTE_HV_IP cat /proc/meminfo)
 	SWAP_FREE=$(echo "$MEMSTATS" |grep ^SwapFree |awk '{print $2}')
 	MEM_FREE=$(echo "$MEMSTATS" |grep ^MemAvailable |awk '{print $2}')
 	TOTAL_FREE=$(($SWAP_FREE / $FREE_SWAP_DIVISOR + $MEM_FREE))
@@ -870,7 +870,7 @@ drbd_change_cstate()
 	TARGET=$2
 
 	if ! [ -z "$TARGET" ]; then
-		TARGET="ssh $TARGET"
+		TARGET="redmirror-api --host $TARGET"
 	else
 		TARGET=""
 	fi
@@ -886,7 +886,7 @@ drbd_change_role()
 	TARGET=$2
 
 	if ! [ -z "$TARGET" ]; then
-		TARGET="ssh $TARGET"
+		TARGET="redmirror-api --host $TARGET"
 	else
 		TARGET="redmirror-api"
 	fi
@@ -970,7 +970,7 @@ luks_open()
 	if [ "$TARGET" = 'localhost' ]; then
 		TARGET=""
 	else
-		TARGET="ssh $TARGET"
+		TARGET="redmirror-api --host $TARGET"
 	fi
 
 	$TARGET luks-gpg-open $LUKS_DRBDS

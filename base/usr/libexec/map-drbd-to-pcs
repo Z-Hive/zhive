@@ -18,7 +18,7 @@ foreach my $pcs_resource (keys %{ $pcs }) {
 
 	if ($pcs->{$pcs_resource}->{'type'} eq "vm-drbd") {
 		my $xml_local = popen('virsh', 'dumpxml', $pcs_resource);
-		my $xml_remote = popen('ssh', $vars{REMOTE_HV_IP},'virsh', 'dumpxml', $pcs_resource);
+		my $xml_remote = popen('redmirror-api', '--host', $vars{REMOTE_HV_IP},'virsh', 'dumpxml', $pcs_resource);
 
 		my $vm_local = XMLin($xml_local, ForceArray => ["disk"]);
 		my $vm_remote = XMLin($xml_remote, ForceArray => ["disk"]);
