@@ -19,11 +19,11 @@ if [ "$1" = "--key-file" ]; then
 	shift; shift;
 fi
 
-if cryptsetup --help |grep -q -- '--allow-discard'; then
-	ALLOW_DISCARDS='--allow-discards'
-else
-	ALLOW_DISCARDS=''
-fi
+for i in '--allow-discard' '--perf-same_cpu_crypt' '--perf-submit_from_crypt_cpus'; do
+	if cryptsetup --help |grep -q -- $i; then
+		CRYPTSETUP_OPTS="$i $CRYPTSETUP_OPTS"
+	fi
+done
 
 for i in $@; do
 	if ! [ -e "$i" ]; then
@@ -49,7 +49,7 @@ for i in $@; do
 		exit 1
 	fi
 
-	OUTPUT=$(gpg --yes --no-tty -d $KEY 2> /dev/null | cryptsetup luksOpen $ALLOW_DISCARDS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2>&1)
+	OUTPUT=$(gpg --yes --no-tty -d $KEY 2> /dev/null | cryptsetup luksOpen $CRYPTSETUP_OPTS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2>&1)
 	rc=$?
 
 	if [ $rc -ne 0 ]; then
