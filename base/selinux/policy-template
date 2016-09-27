@@ -26,6 +26,8 @@ type=AVC msg=audit(1457032419.445:586): avc:  denied  { read write } for  pid=43
 type=AVC msg=audit(1457032585.581:368): avc:  denied  { open } for  pid=4051 comm="drbdsetup-84" path="/run/lock/drbd-147-7700" dev="tmpfs" ino=20135 scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:object_r:var_lock_t:s0 tclass=file permissive=0
 type=AVC msg=audit(1457032894.869:352): avc:  denied  { lock } for  pid=3814 comm="drbdsetup-84" path="/run/lock/drbd-147-7700" dev="tmpfs" ino=20242 scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:object_r:var_lock_t:s0 tclass=file permissive=1
 
+type=AVC msg=audit(1474647402.435:12531611): avc:  denied  { append } for  pid=67010 comm="virsh" path="/run/resource-agents/vm-drbd_monitor.lock" dev="tmpfs" ino=413951528 scontext=system_u:system_r:virsh_t:s0 tcontext=system_u:object_r:cluster_var_run_t:s0 tclass=file permissive=0
+
 type=AVC msg=audit(1457029148.178:414): avc:  denied  { signal } for  pid=12070 comm="virsh" scontext=system_u:system_r:virsh_t:s0 tcontext=system_u:system_r:virsh_ssh_t:s0 tclass=process permissive=1
 
 type=AVC msg=audit(1459979287.023:149): avc:  denied  { create } for  pid=8977 comm="drbd" name="sh-thd-1459984050" scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:object_r:tmp_t:s0 tclass=file permissive=0
