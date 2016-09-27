@@ -19,7 +19,7 @@ if [ "$1" = "--key-file" ]; then
 	shift; shift;
 fi
 
-for i in '--allow-discard' '--perf-same_cpu_crypt' '--perf-submit_from_crypt_cpus'; do
+for i in '--allow-discards' '--perf-same_cpu_crypt' '--perf-submit_from_crypt_cpus'; do
 	if cryptsetup --help |grep -q -- $i; then
 		CRYPTSETUP_OPTS="$i $CRYPTSETUP_OPTS"
 	fi
