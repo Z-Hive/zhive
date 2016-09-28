@@ -8,7 +8,7 @@ TAG=${TAG#*snap-}
 VOLUME=$(drbdadm sh-ll-dev $DRBD_RESOURCE)
 
 if ! [[ "$(drbdadm dstate $DRBD_RESOURCE)" =~ ^Inconsistent ]]; then
-	lv-snapshot $VOLUME --tag $TAG
+	lv-snapshot --skip-active -q $VOLUME --tag $TAG
 fi
 
 exit $?

@@ -1,26 +1,41 @@
 #!/bin/bash
 
-SKIP=false
 ECHO=true
+FLAG='-kn'
 
-if [ "$1" = '--skip-active' ]; then
-	SKIP=true
+while [[ "$1" =~ ^- ]]; do
+	if [ "$1" = '--skip-active' ]; then
+		FLAG='-ky'
+	elif [ "$1" = '-q' ]; then
+		ECHO=false
+	fi
 	shift
-fi
+done
 
 INPUT=$1
 SNAPSHOT=$2
 
 if [ -z "$INPUT" ]; then
-	echo "Usage: `basename $0` [--skip-active] VG/LV_NAME [SNAPSHOT_NAME|--tag TAG]"
+	echo "Usage: `basename $0` [-q] [--skip-active] VG/LV_NAME [SNAPSHOT_NAME|--tag TAG]"
+	echo "  This script creates a snapshot. If a snapshot name and tag are omitted,"
+	echo "  then the snapshot name takes the format of VG/YYYY-MM-DD-HH-MM-SS_manual_LV_NAME"
+	echo "  and the full path of the new volume is printed to stdout."
+	echo
+	echo "  If --tag is specified, then the same format is used, but 'manual' is replaced with TAG."
+	echo "  If SNAPSHOT_NAME is specified, then the name is used exactly without inserting a date."
+	echo
+	echo "  --skip-active  -  Do not activate the volume after snapshotting"
+	echo "  -q             -  Do not echo the volume name after creation"
+	echo
 	echo " SNAPSHOT_NAME and --tag TAG are mutually exclusive."
+	echo
 	exit 1
 fi
 
 INPUT=`echo $INPUT | sed 's!/dev/!!'`
 
 if [[ ! $INPUT =~ [A-Za-z0-9._-]/[A-Za-z0-9._-] ]]; then
-	echo Error: You must specify VG/LV_NAME
+	echo "Error: You must specify VG/LV_NAME" >&2
 	exit 1
 fi
 
@@ -34,31 +49,24 @@ else
 fi
 
 if [ -z "$TAG" ]; then
-	echo "--tag options requires that you specify a tag."
+	echo "--tag options requires that you specify a tag." >&2
 	exit 1
 fi
 
 if [ -z "$SNAPSHOT" ]; then
 	DATE="`date +%Y-%0m-%0d-%0H-%0M-%0S`"
 	SNAPSHOT="${DATE}_${TAG}_$VOL"
-	FLAG='-ky'
-	ECHO=false
-else
-	if $SKIP; then
-		FLAG='-ky'
-		ECHO=false
-	else
-		FLAG='-kn'
-		ECHO=true
-	fi
 fi
 
 VG=`echo $INPUT |awk -F "/" '{print $1}'`
 
 fsync /dev/$VG/$VOL
 
-if lvcreate $FLAG -s -n $SNAPSHOT $VG/$VOL > /dev/null && $ECHO; then
-	echo /dev/$VG/$SNAPSHOT
+if redmirror-api lvcreate $FLAG -s -n $SNAPSHOT $VG/$VOL; then
+	$ECHO && echo /dev/$VG/$SNAPSHOT
+else
+	echo "Error: Failed to snapshot to $VG/$SNAPSHOT from $VG/$VOL" >&2
+	exit 1
 fi
 
 exit 0

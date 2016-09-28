@@ -953,7 +953,7 @@ lv_snapshot_vols()
 {
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		LV=$(drbdadm sh-ll-dev $DRBD_VOL)
-		lv-snapshot $LV --tag 'on-stop' &> /dev/null
+		lv-snapshot --skip-active -q $LV --tag 'on-stop'
 	done
 }
 
