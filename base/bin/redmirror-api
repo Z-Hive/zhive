@@ -19,8 +19,8 @@ my $cmds = {
 
 	true => sub { exit 0 },
 	cat => {
-		'/proc/meminfo' => sub { exec(@_) },
-		'/proc/drbd' => sub { exec(@_) },
+		'/proc/meminfo' => sub { exec(@{ $_[0] }) }, # Only execute the traversal order
+		'/proc/drbd' => sub { exec(@{ $_[0] }) },
 	},
 	blockdev => {
 		'--getsize64'	=> sub { exec(@ARGV) },
@@ -43,6 +43,8 @@ my $cmds = {
 	lvextend		=> sub { exec(@ARGV) },
 	'lv-snapshot'	=> sub { exec(@ARGV) },
 	drbdadm => {
+		up			=> sub { exec(@ARGV) },
+		down		=> sub { exec(@ARGV) },
 		role		=> sub { exec(@ARGV) },
 		secondary	=> sub { exec(@ARGV) },
 		primary		=> sub { exec(@ARGV) },
@@ -74,8 +76,13 @@ my $cmds = {
 				}
 				exit;
 			},
+		drbd	=> {
+			add		=> \&drbd_add,
+			delete	=> sub {},
+		},
 	},
 };
+
 
 # This allows the script to be called as either:
 #   redmirror-api redmirror-api while_file_in_use
@@ -100,7 +107,7 @@ while ($h = $h->{$a = (shift @args)}) {
 	push @literal_args, $a;
 	if (ref($h) eq 'CODE') {
 
-		$h->(@literal_args);
+		$h->(\@literal_args, @args);
 		syslog(LOG_WARNING, "Bug, all functions should exit: $ARGS");
 		exit 1;
 	}
@@ -116,3 +123,153 @@ sub unsafe_exec
 	exec(@_);
 }
 
+# Calling convention:
+#   arg[0]: Arrayref to the list of the tree traversal
+#   arg[1..N]: List of the remaining unparsed args
+sub drbd_add {
+	my ($argv, $res, $secret, $port, $min_size, $pool) = @_;
+
+	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
+
+	if (-e "/etc/drbd.d/$res.res") {
+		print STDERR "DRBD $res already exists.\n";
+		exit 1;
+	}
+
+	my $ll_dev = "/dev/$vars{LOCAL_HV_VG}/$res-drbd";
+	open(FH, '>', "/etc/drbd.d/$res.res") or die "/etc/drbd.d/$res.res: $!";
+	print FH qq{
+resource $res
+{
+	net {
+		shared-secret $secret;
+	}
+	on $vars{LOCAL_HV_FQDN} {
+		device minor $port;
+		disk $ll_dev;
+		address $vars{LOCAL_HV_IP}:$port;
+		meta-disk internal;
+	}
+	on $vars{REMOTE_HV_FQDN} {
+		device minor $port;
+		disk /dev/$vars{REMOTE_HV_VG}/$res-drbd;
+		address $vars{REMOTE_HV_IP}:$port;
+		meta-disk internal;
+	}
+}
+};
+	close(FH);
+
+	my $ext_size = popen('vgs', $vars{LOCAL_HV_VG}, qw/-o vg_extent_size --noheading --units k/);
+	chomp($ext_size);
+	$ext_size =~ s/\..*$//;
+	my $lcm = lcm($ext_size, $min_size);
+	my $perfect = $min_size % $lcm == 0;
+	my $size = (int($min_size / $lcm) + 1) * $lcm;
+	$size = $min_size if $perfect;
+
+	if (! -e "$ll_dev") {
+		open OLDOUT, '>&STDOUT';
+		open STDOUT, '>/dev/null';
+		system('lvcreate',
+			'-n', $res . '-drbd',
+			'-T', "$vars{LOCAL_HV_VG}/" . (defined($pool)?$pool:$vars{LOCAL_HV_THINPOOL}),
+			'-V', $size . 'k'
+		);
+		if (!($? >> 8) && drbd_init($res, %vars)) {
+			print OLDOUT "${size}\n";
+			exit 0;
+		}
+		else {
+			exit ($? >> 8);
+		}
+	}
+	else {
+		print STDERR "Volume $ll_dev already exists.\n";
+		exit 1;
+	}
+}
+
+sub drbd_init
+{
+	my $res = shift;
+	my %vars = @_;
+
+	open OLDERR, '>&STDERR';
+	open STDERR, '>/dev/null';
+
+	system(qw/drbdadm -- --force wipe-md/, $res);
+	if ($? >> 8) {
+		print OLDERR "Unable to wipe metadata for $res.\n";
+	}
+	else {
+		system(qw/drbdadm -- --force --peer-max-bio-size 1M/,
+			'--al-stripes', $vars{DRBD_AL_STRIPES},
+			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
+			'create-md', $res
+		);
+		if ($? >> 8) {
+			print OLDERR "Unable to create metadata for $res.\n";
+		}
+	}
+
+	open STDERR, '>&OLDERR';
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
+
+sub redvars
+{
+	my $exp = shift;
+	return map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars'));
+}
+
+sub gcd
+{
+	my ($a, $b) = @_;
+
+	while (1) {
+		if ($a == 0) {
+			return $b;
+		}
+		$b = $b % $a;
+		if ($b == 0) {
+			return $a;
+		}
+		$a = $a % $b;
+	}
+}
+
+sub lcm
+{
+	my ($a, $b) = @_;
+
+	my $gcd = gcd($a, $b);
+	return 0 unless $gcd;
+
+	return $a / $gcd * $b;
+}

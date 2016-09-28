@@ -52,7 +52,6 @@ fi
 # Check if a VM is running and resize down the stack
 VMNAME=$(fgrep :$DRBD_RES: $DRBD_PCS_CACHE |cut -d : -f3)
 if [ -z "$VMNAME" ]; then
-	echo >&2 "Warning: No VM found for $DRBD_RES"
 	exit 0
 fi
 
