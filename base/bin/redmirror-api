@@ -11,6 +11,9 @@ if ($ARGV[0] eq '--host') {
 	exec('ssh', @ARGV);
 }
 
+open REAL_STDERR, '>&STDERR';
+open STDERR, '|logger -t redmirror-api';
+
 openlog("redmirror-api", 'pid', LOG_USER);
 
 my $cmds = {
@@ -40,17 +43,24 @@ my $cmds = {
 	},
 	fsync			=> sub { exec(@ARGV) },
 	lvs				=> sub { exec(@ARGV) },
-	lvextend		=> sub { exec(@ARGV) },
+	lvcreate		=> sub {
+							open REAL_STDOUT, '>&STDOUT';
+							open STDOUT, '|logger -t redmirror-api';
+							exec(@ARGV)
+						},
+	lvextend		=> sub {
+							open REAL_STDOUT, '>&STDOUT';
+							open STDOUT, '|logger -t redmirror-api';
+							exec(@ARGV)
+						},
 	'lv-snapshot'	=> sub { exec(@ARGV) },
 	drbdadm => {
-		up			=> sub { exec(@ARGV) },
-		down		=> sub { exec(@ARGV) },
-		role		=> sub { exec(@ARGV) },
-		secondary	=> sub { exec(@ARGV) },
-		primary		=> sub { exec(@ARGV) },
-		'--'		=> sub {
-				exec(@ARGV) if $ARGS =~ /create-md/;
-			}
+		'check-resize'	=> sub { exec(@ARGV) },
+		up				=> sub { exec(@ARGV) },
+		down			=> sub { exec(@ARGV) },
+		role			=> sub { exec(@ARGV) },
+		secondary		=> sub { exec(@ARGV) },
+		primary			=> sub { exec(@ARGV) },
 	},
 	'luks-gpg-open'		=> sub { exec(@ARGV) },
 	'luks-gpg-close'	=> sub { exec(@ARGV) },
@@ -78,7 +88,7 @@ my $cmds = {
 			},
 		drbd	=> {
 			add		=> \&drbd_add,
-			delete	=> sub {},
+#			delete	=> sub {},
 		},
 	},
 };
@@ -129,10 +139,13 @@ sub unsafe_exec
 sub drbd_add {
 	my ($argv, $res, $secret, $port, $min_size, $pool) = @_;
 
+	open REAL_STDOUT, '>&STDOUT';
+	open STDOUT, '|logger -t redmirror-api';
+
 	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
 
 	if (-e "/etc/drbd.d/$res.res") {
-		print STDERR "DRBD $res already exists.\n";
+		print REAL_STDERR "DRBD $res already exists.\n";
 		exit 1;
 	}
 
@@ -169,15 +182,13 @@ resource $res
 	$size = $min_size if $perfect;
 
 	if (! -e "$ll_dev") {
-		open OLDOUT, '>&STDOUT';
-		open STDOUT, '>/dev/null';
 		system('lvcreate',
 			'-n', $res . '-drbd',
 			'-T', "$vars{LOCAL_HV_VG}/" . (defined($pool)?$pool:$vars{LOCAL_HV_THINPOOL}),
 			'-V', $size . 'k'
 		);
 		if (!($? >> 8) && drbd_init($res, %vars)) {
-			print OLDOUT "${size}\n";
+			print REAL_STDOUT "${size}\n";
 			exit 0;
 		}
 		else {
@@ -185,7 +196,7 @@ resource $res
 		}
 	}
 	else {
-		print STDERR "Volume $ll_dev already exists.\n";
+		print REAL_STDERR "Volume $ll_dev already exists.\n";
 		exit 1;
 	}
 }
@@ -195,12 +206,10 @@ sub drbd_init
 	my $res = shift;
 	my %vars = @_;
 
-	open OLDERR, '>&STDERR';
-	open STDERR, '>/dev/null';
-
 	system(qw/drbdadm -- --force wipe-md/, $res);
 	if ($? >> 8) {
-		print OLDERR "Unable to wipe metadata for $res.\n";
+		print REAL_STDERR "Unable to wipe metadata for $res.\n";
+		return 0;
 	}
 	else {
 		system(qw/drbdadm -- --force --peer-max-bio-size 1M/,
@@ -209,11 +218,12 @@ sub drbd_init
 			'create-md', $res
 		);
 		if ($? >> 8) {
-			print OLDERR "Unable to create metadata for $res.\n";
+			print REAL_STDERR "Unable to create metadata for $res.\n";
+			return 0;
 		}
 	}
 
-	open STDERR, '>&OLDERR';
+	return 1;
 }
 
 sub popen
