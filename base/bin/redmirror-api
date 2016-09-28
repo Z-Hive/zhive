@@ -88,6 +88,7 @@ my $cmds = {
 			},
 		drbd	=> {
 			add		=> \&drbd_add,
+			delete	=> \&drbd_delete,
 #			delete	=> sub {},
 		},
 	},
@@ -138,6 +139,14 @@ sub unsafe_exec
 #   arg[1..N]: List of the remaining unparsed args
 sub drbd_add {
 	my ($argv, $res, $secret, $port, $min_size, $pool) = @_;
+	my $orig_res = $res;
+
+	$res =~ tr/a-zA-Z0-9._-//cd;
+
+	if ($res ne $orig_res) {
+		print REAL_STDERR "Error: $orig_res is an invalid name.\n";
+		exit 1;
+	}
 
 	open REAL_STDOUT, '>&STDOUT';
 	open STDOUT, '|logger -t redmirror-api';
@@ -145,7 +154,7 @@ sub drbd_add {
 	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
 
 	if (-e "/etc/drbd.d/$res.res") {
-		print REAL_STDERR "DRBD $res already exists.\n";
+		print REAL_STDERR "DRBD $res already exists on $vars{LOCAL_HV_FQDN}.\n";
 		exit 1;
 	}
 
@@ -196,7 +205,7 @@ resource $res
 		}
 	}
 	else {
-		print REAL_STDERR "Volume $ll_dev already exists.\n";
+		print REAL_STDERR "Volume $ll_dev already exists on $vars{LOCAL_HV_FQDN}.\n";
 		exit 1;
 	}
 }
@@ -208,7 +217,7 @@ sub drbd_init
 
 	system(qw/drbdadm -- --force wipe-md/, $res);
 	if ($? >> 8) {
-		print REAL_STDERR "Unable to wipe metadata for $res.\n";
+		print REAL_STDERR "Unable to wipe metadata for $res on $vars{LOCAL_HV_FQDN}.\n";
 		return 0;
 	}
 	else {
@@ -218,12 +227,60 @@ sub drbd_init
 			'create-md', $res
 		);
 		if ($? >> 8) {
-			print REAL_STDERR "Unable to create metadata for $res.\n";
+			print REAL_STDERR "Unable to create metadata for $res on $vars{LOCAL_HV_FQDN}.\n";
 			return 0;
 		}
 	}
 
 	return 1;
+}
+
+sub drbd_delete
+{
+	my ($argv, $res) = @_;
+
+	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
+
+	$res =~ tr/a-zA-Z0-9._-//cd;
+
+	if (! -e "/etc/drbd.d/$res.res") {
+		print REAL_STDERR "Error: /etc/drbd.d/$res.res does not exist on $vars{LOCAL_HV_FQDN}.\n";
+		exit 1;
+	}
+
+	open REAL_STDOUT, '>&STDOUT';
+	open STDOUT, '|logger -t redmirror-api';
+
+	popen(qw/drbdadm sh-resource/, $res);
+	if ($? >> 8) {
+		print REAL_STDERR "Unable to query resource $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		exit 1;
+	}
+
+	my $ll_dev = popen(qw/drbdadm sh-ll-dev/, $res);
+	if ($? >> 8) {
+		print REAL_STDERR "Unable to sh-ll-dev for resource $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		exit 1;
+	}
+	chomp($ll_dev);
+
+	system(qw/drbdadm down/, $res);
+	if ($? >> 8) {
+		print REAL_STDERR "Unable to down $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		exit 1;
+	}
+
+	system(qw/lvremove -f/, $ll_dev);
+	if ($? >> 8) {
+
+		print REAL_STDERR "Unable remove $ll_dev for resource $res, see logs.\n";
+		print REAL_STDERR "Manual intervention required on $vars{LOCAL_HV_FQDN}.\n";
+		exit 1;
+	}
+
+	unlink "/etc/drbd.d/$res.res";
+
+	exit 0;
 }
 
 sub popen
