@@ -23,19 +23,40 @@ require {
 }
 
 #============= drbd_t ==============
+
+#!!!! This avc is allowed in the current policy
 allow drbd_t cluster_t:unix_stream_socket connectto;
 allow drbd_t system_cronjob_lock_t:file { read write };
+
+#!!!! This avc is allowed in the current policy
 allow drbd_t systemd_unit_file_t:dir { read search open };
+
+#!!!! This avc is allowed in the current policy
 allow drbd_t tmp_t:file { write create unlink open };
+
+#!!!! This avc is allowed in the current policy
 allow drbd_t var_lock_t:file { read write open lock };
+
+#!!!! This avc is allowed in the current policy
 allow drbd_t var_run_t:dir { write remove_name add_name };
+
+#!!!! This avc is allowed in the current policy
 allow drbd_t var_run_t:lnk_file { create unlink };
 
 #============= virsh_ssh_t ==============
+allow virsh_ssh_t cluster_t:key read;
+
+#!!!! This avc is allowed in the current policy
 allow virsh_ssh_t cluster_t:key view;
+
+#!!!! This avc is allowed in the current policy
 allow virsh_ssh_t initrc_t:key { read view };
+
+#!!!! This avc is allowed in the current policy
 allow virsh_ssh_t unconfined_service_t:key { read view };
 
 #============= virsh_t ==============
 allow virsh_t cluster_var_run_t:file append;
+
+#!!!! This avc is allowed in the current policy
 allow virsh_t virsh_ssh_t:process signal;
