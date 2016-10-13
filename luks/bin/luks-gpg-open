@@ -3,7 +3,7 @@
 . /etc/redmirror/functions
 
 if [ -z "$1" ]; then
-	echo "Usage: `basename $0` [--key-file /path/to/keyfile.gpg] VOL1 [VOL2 ...]"
+	echo "Usage: `basename $0` [--remote REMOTE_HOST] [--key-file /path/to/keyfile.gpg] VOL1 [VOL2 ...]"
 	exit 1
 fi
 
@@ -14,10 +14,16 @@ if [ -z "$GPG_AGENT_INFO" ]; then
 	exit 1
 fi
 
-if [ "$1" = "--key-file" ]; then
-	KEY_FILE="$2"
-	shift; shift;
-fi
+while [[ "$1" =~ ^-- ]]; do
+	if [ "$1" = "--key-file" ]; then
+		KEY_FILE="$2"
+		shift
+	elif [ "$1" = "--remote" ]; then
+		REMOTE="ssh $2"
+		shift
+	fi
+	shift
+done
 
 for i in '--allow-discards' '--perf-same_cpu_crypt' '--perf-submit_from_crypt_cpus'; do
 	if cryptsetup --help |grep -q -- $i; then
@@ -49,7 +55,7 @@ for i in $@; do
 		exit 1
 	fi
 
-	OUTPUT=$(gpg --yes --no-tty -d $KEY 2> /dev/null | cryptsetup luksOpen $CRYPTSETUP_OPTS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2>&1)
+	OUTPUT=$(gpg --yes --no-tty -d $KEY 2> /dev/null | $REMOTE cryptsetup luksOpen $CRYPTSETUP_OPTS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2>&1)
 	rc=$?
 
 	if [ $rc -ne 0 ]; then
