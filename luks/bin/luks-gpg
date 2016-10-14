@@ -2,6 +2,11 @@
 
 . /etc/redmirror/functions
 
+function finish
+{
+	$0 lock
+}
+
 RUNNING=false
 
 if [ -e "$GPG_DAEMON_FILE" ]; then
@@ -34,13 +39,23 @@ case $1 in
 			exit 1
 		fi
 
+		# Trap to cleanup if unlock fails
+		trap finish EXIT
+
 		gpg-agent --default-cache-ttl $((3600*24*365*10)) --max-cache-ttl $((3600*24*365*10)) --daemon > "$GPG_DAEMON_FILE"
 
 		. $GPG_DAEMON_FILE
 
 		TEMP_GPG=`mktemp`
 		gpg -e -u $GPG_USER -r $GPG_USER $TEMP_GPG
-		gpg -d $TEMP_GPG.gpg
+
+		while ! gpg -d $TEMP_GPG.gpg; do
+			sleep 1
+		done
+
+		# Successful, no cleanup
+		trap - EXIT
+
 		rm -f "$TEMP_GPG $TEMP_GPG.gpg"
 
 		if $FORCE; then

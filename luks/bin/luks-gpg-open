@@ -26,13 +26,14 @@ while [[ "$1" =~ ^-- ]]; do
 done
 
 for i in '--allow-discards' '--perf-same_cpu_crypt' '--perf-submit_from_crypt_cpus'; do
-	if cryptsetup --help |grep -q -- $i; then
+	HELP=$($REMOTE cryptsetup --help)
+	if echo "$HELP" |grep -q -- $i; then
 		CRYPTSETUP_OPTS="$i $CRYPTSETUP_OPTS"
 	fi
 done
 
 for i in $@; do
-	if ! [ -e "$i" ]; then
+	if [ -z "$REMOTE" ] && ! [ -e "$i" ]; then
 		echo "$i does not exist."
 		exit 1
 	fi
