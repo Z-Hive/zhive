@@ -32,6 +32,7 @@ my $cmds = {
 		resize		=> sub { exec(@ARGV) },
 	},
 	virsh => {
+		'attach-device'	=> sub { exec(@ARGV) },
 		list		=> sub { exec(@ARGV) },
 		domstate	=> sub { exec(@ARGV) },
 		define		=> sub { exec(@ARGV) },

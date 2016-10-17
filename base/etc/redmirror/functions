@@ -88,11 +88,10 @@ fi
 
 LOCAL_MAPPER="${LOCAL_HV_VG//-/--}-${LOCAL_HV_THINPOOL//-/--}"
 if ! [ -e "/dev/mapper/$LOCAL_MAPPER" ]; then
-	echo >&2 "ERROR: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:"
+	echo >&2 "WARNING: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:"
 	echo >&2 "  mapper: $LOCAL_MAPPER"
 	echo >&2 "  VG: $LOCAL_HV_VG"
 	echo >&2 "  thinpool: $LOCAL_HV_THINPOOL"
-	exit 1
 fi
 
 # Locking functions
