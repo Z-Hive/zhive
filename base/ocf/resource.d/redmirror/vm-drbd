@@ -400,6 +400,7 @@ VirtualDomain_Status() {
 					# quickly, so as to be able to force-stop (destroy)
 					# the domain if necessary.
 					ocf_log error "Virtual domain $DOMAIN_NAME has no state during stop operation, bailing out."
+					ocf_exit_reason "Virtual domain $DOMAIN_NAME has no state during stop operation, bailing out."
 					return $OCF_ERR_GENERIC;
 				elif [ "$__OCF_ACTION" = "monitor" ]; then
 					pid_status
@@ -453,6 +454,7 @@ VirtualDomain_Start() {
 	drbd_change_role primary
 	rc=$?
 	if [ $rc -ne $OCF_SUCCESS ]; then
+		oc_exit_reason "Failed to primary DRBD volume(s) for $DOMAIN_NAME"
 		return $OCF_ERR_GENERIC
 	fi
 
