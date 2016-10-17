@@ -15,7 +15,7 @@ if [ -z "$PCS_RESOURCE" ]; then
 	exit 1
 fi
 
-if crm_resource --resource $PCS_RESOURCE |grep -q FAILED; then
+if crm_resource --resource $PCS_RESOURCE -q |grep -q FAILED; then
 	pcs resource cleanup $PCS_RESOURCE
 fi
 
