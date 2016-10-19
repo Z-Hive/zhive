@@ -4,13 +4,14 @@
 
 powerdown_all()
 {
-	VMS=`vm-list --started`
+	VMS=$(vm-list --started)
+	DRBDS=$(crm_resource --list-all |grep ocf::linbit:drbd |grep -v target-role:Stopped |awk '{print $1}' |sort -u)
 	FILE='/etc/redmirror/post-start.d/manage_vms'
 
 	(
 	echo '#!/bin/bash'
 
-	for VM in $VMS; do
+	for VM in $VMS $DRBDS; do
 		echo "pcs resource manage $VM"
 		echo "pcs resource enable $VM"
 		vm-stop $VM > /dev/null
