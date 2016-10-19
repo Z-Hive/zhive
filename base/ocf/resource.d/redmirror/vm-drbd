@@ -563,7 +563,7 @@ VirtualDomain_Stop() {
 							luks_close $LUKSVOLS
 						fi
 						drbd_change_role secondary
-						lv_snapshot_vols
+						lv_snapshot_vols "on-stop"
 						VirtualDomain_Cleanup_Statefile
 						return $OCF_SUCCESS
 						;;
@@ -589,7 +589,6 @@ VirtualDomain_Stop() {
 				luks_close $LUKSVOLS
 			fi
 			drbd_change_role secondary
-			lv_snapshot_vols
 			ocf_log info "Domain $DOMAIN_NAME already stopped."
 			return $OCF_SUCCESS
 	esac
@@ -605,7 +604,7 @@ VirtualDomain_Stop() {
 		luks_close $LUKSVOLS
 	fi
 	drbd_change_role secondary
-	lv_snapshot_vols
+	lv_snapshot_vols "on-destroy"
 
 	# unconditionally clean up.
 	VirtualDomain_Cleanup_Statefile
@@ -857,9 +856,14 @@ vm_can_migrate()
 			return $OCF_ERR_GENERIC
 		fi
 		if [[ "$role" =~ Primary$ ]]; then
-			ocf_exit_reason "DRBD $DRBD_VOL is already primary on the far end! role: $role"
+			redmirror-api --host $REMOTE_HV_IP drbdadm secondary $DRBD_VOL
+			role=`$DRBDADM role $DRBD_VOL`
 
-			return $OCF_ERR_GENERIC
+			if [[ "$role" =~ Primary$ ]]; then
+				ocf_exit_reason "DRBD $DRBD_VOL is already primary on the far end! role: $role"
+
+				return $OCF_ERR_GENERIC
+			fi
 		fi
 	done
 
@@ -943,19 +947,42 @@ drbd_allow_two_primaries()
 	if $TRUE; then
 		OPT="yes"
 		PROTOCOL="C"
+		KO_COUNT=0
 	else
 		OPT="no"
 		PROTOCOL="$OCF_RESKEY_drbd_protocol"
+
+		# Because we have to go dual primary before migration, a disconnect could split brain,
+		# so we override ko-count and attempt to put it back when we are done. It would be
+		# really nice to have a drbdadm command to query the current value, but that doesn't
+		# appear to exist so we must parse the config:
+		KO_COUNT_DEFAULT=7		# See drbd/linux/drbd_limits.h:#define DRBD_KO_COUNT_DEF  7
+
+		KO_COUNT=$($DRBDADM dump $DRBD_VOL |grep ko-count |awk '{print $2}' |tr -cd 0-9)
+		if [ -z "$KO_COUNT" ]; then
+			KO_COUNT=$($DRBDADM dump |grep ko-count |awk '{print $2}' |head -n1 |tr -cd 0-9)
+		fi
+		if [ -z "$KO_COUNT" ]; then
+			KO_COUNT=$KO_COUNT_DEFAULT
+		fi
+
 	fi
 
-	$DRBDADM net-options --allow-two-primaries=$OPT --protocol=$PROTOCOL $DRBD_VOL
+	$DRBDADM net-options --ko-count=$KO_COUNT --allow-two-primaries=$OPT --protocol=$PROTOCOL $DRBD_VOL
 }
 
 lv_snapshot_vols()
 {
+	TAG=$1
+
+	if [ -z "$TAG" ]; then
+		ocf_log err "lv_snapshot_vols: Tag not specified, setting to \"ocf\"."
+		TAG='ocf'
+	fi
+
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		LV=$(drbdadm sh-ll-dev $DRBD_VOL)
-		lv-snapshot --skip-active -q $LV --tag 'on-stop'
+		lv-snapshot --skip-active -q $LV --tag "$TAG"
 	done
 }
 
