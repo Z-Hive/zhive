@@ -11,11 +11,13 @@ powerdown_all()
 	(
 	echo '#!/bin/bash'
 
-	for VM in $VMS $DRBDS; do
-		echo "pcs resource manage $VM"
-		echo "pcs resource enable $VM"
-		vm-stop $VM > /dev/null
-		pcs resource unmanage $VM
+	for RES in $VMS $DRBDS; do
+		echo "pcs resource manage $RES"
+		echo "pcs resource enable $RES"
+		# At least for now, vm-stop is capable of stoping any resource managed by pacemaker.
+		# See note in vm-stop
+		vm-stop $RES > /dev/null
+		pcs resource unmanage $RES
 	done
 
 	echo "rm -f $FILE"

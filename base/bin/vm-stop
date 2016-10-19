@@ -23,6 +23,8 @@ if [ -z "$LOC" ]; then
 	exit 1
 fi
 
+# If this script, vm-stop, is ever incapable of stoping a generic pcs resource
+# then vm-manage powerdown_all may also need updated.
 echo "Stopping $VMNAME."
 pcs resource disable $VMNAME
 
