@@ -56,7 +56,7 @@ case $1 in
 		# Successful, no cleanup
 		trap - EXIT
 
-		rm -f "$TEMP_GPG $TEMP_GPG.gpg"
+		rm "$TEMP_GPG" "${TEMP_GPG}.gpg"
 
 		if $FORCE; then
 			exit 0

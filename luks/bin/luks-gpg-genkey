@@ -53,7 +53,7 @@ TEMP_GPG=`mktemp`
 
 gpg -e -u $GPG_USER -r $GPG_USER $TEMP_GPG
 gpg -d ${TEMP_GPG}.gpg
-rm -f $TEMP_GPG ${TEMP_GPG}.gpg
+rm "$TEMP_GPG" "${TEMP_GPG}.gpg"
 
 if $FORMAT; then
 	echo
