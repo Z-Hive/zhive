@@ -16,6 +16,7 @@ Type=forking
 RemainAfterExit=yes
 StandardOutput=journal
 StandardError=journal
+TimeoutStartSec=infinity
 
 ExecStart=/usr/libexec/redmirror pre-start
 ExecStop=/usr/libexec/redmirror post-stop
