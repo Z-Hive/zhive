@@ -43,7 +43,7 @@ for RESOURCE in $RESOURCES; do
 	fi
 done
 
-pcs cluster cib-push $TEMP
+pcs cluster cib-push $TEMP > /dev/null
 rm $TEMP
 
 exit 0

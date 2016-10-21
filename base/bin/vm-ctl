@@ -21,7 +21,7 @@ function confirm() {
 	VMS=$2
 	echo "You are about to $ACTION:"
 	echo "  $VMS"
-	echo "Are you sure? [y/N]"
+	echo -n "Are you sure? [y/N]: "
 	read yn
 
 	if [[ "$yn" =~ ^[yY](es)?$ ]]; then
@@ -31,7 +31,7 @@ function confirm() {
 	fi
 }
 
-WAIT=true
+WAIT=false
 BATCH=true
 CONFIRM=false
 
@@ -46,23 +46,22 @@ case "$ACTION" in
 	start)
 		VM_LIST_OPTS='--stopped'
 		PCS_ACTION='enable'
+		WAIT=true
 	;;
 	stop)
 		VM_LIST_OPTS='--started'
 		PCS_ACTION='disable'
+		WAIT=true
 	;;
 	manage)
 		PCS_ACTION=$ACTION
-		WAIT=false
 	;;
 	unmanage)
 		PCS_ACTION=$ACTION
-		WAIT=false
 	;;
 	cleanup)
 		PCS_ACTION=$ACTION
 		BATCH=false
-		WAIT=false
 	;;
 	delete)
 		PCS_ACTION=$ACTION
@@ -98,7 +97,17 @@ fi
 
 VMS=$(vm-list $VM_LIST_OPTS "$@")
 
+if [ -z "$VMS" ]; then
+	echo >&2 "No VMs specified or specified VMs were not found."
+	exit 1
+fi
+
 if $CONFIRM && ! confirm $ACTION "$VMS"; then
+	exit 1
+fi
+
+if $WAIT && [ -z "$VM_LIST_OPTS" ]; then
+	echo >&2 "ASSERT: VM_LIST_OPTS must be specified if you wish to wait. This should never happen."
 	exit 1
 fi
 
@@ -124,15 +133,10 @@ if $BATCH; then
 	rm $TEMP
 fi
 
-if $WAIT && [ -z "$VM_LIST_OPTS" ]; then
-	echo >&2 "ASSERT: VM_LIST_OPTS must be specified if you wish to wait. This should never happen."
-	exit 1
-fi
-
 COUNT=0
 while $WAIT && vm-list $VM_LIST_OPTS $VMS |grep -q .; do
 	let COUNT++
-	if [ $COUNT -gt 100 ]; then
+	if [ $COUNT -gt 50 ]; then
 		COUNT=0
 
 		echo "Waiting for the following VMs to $ACTION:"
@@ -140,9 +144,5 @@ while $WAIT && vm-list $VM_LIST_OPTS $VMS |grep -q .; do
 	fi
 	sleep .1
 done
-
-if ! $WAIT; then
-	echo "$ACTION issued to: ${VMS}."
-fi
 
 exit 0

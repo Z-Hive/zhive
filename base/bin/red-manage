@@ -67,7 +67,7 @@ import_vm()
 		config="/etc/libvirt/qemu/${NAME}.xml" \
 		hypervisor="qemu:///system" \
 		migration_transport="ssh" \
-		meta allow-migrate="true" start_prio="50"
+		meta allow-migrate="true" start_prio="50" target-role="Stopped"
 
 	if ! [ -z "$RUN_ON" ]; then
 		pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100
