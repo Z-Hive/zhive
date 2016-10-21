@@ -1,13 +1,80 @@
 #!/bin/bash
 
-case "$1" in
-	'--started')
-		pcs resource show |grep vm-drbd |grep Started |awk '{print $1}'
-	;;
-	'--stopped')
-		pcs resource show |grep vm-drbd |grep Stopped |awk '{print $1}'
-	;;
-	*)
-		pcs resource show |grep vm-drbd |awk '{print $1}'
-	;;
-esac
+if [ -z "$1" ]; then
+	echo >&2 "Usage: $(basename $0) [--started|--stopped] @groupname|vm-name [...]"
+	echo >&2 "  @groupname lists the VMs in the specified group. @all is implicit and lists all VMs managed by Redmirror."
+	echo >&2 "  You can list as many groups and VMs as you wish in any order, so long as they exist."
+	exit 1
+fi
+
+STARTED=false
+STOPPED=false
+
+while [[ "$1" =~ ^-- ]]; do
+	case "$1" in
+		--started)
+			STARTED=true
+		;;
+		--stopped)
+			STOPPED=true
+		;;
+		*)
+			echo >&2 "Invalid argument $1"
+			exit 1
+		;;
+	esac
+	shift
+done
+
+if $STARTED && $STOPPED; then
+	echo >&2 "--started and --stopped are mutually exclusive."
+	exit 1
+fi
+
+CRM_LIST=$(crm_resource --list-all |grep ocf::redmirror:vm-drbd)
+
+while [ -n "$1" ]; do
+	if [[ "$1" =~ ^@ ]]; then
+		if [ "$1" = "@all" ]; then
+			LIST+=($(echo "$CRM_LIST" |awk '{print $1}' |sort -u))
+			shift
+			continue
+		fi
+
+		GROUP="/etc/redmirror/groups/$(echo $1 |sed 's/^@//')"
+
+		if ! [ -f "$GROUP" ]; then
+			echo >&2 "Group $1 does not exist in /etc/redmirror/groups/"
+			exit 1
+		fi
+
+		LIST+=($(cat $GROUP))
+	else
+		 LIST+=("$1")
+	fi
+	shift
+done
+
+if $STARTED; then
+	PGREP_STATUS='\s+Started:\s+'
+elif $STOPPED; then
+	PGREP_STATUS='\s+Stopped:\s+'
+else
+	PGREP_STATUS='.'
+fi
+
+# Turn this into an array that we can grep -f with. We must set IFS=$'\n' so that echo will line-delimit the arrays.
+# Perl is used to escape any regular expression meta characters that may show up in resource names.
+# First we get the list CRM_RESOURCES which is filtered by PGREP_STATUS and the list of resources specified on the
+# command line as EGREP_LIST.
+IFS=$'\n'
+EGREP_LIST=$(echo "${LIST[*]}" | perl -lne 'print "^\Q$_\E\$"')
+CRM_RESOURCES=$(echo "$CRM_LIST" |grep -P "$PGREP_STATUS" |awk '{print $1}' |grep -E -f <(echo "$EGREP_LIST") |sort -u)
+
+EGREP_RESOURCES=$(echo "$CRM_RESOURCES" | perl -lne 'print "^\Q$_\E\$"')
+
+# We wish to maintain the order that the VMs are listed on the command line in case anyone cares,
+# so filter the commandline list by the resources that were discovered based on the filter above.
+echo "${LIST[*]}" |grep -E -f <(echo "$EGREP_RESOURCES") |perl -lne 'print $_ unless $used{$_}++'
+
+exit 0
