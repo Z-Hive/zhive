@@ -1,14 +1,9 @@
 #!/bin/bash
 
-if [ -z "$1" ]; then
-	echo >&2 "Usage: $(basename $0) [--started|--stopped] @groupname|vm-name [...]"
-	echo >&2 "  @groupname lists the VMs in the specified group. @all is implicit and lists all VMs managed by Redmirror."
-	echo >&2 "  You can list as many groups and VMs as you wish in any order, so long as they exist."
-	exit 1
-fi
-
 STARTED=false
 STOPPED=false
+FAILED=false
+UNMANAGED=false
 
 while [[ "$1" =~ ^-- ]]; do
 	case "$1" in
@@ -18,6 +13,16 @@ while [[ "$1" =~ ^-- ]]; do
 		--stopped)
 			STOPPED=true
 		;;
+		--failed)
+			FAILED=true
+		;;
+		--unmanaged)
+			UNMANAGED=true
+		;;
+		--host)
+			shift
+			HOST="-N $1"
+		;;
 		*)
 			echo >&2 "Invalid argument $1"
 			exit 1
@@ -26,12 +31,21 @@ while [[ "$1" =~ ^-- ]]; do
 	shift
 done
 
+if [ -z "$1" ]; then
+	echo >&2 "Usage: $(basename $0) [--started|--stopped|--failed|--unmanaged|--host hypervisor] @groupname|vm-name [...]"
+	echo >&2 "  @groupname lists the VMs in the specified group. @all is implicit and lists all VMs managed by Redmirror."
+	echo >&2 "  You can list as many groups and VMs as you wish in any order, so long as they exist."
+	echo >&2 "  Note that --failed is mutually exclusive with --started and --stopped. Specifying both will return nothing."
+	echo >&2 "  vm-list requires an argument, so specify @all if you wish to list all VMs."
+	exit 1
+fi
+
 if $STARTED && $STOPPED; then
 	echo >&2 "--started and --stopped are mutually exclusive."
 	exit 1
 fi
 
-CRM_LIST=$(crm_resource --list-all |grep ocf::redmirror:vm-drbd)
+CRM_LIST=$(crm_resource -O $HOST |grep ocf::redmirror:vm-drbd)
 
 while [ -n "$1" ]; do
 	if [[ "$1" =~ ^@ ]]; then
@@ -56,11 +70,17 @@ while [ -n "$1" ]; do
 done
 
 if $STARTED; then
-	PGREP_STATUS='\s+Started:\s+'
+	PGREP_STATUS='\s+Started[: ]'
 elif $STOPPED; then
-	PGREP_STATUS='\s+Stopped:\s+'
+	PGREP_STATUS='\s+Stopped[: ]'
+elif $FAILED; then
+	PGREP_STATUS='\s+FAILED\s+'
 else
 	PGREP_STATUS='.'
+fi
+
+if $UNMANAGED; then
+	PGREP_STATUS+='(unmanaged)'
 fi
 
 # Turn this into an array that we can grep -f with. We must set IFS=$'\n' so that echo will line-delimit the arrays.
