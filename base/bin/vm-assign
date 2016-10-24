@@ -5,10 +5,16 @@
 DEST=$1
 shift
 
+if [ "$DEST" = '--host' ]; then
+	DEST=$1
+	shift
+fi
+
 if [ -z "$DEST" ]; then
-	echo >&2 "Usage: $0 (location|--clear) (vm|@group) [...]"
+	echo >&2 "Usage: $0 [--host] (location|--clear) (vm|@group) [...]"
 	echo >&2 "  Assigns listed VMs to run on the hypervisor specified by location."
 	echo >&2 "  --clear will remove hypervisor assignments and allow pacemaker to put it where it would like."
+	echo >&2 "  --host does nothing, except that it provides consistency for vm-migrate and vm-list."
 	echo >&2 "  If @group is specified, vm-assign will check /etc/redmirror/groups/group"
 	echo >&2 "    for a flat file with a list of PCS resources in it and assign each one to location."
 	exit 1

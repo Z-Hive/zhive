@@ -38,8 +38,8 @@ if [ -z "$HOST" ]; then
 	VMS_LOCAL=$(vm-list --started --host $LOCAL_HV_FQDN "$@")
 	VMS_REMOTE=$(vm-list --started --host $REMOTE_HV_FQDN "$@")
 
-	vm-assign --host $LOCAL_HV_FQDN $VMS_REMOTE
-	vm-assign --host $REMOTE_HV_FQDN $VMS_LOCAL
+	vm-assign $LOCAL_HV_FQDN $VMS_REMOTE
+	vm-assign $REMOTE_HV_FQDN $VMS_LOCAL
 
 	if $WAIT; then
 		while vm-list --started --host $LOCAL_HV_FQDN $VMS_LOCAL |grep -q . ||
@@ -49,7 +49,7 @@ if [ -z "$HOST" ]; then
 	fi
 else
 	VMS=$(vm-list --started "$@")
-	vm-assign --host $HOST $VMS
+	vm-assign $HOST $VMS
 
 	if $WAIT; then
 		while vm-list --started --host $HOST $VMS |grep -q .; do
