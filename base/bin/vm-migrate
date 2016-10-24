@@ -2,60 +2,60 @@
 
 . /etc/redmirror/functions
 
-VMNAME=$1
-DEST=$2
+WAIT=true
 
-if [ -z "$VMNAME" ]; then
-	echo "Usage: `basename $0` VMNAME [LOCATION]"
-	echo "Migrates the given VM to the other hypervisor (or given location if specified)"
+while [[ "$1" =~ ^-- ]]; do
+	case "$1" in
+		--host)
+			shift
+			HOST=$1
+		;;
+		--nowait)
+			WAIT=false
+		;;
+	esac
+	shift
+done
+
+if [ -z "$1" ]; then
+	echo >&2 "Usage: $(basename $0) [--nowait|--host hypervisor] (vm|@group) [...]"
+	echo >&2 "  Migrates the given VM to the other hypervisor (or given hypervisor if specified)"
+	echo >&2 "  --nowait will return without waiting for migration to complete."
 	exit 1
 fi
 
 if ! redmirror-api --host $REMOTE_HV_IP true ; then
-	echo "Cannot connect to ${REMOTE_HV_FQDN}. Aborting."
+	echo >&2 "Cannot connect to ${REMOTE_HV_FQDN}. Aborting."
 	exit 1
 fi
 
-if ! [ -z "$DEST" ] && [ "$DEST" != "$LOCAL_HV_FQDN" ] && [ "$DEST" != "$REMOTE_HV_FQDN" ]; then
-   echo "$DEST is not a member of Redmirror."
+if ! [ -z "$HOST" ] && [ "$HOST" != "$LOCAL_HV_FQDN" ] && [ "$HOST" != "$REMOTE_HV_FQDN" ]; then
+   echo >&2 "$HOST is not a member of Redmirror."
    exit 1
 fi
 
-LOC=`crm_resource --resource $VMNAME --locate --quiet 2> /dev/null`
+if [ -z "$HOST" ]; then
+	VMS_LOCAL=$(vm-list --started --host $LOCAL_HV_FQDN "$@")
+	VMS_REMOTE=$(vm-list --started --host $REMOTE_HV_FQDN "$@")
 
-if [ -z "$LOC" ]; then
-	echo "$VMNAME is not a virtual machine managed by Redmirror."
-	exit 1
-fi
+	vm-assign --host $LOCAL_HV_FQDN $VMS_REMOTE
+	vm-assign --host $REMOTE_HV_FQDN $VMS_LOCAL
 
-if [ -z "$DEST" ]; then
-	if [ "$LOC" = "$LOCAL_HV_FQDN" ]; then
-		DEST=$REMOTE_HV_FQDN
-	elif [ "$LOC" = "$REMOTE_HV_FQDN" ]; then
-		DEST=$LOCAL_HV_FQDN
-	else
-		echo "Couldn't determine location of $VMNAME!"
-		echo "Output: $LOC"
-		exit 1
+	if $WAIT; then
+		while vm-list --started --host $LOCAL_HV_FQDN $VMS_LOCAL |grep -q . ||
+			vm-list --started --host $REMOTE_HV_FQDN $VMS_REMOTE |grep -q .; do
+			sleep .1
+		done
+	fi
+else
+	VMS=$(vm-list --started "$@")
+	vm-assign --host $HOST $VMS
+
+	if $WAIT; then
+		while vm-list --started --host $HOST $VMS |grep -q .; do
+			sleep .1
+		done
 	fi
 fi
-
-echo "Starting migration of $VMNAME to $DEST."
-vm-assign $VMNAME $DEST
-
-while [ "$(vm-locate $VMNAME)" != "$DEST" ]; do
-	if crm_resource --resource $VMNAME -q |grep -q FAILED ||
-		pcs resource failcount show $VMNAME |grep -q $DEST; then
-
-		echo "Failed to migrate $VMNAME. Check /var/log/messages for more information."
-		vm-assign $VMNAME $LOC
-		crm_resource --resource $VMNAME --cleanup > /dev/null 2>&1
-
-		exit 1
-	fi
-	sleep .1
-done
-
-echo "$VMNAME successfully migrated to $DEST."
 
 exit 0

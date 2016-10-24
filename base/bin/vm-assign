@@ -2,44 +2,33 @@
 
 . /etc/redmirror/functions
 
-VMNAME=$1
-DEST=$2
+DEST=$1
+shift
 
-if [ -z "$VMNAME" ] || [ -z "$DEST" ]; then
-	echo "Usage: $0 [VMNAME|@GROUPNAME] LOCATION"
-	echo "  Assigns [VMNAME|@GROUPNAME] to LOCATION."
-	echo "  If @GROUPNAME is specified, vm-assign will check /etc/redmirror/groups/GROUPNAME"
-	echo "    for a flat file with a list of PCS resources in it and assign each one to LOCATION."
+if [ -z "$DEST" ]; then
+	echo >&2 "Usage: $0 (location|--clear) (vm|@group) [...]"
+	echo >&2 "  Assigns listed VMs to run on the hypervisor specified by location."
+	echo >&2 "  --clear will remove hypervisor assignments and allow pacemaker to put it where it would like."
+	echo >&2 "  If @group is specified, vm-assign will check /etc/redmirror/groups/group"
+	echo >&2 "    for a flat file with a list of PCS resources in it and assign each one to location."
 	exit 1
 fi
 
-if [[ "$VMNAME" =~ ^@ ]]; then
-	GROUP=${VMNAME#@}
-	if ! [ -e "/etc/redmirror/groups/$GROUP" ]; then
-		echo "Group $VMNAME does not exist."
-		exit 1
-	fi
-
-	for i in $(cat "/etc/redmirror/groups/$GROUP"); do
-		RESOURCES="$i $RESOURCES"
-	done
-else
-	RESOURCES="$VMNAME"
-fi
+RESOURCES=$(vm-list "$@")
 
 TEMP=$(mktemp)
 pcs cluster cib $TEMP
 
-for RESOURCE in $RESOURCES; do
-	if ! pcs resource show $RESOURCE &> /dev/null; then
-		echo "$RESOURCE is not a VM managed by Redmirror - skipping."
-		continue
-	fi
+if [ "$DEST" != "$LOCAL_HV_FQDN" ] 	&& [ "$DEST" != "$REMOTE_HV_FQDN" ] && [ "$DEST" != '--clear' ]; then
+	echo >&2 "$DEST is not a member of Redmirror - skipping."
+	exit 1
+fi
 
-	if [ "$DEST" = "$LOCAL_HV_FQDN" ] || [ "$DEST" = "$REMOTE_HV_FQDN" ]; then
-		pcs -f $TEMP constraint location add migrate-$RESOURCE $RESOURCE $DEST 100
+for RESOURCE in $RESOURCES; do
+	if [ "$DEST" = '--clear' ]; then
+		pcs -f $TEMP resource clear $RESOURCE
 	else
-		echo "$DEST is not a member of Redmirror - skipping."
+		pcs -f $TEMP constraint location add migrate-$RESOURCE $RESOURCE $DEST 100
 	fi
 done
 
