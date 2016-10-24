@@ -5,7 +5,7 @@
 powerdown_all()
 {
 	VMS=$(vm-list --started)
-	DRBDS=$(crm_resource --list-all |grep ocf::linbit:drbd |grep -v target-role:Stopped |awk '{print $1}' |sort -u)
+	DRBDS=$(crm_resource -O |grep ocf::linbit:drbd |grep -v Stopped |awk '{print $1}' |sort -u)
 	FILE='/etc/redmirror/post-start.d/manage_vms'
 
 	(
