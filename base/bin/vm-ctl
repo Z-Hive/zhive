@@ -2,16 +2,16 @@
 
 function ctl_usage() {
 	echo >&2 "Usage: $(basename $0) (start|stop|manage|unmanage|cleanup|delete) [--nowait] [--force] (VM|@groupname) [...]"
-	echo >&2 "  --nowait will not wait for confirmation of action, and has no effect in some cases such as assign."
 	echo >&2 "  @all is a special group that includes all VMs managed by Redmirror." 
+	echo >&2 "  --nowait will not wait for confirmation of action, and has no effect in some cases such as assign."
 	exit 1
 }
 
 function usage() {
 	ACTION=$1
 	echo >&2 "Usage: $(basename $0) [--nowait] $HELP_OPTS (VM|@groupname) [...]"
-	echo >&2 "  --nowait will not wait for confirmation of the ${ACTION}."
 	echo >&2 "  @all is a special group that includes all VMs managed by Redmirror." 
+	echo >&2 "  --nowait  will not wait for confirmation of the ${ACTION}."
 	echo >&2 "$HELP_EXTRA"
 	exit 1
 }
@@ -31,10 +31,6 @@ function confirm() {
 	fi
 }
 
-WAIT=false
-BATCH=true
-CONFIRM=false
-
 # Detect action by the script name $0, special case for vm-ctl
 ACTION=$(basename $0 |sed 's/^vm-//')
 if [ "$ACTION" = 'ctl' ]; then
@@ -42,6 +38,35 @@ if [ "$ACTION" = 'ctl' ]; then
 	shift
 fi
 
+OPT_DESTROY=false
+OPT_NOWAIT=false
+OPT_FORCE=false
+OPT_HELP=false
+while [[ "$1" =~ ^-- ]]; do
+	case "$1" in
+		--destroy)
+			OPT_DESTROY=true
+		;;
+		--nowait)
+			OPT_NOWAIT=true
+		;;
+		--force)
+			OPT_FORCE=true
+		;;
+		--help)
+			OPT_HELP=true
+		;;
+		*)
+			echo "Unrecognized option $1"
+			exit 1
+		;;
+	esac
+	shift
+done
+
+WAIT=false
+BATCH=true
+CONFIRM=false
 case "$ACTION" in
 	start)
 		VM_LIST_OPTS='--stopped'
@@ -52,6 +77,13 @@ case "$ACTION" in
 		VM_LIST_OPTS='--started'
 		PCS_ACTION='disable'
 		WAIT=true
+		HELP_OPTS="[--force|--destroy]"
+		HELP_EXTRA+=$'  --destroy stop VM immediately, do not wait for guest OS shutdown.\n'
+		HELP_EXTRA+=$'  --force   skip confirmation of destroy\n'
+
+		if $OPT_DESTROY; then
+			CONFIRM=true
+		fi
 	;;
 	manage)
 		PCS_ACTION=$ACTION
@@ -75,30 +107,21 @@ case "$ACTION" in
 	;;
 esac
 
-while [[ "$1" =~ ^-- ]]; do
-	case "$1" in
-		--nowait)
-			WAIT=false
-		;;
-		--force)
-			CONFIRM=false
-		;;
-		*)
-			echo "Unrecognized option $1"
-			exit 1
-		;;
-	esac
-	shift
-done
+if $OPT_NOWAIT; then
+	WAIT=false
+fi
+if $OPT_FORCE; then
+	CONFIRM=false
+fi
 
-if [ "$#" -eq 0 ]; then
+if $OPT_HELP || [ "$#" -eq 0 ]; then
 	usage $ACTION
 fi
 
 VMS=$(vm-list $VM_LIST_OPTS "$@")
 
 if [ -z "$VMS" ]; then
-	echo >&2 "No VMs specified or specified VMs were not found."
+	echo >&2 "No VMs found, empty list returned by: \`vm-list $VM_LIST_OPTS $*\`."
 	exit 1
 fi
 
@@ -114,13 +137,17 @@ fi
 if $BATCH; then
 	TEMP=$(mktemp)
 	pcs cluster cib $TEMP
-	PCS_ARGS='-f'
+	PCS_ARGS="-f $TEMP"
 else
 	PCS_ARGS=''
 fi
 
 for VM in $VMS; do
-	pcs $PCS_ARGS $TEMP resource $PCS_ACTION $VM
+	if [ "$ACTION" = 'stop' ] && $OPT_DESTROY; then
+		pcs $PCS_ARGS resource meta $VM force_stop_once=true
+	fi
+
+	pcs $PCS_ARGS resource $PCS_ACTION $VM
 done
 
 if $BATCH && ! pcs cluster cib-push $TEMP > /dev/null; then

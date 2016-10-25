@@ -451,6 +451,9 @@ VirtualDomain_Start() {
 		return $rc
 	fi
 
+	# vm-stop uses force_stop_once to flag a destroy, so clear it since we are starting.
+	pcs resource meta $DOMAIN_NAME force_stop_once=
+
 	drbd_change_role primary
 	rc=$?
 	if [ $rc -ne $OCF_SUCCESS ]; then
@@ -553,6 +556,11 @@ VirtualDomain_Stop() {
 			shutdown_timeout=$(( $NOW + ($OCF_RESKEY_CRM_meta_timeout/1000) -5 ))
 			# Loop on status until we reach $shutdown_timeout
 			while [ $NOW -lt $shutdown_timeout ]; do
+				if ocf_is_true $(crm-attr $DOMAIN_NAME --type meta --key force_stop_once); then
+					pcs resource meta $DOMAIN_NAME force_stop_once=
+					break;
+				fi
+
 				VirtualDomain_Status
 				status=$?
 				case $status in
@@ -574,7 +582,7 @@ VirtualDomain_Stop() {
 						if [ $needshutdown -eq 1 ]; then
 							$VIRSH $VIRSH_OPTIONS shutdown ${DOMAIN_NAME}
 						fi
-						sleep 1
+						sleep .1
 						;;
 					*)
 						# Something went wrong. Bail out and
@@ -1020,7 +1028,7 @@ luks_close()
 
 remote_online()
 {
-	if crm_mon -X1 |grep "name=\"$REMOTE_HV_FQDN\"" |grep -q 'online="true"'; then
+	if hv-list -q --host $REMOTE_HV_FQDN --online; then
 		return 0
 	fi
 
