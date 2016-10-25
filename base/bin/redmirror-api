@@ -33,6 +33,7 @@ my $cmds = {
 	},
 	virsh => {
 		'attach-device'	=> sub { exec(@ARGV) },
+		'detach-disk'	=> sub { exec(@ARGV) },
 		list		=> sub { exec(@ARGV) },
 		domstate	=> sub { exec(@ARGV) },
 		domblklist	=> sub { exec(@ARGV) },
