@@ -17,7 +17,13 @@ if (!defined($ARGV[0])) {
 	usage();
 }
 
+
 my $xml = popen(qw/crm_resource -q -r/, $ARGV[0]);
+if (($? >> 8) != 0) {
+	print STDERR "$xml\n";
+	exit ($? >> 8);
+}
+
 $xml =~ s/^\s*[^<]+//s;
 $xml = XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
 
@@ -91,6 +97,7 @@ sub popen
 		while (<O>) {
 			$output .= $_;
 		}
+		close(O);
 	}
 	else {
 		open(STDERR, ">&", STDOUT);

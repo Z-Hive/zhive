@@ -15,7 +15,6 @@ our @EXPORT    = qw(XMLin);
 our @EXPORT_OK = qw(xml_in);
 
 use XML::LibXML       ();
-use File::Slurp::Tiny qw/read_file/;
 use File::Basename    qw/fileparse/;
 use File::Spec        ();
 use Carp;

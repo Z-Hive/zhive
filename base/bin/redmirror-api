@@ -302,6 +302,7 @@ sub popen
 		while (<O>) {
 			$output .= $_;
 		}
+		close(O);
 	}
 	else {
 		open STDERR, ">&", STDOUT;
