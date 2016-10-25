@@ -35,6 +35,7 @@ my $cmds = {
 		'attach-device'	=> sub { exec(@ARGV) },
 		list		=> sub { exec(@ARGV) },
 		domstate	=> sub { exec(@ARGV) },
+		domblklist	=> sub { exec(@ARGV) },
 		define		=> sub { exec(@ARGV) },
 		blockresize	=> sub { exec(@ARGV) },
 		dumpxml		=> sub { exec(@ARGV) },
