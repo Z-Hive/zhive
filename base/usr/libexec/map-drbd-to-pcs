@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use File::Basename;
-use XML::Simple;
+use XML::LibXML::Simple;
 
 my $xml = popen('pcs', 'cluster', 'cib', 'scope=resources');
 my $pcs = XMLin($xml, ForceArray => ["nvpair"], ForceArray => ["primitive"]);

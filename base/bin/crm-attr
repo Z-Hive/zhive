@@ -4,8 +4,7 @@ use strict;
 use warnings;
 
 use Getopt::Long;
-use XML::Simple;
-use Data::Dumper;
+use XML::LibXML::Simple;
 
 my ($type, $key, $value, $quiet);
 GetOptions(

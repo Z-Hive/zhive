@@ -2,7 +2,7 @@
 
 use strict;
 use warnings;
-use XML::Simple;
+use XML::LibXML::Simple;
 
 my $resource = shift;
 my $action = shift;
