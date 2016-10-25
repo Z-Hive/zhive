@@ -701,7 +701,7 @@ VirtualDomain_Migrate_To() {
 
 		for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 			while [ "`$DRBDADM role $DRBD_VOL`" != "Primary/Primary" ]; do
-				perl -e 'select(undef,undef,undef,0.1)'
+				sleep .1
 			done
 		done
 
@@ -732,7 +732,7 @@ VirtualDomain_Migrate_To() {
 			return $OCF_ERR_GENERIC
 		else
 			while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
-				perl -e 'select(undef,undef,undef,0.1)'
+				sleep .1
 			done
 			ocf_log info "$DOMAIN_NAME: live migration to ${target_node} succeeded."
 			if ocf_is_true $LUKS; then
@@ -750,7 +750,7 @@ VirtualDomain_Migrate_To() {
 
 VirtualDomain_Migrate_From() {
 	while ! VirtualDomain_Monitor; do
-		perl -e 'select(undef,undef,undef,1.0)'
+		sleep .1
 	done
 	ocf_log info "$DOMAIN_NAME: live migration from ${OCF_RESKEY_CRM_meta_migrate_source} succeeded."
 	return $OCF_SUCCESS

@@ -19,8 +19,8 @@ for VOL in $@; do
 	COUNT=0
 	while lsof $VOL &> /dev/null; do
 		COUNT=$(($COUNT+1))
-		sleep 1
-		if [ $COUNT -ge 5 ]; then
+		sleep .1
+		if [ $COUNT -ge 50 ]; then
 			echo "$VOL is currently in use. Cannot close."
 			EXIT_VAL=1
 			RET=1
