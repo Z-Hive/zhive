@@ -30,7 +30,7 @@ if (defined($xml->{resources}) && defined($xml->{resources}->{resource})) {
 
 my @results = grep { matches($xml->{$_}) } get_resources(@ARGV);
 
-print join("\n", @results) . "\n" unless $quiet;
+print join("\n", @results) . "\n" if !$quiet && @results;
 
 if (@results) {
 	exit 0;
