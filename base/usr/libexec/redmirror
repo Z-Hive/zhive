@@ -6,15 +6,6 @@ pre_start()
 	while ! crm_node -n &> /dev/null; do
 		sleep 1
 	done
-
-	# Enable overrides of $HV1_CRM_NODE and $HV2_CRM_NODE if necessary. By default, it assumes 1 and 2 respectively.
-	if [ -e "/etc/redmirror/redmirror.conf" ]; then
-		. /etc/redmirror/redmirror.conf
-	fi
-
-	while [ -z "$(corosync-cfgtool -a ${HV1_CRM_NODE-1} 2> /dev/null)" ] || [ -z "$(corosync-cfgtool -a ${HV2_CRM_NODE-2} 2> /dev/null)" ]; do
-		sleep 1
-	done
 	echo 'Corosync membership established.'
 
 	# pre-starts might activate the thin volume group required by Redmirror, so don't
@@ -26,22 +17,33 @@ pre_start()
 	# Functions must be dotted only after corosync has started.
 	. /etc/redmirror/functions
 
-	echo "Testing access to root@$REMOTE_HV_IP."
-	while ! redmirror-api --host "$REMOTE_HV_IP" true; do
-		sleep 1
-	done
-	echo "Success."
-
 	modprobe drbd
 
-	for i in $(redmirror-api --host $REMOTE_HV_IP cat /proc/drbd 2> /dev/null |grep ':Primary/' |cut -d ':' -f1); do
+	# Bring the resources up without connecting
+	for i in $(drbdadm sh-minor all); do
 		drbdadm new-resource minor-$i
 		drbdadm new-minor minor-$i
 		drbdadm attach minor-$i
-		drbdadm outdate minor-$i
 	done
 
-	drbd-connect-all-slowly -q &
+	# Test remote access to HV2 if more than one node
+	CFG_NODE_COUNT=0$(coro-query --cfg-node-count)
+	if [ $CFG_NODE_COUNT -ge 2 ]; then
+		echo "Waiting for total membership"
+		while [ 0$(coro-query --joined-node-count) -lt $CFG_NODE_COUNT ] && ! [ -e '/var/run/redmirror/continue' ]; do
+			sleep 1
+		done
+		echo "Success."
+
+		if [ "$(coro-query --host "$REMOTE_HV_FQDN" --status)" = 'joined' ]; then
+			# Outdate local volumes for each remote that is primary
+			for i in $(redmirror-api --host "$REMOTE_HV_IP" cat /proc/drbd |grep ':Primary/' |cut -d ':' -f1); do
+				drbdadm outdate minor-$i
+			done
+
+			drbd-connect-all-slowly -q &
+		fi
+	fi
 }
 
 start()
