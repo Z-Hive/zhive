@@ -17,8 +17,21 @@ open STDERR, '|logger -t redmirror-api';
 openlog("redmirror-api", 'pid', LOG_USER);
 
 my $cmds = {
-	scp => sub { unsafe_exec(@ARGV) },
-
+	scp 		=> sub { unsafe_exec(@ARGV) },
+	systemctl	=> {
+		start	=> {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+		},
+		stop	=> {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+		},
+		enable	=> {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+		},
+		disable => {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+		},
+	},
 
 	true => sub { exit 0 },
 	cat => {

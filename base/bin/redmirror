@@ -1,0 +1,162 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Getopt::Long;
+use MIME::Base64;
+use Data::Dumper;
+
+my %opts;
+GetOptions(
+	"init:s"	=> \$opts{init},
+	"add=s"		=> \@{ $opts{add} },
+	"name=s"	=> \$opts{name},
+) or usage();
+
+
+my $password;
+if (defined($opts{init}) || defined($opts{add})) {
+	$password = randbytes_base64(16);
+	if (open(PWD, "|chpasswd")) {
+		print PWD "hacluster:$password";
+		close(PWD);
+	}
+	else {
+		print STDERR "Failed changed password for hacluster.\n";
+		exit 1;
+	}
+}
+
+if (defined($opts{init})) {
+	my ($host,$ring2);
+	if ($opts{init}) {
+		($host, $ring2) = split(/,/, $opts{init});
+	}
+	else {
+		$host = popen('hostname');
+		chomp($host);
+	}
+
+	if (!$opts{name}) {
+		$opts{name} = 'redmirror';
+	}
+
+	if (-f '/etc/redmirror/id_rsa') {
+		print STDERR "Skipping key generation - one already exsits.\n";
+	}
+	else {
+		system(q!ssh-keygen -f /etc/redmirror/id_rsa -t rsa -N '' -q!);
+	}
+
+	my @cmd = (qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
+	system(@cmd);
+	if (($? >> 8) == 0) {
+		system(qw/pcs cluster setup --name/, $opts{name}, join(',', $host, $ring2));
+		if (($? >> 8) != 0) {
+			print STDERR "Unable to setup redmirror on $host.\n";
+			exit 1;
+		}
+		system(qw/redmirror-api systemctl enable redmirror/);
+		system(qw/redmirror-api systemctl start redmirror/);
+		system(qw/pcs property set stonith-enabled=false/);
+		system(qw/pcs property set no-quorum-policy=ignore/);
+	}
+	else {
+		print STDERR "Unable to authenticate $host.\n";
+		exit 1;
+	}
+}
+
+if (defined($opts{add})) {
+	foreach my $hoststring (@{ $opts{add} }) {
+		my ($host, $ring2) = split(/,/, $hoststring);
+
+		my ($pubkey, $pubkey_base64);
+		if (open(FH, '<', '/etc/redmirror/id_rsa.pub')) {
+			$pubkey = <FH>;
+			$pubkey_base64 = encode_base64('command="redmirror-api $SSH_ORIGINAL_COMMAND", ' . $pubkey, '');
+			close(FH);
+		}
+		else {
+			print STDERR "Failed to read public key for localhost.\n";
+			exit 1;
+		}
+
+		if (open(PWD, "|ssh $host \"echo '$pubkey_base64' |base64 -d >> /root/.ssh/authorized_keys; restorecon /root/.ssh; chpasswd\"")) {
+			print PWD "hacluster:$password";
+			close(PWD);
+		}
+		else {
+			print STDERR "Failed changed password for hacluster on $host.\n";
+			exit 1;
+		}
+		system(qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
+		system(qw/pcs cluster node add/, join(',', $host, $ring2));
+		system(qw/redmirror-api --host/, $host, qw/systemctl enable redmirror/);
+		system(qw/redmirror-api --host/, $host, qw/systemctl start redmirror/);
+	}
+}
+
+exit 0;
+
+
+
+
+sub usage
+{
+	print STDERR "Usage: $0 [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]]\n";
+	exit 1;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
+
+sub randbytes_base64
+{
+	my $bytes = shift;
+	my $eol = shift || '';
+
+	my ($ret, $s);
+	if (open(my $r, '/dev/urandom')) {
+		my $len;
+
+		do {
+			$len = sysread($r, $s, $bytes);
+			$ret .= $s;
+			$bytes -= $len;
+		} while($len && $bytes > 0);
+
+		if ($bytes > 0) {
+			print STDERR "Unable to read entropy from /dev/urandom: r => $r, bytes => $bytes, len => $len: $!";
+		}
+
+		close($r);
+	}
+
+	return encode_base64($ret, $eol);
+}
