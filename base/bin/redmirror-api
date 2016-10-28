@@ -97,6 +97,7 @@ my $cmds = {
 	},
 	'luks-gpg-open'		=> sub { exec(@ARGV) },
 	'luks-gpg-close'	=> sub { exec(@ARGV) },
+	'vm-attach'			=> sub { exec(@ARGV) },
 
 	'sh' => {
 		'-c' => sub {

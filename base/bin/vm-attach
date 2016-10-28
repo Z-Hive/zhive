@@ -5,6 +5,79 @@ use warnings;
 use Switch;
 use Getopt::Long;
 
+my $host = shift;
+my $type = shift;
+
+if (!defined($host) || !defined($type)) {
+    usage();
+    exit 1;
+}
+
+my $location = popen('vm-locate', '--ip', $host);
+chomp($location);
+my $redvars = get_redvars;
+
+if ($location !~ /^(\d{1,3}\.){3}\d{1,3}$/) {
+	print STDERR "$host does not exist in Redmirror.\n";
+	exit 1;
+}
+
+if ($location ne $redvars->{LOCAL_HV_IP}) {
+	exec(qw/redmirror-api --host/, $location, 'vm-attach', $host, $type, @ARGV);
+}
+
+my $reported_name = popen("virsh list --name |grep $host");
+chomp($reported_name);
+if ($host ne $reported_name) {
+	print STDERR "$host does not appear to be a Virtual Machine.\n";
+	exit 1;
+}
+
+my ($opt, $ret);
+
+$opt->{host} = $host;
+
+GetOptions(
+	"disk=s"        => \$opt->{disk},
+	"mac=s"         => \$opt->{mac},
+	"model=s"       => \$opt->{model},
+	"src=s"         => \$opt->{src},
+	"live"          => \$opt->{live},
+	"config"        => \$opt->{config},
+	"persistent"    => \$opt->{persistent}
+);
+
+sanitize($opt);
+
+if ( ($opt->{live} && $opt->{config}) || $opt->{persistent} ) {
+	$opt->{flag} = '--persistent';
+}
+elsif ($opt->{live}) {
+	$opt->{flag} = '--live';
+}
+elsif ($opt->{config}) {
+	$opt->{flag} = '--config';
+}
+else {
+	$opt->{flag} = '';
+}
+
+switch ($type) {
+	case 'disk' {
+		$ret = attach_disk($redvars, $opt);
+	}
+	case 'nic' {
+		$ret = attach_nic($redvars, $opt);
+	}
+	else {
+		$ret = usage();
+	}
+}
+
+exit $ret;
+
+###############################
+
 sub usage
 {
 	print STDERR "Usage: $0 VM disk|nic\n";
@@ -26,7 +99,6 @@ sub usage
 sub attach_disk
 {
 	my $redvars = shift;
-	my $ssh = shift;
 	my $opt = shift;
 
 	if (!defined($opt->{disk})) {
@@ -61,7 +133,7 @@ sub attach_disk
 		return 1;
 	}
 
-	my $disk_num = get_first_drive_num($opt->{host}, $ssh, $prefix);
+	my $disk_num = get_first_drive_num($opt->{host}, $prefix);
 
 	my %vars;
 	$vars{'src_vol'}		= $opt->{disk};
@@ -78,7 +150,7 @@ sub attach_disk
 		$xml =~ s/\$$var/$vars{$var}/gs;
 	}
 
-	system("echo \"$xml\" | $ssh virsh attach-device " . $opt->{host} .  ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
+	system("echo \"$xml\" | virsh attach-device " . $opt->{host} .  ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
 
 	return ($? >> 8);
 }
@@ -86,7 +158,6 @@ sub attach_disk
 sub attach_nic
 {
 	my $redvars = shift;
-	my $ssh = shift;
 	my $opt = shift;
 
 	if (!defined ($opt->{src})) {
@@ -116,7 +187,7 @@ sub attach_nic
 	}
 
 	if ($opt->{model} eq 'bridge') {
-		system("$ssh brctl show |grep -Pq '^" . $opt->{src} . "\\s+'");
+		system("brctl show |grep -Pq '^" . $opt->{src} . "\\s+'");
 
 		if (($? >> 8) != 0) {
 			print STDERR "Could not find bridge " . $opt->{src} . ".\n";
@@ -124,7 +195,7 @@ sub attach_nic
 		}
 	}
 
-	system("echo \"$xml\" | $ssh virsh attach-device " . $opt->{host} . ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
+	system("echo \"$xml\" | virsh attach-device " . $opt->{host} . ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
 
 	return ($? >> 8);
 }
@@ -146,18 +217,10 @@ sub get_redvars
 sub get_first_drive_num
 {
 	my $host = shift;
-	my $ssh = shift;
 	my $prefix = shift;
 
-	my $comm;
-	if (defined($ssh)) {
-		$comm = "(virsh domblklist $host; virsh domblklist $host --inactive) |sort -u |grep ^$prefix |cut -d ' ' -f1 |sed 's/^$prefix//'";
-	}
-	else {
-		$comm = "$ssh '(virsh domblklist $host; virsh domblklist $host --inactive)' |sort -u |grep ^$prefix |cut -d ' ' -f1 |sed 's/^$prefix//'";
-	}
 
-	my $attached = popen($comm);
+	my $attached = popen("(virsh domblklist $host; virsh domblklist $host --inactive) |sort -u |grep ^$prefix |cut -d ' ' -f1 |sed 's/^$prefix//'");
 
 	my $num = 1;
 	foreach my $used_letter (split /\n/, $attached) {
@@ -236,80 +299,3 @@ sub popen
 
 	return $output;
 }
-
-######################################
-
-my $host = shift;
-my $type = shift;
-
-if (!defined($host) || !defined($type)) {
-    usage();
-    exit 1;
-}
-
-my $location = popen('vm-locate', '--ip', $host);
-chomp($location);
-my $redvars = get_redvars;
-
-if ($location !~ /^(\d{1,3}\.){3}\d{1,3}$/) {
-	print STDERR "$host does not exist in Redmirror.\n";
-	exit 1;
-}
-
-my $ssh;
-if ($location eq $redvars->{LOCAL_HV_IP}) {
-	$ssh = '';
-}
-else {
-	$ssh = "ssh $location";
-}
-
-my $reported_name = popen("$ssh virsh list --name |grep $host");
-chomp($reported_name);
-if ($host ne $reported_name) {
-	print STDERR "$host does not appear to be a Virtual Machine.\n";
-	exit 1;
-}
-
-my ($opt, $ret);
-
-$opt->{host} = $host;
-
-GetOptions(
-	"disk=s"        => \$opt->{disk},
-	"mac=s"         => \$opt->{mac},
-	"model=s"       => \$opt->{model},
-	"src=s"         => \$opt->{src},
-	"live"          => \$opt->{live},
-	"config"        => \$opt->{config},
-	"persistent"    => \$opt->{persistent}
-);
-
-sanitize($opt);
-
-if ( ($opt->{live} && $opt->{config}) || $opt->{persistent} ) {
-	$opt->{flag} = '--persistent';
-}
-elsif ($opt->{live}) {
-	$opt->{flag} = '--live';
-}
-elsif ($opt->{config}) {
-	$opt->{flag} = '--config';
-}
-else {
-	$opt->{flag} = '';
-}
-
-switch ($type) {
-	case 'disk' {
-		$ret = attach_disk($redvars, $ssh, $opt);
-	}
-	case 'nic' {
-		$ret = attach_nic($redvars, $ssh, $opt);
-	}
-	else {
-		$ret = usage();
-	}
-}
-
-exit $ret;
