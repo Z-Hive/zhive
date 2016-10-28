@@ -4,17 +4,33 @@ use Sys::Syslog qw(:standard :macros);
 use strict;
 use warnings;
 
+openlog("redmirror-api", 'pid', LOG_USER);
+
 my $ARGS;
 
 if ($ARGV[0] eq '--host') {
 	shift @ARGV;
-	exec('ssh', @ARGV);
+	if (-f '/etc/redmirror/id_ed25519') {
+		exec('ssh', '-i', '/etc/redmirror/id_ed25519',
+			'-o', 'PubkeyAuthentication=yes',
+			'-o', 'GSSAPIAuthentication=no',
+			'-o', 'GSSAPIKeyExchange=no',
+			'-o', 'KbdInteractiveAuthentication=no',
+			'-o', 'PasswordAuthentication=no',
+			'-o', 'StrictHostKeyChecking=no',	# Keyauth only, so this is safe
+			@ARGV
+		);
+	}
+	else {
+		print STDERR "API key is not available at /etc/redmirror/id_ed25519\n";
+		syslog(LOG_WARNING, "API key is not available at /etc/redmirror/id_ed25519");
+		exit 1;
+	}
 }
 
+# The STDERR redirect must happen after SSH above is used for remote calls.
 open REAL_STDERR, '>&STDERR';
 open STDERR, '|logger -t redmirror-api';
-
-openlog("redmirror-api", 'pid', LOG_USER);
 
 my $cmds = {
 	scp 		=> sub { unsafe_exec(@ARGV) },
@@ -102,7 +118,8 @@ my $cmds = {
 				}
 				exit;
 			},
-		drbd	=> {
+		get_pubkey	=> \&get_pubkey,
+		drbd		=> {
 			add		=> \&drbd_add,
 			delete	=> \&drbd_delete,
 #			delete	=> sub {},
@@ -148,6 +165,22 @@ sub unsafe_exec
 {
 	syslog(LOG_WARNING, "FIXME: " . join(' ', @_));
 	exec(@_);
+}
+
+sub get_pubkey {
+	if (! -f '/etc/redmirror/id_ed25519') {
+		system(q!ssh-keygen -f /etc/redmirror/id_ed25519 -t ed25519 -N '' -q!);
+	}
+
+	if (!open(FH, '<', '/etc/redmirror/id_ed25519.pub')) {
+		syslog(LOG_ERR, "Failed to open pub keyfile /etc/redmirror/id_ed25519.pub");
+		exit 1;
+	}
+
+	my $pubkey = <FH>;
+	print $pubkey;
+	close(FH);
+	exit 0;
 }
 
 # Calling convention:
