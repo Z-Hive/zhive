@@ -18,6 +18,7 @@ if ($ARGV[0] eq '--host') {
 			'-o', 'KbdInteractiveAuthentication=no',
 			'-o', 'PasswordAuthentication=no',
 			'-o', 'StrictHostKeyChecking=no',	# Keyauth only, so this is safe
+			'-o', 'LogLevel=ERROR',
 			@ARGV
 		);
 	}
