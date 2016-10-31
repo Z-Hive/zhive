@@ -1,0 +1,10 @@
+IdentityFile /etc/redmirror/ssh/id_ed25519
+PubkeyAuthentication yes
+GSSAPIAuthentication no
+GSSAPIKeyExchange no
+KbdInteractiveAuthentication no
+PasswordAuthentication no
+
+# Keyauth only, so this is safe
+StrictHostKeyChecking no
+LogLevel ERROR
