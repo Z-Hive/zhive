@@ -435,7 +435,7 @@ VirtualDomain_Start() {
 	if VirtualDomain_Status; then
 		ocf_log info "Virtual domain $DOMAIN_NAME already running."
 		return $OCF_SUCCESS
-	elif [ "$(virsh -c qemu+ssh://$REMOTE_HV_IP/system domstate ${DOMAIN_NAME})" = 'running' ]; then
+	elif [ "$(virsh -c qemu+ssh://$REMOTE_HV_IP/system?command=/usr/libexec/redmirror-api.virsh domstate ${DOMAIN_NAME})" = 'running' ]; then
 		ocf_log error "Virtual domain $DOMAIN_NAME already running on $REMOTE_HV_FQDN."
 		ocf_exit_reason "Virtual domain $DOMAIN_NAME already running on $REMOTE_HV_FQDN."
 		return $OCF_ERR_GENERIC

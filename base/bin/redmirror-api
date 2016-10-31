@@ -10,23 +10,7 @@ my $ARGS;
 
 if ($ARGV[0] eq '--host') {
 	shift @ARGV;
-	if (-f '/etc/redmirror/id_ed25519') {
-		exec('ssh', '-i', '/etc/redmirror/id_ed25519',
-			'-o', 'PubkeyAuthentication=yes',
-			'-o', 'GSSAPIAuthentication=no',
-			'-o', 'GSSAPIKeyExchange=no',
-			'-o', 'KbdInteractiveAuthentication=no',
-			'-o', 'PasswordAuthentication=no',
-			'-o', 'StrictHostKeyChecking=no',	# Keyauth only, so this is safe
-			'-o', 'LogLevel=ERROR',
-			@ARGV
-		);
-	}
-	else {
-		print STDERR "API key is not available at /etc/redmirror/id_ed25519\n";
-		syslog(LOG_WARNING, "API key is not available at /etc/redmirror/id_ed25519");
-		exit 1;
-	}
+	exec('ssh', '-F', '/etc/redmirror/ssh/ssh_config', @ARGV);
 }
 
 # The STDERR redirect must happen after SSH above is used for remote calls.
@@ -170,12 +154,12 @@ sub unsafe_exec
 }
 
 sub get_pubkey {
-	if (! -f '/etc/redmirror/id_ed25519') {
-		system(q!ssh-keygen -f /etc/redmirror/id_ed25519 -t ed25519 -N '' -q!);
+	if (! -f '/etc/redmirror/ssh/id_ed25519') {
+		system(q!ssh-keygen -f /etc/redmirror/ssh/id_ed25519 -t ed25519 -N '' -q!);
 	}
 
-	if (!open(FH, '<', '/etc/redmirror/id_ed25519.pub')) {
-		syslog(LOG_ERR, "Failed to open pub keyfile /etc/redmirror/id_ed25519.pub");
+	if (!open(FH, '<', '/etc/redmirror/ssh/id_ed25519.pub')) {
+		syslog(LOG_ERR, "Failed to open pub keyfile /etc/redmirror/ssh/id_ed25519.pub");
 		exit 1;
 	}
 
