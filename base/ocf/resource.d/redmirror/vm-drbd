@@ -451,6 +451,8 @@ VirtualDomain_Start() {
 		return $rc
 	fi
 
+	sync-config $DOMAIN_NAME
+
 	# vm-stop uses force_stop_once to flag a destroy, so clear it since we are starting.
 	pcs resource meta $DOMAIN_NAME force_stop_once=
 
