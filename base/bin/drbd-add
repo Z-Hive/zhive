@@ -18,7 +18,7 @@ DISKPATH=/dev/drbd/by-res/$NAME
 
 if [ -z "$NAME" ] ; then
 	echo "Usage: `basename $0` [--luks] NAME DISKSIZE[bBsSkKmMgGtTpPeE]" 1>&2
-	echo "--luks will format the DRBD with luks. --luks is mutually exclusive witht -n" 1>&2
+	echo "--luks will format the DRBD with luks." 1>&2
 	exit 1
 fi
 
