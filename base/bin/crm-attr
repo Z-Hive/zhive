@@ -37,7 +37,7 @@ elsif ($type eq 'util') {
 	$xml = $xml->{utilization}->{nvpair};
 }
 elsif ($type eq 'instance') {
-	$xml = $xml->{instance_attributes}->{nv_pair};
+	$xml = $xml->{instance_attributes}->{nvpair};
 }
 else {
 	print STDERR "Unsupported type $type.\n";
