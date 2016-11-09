@@ -12,9 +12,11 @@ my %opts;
 GetOptions(
 	"host=s"			=> \$opts{host},
 
-	"online:s"			=> sub{ my ($n, $v) = @_; $opts{$n} = $v || 'true' },
-	"standby:s"			=> sub{ my ($n, $v) = @_; $opts{$n} = $v || 'true' },
-	"is_dc:s"			=> sub{ my ($n, $v) = @_; $opts{$n} = $v || 'true' },
+	"online"			=> sub{ $opts{online} = 'true' },
+	"offline"			=> sub{ $opts{online} = 'false' },
+	"active"			=> sub{ $opts{standby} = 'false' },
+	"standby"			=> sub{ $opts{standby} = 'true' },
+	"is-dc"				=> sub{ $opts{is_dc} = 'true' },
 
 	"id=i"				=> \$opts{id},
 
@@ -70,11 +72,12 @@ exit 1;
 
 sub usage
 {
-	print STDERR "Usage: $0 [--started|--stopped|--failed|--unmanaged|--host hypervisor|--quiet|-q] \@group|VM [...].\n";
-	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all VMs managed by Redmirror.\n";
-	print STDERR "  You can list as many groups and VMs as you wish in any order, so long as they exist.\n";
+	print STDERR "Usage: $0 [--online|--offline|--active|--standby|--is_dc|--id N|--host hypervisor_name|--quiet|-q] \@group|HV [...].\n";
+	print STDERR "  \@group lists the HVs in the specified group. \@all implicitly lists all HVs managed by Redmirror.\n";
+	print STDERR "  You can list as many groups and HVs as you wish in any order, so long as they exist.\n";
 	print STDERR "  --quiet|-q omits output.\n";
-	print STDERR "  Return value: exits true if any VMs matching the filter were found, otherwise false.\n";
+	print STDERR "  online/offline and active/standby are mutually exclusive options. Specifying both gives undefined output.\n";
+	print STDERR "  Return value: exits true if any HVs matching the filter were found, otherwise false.\n";
 	print STDERR "  If calling this in a script and you need to pass the empty set without getting  usage, pass '' as one of the arguments.\n";
 	exit 1;
 }
