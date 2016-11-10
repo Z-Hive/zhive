@@ -21,6 +21,11 @@ if (!defined($ARGV[0])) {
 	usage();
 }
 
+if ($stopped && $started) {
+	print STDERR "--stopped and --started are mutually exclusive.\n\n";
+	usage();
+}
+
 my $xml = popen(qw/crm_mon -r -X/);
 $xml = XMLin($xml, ForceArray => [ 'node' ]);
 
@@ -58,9 +63,10 @@ sub matches
 	return 0 unless defined($r);
 	return 0 unless $r->{resource_agent} eq 'ocf::redmirror:vm-drbd';
 
-	return 0 if $host && !defined $r->{node}->{$host};
+	return 0 if !$stopped && $host && !defined $r->{node}->{$host};
 	return 0 if $started && $r->{active} eq 'false';
-	return 0 if $stopped && $r->{active} eq 'true';
+	return 0 if $stopped && !defined($host) && $r->{active} eq 'true';
+	return 0 if $stopped && defined($host) && defined($r->{node}) && defined($r->{node}->{$host});
 	return 0 if $failed && $r->{failed} eq 'false';
 	return 0 if $unmanaged && $r->{managed} eq 'true';
 
