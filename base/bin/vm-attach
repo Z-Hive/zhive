@@ -42,32 +42,16 @@ GetOptions(
 	"mac=s"         => \$opt->{mac},
 	"model=s"       => \$opt->{model},
 	"src=s"         => \$opt->{src},
-	"live"          => \$opt->{live},
-	"config"        => \$opt->{config},
-	"persistent"    => \$opt->{persistent}
 );
 
 sanitize($opt);
-
-if ( ($opt->{live} && $opt->{config}) || $opt->{persistent} ) {
-	$opt->{flag} = '--persistent';
-}
-elsif ($opt->{live}) {
-	$opt->{flag} = '--live';
-}
-elsif ($opt->{config}) {
-	$opt->{flag} = '--config';
-}
-else {
-	$opt->{flag} = '';
-}
 
 switch ($type) {
 	case 'disk' {
 		$ret = attach_disk($redvars, $opt);
 	}
-	case 'nic' {
-		$ret = attach_nic($redvars, $opt);
+	case 'interface' {
+		$ret = attach_interface($redvars, $opt);
 	}
 	else {
 		$ret = usage();
@@ -80,18 +64,14 @@ exit $ret;
 
 sub usage
 {
-	print STDERR "Usage: $0 VM disk|nic\n";
+	print STDERR "Usage: $0 VM disk|interface\n";
 	print STDERR "  Options for disk:\n";
 	print STDERR "    --model virtio|scsi|ide\n";
 	print STDERR "    --disk /path/to/disk\n\n";
-	print STDERR "  Options for nic:\n";
+	print STDERR "  Options for interface:\n";
 	print STDERR "    --model bridge\n";
 	print STDERR "    --mac MAC_ADDR\n";
 	print STDERR "    --src SOURCE\n\n";
-	print STDERR "  Options for all:\n";
-	print STDERR "    --live\n";
-	print STDERR "    --config\n";
-	print STDERR "    --persistent\n";
 
 	return 1;
 }
@@ -150,12 +130,12 @@ sub attach_disk
 		$xml =~ s/\$$var/$vars{$var}/gs;
 	}
 
-	system("echo \"$xml\" | virsh attach-device " . $opt->{host} .  ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
+	system("echo \"$xml\" | virsh attach-device " . $opt->{host} .  ' /proc/self/fd/0 --persistent > /dev/null');
 
 	return ($? >> 8);
 }
 
-sub attach_nic
+sub attach_interface
 {
 	my $redvars = shift;
 	my $opt = shift;
@@ -195,7 +175,7 @@ sub attach_nic
 		}
 	}
 
-	system("echo \"$xml\" | virsh attach-device " . $opt->{host} . ' /proc/self/fd/0 ' . $opt->{flag} . ' > /dev/null');
+	system("echo \"$xml\" | virsh attach-device " . $opt->{host} . ' /proc/self/fd/0 --persistent > /dev/null');
 
 	return ($? >> 8);
 }
