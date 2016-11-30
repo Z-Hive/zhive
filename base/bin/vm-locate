@@ -4,50 +4,14 @@
 
 function usage()
 {
-	echo 1>&2 "Usage: $(basename $0) [--ip] @group|VM [...]"
-	echo 1>&2 "  --ip is only used in conjunction with VMNAME"
+	echo 1>&2 "Usage: $(basename $0) VM"
 	exit 1
 }
 
-IP=false
-
-while [[ "$1" =~ ^-- ]]; do
-	if [ "$1" = '--ip' ]; then
-		IP=true
-		shift
-	else
-		if [ "$1" != '--help' ]; then
-			echo 1>&2 "Unknown option $1"
-		fi
-		usage
-	fi
-done
-
-if [ -z "$1" ]; then
+if [ -z "$1" ] || [[ "$1" =~ ^(--help|-h)$ ]]; then
 	usage
 fi
 
-RESOURCES=$(vm-list "$@")
-
-for RESOURCE in $RESOURCES; do
-	LOC=$(crm_resource --resource $RESOURCE --locate --quiet 2> /dev/null)
-	if [ -z "$LOC" ]; then
-		LOC=$(pcs constraint location show resources $RESOURCE |grep 'Enabled on' |awk '{print $3}')
-	fi
-	if [ -z "$LOC" ]; then
-		echo 1>&2 "Location of $RESOURCE not set or resource is not a member of Redmirror. Skipping."
-		continue
-	fi
-
-	if $IP; then
-		if [ "$LOCAL_HV_FQDN" = "$LOC" ]; then
-			LOC="$LOCAL_HV_IP"
-		elif [ "$REMOTE_HV_FQDN" = "$LOC" ]; then
-			LOC="$REMOTE_HV_IP"
-		fi
-	fi
-
-	echo "$LOC $RESOURCE"
-done
+vm-list --locate $1 | awk '{print $2}'
 
 exit 0

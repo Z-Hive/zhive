@@ -6,7 +6,7 @@ use warnings;
 use Getopt::Long;
 use XML::LibXML::Simple;
 
-my ($host, $started, $stopped, $failed, $unmanaged, $quiet);
+my ($host, $started, $stopped, $failed, $unmanaged, $locate, $quiet);
 GetOptions(
 	"host=s"	=> \$host,
 
@@ -14,6 +14,7 @@ GetOptions(
 	"stopped"	=> \$stopped,
 	"failed"	=> \$failed,
 	"unmanaged"	=> \$unmanaged,
+	"locate"	=> \$locate,
 	"quiet|q"	=> \$quiet,
 ) or usage();
 
@@ -21,19 +22,32 @@ if (!defined($ARGV[0])) {
 	usage();
 }
 
-if ($stopped && $started) {
-	print STDERR "--stopped and --started are mutually exclusive.\n\n";
-	usage();
-}
-
 my $xml = popen(qw/crm_mon -r -X/);
 $xml = XMLin($xml, ForceArray => [ 'node' ]);
+
+my $rsc_assignments;
+if ($locate) {
+
+	my $rsc_location;
+	$rsc_location = popen(qw|cibadmin -Q -A //rsc_location|);
+	$rsc_location = XMLin($rsc_location);
+
+	foreach my $c (values %{ $rsc_location->{rsc_location} }) {
+		if (!defined($rsc_assignments->{$c->{rsc}}) || $rsc_assignments->{$c->{rsc}}->{score} < $c->{score}) {
+			$rsc_assignments->{$c->{rsc}} = $c;
+		}
+	}
+}
 
 if (defined($xml->{resources}) && defined($xml->{resources}->{resource})) {
 	$xml = $xml->{resources}->{resource};
 }
 
-my @results = grep { matches($xml->{$_}) } get_resources(@ARGV);
+my @results = grep { $xml->{$_}->{res_name} = $_; matches($xml->{$_}) } get_resources(@ARGV);
+
+if ($locate) {
+	@results = map { $_ . " " . $xml->{$_}->{location} } @results;
+}
 
 print join("\n", @results) . "\n" if !$quiet && @results;
 
@@ -47,9 +61,10 @@ exit 1;
 
 sub usage
 {
-	print STDERR "Usage: $0 [--started|--stopped|--failed|--unmanaged|--host hypervisor|--quiet|-q] \@group|VM [...].\n";
+	print STDERR "Usage: $0 [--started|--stopped|--failed|--unmanaged|--host hypervisor|--quiet|-q] [--locate] \@group|VM [...].\n";
 	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all VMs managed by Redmirror.\n";
 	print STDERR "  You can list as many groups and VMs as you wish in any order, so long as they exist.\n";
+	print STDERR "  --locate includes the name of the hypervisor that VM is assigned to or running on.\n";
 	print STDERR "  --quiet|-q omits output.\n";
 	print STDERR "  Return value: exits true if any VMs matching the filter were found, otherwise false.\n";
 	print STDERR "  If calling this in a script and you need to pass the empty set without getting  usage, pass '' as one of the arguments.\n";
@@ -69,6 +84,16 @@ sub matches
 	return 0 if $stopped && defined($host) && defined($r->{node}) && defined($r->{node}->{$host});
 	return 0 if $failed && $r->{failed} eq 'false';
 	return 0 if $unmanaged && $r->{managed} eq 'true';
+
+	if ($locate) {
+		if ($r->{active} eq 'true') {
+			my @a;
+			eval{ ($r->{location}, @a) = keys (%{ $r->{node} || {} }) };
+		}
+		else {
+			$r->{location} = $rsc_assignments->{$r->{res_name}}->{node};
+		}
+	}
 
 	return 1;
 }
@@ -112,8 +137,9 @@ sub popen
 {
 	my @args = @_;
 	my $output = "";
+	my $o;
 
-	my $child_pid = open(O, "-|");
+	my $child_pid = open($o, "-|");
 
 	if (!defined $child_pid) {
 		Error("Could not fork: $!(" . join(" ", @args) . ")");
@@ -121,10 +147,10 @@ sub popen
 	}
 
 	if ($child_pid) {
-		while (<O>) {
+		while (<$o>) {
 			$output .= $_;
 		}
-		close(O);
+		close($o);
 	}
 	else {
 		open(STDERR, ">&", STDOUT);
