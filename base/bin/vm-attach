@@ -13,16 +13,11 @@ if (!defined($host) || !defined($type)) {
     exit 1;
 }
 
-my $location = popen('vm-locate', '--ip', $host);
+my $location = popen('vm-locate', $host);
 chomp($location);
 my $redvars = get_redvars();
 
-if ($location !~ /^(\d{1,3}\.){3}\d{1,3}$/) {
-	print STDERR "$host does not exist in Redmirror.\n";
-	exit 1;
-}
-
-if ($location ne $redvars->{LOCAL_HV_IP}) {
+if ($location ne $redvars->{LOCAL_HV_FQDN}) {
 	exec(qw/redmirror-api --host/, $location, 'vm-attach', $host, $type, @ARGV);
 }
 
