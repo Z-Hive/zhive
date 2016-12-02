@@ -3,11 +3,11 @@ package Redmirror;
 use strict;
 use warnings;
 
+use Redmirror::HV;
 use Redmirror::VM;
 
 use Getopt::Long;
 use XML::LibXML::Simple;
-use Data::Dumper;
 
 sub new
 {
@@ -18,20 +18,85 @@ sub new
 	return $self;
 }
 
-sub vm_list
+sub _crm_mon
 {
-	my ($self, $args, @list) = @_;
+	my $self = shift;
 
-	my $xml = popen(qw/crm_mon -r -X/);
-	$xml = XMLin($xml, ForceArray => [ 'node' ]);
+	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
+	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node' ]);
+
+	my $xml = $self->{_crm_mon_xml};
 
 	if (defined($xml->{resources}) && defined($xml->{resources}->{resource})) {
-		$xml = $xml->{resources}->{resource};
-		$self->{xml} = $xml;
+		$self->{_crm_mon_xml_resources} = $xml->{resources}->{resource};
 	}
 	else {
 		die("Unable to find resource tree from crm_mon.");
 	}
+
+	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
+		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
+	}
+	else {
+		die("Unable to find node tree from crm_mon.");
+	}
+
+	return $self->{_crm_mon_xml};
+
+}
+
+sub hv_list
+{
+	my ($self, $args, @list) = @_;
+
+	$self->_crm_mon();
+	my $xml = $self->{_crm_mon_xml_nodes};
+	
+	foreach my $hv_name (keys %{ $xml }) {
+		my $hv = $xml->{$hv_name};
+		my $obj = $hv->{obj} = {};
+
+		$hv->{host} = $hv_name; # Required to match on hostname
+		$obj->{hv_name} = $hv_name;
+		$obj->{hv_online} = $hv->{online} eq 'true' ? 1 : 0;
+		$obj->{hv_standby} = $hv->{standby} eq 'true' ? 1 : 0;
+		$obj->{hv_maint_mode} = $hv->{maintenance} eq 'true' ? 1 : 0;
+		$obj->{hv_is_dc} = $hv->{is_dc} eq 'true' ? 1 : 0;
+		$obj->{hv_node_id} = int $hv->{id} || undef;
+		$obj->{hv_resources_running} = int $hv->{resources_running} || undef;
+	}
+
+	my @hvs = grep { _hv_list_match($args, $xml->{$_}) } $self->get_hvs(@list);
+
+	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
+}
+
+sub get_hvs
+{
+	my ($self, @hvs) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/hvgroups', $self->{_crm_mon_xml_nodes}, {}, @hvs);
+}
+
+sub _hv_list_match
+{
+	my ($opt, $h) = @_;
+
+	return 0 unless defined($h);
+
+	foreach my $key (keys %{ $opt }) {
+		return 0 if (defined($opt->{$key}) && defined($h->{$key}) && $opt->{$key} ne $h->{$key});
+	}
+
+	return 1;
+}
+
+sub vm_list
+{
+	my ($self, $args, @list) = @_;
+
+	$self->_crm_mon();
+	my $xml = $self->{_crm_mon_xml_resources};
 
 	my $rsc_location = popen(qw|cibadmin -Q -A //rsc_location|);
 	$rsc_location = XMLin($rsc_location);
@@ -69,6 +134,13 @@ sub vm_list
 	return map { Redmirror::VM->new( %{ $xml->{$_}->{obj} } ) } @resources;
 }
 
+sub get_vms
+{
+	my ($self, @res) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/groups', $self->{_crm_mon_xml_resources}, {}, @res);
+}
+
 sub _vm_list_match
 {
 	my ($opt, $r) = @_;
@@ -86,17 +158,44 @@ sub _vm_list_match
 	return 1;
 }
 
-sub get_vms
+sub _group_buildlist
 {
-	my ($self, @res) = @_;
+	my ($self, $dir, $xml, $seen, @list) = @_;
+	my @ret;
 
-	return $self->_get_vms({}, @res);
+	foreach my $r (@list) {
+		if ($r eq '@all') {
+			push @ret, sort grep { !$seen->{$_}++ } keys (%$xml);
+		}
+		elsif ($r =~ /^\@/) {
+			next if $seen->{$r}++;	# Actually, this is a group, but no cycles...
+
+			my $group = $r;
+			$group =~ s/^\@//;
+
+			my @list;
+			if (open(my $in, '<', "$dir/$group")) {
+				@list = <$in>;
+				chomp foreach (@list);
+				push @ret, $self->_get_vms($seen, @list);
+				close($in);
+			}
+			else {
+				warn "Unable to open $dir/$group: $!";
+			}
+		}
+		else {
+			push @ret, $r if !$seen->{$r}++;
+		}
+	}
+
+	return @ret;
 }
 
 sub _get_vms
 {
 	my ($self, $seen, @resources) = @_;
-	my $xml = $self->{xml};
+	my $xml = $self->{_crm_mon_xml_resources};
 	my @ret;
 
 	foreach my $r (@resources) {
