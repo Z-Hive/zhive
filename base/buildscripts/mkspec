@@ -74,11 +74,14 @@ echo '/etc/modprobe.d/kvm.conf'
 echo '/usr/lib/ocf/resource.d/redmirror'
 echo '/usr/share/doc/redmirror'
 echo '/usr/share/perl5/vendor_perl/XML/LibXML/Simple.pm'
+echo '/usr/share/perl5/vendor_perl/Redmirror.pm'
+echo '/usr/share/perl5/vendor_perl/Redmirror'
 echo '/var/cache/redmirror'
 echo '/usr/libexec/map-drbd-to-pcs'
 echo '/usr/libexec/redmirror'
 echo '/usr/libexec/redmirror-api.virsh'
 echo '/usr/libexec/redvars'
+echo '/usr/libexec/vm-config-sync'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
 done
