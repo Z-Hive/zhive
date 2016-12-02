@@ -12,6 +12,11 @@ if [ -z "$1" ] || [[ "$1" =~ ^(--help|-h)$ ]]; then
 	usage
 fi
 
-vm-list --locate $1 | awk '{print $2}'
+LOCATION=$(vm-list --locate $1 | awk '{print $2}')
+
+if [ -z "$LOCATION" ]; then
+	echo 1>&2 "Could not locate $1; non-existant, or not running and unassigned"
+	exit 1
+fi
 
 exit 0
