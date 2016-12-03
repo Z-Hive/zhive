@@ -5,18 +5,22 @@ use warnings;
 
 use Redmirror;
 use Getopt::Long;
+use JSON;
 
-my %opts;
+my (%opts, %filter_opts);
 
 GetOptions(
-	"host=s"	=> \$opts{host},
-
-	"started"	=> \$opts{started},
-	"stopped"	=> \$opts{stopped},
-	"failed"	=> \$opts{failed},
-	"unmanaged"	=> \$opts{unmanaged},
+	"json"		=> \$opts{json},
+	"order|o=s"	=> \$opts{order},
 	"locate"	=> \$opts{locate},
-	"quiet|q"	=> \$opts{quiet}
+	"quiet|q"	=> \$opts{quiet},
+
+	"host=s"	=> \$filter_opts{host},
+
+	"started"	=> \$filter_opts{started},
+	"stopped"	=> \$filter_opts{stopped},
+	"failed"	=> \$filter_opts{failed},
+	"unmanaged"	=> \$filter_opts{unmanaged}
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -25,16 +29,22 @@ if (!defined($ARGV[0])) {
 
 my $r = Redmirror->new();
 
-my @vms = $r->vm_list(\%opts, @ARGV);
+my @vms = $r->vm_list(\%filter_opts, @ARGV);
+
+if ($opts{json}) {
+	print to_json([ @vms ], { pretty => 1,  convert_blessed => 1 });
+	exit 0;
+}
+
 foreach my $vm (@vms) {
 	my $print = $vm->{vm_name};
 
-	if ($opts{locate}) {
+	if ($filter_opts{locate}) {
 		$print .= " " . $vm->{vm_location};
 	}
 	$print .= "\n";
 
-	print $print;
+	print $print unless $opts{quiet};
 }
 
 exit 0;

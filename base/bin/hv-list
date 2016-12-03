@@ -5,20 +5,22 @@ use warnings;
 
 use Redmirror;
 use Getopt::Long;
+use JSON;
 
-my %opts;
+my (%opts, %filter_opts);
 GetOptions(
-	"host=s"			=> \$opts{host},
-
-	"online"			=> sub{ $opts{online} = 'true' },
-	"offline"			=> sub{ $opts{online} = 'false' },
-	"active"			=> sub{ $opts{standby} = 'false' },
-	"standby"			=> sub{ $opts{standby} = 'true' },
-	"is-dc"				=> sub{ $opts{is_dc} = 'true' },
-
-	"id=i"				=> \$opts{id},
-
+	"json"				=> \$opts{json},
 	"quiet|q"			=> \$opts{quiet},
+
+	"host=s"			=> \$filter_opts{host},
+
+	"online"			=> sub{ $filter_opts{online} = 'true' },
+	"offline"			=> sub{ $filter_opts{online} = 'false' },
+	"active"			=> sub{ $filter_opts{standby} = 'false' },
+	"standby"			=> sub{ $filter_opts{standby} = 'true' },
+	"is-dc"				=> sub{ $filter_opts{is_dc} = 'true' },
+
+	"id=i"				=> \$filter_opts{id},
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -27,7 +29,13 @@ if (!defined($ARGV[0])) {
 
 my $r = Redmirror->new();
 
-my @hvs = $r->hv_list(\%opts, @ARGV);
+my @hvs = $r->hv_list(\%filter_opts, @ARGV);
+
+if ($opts{json}) {
+	print to_json([ @hvs ], { pretty => 1, convert_blessed => 1 });
+	exit 0;
+}
+
 foreach my $hv (@hvs) {
 	print $hv->{hv_name} . "\n";
 }
