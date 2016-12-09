@@ -36,6 +36,10 @@ if ($opts{json}) {
 	exit 0;
 }
 
+if (!@vms) {
+	exit 1;
+}
+
 foreach my $vm (@vms) {
 	my $print = $vm->{vm_name};
 
