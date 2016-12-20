@@ -23,7 +23,7 @@ sub _crm_mon
 	my $self = shift;
 
 	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
-	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node' ]);
+	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource' ]);
 
 	my $xml = $self->{_crm_mon_xml};
 
