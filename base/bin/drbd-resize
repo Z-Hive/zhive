@@ -30,13 +30,15 @@ if ! redmirror-api lvextend -L "$NEWSIZE" "/dev/$LOCAL_HV_VG/$DRBD_RES-drbd"; th
 	echo "Failed to resize logical volume locally for DRBD resource $DRBD_RES." >&2
 	exit 1
 fi
-drbdadm check-resize $DRBD_RES
+
+# Apparently this causes a full sync
+#drbdadm check-resize $DRBD_RES
 
 if ! redmirror-api --host $REMOTE_HV_IP lvextend -L "$NEWSIZE" "/dev/$REMOTE_HV_VG/$DRBD_RES-drbd"; then
 	echo "Failed to resize logical volume remotely for DRBD resource $DRBD_RES, but resize succeeded locally." >&2
 	exit 1
 fi
-redmirror-api --host $REMOTE_HV_IP drbdadm check-resize $DRBD_RES
+#redmirror-api --host $REMOTE_HV_IP drbdadm check-resize $DRBD_RES
 
 if ! drbdadm -- --al-stripes $DRBD_AL_STRIPES --al-stripe-size-kB $DRBD_AL_STRIPE_SIZE_KB --assume-clean resize "$DRBD_RES"; then
 	echo "Failed to resize DRBD volume $DRBD_RES." >&2
