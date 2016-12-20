@@ -105,7 +105,10 @@ sub vm_list
 	my $xml = $self->{_crm_mon_xml_resources};
 
 	my $rsc_location = popen(qw|cibadmin -Q -A //rsc_location|);
-	$rsc_location = XMLin($rsc_location);
+	if ($rsc_location !~ /^<xpath-query>/) {
+		$rsc_location = '<xpath-query>' . $rsc_location . '</xpath-query>';
+	}
+	$rsc_location = XMLin($rsc_location, ForceArray => [ 'rsc_location' ]);
 
 	my $vm_assignments;
 	foreach my $c (values %{ $rsc_location->{rsc_location} }) {
