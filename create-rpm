@@ -35,7 +35,7 @@ redmirror-base()
 
 	mkdir -p $TAR_PATH/$OCF_SCRIPT_PATH
 	mkdir -p $TAR_PATH/etc/redmirror/{pre-start.d,post-start.d,pre-stop.d,post-stop.d}
-	mkdir -p $TAR_PATH/usr/
+	mkdir -p $TAR_PATH/usr/bin
 	mkdir -p $TAR_PATH/var/cache/redmirror
 	mkdir -p $TAR_PATH/etc/drbd.d/handlers/{before,after}-resync-target.d
 	mkdir -p $TAR_PATH/lib/sysctl.d

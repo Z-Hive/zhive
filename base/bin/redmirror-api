@@ -22,9 +22,19 @@ my $cmds = {
 	systemctl	=> {
 		start	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },
+			pcsd		=> sub { exec(@{ $_[0] }) },
 		},
 		stop	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },
+			pcsd		=> sub { exec(@{ $_[0] }) },
+		},
+		'is-active' => {
+			redmirror	=> sub { exec(@{ $_[0] }, '--quiet') },
+			pcsd		=> sub { exec(@{ $_[0] }, '--quiet') },
+		},
+		status	=> {
+			redmirror	=> sub { exec(@{ $_[0] }, '-l') },
+			pcsd		=> sub { exec(@{ $_[0] }, '-l') },
 		},
 		enable	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },
