@@ -7,6 +7,19 @@ use parent 'Redmirror::Object';
 use strict;
 use warnings;
 
+use Redmirror::Common;
+use Data::Dumper;
+
+sub _class_api_methods
+{
+	return [
+		qw/migrate
+		assign
+		start
+		stop/
+	];
+}
+
 sub _class_vars_serializable
 {
 	return {
@@ -31,6 +44,46 @@ sub _class_vars
 sub _class_vars_required
 {
 	return [ qw/vm_name/ ];
+}
+
+sub assign
+{
+	my $self = shift;
+	my $hv = shift;
+
+	popen('vm-assign', '--host', $hv, $self->{vm_name});
+
+	return !($? >> 8);
+}
+
+sub migrate
+{
+	my $self = shift;
+	my @args = @_;
+
+	popen('vm-migrate', $self->{vm_name});
+
+	return !($? >> 8);
+}
+
+sub start
+{
+	my $self = shift;
+	my @args = @_;
+
+	popen('vm-start', $self->{vm_name});
+
+	return !($? >> 8);
+}
+
+sub stop
+{
+	my $self = shift;
+	my @args = @_;
+
+	popen('vm-stop', $self->{vm_name});
+
+	return !($? >> 8);
 }
 
 1;

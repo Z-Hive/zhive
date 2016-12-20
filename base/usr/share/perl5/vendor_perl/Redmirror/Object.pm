@@ -42,6 +42,11 @@ sub _class_var_types
 	 };
 }
 
+sub _class_api_methods
+{
+	return [];
+}
+
 sub _class_vars_serializable
 {
 	return {};
@@ -165,7 +170,8 @@ sub TO_JSON
 	my $self = shift;
 
 	return { _class => ref($self),
-		_obj => { map { ($_ => $self->{$_}) } keys(%{ $self->_class_vars_serializable() }) }
+		_obj => { map { ($_ => $self->{$_}) } keys(%{ $self->_class_vars_serializable() }) },
+		_methods => $self->_class_api_methods()
 	};
 }
 

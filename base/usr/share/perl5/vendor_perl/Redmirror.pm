@@ -93,7 +93,13 @@ sub _hv_list_match
 
 sub vm_list
 {
-	my ($self, $args, @list) = @_;
+	my ($self, @list) = @_;
+
+	my $args = {};
+	if (ref($list[0]) eq 'HASH') {
+		$args = shift(@list);
+	}
+
 
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_resources};

@@ -8,7 +8,7 @@ use MIME::Base64;
 use POSIX;
 
 my %logfiles;
-our $DEBUG = 0;
+our $DEBUG = 1;
 
 BEGIN {
 	use Exporter ();
@@ -24,6 +24,7 @@ BEGIN {
 		$logfiles{$_} = *STDOUT;
 	}
 	$logfiles{fatal} = *STDERR;
+	$logfiles{debug} = *STDERR;
 }
 
 END {
@@ -31,7 +32,7 @@ END {
 		close($logfiles{$_});
 	}
 }
-
+=pod
 $SIG{__DIE__} =
 	sub
 	{
@@ -42,7 +43,7 @@ $SIG{__DIE__} =
 			Backtrace() if (!$^S);
 		}
 	};
-
+=cut
 sub Backtrace
 {
 	my $noprint = shift;
