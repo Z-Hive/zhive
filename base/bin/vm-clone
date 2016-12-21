@@ -1,0 +1,78 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+NUM_CLONES=1
+
+while [[ "$1" =~ ^- ]]; do
+	if [ "$1" = '-n' ]; then
+		NUM_CLONES=$2
+		shift
+	elif [ "$1" = '--nowait' ]; then
+		DRBD_CLONE_ARGS=$1
+	fi
+	shift
+done
+
+TO_CLONE=$1
+shift
+
+NEW_VM=$2
+
+if [ -z "$TO_CLONE" ] || [ -z "$1" ]; then
+	echo "Usage: `basename $0` VM-TO-CLONE VM1 [VM2...]"
+	exit 1
+fi
+
+VERIFY=$(virsh list --all |awk '{print $2}' |grep ^$TO_CLONE$)
+
+if [ -z "$VERIFY" ]; then
+	echo "Couldn't find VM $TO_CLONE."
+	exit 1
+fi
+
+LUKS=$(virsh domblklist $TO_CLONE |grep -P '/dev/mapper/.+-luks')
+if ! [ -z "$LUKS" ]; then
+	echo "Cloning a VM with an encrypted volume is not currently supported."
+	exit 1
+fi
+
+for NEW_VM in $@; do
+	for VM_NUM in `seq 1 $NUM_CLONES`; do
+		NUM=0
+		if [ "$NUM_CLONES" -eq 1 ]; then
+			VM_NAME=$NEW_VM
+		else
+			VM_NAME="$NEW_VM-$VM_NUM"
+		fi
+
+		for disk in $(virsh domblklist $TO_CLONE |grep -P '^[svh]d\w' |awk '{print $2}' |grep ^/); do
+			DRBD=$(drbdadm sh-resource `basename $disk`)
+			if [ -z "$DRBD" ]; then
+				echo "Cloning a VM with non-DRBD disks is not currently supported."
+				exit 1
+			fi
+
+			#drbd-clone $DRBD ${VM_NAME}_${NUM}
+			drbd-clone $DRBD_CLONE_ARGS $DRBD ${VM_NAME}
+			NUM=$(($NUM+1))
+			DISKS="$DRBD $DISKS"
+		done
+
+		virsh dumpxml $TO_CLONE | \
+			egrep -v '<uuid>|<mac address' | \
+			perl -pe "s!<name>[^<]+</name>!<name>$VM_NAME</name>!g; s!/dev/drbd/by-res/[^'\'']+!/dev/drbd/by-res/$VM_NAME!" | \
+			perl -lne "print unless(m!<seclabel!..m!</seclabel>!)" | \
+			virsh define /proc/self/fd/0
+
+		virsh dumpxml $VM_NAME | redmirror-api --host $REMOTE_HV_IP 'virsh define /proc/self/fd/0'
+
+		IMPORT_LIST="$IMPORT_LIST /etc/libvirt/qemu/${VM_NAME}.xml"
+	done
+done
+
+if [ -n "$IMPORT_LIST" ]; then
+	red-manage import $IMPORT_LIST
+fi
+
+exit 0
