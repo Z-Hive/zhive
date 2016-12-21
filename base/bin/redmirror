@@ -33,23 +33,32 @@ if (defined($opts{init}) || defined($opts{add})) {
 }
 
 if (defined($opts{init})) {
-	my ($host,$ring2);
+	my @rings;
+	my $host;
 	if ($opts{init}) {
-		($host, $ring2) = split(/,/, $opts{init});
+		@rings = split(/,/, $opts{init});
 	}
 	else {
-		$host = popen('hostname');
-		chomp($host);
+		$rings[0] = popen('hostname');
+		chomp($rings[0]);
 	}
+	$host = $rings[0];
 
 	if (!$opts{name}) {
 		$opts{name} = 'redmirror';
 	}
 
+	system(qw/redmirror-api systemctl is-active pcsd/);
+	my $pcsd_started = !($? >> 8);
+
+	if (!$pcsd_started) {
+		system(qw/redmirror-api systemctl start pcsd/);
+	}
+
 	my @cmd = (qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
 	system(@cmd);
 	if (($? >> 8) == 0) {
-		system(qw/pcs cluster setup --name/, $opts{name}, join(',', $host, $ring2));
+		system(qw/pcs cluster setup --name/, $opts{name}, join(',', @rings));
 		if (($? >> 8) != 0) {
 			print STDERR "Unable to setup redmirror on $host.\n";
 			exit 1;
@@ -63,11 +72,17 @@ if (defined($opts{init})) {
 		print STDERR "Unable to authenticate $host.\n";
 		exit 1;
 	}
+
+
+	if (!$pcsd_started) {
+		system(qw/redmirror-api systemctl stop pcsd/);
+	}
 }
 
 if (defined($opts{add})) {
 	foreach my $hoststring (@ARGV) {
-		my ($host, $ring2) = split(/,/, $hoststring);
+		my @rings = split(/,/, $hoststring);
+		my $host = $rings[0];
 
 		if (open(PWD,'|-', 'ssh', $host, "chpasswd; redmirror --authorize-ssh-apikey '$pubkey'")) {
 			print PWD "hacluster:$password\n";
@@ -82,10 +97,20 @@ if (defined($opts{add})) {
 			popen(qw/redmirror-api --host/, $host, 'get_pubkey')
 		);
 
+		system(qw/redmirror-api --host/, $host, qw/systemctl is-active pcsd/);
+		my $pcsd_started = !($? >> 8);
+
+		if (!$pcsd_started) {
+			system(qw/redmirror-api --host/, $host, qw/systemctl start pcsd/);
+		}
 		system(qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
-		system(qw/pcs cluster node add/, join(',', $host, $ring2));
+		system(qw/pcs cluster node add/, join(',', @rings));
 		system(qw/redmirror-api --host/, $host, qw/systemctl enable redmirror/);
 		system(qw/redmirror-api --host/, $host, qw/systemctl start redmirror/);
+
+		if (!$pcsd_started) {
+			system(qw/redmirror-api --host/, $host, qw/systemctl stop pcsd/);
+		}
 	}
 }
 
