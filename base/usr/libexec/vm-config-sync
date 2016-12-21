@@ -15,11 +15,11 @@ for RESOURCE in $RESOURCES; do
 	LAST_UPDATED_LOC=$(echo $LAST_UPDATED |cut -d , -f 1)
 	LAST_UPDATED_EPOCH=$(echo $LAST_UPDATED |cut -d , -f 2)
 
-	if hv-list --online $LAST_UPDATED_LOC -q && [ "$LAST_UPDATED_LOC" != "$LOCAL_HV_FQDN" ]; then
+	if hv-list --online $LAST_UPDATED_LOC -q @all && [ "$LAST_UPDATED_LOC" != "$LOCAL_HV_FQDN" ]; then
 		CONFIG=$(crm-attr --type instance --key config $RESOURCE)
 		CONFIG_MOD_EPOCH=$(stat -c %Y $CONFIG)
 
-		if [ "$LAST_UPDATED_EPOCH" -gt "$CONFIG_MOD_EPOCH" ]; then
+		if [ "0$LAST_UPDATED_EPOCH" -gt "0$CONFIG_MOD_EPOCH" ]; then
 			virsh define <(redmirror-api --host $LAST_UPDATED_LOC virsh dumpxml $RESOURCE)
 		fi
 	fi
