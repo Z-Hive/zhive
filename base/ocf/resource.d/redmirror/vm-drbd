@@ -1030,7 +1030,7 @@ luks_close()
 
 remote_online()
 {
-	if hv-list -q --host $REMOTE_HV_FQDN --online; then
+	if hv-list -q --host $REMOTE_HV_FQDN --online @all; then
 		return 0
 	fi
 
