@@ -3,12 +3,18 @@
 . /etc/redmirror/functions
 
 LUKS=false
+APIACTION='add'
+WAIT=true
 
 while [[ "$1" =~ ^- ]]; do
 	if [ "$1" = '--luks' ]; then
 		LUKS=true
-		shift
+	elif [ "$1" = '-n' ]; then
+		APIACTION='add-res'
+	elif [ "$1" = '--nowait' ]; then
+		WAIT=false
 	fi
+	shift
 done
 
 NAME=$1
@@ -18,7 +24,9 @@ DISKPATH=/dev/drbd/by-res/$NAME
 
 if [ -z "$NAME" ] ; then
 	echo "Usage: `basename $0` [--luks] NAME DISKSIZE[bBsSkKmMgGtTpPeE]" 1>&2
-	echo "--luks will format the DRBD with luks." 1>&2
+	echo "  -n       skips the creation of logical volumes." 1>&2
+	echo "  --luks   format the DRBD with luks." 1>&2
+	echo "  --nowait Don't wait for UpToDate/UpToDate." 1>&2
 	exit 1
 fi
 
@@ -27,7 +35,7 @@ if $LUKS && ! [ -x "$(which luks-gpg-genkey 2> /dev/null)" ]; then
 	exit 1
 fi
 
-if [ -z "$DISKSIZE" ]; then
+if [ -z "$DISKSIZE" ] && [ "$APIACTION" = 'add' ]; then
 	echo "ERROR: Cannot create an LV without a size." 1>&2
 	exit 1
 fi
@@ -46,32 +54,36 @@ SECRET=`dd if=/dev/urandom bs=1 count=30 2>/dev/null | base64 | tr -d / | tr -d 
 
 LOCAL_EXT_SIZE=$(vgs $LOCAL_HV_VG -o vg_extent_size --noheading --units k |cut -d . -f1)
 
-REMOTE_LCM_SIZE=$(redmirror-api --host $REMOTE_HV_IP drbd add $NAME "$SECRET" $PORT $LOCAL_EXT_SIZE $REMOTE_HV_THINPOOL)
+REMOTE_LCM_SIZE=$(redmirror-api --host $REMOTE_HV_IP drbd $APIACTION $NAME "$SECRET" $PORT $LOCAL_EXT_SIZE $REMOTE_HV_THINPOOL)
 RC=$?
 
-if [ $RC -eq 0 ] && ! redmirror-api drbd add $NAME "$SECRET" $PORT $REMOTE_LCM_SIZE $LOCAL_HV_THINPOOL > /dev/null; then
+if [ $RC -eq 0 ] && ! redmirror-api drbd $APIACTION $NAME "$SECRET" $PORT $REMOTE_LCM_SIZE $LOCAL_HV_THINPOOL > /dev/null; then
 	echo "Error: Created remote volume and resource but failed to create local volume or resource $NAME." 1>&2
 	exit 1
 fi
 
 if redmirror-api --host $REMOTE_HV_IP drbdadm up $NAME && drbdadm up $NAME; then
-	drbdadm primary --force $NAME
+	if [ "$APIACTION" = 'add' ]; then
+		drbdadm primary --force $NAME
+	fi
 else
 	echo "Error: Unable to up the volume after adding." 1>&2
 	exit 1
 fi
 
-while [ "$(drbdadm dstate $NAME)" != 'UpToDate/UpToDate' ]; do
+while $WAIT && [ "$(drbdadm dstate $NAME)" != 'UpToDate/UpToDate' ]; do
 	sleep .1
 done
 
-# Then we resize the volume to the proper size and assume clean
-drbd-resize $DISKSIZE $NAME
+if [ "$APIACTION" = 'add' ]; then
+	# Then we resize the volume to the proper size and assume clean
+	drbd-resize $DISKSIZE $NAME
 
-if $LUKS; then
-	echo YES | luks-gpg-genkey --format /dev/drbd/by-res/$NAME
+	if $LUKS; then
+		echo YES | luks-gpg-genkey --format /dev/drbd/by-res/$NAME
+	fi
+
+	drbdadm secondary $NAME
 fi
-
-drbdadm secondary $NAME
 
 exit 0

@@ -71,10 +71,10 @@ if $DISCONNECT; then
 fi
 
 if ! $REMOTE_ONLY; then
-	lv-snapshot $LV_ARGS $DISK $ARGS &
+	lv-snapshot -q $LV_ARGS $DISK $ARGS &
 fi
 if ! $LOCAL_ONLY; then
-	redmirror-api --host $REMOTE_HV_IP lv-snapshot $LV_ARGS $DISK $ARGS &
+	redmirror-api --host $REMOTE_HV_IP lv-snapshot -q $LV_ARGS $DISK $ARGS &
 fi
 wait
 

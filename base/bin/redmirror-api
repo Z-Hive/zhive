@@ -116,9 +116,9 @@ my $cmds = {
 			},
 		get_pubkey	=> \&get_pubkey,
 		drbd		=> {
-			add		=> \&drbd_add,
-			delete	=> \&drbd_delete,
-#			delete	=> sub {},
+			add				=> \&drbd_add,
+			'add-res'		=> sub { exit !drbd_add_res(@_) },
+			delete			=> \&drbd_delete,
 		},
 	},
 };
@@ -179,11 +179,10 @@ sub get_pubkey {
 	exit 0;
 }
 
-# Calling convention:
-#   arg[0]: Arrayref to the list of the tree traversal
-#   arg[1..N]: List of the remaining unparsed args
-sub drbd_add {
-	my ($argv, $res, $secret, $port, $min_size, $pool) = @_;
+# Create the resource file. This assumes the backing file is named $res-drbd.
+sub drbd_add_res {
+	my ($argv, $res, $secret, $port) = @_;
+
 	my $orig_res = $res;
 
 	$res =~ tr/a-zA-Z0-9._-//cd;
@@ -203,7 +202,7 @@ sub drbd_add {
 		exit 1;
 	}
 
-	my $ll_dev = "/dev/$vars{LOCAL_HV_VG}/$res-drbd";
+	my $ll_dev = drbd_ll_dev($res, $vars{LOCAL_HV_VG});
 	open(FH, '>', "/etc/drbd.d/$res.res") or die "/etc/drbd.d/$res.res: $!";
 	print FH qq{
 resource $res
@@ -227,6 +226,18 @@ resource $res
 };
 	close(FH);
 
+	return 1;
+}
+
+# Calling convention:
+#   arg[0]: Arrayref to the list of the tree traversal
+#   arg[1..N]: List of the remaining unparsed args
+sub drbd_add {
+	my ($argv, $res, $secret, $port, $min_size, $pool) = @_;
+
+	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
+	drbd_add_res($argv, $res, $secret, $port);
+
 	my $ext_size = popen('vgs', $vars{LOCAL_HV_VG}, qw/-o vg_extent_size --noheading --units k/);
 	chomp($ext_size);
 	$ext_size =~ s/\..*$//;
@@ -235,6 +246,7 @@ resource $res
 	my $size = (int($min_size / $lcm) + 1) * $lcm;
 	$size = $min_size if $perfect;
 
+	my $ll_dev = drbd_ll_dev($res, $vars{LOCAL_HV_VG});
 	if (! -e "$ll_dev") {
 		system('lvcreate',
 			'-n', $res . '-drbd',
@@ -253,6 +265,13 @@ resource $res
 		print REAL_STDERR "Volume $ll_dev already exists on $vars{LOCAL_HV_FQDN}.\n";
 		exit 1;
 	}
+}
+
+sub drbd_ll_dev
+{
+	my ($res, $vg) = @_;
+
+	return "/dev/$vg/$res-drbd";;
 }
 
 sub drbd_init
@@ -315,6 +334,7 @@ sub drbd_delete
 		exit 1;
 	}
 
+	system(qw/lv-snapshot -q --skip-active/, $ll_dev, qw/--tag deleted/);
 	system(qw/lvremove -f/, $ll_dev);
 	if ($? >> 8) {
 
@@ -358,7 +378,13 @@ sub popen
 sub redvars
 {
 	my $exp = shift;
-	return map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars'));
+	our $cache;
+	
+	if (!defined($cache->{$exp})) {
+		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
+	}
+
+	return @{ $cache->{$exp} };
 }
 
 sub gcd
