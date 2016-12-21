@@ -32,65 +32,42 @@ powerdown_all()
 
 import_vm()
 {
-	XML=$1
-	RUN_ON=$2
-
-	if ! [ -e "$XML" ]; then
-		echo "No such file $XML"
-		return 1
-	fi
-
-	if ! [ -z "$RUN_ON" ] && ! crmadmin -N |grep -q "node: $RUN_ON"; then
-		echo "$RUN_ON is not a member of the virtual mirror!"
-		return 1
-	fi
-
-	NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
-
-	if [[ "$NAME" =~ ^[0-9] ]]; then
-		echo "Name of VM cannot start with a number ($NAME)."
-		return 1
-	fi
-
-	if ! virsh dominfo $NAME &> /dev/null; then
-		if ! virsh define $XML; then
-			echo "Couldn't define $XML!"
-			return 1
-		fi
-
-		cat $XML | ssh $REMOTE_HV_IP "virsh define /proc/self/fd/0 > /dev/null"
-	fi
-
 	TEMP=`mktemp`
 	pcs cluster cib $TEMP
-	pcs -f $TEMP resource create $NAME ocf:redmirror:vm-drbd \
-		config="/etc/libvirt/qemu/${NAME}.xml" \
-		hypervisor="qemu:///system" \
-		migration_transport="ssh" \
-		meta allow-migrate="true" start_prio="50" target-role="Stopped"
 
-	if ! [ -z "$RUN_ON" ]; then
-		pcs -f $TEMP constraint location add migrate-$NAME $NAME $RUN_ON 100
-	fi
-
-	pcs cluster cib-push $TEMP
-	rm -f $TEMP
-
-	LOC=`crm_resource --resource $NAME --locate --quiet`
-
-	COUNT=0
-	while [ -z "$LOC" ]; do
-		COUNT=$(($COUNT+1))
-		sleep 1
-		LOC=`crm_resource --resource $NAME --locate --quiet`
-
-		if [ $COUNT -ge 5 ]; then
-			echo "$NAME not yet started. Issue the command 'pcs status' for more information."
-			COUNT=0
+	for XML in $@; do
+		if ! [ -e "$XML" ]; then
+			echo "No such file $XML"
+			continue
 		fi
+
+		NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
+
+		if [[ "$NAME" =~ ^[0-9] ]]; then
+			echo "Name of VM cannot start with a number ($NAME)."
+			continue
+		fi
+
+		if ! virsh dominfo $NAME &> /dev/null; then
+			if ! virsh define $XML; then
+				echo "Couldn't define $XML!"
+				continue
+			fi
+
+			cat $XML | redmirror-api --host $REMOTE_HV_IP "virsh define /proc/self/fd/0"
+		fi
+
+		pcs -f $TEMP resource create $NAME ocf:redmirror:vm-drbd \
+			config="/etc/libvirt/qemu/${NAME}.xml" \
+			hypervisor="qemu:///system" \
+			migration_transport="ssh" \
+			meta allow-migrate="true" start_prio="50" target-role="Stopped"
 	done
 
-	echo "$NAME successfully started on $LOC."
+	pcs cluster cib-push $TEMP
+
+	echo >&2 "No VMs were assigned to hypervisors, you may wish to use vm-assign to do so."
+	rm -f $TEMP
 
 	return 0
 }
@@ -141,7 +118,8 @@ CMD=$1
 
 case $CMD in
 	import)
-		import_vm $2 $3
+		shift
+		import_vm $@
 	;;
 	delete)
 		delete_vm $2
