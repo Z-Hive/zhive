@@ -16,7 +16,9 @@ sub _class_api_methods
 		qw/migrate
 		assign
 		start
-		stop/
+		stop
+		cleanup
+		/
 	];
 }
 
@@ -82,6 +84,16 @@ sub stop
 	my @args = @_;
 
 	popen('vm-stop', $self->{vm_name});
+
+	return !($? >> 8);
+}
+
+sub cleanup
+{
+	my $self = shift;
+	my @args = @_;
+
+	popen('vm-cleanup', $self->{vm_name});
 
 	return !($? >> 8);
 }
