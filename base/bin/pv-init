@@ -1,0 +1,80 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Getopt::Long;
+
+my %opts;
+GetOptions(
+	"alignment|a=s"	=> \$opts{alignment},
+
+	"vgname|v=s"	=> \$opts{vgname},
+
+	"poolname|p=s"	=> \$opts{poolname},
+	"poolsize|s=s"	=> \$opts{poolsize},
+
+	"metavol|M=s"	=> \$opts{metavol},
+	"metasize|m=s"	=> \$opts{metasize},
+	"chunksize|c=s"	=> \$opts{chunksize},
+
+	"help|h"		=> sub { usage(); exit 1 }
+) or (usage() && exit 1);
+
+if (!@ARGV) {
+	usage() && exit 1;
+}
+
+if (!$opts{poolsize}) {
+	print STDERR "Pool size is required. Recommended is 80% of your backing store.\n";
+	usage();
+	exit 1;
+}
+
+# 157.5mb, allows 64k stripe of 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14,... data disks.
+# This makes it easy to add disks in the future and maintain alignment. It also gets
+# you lots of PV meta space which you will need for snapshots.
+$opts{alignment}	//= (64 * 2 * 2 * 2 * 3 * 3 * 5 * 7) . 'KiB';
+$opts{chunksize}	//= '64KiB';
+$opts{metasize}		//= '16GiB';
+$opts{vgname}		//= 'data';
+$opts{poolname}		//= 'pool0';
+
+safe_system(qw/pvcreate --dataalignment/, $opts{alignment}, @ARGV);
+if (system('vgdisplay', $opts{vgname}) >> 8) {
+	safe_system('vgcreate', $opts{vgname}, @ARGV);
+}
+else {
+	safe_system('vgextend', $opts{vgname}, @ARGV);
+}
+
+my @datavols = @ARGV;
+if (defined($opts{metavol})) {
+	@datavols = grep { $_ ne $opts{metavol} } @ARGV;
+}
+else {
+	$opts{metavol} = $datavols[0];
+}
+
+safe_system(qw/lvcreate -n/, $opts{poolname}, '-L', $opts{poolsize}, $opts{vgname}, @datavols);
+safe_system(qw/lvcreate -n/, $opts{poolname} . '_meta', '-L', $opts{metasize}, $opts{vgname}, $opts{metavol});
+safe_system(qw/lvconvert -y --type thin-pool -c/, $opts{chunksize}, '--poolmetadata', "$opts{vgname}/$opts{poolname}_meta", "$opts{vgname}/$opts{poolname}");
+
+exit 0;
+
+sub usage {
+	print STDERR "Usage: $0 (--poolsize|-s size) [--alignment|-a offset] [--metasize|-m size] [--vgname|-v name] [--poolname|-p name] vol1 [vol2...]\n";
+}
+
+sub safe_system
+{
+	my @args = @_;
+
+	system(@args);
+
+	if (($? >> 8)) {
+		print STDERR "Error executing: " . join(' ', @args) . "\n";
+		print STDERR "  exit code: " . ($? >> 8) . "; aborting\n";
+		exit 1;
+	}
+}
