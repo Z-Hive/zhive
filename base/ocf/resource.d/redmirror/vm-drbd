@@ -442,6 +442,7 @@ VirtualDomain_Start() {
 	fi
 
 	if ! remote_online; then
+		ocf_log warn "Remote is not online, disconnecting."
 		drbd_change_cstate disconnect
 	fi
 
