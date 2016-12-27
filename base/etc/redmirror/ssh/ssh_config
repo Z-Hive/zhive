@@ -4,6 +4,7 @@ GSSAPIAuthentication no
 GSSAPIKeyExchange no
 KbdInteractiveAuthentication no
 PasswordAuthentication no
+ConnectTimeout 3
 
 # Keyauth only, so this is safe
 StrictHostKeyChecking no
