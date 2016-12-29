@@ -40,6 +40,8 @@ foreach my $hv (@hvs) {
 	print $hv->{hv_name} . "\n";
 }
 
+exit 1 if ! @hvs;
+
 exit 0;
 
 sub usage
