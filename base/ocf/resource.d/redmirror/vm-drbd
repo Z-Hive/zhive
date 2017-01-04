@@ -718,9 +718,14 @@ VirtualDomain_Migrate_To() {
 
 		$VIRSH dumpxml "$DOMAIN_NAME" | redmirror-api --host ${target_node} "$VIRSH define /proc/self/fd/0"
 
-		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
+		VIRSH_MIGRATE_OPTS=''
+		if ocf_is_true $LUKS; then
+			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --suspend"
+		fi
+
+		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
 		ocf_log debug "Luks is $LUKS"
-		OUTPUT=$($VIRSH ${VIRSH_OPTIONS} migrate --live $DOMAIN_NAME ${remoteuri} ${migrateuri} 2>&1)
+		OUTPUT=$($VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS --live $DOMAIN_NAME ${remoteuri} ${migrateuri} 2>&1)
 		rc=$?
 
 		if [ $rc -ne 0 ]; then
@@ -742,6 +747,11 @@ VirtualDomain_Migrate_To() {
 				luks_close $LUKS_DRBDS
 			fi
 			drbd_change_role secondary
+
+			if ocf_is_true $LUKS; then
+				redmirror-api --host $target_node virsh resume $DOMAIN_NAME
+			fi
+
 			VirtualDomain_Cleanup_Statefile
 			return $OCF_SUCCESS
 		fi

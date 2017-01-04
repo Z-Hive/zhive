@@ -64,6 +64,8 @@ my $cmds = {
 		define		=> sub { exec(@ARGV) },
 		blockresize	=> sub { exec(@ARGV) },
 		dumpxml		=> sub { exec(@ARGV) },
+		suspend		=> sub { exec(@ARGV) },
+		resume		=> sub { exec(@ARGV) },
 		# validate that these are safe
 		start		=> sub { exec(@ARGV) },
 		shutdown	=> sub { exec(@ARGV) },
