@@ -1,6 +1,0 @@
-<interface type='bridge'>
-  ?{mac}  <mac address='$mac'/>
-  <source bridge='$bridge'/>
-  <model type='${model:virtio}'/>
-  <driver name='vhost' queues='${queues:1}'/>
-</interface>

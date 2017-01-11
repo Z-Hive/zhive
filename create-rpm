@@ -90,7 +90,7 @@ export VERSION PKGRELEASE DIST ARCH SCRIPTS TARBALL
 $REDMIRROR_PATH/buildscripts/mkspec > $REDMIRROR_PATH/${PACKAGE}.spec
 
 tar -C $TAR_PATH -cf $TARBALL ./
-#rm -rf $TAR_PATH
+rm -rf $TAR_PATH
 
 rpmbuild -bb $REDMIRROR_PATH/${PACKAGE}.spec
 rm -f $REDMIRROR_PATH/$TARBALL
