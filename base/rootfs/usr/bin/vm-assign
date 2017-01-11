@@ -21,6 +21,10 @@ if [ -z "$DEST" ]; then
 fi
 
 RESOURCES=$(vm-list "$@")
+if [ -z "$RESOURCES" ]; then
+	echo >&2 "None of the specified resources are managed by Redmirror."
+	exit 1
+fi
 
 TEMP=$(mktemp)
 pcs cluster cib $TEMP
