@@ -1,0 +1,276 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use Switch;
+use Getopt::Long;
+
+my $host = shift;
+my $type = shift;
+
+if (!defined($host) || !defined($type)) {
+    usage();
+    exit 1;
+}
+
+my $location = popen('vm-locate', $host);
+chomp($location);
+my $redvars = get_redvars();
+
+if ($location ne $redvars->{LOCAL_HV_FQDN}) {
+	exec(qw/redmirror-api --host/, $location, 'vm-attach', $host, $type, @ARGV);
+}
+
+my $reported_name = popen("virsh list --name |grep $host");
+chomp($reported_name);
+if ($host ne $reported_name) {
+	print STDERR "$host does not appear to be a Virtual Machine.\n";
+	exit 1;
+}
+
+my ($opt, $ret);
+
+$opt->{host} = $host;
+
+GetOptions(
+	"disk=s"        => \$opt->{disk},
+	"mac=s"         => \$opt->{mac},
+	"model=s"       => \$opt->{model},
+	"src=s"         => \$opt->{src},
+);
+
+sanitize($opt);
+
+switch ($type) {
+	case 'disk' {
+		$ret = attach_disk($redvars, $opt);
+	}
+	case 'interface' {
+		$ret = attach_interface($redvars, $opt);
+	}
+	else {
+		$ret = usage();
+	}
+}
+
+exit $ret;
+
+###############################
+
+sub usage
+{
+	print STDERR "Usage: $0 VM disk|interface\n";
+	print STDERR "  Options for disk:\n";
+	print STDERR "    --model virtio|scsi|ide\n";
+	print STDERR "    --disk /path/to/disk\n\n";
+	print STDERR "  Options for interface:\n";
+	print STDERR "    --model bridge\n";
+	print STDERR "    --mac MAC_ADDR\n";
+	print STDERR "    --src SOURCE\n\n";
+
+	return 1;
+}
+
+sub attach_disk
+{
+	my $redvars = shift;
+	my $opt = shift;
+
+	if (!defined($opt->{disk})) {
+		print STDERR "Missing --disk option.\n";
+		return 1;
+	}
+
+	# This test should be performed on the host the machine is running on.
+	if (! -b $opt->{disk}) {
+		print STDERR $opt->{disk} . " does not appear to be a block device.\n";
+		return 1;
+	}
+
+	if (!defined ($opt->{model})) {
+		print STDERR "Missing --model option.\n";
+		return 1;
+	}
+
+	my $prefix;
+	if ($opt->{model} eq 'virtio') {
+		$prefix = 'vd';
+	}
+	elsif ($opt->{model} eq 'scsi') {
+		$prefix = 'sd';
+	}
+	elsif ($opt->{model} eq 'ide') {
+		print STDERR 'Disk model ' . $opt->{model} . "is not currently supported.\n";
+		return 1;
+	}
+	else {
+		print STDERR $opt->{model} . "is not a valid model.\n";
+		return 1;
+	}
+
+	my $disk_num = get_first_drive_num($opt->{host}, $prefix);
+
+	my %vars;
+	$vars{'src_vol'}		= $opt->{disk};
+	$vars{'unit'}			= $disk_num;
+	$vars{'disk_letter'}	= itoa26($disk_num);
+
+	my $xml;
+	open(FILE, "<", '/etc/redmirror/templates/disk-' . $opt->{model} . '.xml');
+	local($/);
+	$xml = <FILE>;
+	close(FILE);
+
+	foreach my $var (keys %vars) {
+		$xml =~ s/\$$var/$vars{$var}/gs;
+	}
+
+	system("echo \"$xml\" | virsh attach-device " . $opt->{host} .  ' /proc/self/fd/0 --persistent > /dev/null');
+
+	return ($? >> 8);
+}
+
+sub attach_interface
+{
+	my $redvars = shift;
+	my $opt = shift;
+
+	if (!defined ($opt->{src})) {
+		print STDERR "Missing option --src.\n";
+		return 1;
+	}
+
+	if (!defined($opt->{model})) {
+		$opt->{model} = 'bridge';
+	}
+
+	my %vars;
+	$vars{'mac_addr'}	= $opt->{mac};
+	$vars{'src'}		= $opt->{src};
+
+	my $xml;
+	open(FILE, "<", '/etc/redmirror/templates/network-' . $opt->{model} . '.xml');
+	local($/);
+	$xml = <FILE>;
+	close(FILE);
+
+	if (!defined $opt->{mac}) {
+		$xml =~ s|<mac address='\$mac_addr'/>||;
+	}
+	foreach my $var (keys %vars) {
+		$xml =~ s/\$$var/$vars{$var}/gs;
+	}
+
+	if ($opt->{model} eq 'bridge') {
+		system("brctl show |grep -Pq '^" . $opt->{src} . "\\s+'");
+
+		if (($? >> 8) != 0) {
+			print STDERR "Could not find bridge " . $opt->{src} . ".\n";
+			return 1;
+		}
+	}
+
+	system("echo \"$xml\" | virsh attach-device " . $opt->{host} . ' /proc/self/fd/0 --persistent > /dev/null');
+
+	return ($? >> 8);
+}
+
+sub get_redvars
+{
+	my $vars;
+	my $raw_vars = popen('/usr/libexec/redvars');
+
+	foreach my $line (split /\n/, $raw_vars) {
+		if ($line =~ /^([^=]+)=(.+)$/) {
+			$vars->{$1} = $2;
+		}
+	}
+
+	return $vars;
+}
+
+sub get_first_drive_num
+{
+	my $host = shift;
+	my $prefix = shift;
+
+
+	my $attached = popen("(virsh domblklist $host; virsh domblklist $host --inactive) |sort -u |grep ^$prefix |cut -d ' ' -f1 |sed 's/^$prefix//'");
+
+	my $num = 1;
+	foreach my $used_letter (split /\n/, $attached) {
+		my $letter = itoa26($num);
+		if ($letter ne $used_letter) {
+			last;
+		}
+		$num++;
+	}
+
+	return $num;
+}
+
+sub sanitize
+{
+	my $opt = shift;
+
+	foreach my $key (keys %$opt) {
+		my $regex;
+		if ($key =~ /(host|src|model)/) {
+			$regex = '[a-zA-Z0-9_.-]+';
+		}
+		elsif ($key eq 'disk') {
+			$regex = '[a-zA-Z0-9_./-]+';
+		}
+		elsif ($key eq 'mac') {
+			$regex = '([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}';
+		}
+		else {
+			undef $regex;
+		}
+
+		if (defined($regex) && defined($opt->{$key}) && $opt->{$key} !~ /^$regex$/) {
+			print "Variable $key failed sanitization.\n";
+			exit 1;
+		}
+	}
+}
+
+sub itoa26
+{
+	my $n = shift;
+	my $s = "";
+
+	while ($n > 0){
+		my $r = ($n - 1) % 26;
+		$s = chr($r + 97) . $s;
+		$n = int(($n - $r) / 26);
+	}
+	return $s;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = '';
+
+	my $child_pid = open(O, '-|');
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(' ', @args) . ')');
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, '>&', STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}

@@ -1,0 +1,28 @@
+#!/bin/bash
+
+start()
+{
+	MEMTOTAL_KB=$(grep MemTotal /proc/meminfo |awk '{print $2}')
+	MEMTOTAL_B=$(($MEMTOTAL_KB * 1024))
+	ZRAM_SWAP_B=$(($MEMTOTAL_B * 30 / 100))
+	modprobe zram
+	echo lz4 > /sys/block/zram0/comp_algorithm
+	echo $ZRAM_SWAP_B > /sys/block/zram0/disksize
+	mkswap /dev/zram0
+	swapon -p 100 /dev/zram0
+}
+
+stop()
+{
+	swapoff /dev/zram0
+	echo 1 > /sys/block/zram0/reset
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	*)
+		echo "Action $ACTION not supported." 1>&2
+		exit 1
+	;;
+esac

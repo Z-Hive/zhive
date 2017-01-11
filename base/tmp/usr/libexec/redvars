@@ -1,0 +1,7 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+set
+
+exit 0

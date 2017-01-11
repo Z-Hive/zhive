@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# This script expects the tag as part of the file name.
+# For example: 50-snap-foo gets a tag of foo
+TAG=$(basename $0)
+TAG=${TAG#*snap-}
+
+VOLUME=$(drbdadm sh-ll-dev $DRBD_RESOURCE)
+
+if ! [[ "$(drbdadm dstate $DRBD_RESOURCE)" =~ ^Inconsistent ]]; then
+	lv-snapshot --skip-active -q $VOLUME --tag $TAG
+fi
+
+exit $?

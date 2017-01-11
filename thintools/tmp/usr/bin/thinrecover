@@ -1,0 +1,84 @@
+#!/usr/bin/perl
+
+use warnings;
+use strict;
+use Fcntl qw/SEEK_CUR SEEK_SET SEEK_END/;
+use IO::Select;
+use IO::Handle;
+use Getopt::Long;
+
+my ($tdata, $offset_file, $outfile);
+
+GetOptions (
+	"tdata=s"	=> \$tdata,
+	"offsets=s"	=> \$offset_file,
+	"output=s"	=> \$outfile
+) or die "Error in command line arguments\n";
+
+if (! $tdata ||  ! $offset_file || ! $outfile) {
+	print "Usage: $0 --tdata /path/to/tdata --offsets /path/to/offset_file.gz --output /path/to/output_file\n";
+	print "  --output can be a block device or a file. Note that only non-zero blocks are written, so\n";
+	print "   if you are writing to a block device, it must be zeroed first (if you care).\n";
+	exit 1
+}
+
+my $blk_size = 1024*64;
+
+my %temp;
+my @unsorted;
+my @offsets;
+my $index = 0;
+my $size = 0;
+
+if (! open(FH, "gzip -dc $offset_file |")) {
+	print STDERR "Could not open offset file $offset_file!\n";
+	exit 1;
+}
+
+foreach my $line (<FH>) {
+	chomp $line;
+	@temp{ qw/ooff len doff/ } = split /:/, $line;
+	$unsorted[$index][0] = $temp{ooff};
+	$unsorted[$index][1] = $temp{doff};
+	$unsorted[$index][2] = $temp{len};
+	$index++;
+}
+close(FH);
+
+@offsets = sort { $a->[0] <=> $b->[0] } @unsorted;
+$size = $offsets[$#offsets][2] + $offsets[$#offsets][0];
+@offsets = sort { $a->[1] <=> $b->[1] } @unsorted;
+
+my $seek = $size/1024 - 1;
+
+system("dd if=/dev/zero bs=1024 seek=$seek count=1 of=$outfile &> /dev/null");
+
+open(my $in, "<", $tdata) or die $!;
+open(my $out, ">", $outfile) or die $!;
+foreach my $line (@offsets) {
+	my $read;
+	my $s;
+	sysseek($in, $line->[1], SEEK_SET);
+	my $ni = sysread($in, $s, $line->[2]);
+
+	if ($ni ne $line->[2]) {
+		print STDERR "Number of bytes read differs from expected! $ni vs $line->[2].\n";
+		close($in);
+		close($out);
+		exit 1;
+	}
+
+	sysseek($out, $line->[0], SEEK_SET);
+	my $no = syswrite($out, $s, $line->[2]);
+
+	if ($no ne $line->[2]) {
+		print STDERR "Number of bytes written differs from expected! $ni vs $line->[2].\n";
+		close($in);
+		close($out);
+		exit 1;
+	}
+}
+
+close($in);
+close($out);
+exit;

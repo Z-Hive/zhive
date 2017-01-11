@@ -1,0 +1,195 @@
+use strict;
+use warnings;
+
+=head1 Object.pm
+=cut
+
+package Redmirror::Object;
+
+use Redmirror::Common;
+use Redmirror::Exception;
+
+use JSON;
+use Data::Dumper;
+use overload
+	'""' => 'stringify';
+
+sub _class_var_types
+{
+	return {
+		int_t			=> qr(^\d+$),
+		path_relative_t	=> qr(^(/?[a-zA-Z0-9._-]+)+/?$),
+		path_t			=> qr(^(/[a-zA-Z0-9._-]+)+/?$),
+		# url_t from https://mathiasbynens.be/demo/url-regex using @gruber v1
+		url_t			=> qr(^\b(([\w-]+://?|www[.])[^\s()<>]+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))$)i,
+		name_t			=> qr(^[a-zA-Z0-9_.-]+$),
+		size_t			=> qr(^[1-9][0-9.]*[bBsSkKmMgGtTpPeE]$),
+		hostname_t		=> qr(^[a-zA-Z][a-zA-Z0-9.-]*$),
+		ip4_t			=> qr(^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$),
+		mac_t		 	=> qr(([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}),
+		freetext_t		=> qr(^[\n\ta-zA-Z0-9 .,/@#\$%?_=:'"^<>\[\](){}+-]+$),
+		any_t			=> qr(.*), # Only use this if absolutely necessary.
+
+		# ref types
+		HASH			=> qr(^HASH$),
+		ARRAY			=> qr(^ARRAY$),
+		redmirror_t		=> qr(^Redmirror:?[a-zA-Z:]*$),
+		map { $_ => qr(^$_$) } (
+			'Redmirror',
+			'Redmirror::Corosync::Member',
+			'Redmirror::Device::Disk::LVM::VG'
+		),
+	 };
+}
+
+sub _class_api_methods
+{
+	return [];
+}
+
+sub _class_vars_serializable
+{
+	return {};
+}
+
+sub _class_vars
+{
+	my $self = shift;
+
+	return {
+		%{ $self->_class_vars_serializable() },
+	};
+}
+
+sub _class_vars_required
+{
+	return [];
+}
+
+sub _class_vars_public
+{
+	my $self = shift;
+	my $vars = $self->_class_vars();
+
+	return {
+		map { $_ => $vars->{$_} } grep {!/^_/} keys %$vars,
+	};
+}
+
+sub _class_vars_default
+{
+	return {};
+}
+
+sub new
+{
+	my $class = shift;
+	my %args = @_;
+	my $self = \%args; # Use attributes supplied in the first argument hashref
+	# require $class;
+	bless $self, $class;
+
+	foreach my $arg (keys %args) {
+		$self->throw("Private arguments cannot be passed to constructors: $arg") if $arg =~ /^_/;
+	}
+
+	my $defaults = $self->_class_vars_default();
+	foreach my $default (keys %$defaults) {
+		$args{$default} //= $defaults->{$default};
+	}
+
+	foreach my $required (@{ $self->_class_vars_required() }) {
+		if (not exists($args{$required})) {
+			$self->throw("$class-\>new: Required argument $required is missing.");
+		}
+	}
+	if ($self->_sanitize_data()) {
+		return $self;
+	}
+	else {
+#		Error("Failed sanatization", $self);
+		return undef;
+	}
+}
+
+sub _sanitize_data
+{
+	my $self = shift;
+	my $class = ref($self);
+
+	my $types = $self->_class_var_types();
+	my $var_types = $self->_class_vars();
+
+	foreach my $key(keys %{$self}) {
+		my ($expected_type, $type);
+		my $data = $self->{$key};
+
+		next if !defined $data;
+
+		$expected_type = $var_types->{$key};
+		if (!$expected_type) {
+			$self->throw("$class\->$key does not have a defined type: $key=" . $self->{$key});
+		}
+
+		$data = ref($data) if ref($data);
+
+		if (!defined($types->{ $expected_type })) {
+			$self->throw("$class\->$key is defined to use type '$expected_type', which is not a defined type.");
+		}
+
+		if ($data !~ m[$types->{ $expected_type }]) {
+			if ($data =~ m/^Redmirror::API::Client/ && ref($self->{$key}->{_obj}) =~ m[$types->{ $expected_type }]) {
+				next;
+			}
+			$self->throw("$class\->$key failed sanitization for type '$expected_type': $data");
+		}
+	}
+
+	return 1;
+}
+
+sub _get_template
+{
+	my $self = shift;
+	my $type = shift;
+
+	my $templates = $self->_class_templates();
+
+	return $templates->{$type};
+}
+
+sub api_obj
+{
+	my $self = shift;
+
+	$self->throw("Trying to call api_obj on a non-API object.")
+}
+
+sub TO_JSON
+{
+	my $self = shift;
+
+	return { _class => ref($self),
+		_obj => { map { ($_ => $self->{$_}) } keys(%{ $self->_class_vars_serializable() }) },
+		_methods => $self->_class_api_methods()
+	};
+}
+
+sub stringify
+{
+	my ($self) = @_;
+
+	return to_json($self, { pretty => 1, convert_blessed => 1 })
+}
+
+sub throw
+{
+	my $self = shift;
+	my $message = shift;
+
+	my $e = Redmirror::Exception->new(message => $message, tainted_obj => $self, @_);
+
+	$e->throw();
+}
+
+1;

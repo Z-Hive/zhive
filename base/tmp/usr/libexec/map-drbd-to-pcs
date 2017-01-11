@@ -1,0 +1,96 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use File::Basename;
+use XML::LibXML::Simple;
+
+my $xml = popen('pcs', 'cluster', 'cib', 'scope=resources');
+my $pcs = XMLin($xml, ForceArray => ["nvpair"], ForceArray => ["primitive"]);
+$pcs = $pcs->{'primitive'};
+
+my %vars = map { split(/=/) } grep { /^REMOTE_HV_IP=/ } split(/\n/, popen('/usr/libexec/redvars'));
+
+my %output;
+
+foreach my $pcs_resource (keys %{ $pcs }) {
+	my ($drbd_resource, $start_prio);
+
+	if ($pcs->{$pcs_resource}->{'type'} eq "vm-drbd") {
+		my $xml_local = popen('virsh', 'dumpxml', $pcs_resource);
+		my $xml_remote = popen('redmirror-api', '--host', $vars{REMOTE_HV_IP},'virsh', 'dumpxml', $pcs_resource);
+
+		my $vm_local = XMLin($xml_local, ForceArray => ["disk"]);
+		my $vm_remote = XMLin($xml_remote, ForceArray => ["disk"]);
+
+		my @resources = (get_drbd_resources($vm_local),
+			get_drbd_resources($vm_remote));
+
+		foreach my $drbd_resource (@resources) {
+			$start_prio = $pcs->{$pcs_resource}->{'meta_attributes'}->{'nvpair'}->{'start_prio'}->{'value'};
+			$output{"$start_prio:$drbd_resource:$pcs_resource"}++;
+		}
+	}
+
+	$start_prio = undef;
+	$drbd_resource = undef;
+}
+
+open(OUT, '>', '/var/cache/redmirror/drbd-pacemaker-mapping')
+	or die "Couldn't open file: $!";
+
+print OUT "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
+print OUT "# start_prio:drbd_resource:pacemaker_resource\n\n";
+
+# Numeric sort keys on the first colon delimited field so that they can stay in prio order
+foreach my $line ( sort { [split(/:/, $a)]->[0] <=> [split(/:/, $b)]->[0] } keys (%output) ) {
+	print OUT "$line\n";
+}
+
+close(OUT);
+
+exit 0;
+
+sub get_drbd_resources
+{
+	my $xml = shift;
+	
+	my @o;
+	foreach my $disk (@{ $xml->{'devices'}->{'disk'} }) {
+		if (not defined $disk->{'source'}->{'dev'}) {
+			next;
+		}
+		my $drbd_resource = basename($disk->{'source'}->{'dev'});
+		$drbd_resource =~ s/-luks$//;
+		push @o, $drbd_resource;
+	}
+
+	return @o;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = '';
+
+	my $child_pid = open(O, '-|');
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(' ', @args) . ')');
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, '>&', STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}

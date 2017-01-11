@@ -1,0 +1,21 @@
+#!/bin/bash
+
+if [ "$1" = '--nowait' ]; then
+	DRBD_ADD_ARGS=$1
+	shift
+fi
+
+RESOURCE=$1
+NAME=$2
+
+if [ -z "$RESOURCE" ] || [ -z "$NAME" ]; then
+	echo "Usage: `basename $0` DRBD_TO_CLONE NEW_RES_NAME"
+	exit 1
+fi
+
+if drbd-snapshot --disconnect $RESOURCE $NAME &&
+		drbd-add $DRBD_ADD_ARGS -n $NAME; then
+	exit 0
+fi
+
+exit 1

@@ -1,0 +1,36 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+FORCE=false
+if [ "$1" = "--force" ]; then
+	FORCE=true
+	shift
+fi
+
+RES=$1
+
+if [ -z "$RES" ]; then
+	echo "Usage: $(basename $0) [--force] RESOURCE"
+	exit 1
+fi
+
+if ! drbdadm sh-resource $RES > /dev/null; then
+	exit 1
+fi
+
+if ! $FORCE; then
+	echo "You are about to delete DRBD resource ${RES}."
+	echo -n "Type 'yes' to continue: "
+	read Y
+	if [ "$Y" != 'yes' ]; then
+		echo "abort."
+		exit 1
+	fi
+fi
+
+redmirror-api drbd delete $RES &
+redmirror-api --host $REMOTE_HV_IP drbd delete $RES &
+wait
+
+exit 0

@@ -1,0 +1,85 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+LOCAL_ONLY=false
+REMOTE_ONLY=false
+DISCONNECT=false
+RECONNECT=true
+
+# Anything starting with a - is passed directly to lv-snapshot
+# except for --disconnect and --local
+while [[ "$1" =~ ^- ]]; do
+	case $1 in
+		--local)
+			LOCAL_ONLY=true
+		;;
+		--remote)
+			REMOTE_ONLY=true
+		;;
+		--disconnect)
+			DISCONNECT=true
+		;;
+		--no-reconnect)
+			DISCONNECT=true
+			RECONNECT=false
+		;;
+		*)
+			LV_ARGS="$LV_ARGS $1"
+		;;
+	esac
+	shift
+done
+
+if $LOCAL_ONLY || $REMOTE_ONLY; then
+	DISCONNECT=false
+fi
+
+RESOURCE=$1
+NEW_RES_NAME=$2
+
+if [ -z "$RESOURCE" ]; then
+	echo "Usage: `basename $0` [--local|--remote|--disconnect|--no-reconnect] RESOURCE_TO_SNAP [SNAPSHOT_NAME|--tag TAG]"
+	echo "  if --local|--remote and --disconnect are both specified, --disconnect will be ignored."
+	echo "  --no-reconnect also assumes --disconnect."
+	exit 1
+fi
+
+if [ -n "$NEW_RES_NAME" ]; then
+	if [ "$NEW_RES_NAME" = '--tag' ]; then
+		ARGS="--tag $3"
+	else
+		ARGS="$NEW_RES_NAME-drbd"
+	fi
+fi
+
+DISK=$(drbdadm sh-ll-dev $RESOURCE 2> /dev/null)
+
+if [ -z "$DISK" ]; then
+	echo "Cannot find resource definition for $RESOURCE."
+	exit 1
+fi
+
+if [[ "`drbdadm role $RESOURCE`" =~ ^Primary ]] && ! $REMOTE_ONLY; then
+	fsync /dev/drbd/by-res/$RESOURCE
+elif [ "`drbdadm role $RESOURCE`" != "Secondary/Secondary" ] && ! $LOCAL_ONLY; then
+	redmirror-api --host $REMOTE_HV_IP fsync /dev/drbd/by-res/$RESOURCE
+fi
+
+if $DISCONNECT; then
+	drbdadm disconnect $RESOURCE
+fi
+
+if ! $REMOTE_ONLY; then
+	lv-snapshot -q $LV_ARGS $DISK $ARGS &
+fi
+if ! $LOCAL_ONLY; then
+	redmirror-api --host $REMOTE_HV_IP lv-snapshot -q $LV_ARGS $DISK $ARGS &
+fi
+wait
+
+if $DISCONNECT && $RECONNECT; then
+	drbdadm connect $RESOURCE
+fi
+
+exit 0

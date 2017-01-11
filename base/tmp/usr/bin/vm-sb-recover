@@ -1,0 +1,87 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+while [[ "$1" =~ ^-- ]]; do
+	case "$1" in
+		--in-favor-of)
+			shift
+			HV_TO_RECOVER=$1
+			;;
+		*)
+			echo "Unrecognized option $1" 1>&2
+			exit 1
+		;;
+	esac
+	shift
+done
+
+VM=$1
+
+if [ -z "$VM" ] || [ -z "$HV_TO_RECOVER" ]; then
+	echo "Usage: $(basename $0) --in-favor-of HV VM_NAME"
+	echo "  --in-favor-of is the HV that will continue to host VM_NAME."
+	echo "  All other HVs will have the VM destroy."
+	exit 1
+fi
+
+if [ "$HV_TO_RECOVER" = "$LOCAL_HV_FQDN" ]; then
+	DESTROY_LOC="$REMOTE_HV_IP"
+	RECOVER_LOC="$LOCAL_HV_IP"
+elif [ "$HV_TO_RECOVER" = "$REMOTE_HV_FQDN" ]; then
+	DESTROY_LOC="$LOCAL_HV_IP"
+	RECOVER_LOC="$REMOTE_HV_IP"
+else
+	echo "Hypervisor $HV_TO_RECOVER does not exist in Redmirror." 1>&2
+	exit 1
+fi
+
+if ! virsh list --name |grep -q "$VM"; then
+	echo "$VM is not running on both nodes." 1>&2
+	exit 0
+fi
+
+if ! ssh $REMOTE_HV_IP virsh list --name |grep -q "$VM"; then
+	echo "$VM is not running on both nodes." 1>&2
+	exit 0
+fi
+
+echo "You are about to force-stop the virtual machine $VM on all hypervisors except ${HV_TO_RECOVER}."
+echo
+echo "Press enter twice if you wish to continue."
+read _
+read _
+
+DISK_LIST=$(ssh $DESTROY_LOC "virsh domblklist $VM" |grep '/dev/' |awk '{print $2}')
+
+ssh $DESTROY_LOC "virsh destroy $VM"
+
+for i in $DISK_LIST; do
+	if echo $i |grep -q '/dev/drbd/by-res'; then
+		RES=$(basename $i)
+	else
+		RES=$(luks-get-drbd $i)
+	fi
+
+	if [ -z "$RES" ]; then
+		echo "Couldn't find DRBD resource for $i!" 1>&2
+		exit 1
+	fi
+
+	ssh $DESTROY_LOC "drbdadm disconnect $RES; drbdadm secondary $RES; drbdadm connect --discard-my-data $RES"
+	drbdadm net-options --allow-two-primaries=no --protocol=B $RES
+	if [ -z "$LOGICAL_VOLS" ]; then
+		LOGICAL_VOLS="$(drbdadm sh-ll-dev $RES)"
+	else
+		LOGICAL_VOLS="$LOGICAL_VOLS|$(basename `drbdadm sh-ll-dev $RES`)"
+	fi
+done
+
+pcs resource cleanup $VM
+
+echo "$VM has been destroyed on ${DESTROY_LOC}. If you need to revert to $VM on $DESTROY_LOC prior to this recovery, use the following snapshot(s) on $DESTROY_LOC:"
+
+DATE=$(date +%Y-%m-%d)
+ssh $DESTROY_LOC lvs -o vg_name,lv_name |grep -P "$DATE-.+_before-resync-target_($LOGICAL_VOLS)"
+
+exit 0

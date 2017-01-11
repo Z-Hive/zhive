@@ -1,0 +1,267 @@
+package Redmirror;
+
+use strict;
+use warnings;
+
+use Redmirror::HV;
+use Redmirror::VM;
+
+use Getopt::Long;
+use XML::LibXML::Simple;
+
+sub new
+{
+	my ($class, %args) = @_;
+
+	my $self = bless(\%args, $class);
+
+	return $self;
+}
+
+sub _crm_mon
+{
+	my $self = shift;
+
+	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
+	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource' ]);
+
+	my $xml = $self->{_crm_mon_xml};
+
+	if (defined($xml->{resources}) && defined($xml->{resources}->{resource})) {
+		$self->{_crm_mon_xml_resources} = $xml->{resources}->{resource};
+	}
+	else {
+		die("Unable to find resource tree from crm_mon.");
+	}
+
+	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
+		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
+	}
+	else {
+		die("Unable to find node tree from crm_mon.");
+	}
+
+	return $self->{_crm_mon_xml};
+
+}
+
+sub hv_list
+{
+	my ($self, $args, @list) = @_;
+
+	$self->_crm_mon();
+	my $xml = $self->{_crm_mon_xml_nodes};
+	
+	foreach my $hv_name (keys %{ $xml }) {
+		my $hv = $xml->{$hv_name};
+		my $obj = $hv->{obj} = {};
+
+		$hv->{host} = $hv_name; # Required to match on hostname
+		$obj->{hv_name} = $hv_name;
+		$obj->{hv_online} = $hv->{online} eq 'true' ? 1 : 0;
+		$obj->{hv_standby} = $hv->{standby} eq 'true' ? 1 : 0;
+		$obj->{hv_maint_mode} = $hv->{maintenance} eq 'true' ? 1 : 0;
+		$obj->{hv_is_dc} = $hv->{is_dc} eq 'true' ? 1 : 0;
+		$obj->{hv_node_id} = int $hv->{id} || undef;
+		$obj->{hv_resources_running} = int $hv->{resources_running} || undef;
+	}
+
+	my @hvs = grep { _hv_list_match($args, $xml->{$_}) } $self->get_hvs(@list);
+
+	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
+}
+
+sub get_hvs
+{
+	my ($self, @hvs) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/hvgroups', $self->{_crm_mon_xml_nodes}, {}, @hvs);
+}
+
+sub _hv_list_match
+{
+	my ($opt, $h) = @_;
+
+	return 0 unless defined($h);
+
+	foreach my $key (keys %{ $opt }) {
+		return 0 if (defined($opt->{$key}) && defined($h->{$key}) && $opt->{$key} ne $h->{$key});
+	}
+
+	return 1;
+}
+
+sub vm_list
+{
+	my ($self, @list) = @_;
+
+	my $args = {};
+	if (ref($list[0]) eq 'HASH') {
+		$args = shift(@list);
+	}
+
+
+	$self->_crm_mon();
+	my $xml = $self->{_crm_mon_xml_resources};
+
+	my $rsc_location = popen(qw|cibadmin -Q -A //rsc_location|);
+	if ($rsc_location !~ /^<xpath-query>/) {
+		$rsc_location = '<xpath-query>' . $rsc_location . '</xpath-query>';
+	}
+	$rsc_location = XMLin($rsc_location, ForceArray => [ 'rsc_location' ]);
+
+	my $vm_assignments;
+	foreach my $c (values %{ $rsc_location->{rsc_location} }) {
+		if (!defined($vm_assignments->{$c->{rsc}}) || $vm_assignments->{$c->{rsc}}->{score} < $c->{score}) {
+			$vm_assignments->{$c->{rsc}} = $c;
+		}
+	}
+
+	# Filter the resources to process
+	my @resources = $self->get_vms(@list);
+	@resources = grep { _vm_list_match($args, $xml->{$_}) } @resources;
+
+	# Add metadata to the object
+	foreach my $vm_name (@resources) {
+		my $r = $xml->{$vm_name};
+		my $obj = $r->{obj} = {};
+		$obj->{vm_name} = $vm_name;
+		$obj->{vm_running} = $r->{active} eq 'true' ? 1 : 0;
+		$obj->{vm_failed} = $r->{failed} eq 'true' ? 1 : 0;
+		$obj->{vm_unmanaged} = $r->{managed} eq 'false' ? 1 : 0;
+
+		if ($r->{active} eq 'true') {
+			my @a;
+			eval{ ($obj->{vm_location}, @a) = keys (%{ $r->{node} || {} }) };
+		}
+		else {
+			$obj->{vm_location} = $vm_assignments->{$vm_name}->{node};
+		}
+		$obj->{vm_assignment} = $vm_assignments->{$vm_name}->{node};
+	}
+
+	return map { Redmirror::VM->new( %{ $xml->{$_}->{obj} } ) } @resources;
+}
+
+sub get_vms
+{
+	my ($self, @res) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/groups', $self->{_crm_mon_xml_resources}, {}, @res);
+}
+
+sub _vm_list_match
+{
+	my ($opt, $r) = @_;
+
+	return 0 unless defined($r);
+	return 0 unless $r->{resource_agent} eq 'ocf::redmirror:vm-drbd';
+
+	return 0 if !$opt->{stopped} && $opt->{host} && !defined $r->{node}->{$opt->{host}};
+	return 0 if $opt->{started} && $r->{active} eq 'false';
+	return 0 if $opt->{stopped} && !defined($opt->{host}) && $r->{active} eq 'true';
+	return 0 if $opt->{stopped} && defined($opt->{host}) && defined($r->{node}) && defined($r->{node}->{$opt->{host}});
+	return 0 if $opt->{failed} && $r->{failed} eq 'false';
+	return 0 if $opt->{unmanaged} && $r->{managed} eq 'true';
+
+	return 1;
+}
+
+sub _group_buildlist
+{
+	my ($self, $dir, $xml, $seen, @list) = @_;
+	my @ret;
+
+	foreach my $r (@list) {
+		if ($r eq '@all') {
+			push @ret, sort grep { !$seen->{$_}++ } keys (%$xml);
+		}
+		elsif ($r =~ /^\@/) {
+			next if $seen->{$r}++;	# Actually, this is a group, but no cycles...
+
+			my $group = $r;
+			$group =~ s/^\@//;
+
+			my @list;
+			if (open(my $in, '<', "$dir/$group")) {
+				@list = <$in>;
+				chomp foreach (@list);
+				push @ret, $self->_get_vms($seen, @list);
+				close($in);
+			}
+			else {
+				warn "Unable to open $dir/$group: $!";
+			}
+		}
+		else {
+			push @ret, $r if !$seen->{$r}++;
+		}
+	}
+
+	return @ret;
+}
+
+sub _get_vms
+{
+	my ($self, $seen, @resources) = @_;
+	my $xml = $self->{_crm_mon_xml_resources};
+	my @ret;
+
+	foreach my $r (@resources) {
+		if ($r eq '@all') {
+			push @ret, sort grep { !$seen->{$_}++ } keys (%$xml);
+		}
+		elsif ($r =~ /^\@/) {
+			next if $seen->{$r}++;	# Actually, this is a group, but no cycles...
+
+			my $group = $r;
+			$group =~ s/^\@//;
+
+			my @resources;
+			if (open(my $in, '<', "/etc/redmirror/groups/$group")) {
+				@resources = <$in>;
+				chomp foreach (@resources);
+				push @ret, $self->_get_vms($seen, @resources);
+				close($in);
+			}
+			else {
+				warn "Unable to open /etc/redmirror/groups/$group: $!";
+			}
+		}
+		else {
+			push @ret, $r if !$seen->{$r}++;
+		}
+	}
+
+	return @ret;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+	my $o;
+
+	my $child_pid = open($o, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<$o>) {
+			$output .= $_;
+		}
+		close($o);
+	}
+	else {
+		open(STDERR, ">&", STDOUT);
+		close(STDIN);
+		exec @args;
+	}
+
+	return $output;
+}
+
+1;

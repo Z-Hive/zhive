@@ -1,0 +1,184 @@
+use strict;
+use warnings;
+
+package Redmirror::API;
+use parent 'Redmirror::Object';
+
+use Redmirror::Common;
+
+use JSON;
+
+# These are necessary for any class that needs to be serialized by the API service:
+
+our $AUTOLOAD;
+
+sub _class_vars
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars() },
+		_obj	=> 'redmirror_t',
+	};
+}
+
+# Returns true if $_[0] is can (may) deserialize.
+sub _can_deserialize
+{
+	my $self = shift;
+	my $class = shift;
+
+	my $ok = [
+		qr/^Redmirror::Device::[a-zA-Z:]*$/,
+	];
+
+	foreach my $regex (@$ok) {
+		return 1 if $class =~ $regex;
+	}
+
+	return 1;
+	return 0;
+}
+
+sub api_wrap_obj
+{
+	my $self = shift;
+	my $obj = shift;
+
+	my $api = ref($self)->new(%$self);
+	$api->api_set_obj($obj);
+
+	return $api;
+}
+
+sub api_set_obj
+{
+	my $self = shift;
+	$self->{_obj} = shift;
+
+	return 1;
+}
+
+sub api_obj
+{
+	my $self = shift;
+
+	return $self->{_obj};
+}
+
+sub _deserialize
+{
+	my $self = shift;
+	my $json = shift;
+
+	my $h;
+	undef $@;
+	eval {
+		$h = from_json($json);
+	};
+	$self->throw("Client: ". $@) if ($@);
+
+	# Throw the server-side exception, if any:
+	$self->throw("Server: ", $h->{exception}) if ($h->{exception});
+
+	my $ret = $self->_instantiate_from_deserialized_hash($h->{retval});
+
+#	Debug $ret;
+	return @$ret if wantarray;
+	
+	return $ret->[0];
+}
+
+sub _instantiate_from_deserialized_hash
+{
+	my $self = shift;
+	my $h = shift;
+
+#	Debug($h);
+
+	my $ret;
+
+	if (ref($h) eq 'HASH' && keys(%$h) == 2 && defined($h->{_obj}) && defined($h->{_class})) {
+		if (!$self->_can_deserialize($h->{_class})) {
+			$self->throw("Deserializing $h->{_class} is not supported. See Redmirror::API::_can_serialize");
+		}
+
+		my $class = $h->{_class};
+
+		my $h = $self->_instantiate_from_deserialized_hash($h->{_obj});
+
+		# Instantiate the deserialized object
+		my $obj = $class->new(%$h);
+
+		# Servers expect fully deserialized objects,
+		# whereas, clients expect objects wrapper as an API:
+		if (ref($self) =~ /^Redmirror::API::Client/) {
+			# Create the API wrapper object. Note that ref($self) should be a decendant of Redmirror::API.
+			$ret = ref($self)->new(
+				# Copy all public keys from self into the new API object that encapsulates the deserialized object.
+				( map { $_ => $self->{$_} } keys ( %{$self->_class_vars_public()} ) ),
+			);
+
+			# Assign the encapsulated API object.
+			$ret->api_set_obj($obj);
+		}
+		else {
+			$ret = $obj;
+		}
+	}
+	elsif(ref($h) eq 'ARRAY') {
+		$ret = [ map { $self->_instantiate_from_deserialized_hash($_) } @$h ];
+	}
+	elsif(ref($h) eq 'HASH') {
+		$ret = { map { $_ => $self->_instantiate_from_deserialized_hash($h->{$_}) } keys %$h };
+	}
+	else {
+		$ret = $h;
+	}
+
+	return $ret;
+}
+
+sub AUTOLOAD {
+	our $depth;	BEGIN { $depth = 0; }
+
+	$depth++;
+
+	if ($depth > 100) {
+		print STDERR "FATAL: Deep recursion calling $AUTOLOAD via AUTOLOAD.\n";
+		exit 1;
+	}
+
+	my $self = shift;
+
+	my $function = $AUTOLOAD;
+
+	$function =~ s/.*:://;
+
+	if (!defined($self->{_obj})) {
+		$self->throw("Cannot make API call with an undefined object: Did you forget to call api->api_wrap_obj()?");
+	}
+
+	my $json = to_json(
+		{
+			object		=> $self->{_obj},
+			function	=> $function,
+			args		=> [@_],
+		},
+		{
+			allow_blessed	=> 1,
+			convert_blessed	=> 1,
+			pretty			=> 1,
+		}
+	);
+
+	$depth--;
+
+	my $ret = $self->_dispatch($json);
+
+	return $self->_deserialize($ret);
+}
+
+sub DESTROY { }
+
+1;

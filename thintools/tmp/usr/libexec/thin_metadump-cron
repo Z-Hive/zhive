@@ -1,0 +1,7 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+thin_metadump --regex "$THINDUMP_REGEX" --metadir "$LOCAL_THINMETA_DIR" --volgroup "$LOCAL_HV_VG" --thinpool "$LOCAL_HV_THINPOOL"
+
+exit 0

@@ -1,0 +1,416 @@
+#!/usr/bin/perl
+
+use Sys::Syslog qw(:standard :macros);
+use strict;
+use warnings;
+
+openlog("redmirror-api", 'pid', LOG_USER);
+
+my $ARGS;
+
+if ($ARGV[0] eq '--host') {
+	shift @ARGV;
+	exec('ssh', '-F', '/etc/redmirror/ssh/ssh_config', @ARGV);
+}
+
+# The STDERR redirect must happen after SSH above is used for remote calls.
+open REAL_STDERR, '>&STDERR';
+open STDERR, '|logger -t redmirror-api';
+
+my $cmds = {
+	scp 		=> sub { unsafe_exec(@ARGV) },
+	systemctl	=> {
+		start	=> {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+			pcsd		=> sub { exec(@{ $_[0] }) },
+		},
+		stop	=> {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+			pcsd		=> sub { exec(@{ $_[0] }) },
+		},
+		'is-active' => {
+			redmirror	=> sub { exec(@{ $_[0] }, '--quiet') },
+			pcsd		=> sub { exec(@{ $_[0] }, '--quiet') },
+		},
+		status	=> {
+			redmirror	=> sub { exec(@{ $_[0] }, '-l') },
+			pcsd		=> sub { exec(@{ $_[0] }, '-l') },
+		},
+		enable	=> {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+		},
+		disable => {
+			redmirror	=> sub { exec(@{ $_[0] }) },
+		},
+	},
+
+	true => sub { exit 0 },
+	cat => {
+		'/proc/meminfo' => sub { exec(@{ $_[0] }) }, # Only execute the traversal order
+		'/proc/drbd' => sub { exec(@{ $_[0] }) },
+	},
+	blockdev => {
+		'--getsize64'	=> sub { exec(@ARGV) },
+	},
+	cryptsetup => {
+		resize		=> sub { exec(@ARGV) },
+	},
+	virsh => {
+		'attach-device'	=> sub { exec(@ARGV) },
+		'detach-disk'	=> sub { exec(@ARGV) },
+		list		=> sub { exec(@ARGV) },
+		domstate	=> sub { exec(@ARGV) },
+		domblklist	=> sub { exec(@ARGV) },
+		define		=> sub { exec(@ARGV) },
+		blockresize	=> sub { exec(@ARGV) },
+		dumpxml		=> sub { exec(@ARGV) },
+		suspend		=> sub { exec(@ARGV) },
+		resume		=> sub { exec(@ARGV) },
+		# validate that these are safe
+		start		=> sub { exec(@ARGV) },
+		shutdown	=> sub { exec(@ARGV) },
+	},
+	fsync			=> sub { exec(@ARGV) },
+	lvs				=> sub { exec(@ARGV) },
+	lvcreate		=> sub {
+							open REAL_STDOUT, '>&STDOUT';
+							open STDOUT, '|logger -t redmirror-api';
+							exec(@ARGV)
+						},
+	lvextend		=> sub {
+							open REAL_STDOUT, '>&STDOUT';
+							open STDOUT, '|logger -t redmirror-api';
+							exec(@ARGV)
+						},
+	'lv-snapshot'	=> sub { exec(@ARGV) },
+	drbdadm => {
+		'check-resize'	=> sub { exec(@ARGV) },
+		up				=> sub { exec(@ARGV) },
+		down			=> sub { exec(@ARGV) },
+		role			=> sub { exec(@ARGV) },
+		secondary		=> sub { exec(@ARGV) },
+		primary			=> sub { exec(@ARGV) },
+	},
+	'luks-gpg-open'		=> sub { exec(@ARGV) },
+	'luks-gpg-close'	=> sub { exec(@ARGV) },
+	'vm-attach'			=> sub { exec(@ARGV) },
+
+	'sh' => {
+		'-c' => sub {
+				if ($ARGS =~ m!/var/run/libvirt/libvirt-sock!) {
+					exec(qw|socat - UNIX-CONNECT:/var/run/libvirt/libvirt-sock|);
+				}
+			}
+	},
+	'redmirror-api' => {
+		while_file_in_use	=> sub {
+				my $file = $ARGV[1];
+				my $done = 0;
+
+				open(STDOUT, '>', '/dev/null');
+				open(STDERR, '>', '/dev/null');
+				while (-e $file && !$done) {
+					system('lsof', $file);
+					$done = ($? >> 8);
+					select(undef,undef,undef,0.1) if !$done;
+				}
+				exit;
+			},
+		get_pubkey	=> \&get_pubkey,
+		drbd		=> {
+			add				=> \&drbd_add,
+			'add-res'		=> sub { exit !drbd_add_res(@_) },
+			delete			=> \&drbd_delete,
+		},
+	},
+};
+
+
+# This allows the script to be called as either:
+#   redmirror-api redmirror-api while_file_in_use
+#     or
+#   redmirror-api while_file_in_use
+#
+# This allows configurations that override authorized_keys to always call redmirror-api
+#   to support API calls transparently, or not.
+if (defined($cmds->{'redmirror-api'}->{$ARGV[0]})) {
+	unshift @ARGV, 'redmirror-api';
+}
+
+my $h = $cmds;
+my $a;
+
+my @literal_args;
+my @args = @ARGV;
+$ARGS = join(' ', @ARGV);
+
+syslog(LOG_INFO, "$ARGS");
+while ($h = $h->{$a = (shift @args)}) {
+	push @literal_args, $a;
+	if (ref($h) eq 'CODE') {
+
+		$h->(\@literal_args, @args);
+		syslog(LOG_WARNING, "Bug, all functions should exit: $ARGS");
+		exit 1;
+	}
+}
+
+syslog(LOG_WARNING, "Unsupported API: $ARGS");
+
+exit 1;
+
+sub unsafe_exec
+{
+	syslog(LOG_WARNING, "FIXME: " . join(' ', @_));
+	exec(@_);
+}
+
+sub get_pubkey {
+	if (! -f '/etc/redmirror/ssh/id_ed25519') {
+		system(q!ssh-keygen -f /etc/redmirror/ssh/id_ed25519 -t ed25519 -N '' -q!);
+	}
+
+	if (!open(FH, '<', '/etc/redmirror/ssh/id_ed25519.pub')) {
+		syslog(LOG_ERR, "Failed to open pub keyfile /etc/redmirror/ssh/id_ed25519.pub");
+		exit 1;
+	}
+
+	my $pubkey = <FH>;
+	print $pubkey;
+	close(FH);
+	exit 0;
+}
+
+# Create the resource file. This assumes the backing file is named $res-drbd.
+sub drbd_add_res {
+	my ($argv, $res, $secret, $port) = @_;
+
+	my $orig_res = $res;
+
+	$res =~ tr/a-zA-Z0-9._-//cd;
+
+	if ($res ne $orig_res) {
+		print REAL_STDERR "Error: $orig_res is an invalid name.\n";
+		exit 1;
+	}
+
+	open REAL_STDOUT, '>&STDOUT';
+	open STDOUT, '|logger -t redmirror-api';
+
+	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
+
+	if (-e "/etc/drbd.d/$res.res") {
+		print REAL_STDERR "DRBD $res already exists on $vars{LOCAL_HV_FQDN}.\n";
+		exit 1;
+	}
+
+	my $ll_dev = drbd_ll_dev($res, $vars{LOCAL_HV_VG});
+	open(FH, '>', "/etc/drbd.d/$res.res") or die "/etc/drbd.d/$res.res: $!";
+	print FH qq{
+resource $res
+{
+	net {
+		shared-secret $secret;
+	}
+	on $vars{LOCAL_HV_FQDN} {
+		device minor $port;
+		disk $ll_dev;
+		address $vars{LOCAL_HV_IP}:$port;
+		meta-disk internal;
+	}
+	on $vars{REMOTE_HV_FQDN} {
+		device minor $port;
+		disk /dev/$vars{REMOTE_HV_VG}/$res-drbd;
+		address $vars{REMOTE_HV_IP}:$port;
+		meta-disk internal;
+	}
+}
+};
+	close(FH);
+
+	return 1;
+}
+
+# Calling convention:
+#   arg[0]: Arrayref to the list of the tree traversal
+#   arg[1..N]: List of the remaining unparsed args
+sub drbd_add {
+	my ($argv, $res, $secret, $port, $min_size, $pool) = @_;
+
+	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
+	drbd_add_res($argv, $res, $secret, $port);
+
+	my $ext_size = popen('vgs', $vars{LOCAL_HV_VG}, qw/-o vg_extent_size --noheading --units k/);
+	chomp($ext_size);
+	$ext_size =~ s/\..*$//;
+	my $lcm = lcm($ext_size, $min_size);
+	my $perfect = $min_size % $lcm == 0;
+	my $size = (int($min_size / $lcm) + 1) * $lcm;
+	$size = $min_size if $perfect;
+
+	my $ll_dev = drbd_ll_dev($res, $vars{LOCAL_HV_VG});
+	if (! -e "$ll_dev") {
+		system('lvcreate',
+			'-n', $res . '-drbd',
+			'-T', "$vars{LOCAL_HV_VG}/" . (defined($pool)?$pool:$vars{LOCAL_HV_THINPOOL}),
+			'-V', $size . 'k'
+		);
+		if (!($? >> 8) && drbd_init($res, %vars)) {
+			print REAL_STDOUT "${size}\n";
+			exit 0;
+		}
+		else {
+			exit ($? >> 8);
+		}
+	}
+	else {
+		print REAL_STDERR "Volume $ll_dev already exists on $vars{LOCAL_HV_FQDN}.\n";
+		exit 1;
+	}
+}
+
+sub drbd_ll_dev
+{
+	my ($res, $vg) = @_;
+
+	return "/dev/$vg/$res-drbd";;
+}
+
+sub drbd_init
+{
+	my $res = shift;
+	my %vars = @_;
+
+	system(qw/drbdadm -- --force wipe-md/, $res);
+	if ($? >> 8) {
+		print REAL_STDERR "Unable to wipe metadata for $res on $vars{LOCAL_HV_FQDN}.\n";
+		return 0;
+	}
+	else {
+		system(qw/drbdadm -- --force --peer-max-bio-size 1M/,
+			'--al-stripes', $vars{DRBD_AL_STRIPES},
+			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
+			'create-md', $res
+		);
+		if ($? >> 8) {
+			print REAL_STDERR "Unable to create metadata for $res on $vars{LOCAL_HV_FQDN}.\n";
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+sub drbd_delete
+{
+	my ($argv, $res) = @_;
+
+	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
+
+	$res =~ tr/a-zA-Z0-9._-//cd;
+
+	if (! -e "/etc/drbd.d/$res.res") {
+		print REAL_STDERR "Error: /etc/drbd.d/$res.res does not exist on $vars{LOCAL_HV_FQDN}.\n";
+		exit 1;
+	}
+
+	open REAL_STDOUT, '>&STDOUT';
+	open STDOUT, '|logger -t redmirror-api';
+
+	popen(qw/drbdadm sh-resource/, $res);
+	if ($? >> 8) {
+		print REAL_STDERR "Unable to query resource $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		exit 1;
+	}
+
+	my $ll_dev = popen(qw/drbdadm sh-ll-dev/, $res);
+	if ($? >> 8) {
+		print REAL_STDERR "Unable to sh-ll-dev for resource $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		exit 1;
+	}
+	chomp($ll_dev);
+
+	system(qw/drbdadm down/, $res);
+	if ($? >> 8) {
+		print REAL_STDERR "Unable to down $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		exit 1;
+	}
+
+	system(qw/lv-snapshot -q --skip-active/, $ll_dev, qw/--tag deleted/);
+	system(qw/lvremove -f/, $ll_dev);
+	if ($? >> 8) {
+
+		print REAL_STDERR "Unable remove $ll_dev for resource $res, see logs.\n";
+		print REAL_STDERR "Manual intervention required on $vars{LOCAL_HV_FQDN}.\n";
+		exit 1;
+	}
+
+	unlink "/etc/drbd.d/$res.res";
+
+	exit 0;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
+
+sub redvars
+{
+	my $exp = shift;
+	our $cache;
+	
+	if (!defined($cache->{$exp})) {
+		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
+	}
+
+	return @{ $cache->{$exp} };
+}
+
+sub gcd
+{
+	my ($a, $b) = @_;
+
+	while (1) {
+		if ($a == 0) {
+			return $b;
+		}
+		$b = $b % $a;
+		if ($b == 0) {
+			return $a;
+		}
+		$a = $a % $b;
+	}
+}
+
+sub lcm
+{
+	my ($a, $b) = @_;
+
+	my $gcd = gcd($a, $b);
+	return 0 unless $gcd;
+
+	return $a / $gcd * $b;
+}

@@ -1,0 +1,58 @@
+#!/bin/bash
+
+DRBD_GREPFOR='-i Sync[TS]'
+SIMULTANEOUS=3
+
+if ! [ -z "$1" ] && [ "$1" = "-q" ]; then
+	QUIET=true
+else
+	QUIET=false
+fi
+
+DRBD_VOLS=`drbdadm sh-resources`
+while drbdadm sh-status |grep ^_cstate |grep -vqP '(Connected|WFConnection|Sync)'; do
+	for i in $DRBD_VOLS; do
+		# If the lower level block doesn't exist yet, continue.
+		if ! [ -b "`drbdadm sh-ll-dev $i`" ]; then
+			continue
+		fi
+
+		CSTATE=`drbdadm cstate $i 2> /dev/null`
+		if [ -z "$CSTATE" ]; then
+			drbdadm up $i 2> /dev/null
+			sleep 3
+			drbdadm connect $i 2> /dev/null
+		elif ! [[ "$CSTATE" =~ Connected|WFConnection|Sync* ]]; then
+			$QUIET || echo Connecting $i
+			sleep 3
+			drbdadm connect $i 2> /dev/null
+		else
+			continue
+		fi
+
+		# TODO: keep track of per-connection state and timeout individually
+		sleep 4
+
+		LAST=$i
+		NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+		while [ $NVOLUMES -ge $SIMULTANEOUS ]; do
+			NVOLUMES=0`grep -c $DRBD_GREPFOR /proc/drbd`
+			if ! $QUIET; then
+				(
+				echo "Waiting for $NVOLUMES volume(s) to complete (last was $LAST):"
+				drbd-overview | grep $DRBD_GREPFOR
+				echo
+				echo /proc/drbd:
+				cat /proc/drbd | grep $DRBD_GREPFOR -A3
+				) > /tmp/drbd-verify-screen.out
+				clear
+				cat /tmp/drbd-verify-screen.out
+				sleep 10
+			else
+				sleep 2
+			fi
+		done
+	done
+done
+
+$QUIET || rm -f /tmp/drbd-verify-screen.out

@@ -1,0 +1,113 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Data::Dumper;
+
+my $vm = shift;
+
+if (!defined($vm) || !@ARGV) {
+	usage();
+}
+
+foreach my $device (@ARGV) {
+	my $template = substr($device, 0, index($device, ':'));
+	my $opts = substr($device, index($device, ':') + 1);
+	my @opts = split(/,/, $opts) if defined $opts;
+
+	my %vars;
+	foreach my $opt (@opts) {
+		my ($var, $val) = split(/=/, $opt);
+		$vars{$var} = $val;
+	}
+
+	my $xml = parse_template($template, %vars);
+	if (!defined($xml)) {
+		print STDERR "Failed to parse XML for $template - skipping.\n";
+		next;
+	}
+
+	open(my $fh, "|-", qw/virsh attach-device /, $vm, qw(/proc/self/fd/0 --persistent));
+	print $fh "$xml";
+	close($fh);
+
+	if (($? >> 8) != 0) {
+		print STDERR "Failed to attach device using template $template.\n";
+	}
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: $0 vm-name [/etc/redmirror/templates/devices/]type/name[,VAR=VAL,...] [...]\n";
+	print STDERR "  example: vm1 disk/default,src_vol=/path/to/disk,disk_letter=a\n";
+}
+
+sub parse_template
+{
+	my $file = shift;
+	my %vars = @_;
+
+	chdir '/etc/redmirror/templates/devices/';
+
+	if (-d $file) {
+		if (-e "$file/default") {
+			$file = "$file/default";
+		}
+		else {
+			print STDERR "$file/default does not exist.\n";
+			return undef;
+		}
+	}
+
+	my $fh;
+	if (!open($fh, '<', $file)) {
+		print STDERR "Failed to open template file $file: $!\n";
+		return undef;
+	}
+
+	my $ret;
+	my $num = 1;
+	while (my $line = <$fh>) {
+		# Enable the syntax of omitting lines by placing ?{var} at the beginning of the line.
+		# If the var is undefined, skip the line.
+		if ($line =~ s/^\s*\?{(\w+)}//) {
+			next unless defined($vars{$1});
+		}
+
+		while ($line =~ /(\$(\w+))/g || $line =~ /(\${(\w+)})/ || $line =~ /(\${(\w+):([^}]+)})/g) {
+			my ($exp, $var, $val);
+			$exp = $1;
+			$var = $2;
+			$val = $3;
+
+			if (defined($vars{$var})) {
+				$val = $vars{$var};
+			}
+			else {
+				$val = $val;
+			}
+
+			if (defined($val)) {
+				$line =~ s!\Q$exp\E!$val!;
+			}
+			else {
+				print STDERR "Missing value in $file for variable $exp\n";
+				close($fh);
+				return undef;
+			}
+		}
+		if ($line =~ /\${?\w+/) {
+			print "Malformed expression in $file at line $num:\n$line";
+			close($fh);
+			return undef;
+		}
+		$ret .= $line;
+		$num++;
+	}
+	close($fh);
+
+	return $ret;
+}

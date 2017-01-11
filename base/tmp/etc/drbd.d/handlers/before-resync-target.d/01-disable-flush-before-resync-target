@@ -1,0 +1,7 @@
+#!/bin/sh
+
+# Backgrounded to keep from deadlocking the drbdadm call for the handler from the kernel.
+
+drbdadm disk-options --disk-flushes=no --md-flushes=no $DRBD_RESOURCE &
+
+exit 0

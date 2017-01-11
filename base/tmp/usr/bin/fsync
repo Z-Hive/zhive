@@ -1,0 +1,20 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use IO::Handle;
+
+my $ret = 0;
+
+foreach my $f (@ARGV) {
+	if (open(my $fh, "$f")) {
+		$fh->sync;
+		close($fh);
+	}
+	else {
+		warn "$f: $!";
+		$ret = 1;
+	}
+}
+
+exit $ret;

@@ -9,123 +9,71 @@ if [ -z "$PACKAGE" ]; then
 	exit 1
 fi
 
-redmirror-base()
-{
-	REDMIRROR_PATH='/usr/src/redmirror-git/base'
-	TAR_PATH="/$REDMIRROR_PATH/tmp/"
-	OCF_SCRIPT_PATH="/usr/lib/ocf/resource.d/redmirror"
-
-	case $DIST in
-		el6)
-			mkdir -p $TAR_PATH/etc/init.d
-
-			cp -a $REDMIRROR_PATH/init/el6-redmirror $TAR_PATH/etc/init.d/redmirror
-		;;
-		el7)
-			SYSTEMD_PATH='/usr/lib/systemd/'
-
-			mkdir -p $TAR_PATH/$SYSTEMD_PATH/system
-			cp -a $REDMIRROR_PATH/systemd/* $TAR_PATH/$SYSTEMD_PATH/system/
-		;;
-		*)
-			echo "$DIST is not supported."
-			exit 1
-		;;
-	esac
-
-	mkdir -p $TAR_PATH/$OCF_SCRIPT_PATH
-	mkdir -p $TAR_PATH/etc/redmirror/{pre-start.d,post-start.d,pre-stop.d,post-stop.d}
-	mkdir -p $TAR_PATH/usr/bin
-	mkdir -p $TAR_PATH/var/cache/redmirror
-	mkdir -p $TAR_PATH/etc/drbd.d/handlers/{before,after}-resync-target.d
-	mkdir -p $TAR_PATH/lib/sysctl.d
-	mkdir -p $TAR_PATH/etc/modprobe.d
-	mkdir -p $TAR_PATH/etc/systemd/
-
-	cp -a $REDMIRROR_PATH/etc/systemd/* $TAR_PATH/etc/systemd/
-	cp -a $REDMIRROR_PATH/etc/redmirror/* $TAR_PATH/etc/redmirror/
-	cp -a $REDMIRROR_PATH/usr/* $TAR_PATH/usr/
-	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
-	cp -a $REDMIRROR_PATH/ocf/resource.d/redmirror/vm-drbd $TAR_PATH/$OCF_SCRIPT_PATH
-	cp -a $REDMIRROR_PATH/etc/drbd.d/handlers/before-resync-target.d/* $TAR_PATH/etc/drbd.d/handlers/before-resync-target.d/
-	cp -a $REDMIRROR_PATH/etc/drbd.d/handlers/after-resync-target.d/* $TAR_PATH/etc/drbd.d/handlers/after-resync-target.d/
-	cp -a $REDMIRROR_PATH/lib/sysctl.d/* $TAR_PATH/lib/sysctl.d/
-	cp -a $REDMIRROR_PATH/etc/modprobe.d/* $TAR_PATH/etc/modprobe.d/
-
-	rm $TAR_PATH/etc/redmirror/redmirror.conf &> /dev/null
-}
-
-redmirror-luks()
-{
-	REDMIRROR_PATH='/usr/src/redmirror-git/luks'
-	TAR_PATH="/$REDMIRROR_PATH/tmp/"
-
-	mkdir -p $TAR_PATH/usr/bin
-
-	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
-}
-
-redmirror-thintools()
-{
-	REDMIRROR_PATH='/usr/src/redmirror-git/thintools'
-	TAR_PATH="/$REDMIRROR_PATH/tmp/"
-
-	mkdir -p $TAR_PATH/{usr/bin,usr/libexec,etc/cron.d}
-
-	pushd .
-	cd $REDMIRROR_PATH/etc/drbd.d/handlers
-
-	for i in *; do
-		mkdir -p $TAR_PATH/etc/drbd.d/handlers/$i
-		cp -a $i/* $TAR_PATH/etc/drbd.d/handlers/$i/
-	done
-
-	popd
-
-	cp -a $REDMIRROR_PATH/bin/* $TAR_PATH/usr/bin/
-	cp -a $REDMIRROR_PATH/usr/libexec/* $TAR_PATH/usr/libexec/
-	cp -a $REDMIRROR_PATH/etc/cron.d/* $TAR_PATH/etc/cron.d/
-}
-
-redmirror-optimizations()
-{
-	REDMIRROR_PATH='/usr/src/redmirror-git/optimizations'
-	TAR_PATH="/$REDMIRROR_PATH/tmp/"
-
-	mkdir -p $TAR_PATH/etc/{modprobe.d,sysctl.d}
-
-	cp -a $REDMIRROR_PATH/etc/ $TAR_PATH/
-}
-
 case $PACKAGE in
 	redmirror)
 		if [ -z "$DIST" ]; then
 			echo "Distribution is required for package redmirror!"
 			exit 1
+		elif [ "$DIST" != 'el6' ] && [ "$DIST" != 'el7' ]; then
+			echo "$DIST is not a supported distribution."
+			exit 1
 		fi
-		redmirror-base
+
+		REDMIRROR_PATH='/usr/src/redmirror-git/base'
 	;;
 	redmirror-luks)
-		redmirror-luks
+		REDMIRROR_PATH='/usr/src/redmirror-git/luks'
 	;;
 	redmirror-thintools)
-		redmirror-thintools
+		REDMIRROR_PATH='/usr/src/redmirror-git/thintools'
+	;;
+	redmirror-repo)
+		REDMIRROR_PATH='/usr/src/redmirror-git/repo'
 	;;
 	redmirror-optimizations)
-		redmirror-optimizations
+		REDMIRROR_PATH='/usr/src/redmirror-git/optimizations'
+	;;
+	redmirror-zram)
+		if [ -z "$DIST" ]; then
+			echo "Distribution is required for package redmirror-zram!"
+			exit 1
+		elif [ "$DIST" != 'el6' ] && [ "$DIST" != 'el7' ]; then
+			echo "$DIST is not a supported distribution."
+			exit 1
+		fi
+
+		REDMIRROR_PATH='/usr/src/redmirror-git/zram'
 	;;
 	*)
-		echo "Package $PACKAGE not found."
+		echo "Package $PACKAGE is not supported."
 		exit 1
 	;;
 esac
 
-cd $TAR_PATH/usr/bin
-SCRIPTS=$(ls)
+TAR_PATH="/$REDMIRROR_PATH/tmp/"
+
+mkdir $TAR_PATH
+
+cp -a $REDMIRROR_PATH/rootfs/* $TAR_PATH/
+
+if [ -n "$DIST" ] && [ -d "$REDMIRROR_PATH/rootfs-$DIST" ]; then
+	cp -a $REDMIRROR_PATH/rootfs-$DIST/* $TAR_PATH/
+fi
+
+if [ "$PACKAGE" = 'redmirror' ]; then
+	rm $TAR_PATH/etc/redmirror/redmirror.conf &> /dev/null
+elif [ "$PACKAGE" = 'redmirror-repo' ]; then
+	gpg --armor --export > $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
+fi
+
+if [ $PACKAGE != 'redmirror-repo' ]; then
+	cd $TAR_PATH/usr/bin
+	SCRIPTS=$(ls)
+fi
 
 cd $REDMIRROR_PATH
 
-if ! [ -z "$DIST" ]; then
+if [ -n "$DIST" ]; then
 	SUBRELEASE=".$DIST"
 else
 	SUBRELEASE=''
@@ -142,7 +90,7 @@ export VERSION PKGRELEASE DIST ARCH SCRIPTS TARBALL
 $REDMIRROR_PATH/buildscripts/mkspec > $REDMIRROR_PATH/${PACKAGE}.spec
 
 tar -C $TAR_PATH -cf $TARBALL ./
-rm -rf $TAR_PATH
+#rm -rf $TAR_PATH
 
 rpmbuild -bb $REDMIRROR_PATH/${PACKAGE}.spec
 rm -f $REDMIRROR_PATH/$TARBALL

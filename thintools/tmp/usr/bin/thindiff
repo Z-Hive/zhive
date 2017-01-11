@@ -1,0 +1,201 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+my ($old, $new) = @ARGV;
+my $blk_size = 1024*64;
+
+if (!defined $old || !defined $new) {
+	print STDERR "Usage: $0 old_snap new_snap\n";
+	exit 1;
+}
+
+open my $ofd, "zcat $old |" or die $!;
+open my $nfd, "zcat $new |" or die $!;
+
+my %old = ( len => 0 );
+my %new = ( len => 0 );
+
+my @offsets;
+my $index = 0;
+my $done = 0;
+my $old_open = 1;
+my $new_open = 1;
+
+while (!$done) {
+	if (!$old{len}) {
+		my $line = <$ofd>;
+		if (!defined $line && $old_open) {
+			print STDERR "Old is out of lines.\n";
+			$old_open = 0;
+		}
+		elsif ($old_open) {
+			chomp($line);
+			@old{ qw/ooff len doff/ } = split /:/, $line;
+		}
+		$old{line} = $line;
+	}
+	if (!$new{len}) {
+		my $line = <$nfd>;
+		if (!defined $line && $new_open) {
+			print STDERR "New is out of lines.\n";
+			$new_open = 0;
+		}
+		elsif ($new_open) {
+			chomp($line);
+			@new{ qw/ooff len doff/ } = split /:/, $line;
+		}
+		$new{line} = $line;
+	}
+
+	if (!defined $new{line} && !defined $old{line}) {
+		$done = 1;
+		last;
+	}
+	elsif (!defined $new{line}) {
+		$offsets[$index][0] = $old{ooff};
+		$offsets[$index][1] = $old{len};
+		$offsets[$index][2] = $old{doff};
+		$index++;
+
+		$old{len} = 0;
+		next;
+	}
+	elsif (!defined $old{line}) {
+		$offsets[$index][0] = $new{ooff};
+		$offsets[$index][1] = $new{len};
+		$offsets[$index][2] = $new{doff};
+		$index++;
+
+		$new{len} = 0;
+		next;
+	}
+
+
+	if ($new{line} eq $old{line}) {
+		$new{len} = $old{len} = 0;
+		next;
+	}
+
+#	print "b $old{ooff}:$old{len}:$old{doff}\t$new{ooff}:$new{len}:$new{doff}\n";
+
+	# old ooff is less than new off
+	if ($old{ooff} < $new{ooff}) {
+		# probably a trim?
+		$offsets[$index][0] = $old{ooff};
+		$offsets[$index][1] = $blk_size;
+		$offsets[$index][2] = $old{doff};
+
+		$old{ooff} += $blk_size;
+		$old{doff} += $blk_size;
+		$old{len} -= $blk_size;
+
+		$index++;
+	}
+	# old ooff is greater than new ooff
+	elsif ($old{ooff} > $new{ooff}) {
+		$offsets[$index][0] = $new{ooff};
+		$offsets[$index][1] = $blk_size;
+		$offsets[$index][2] = $new{ooff};
+
+		$new{ooff} += $blk_size;
+		$new{doff} += $blk_size;
+		$new{len} -= $blk_size;
+
+		$index++;
+	}
+	# old ooff is equal to new ooff
+	else {
+		if ($old{len} == $new{len}) {
+			if ($old{doff} != $new{doff}) {
+				$offsets[$index][0] = $new{ooff};
+				$offsets[$index][1] = $new{len};
+				$offsets[$index][2] = $new{doff};
+				$index++;
+			}
+			$old{len} = $new{len} = 0;
+		}
+		elsif ($old{len} < $new{len}) {
+			if ($old{doff} != $new{doff}) {
+				$offsets[$index][0] = $new{ooff};
+				$offsets[$index][1] = $old{len};
+				$offsets[$index][2] = $new{doff};
+				$index++;
+			}
+
+			$new{ooff} += $old{len};
+			$new{doff} += $old{len};
+			$new{len} -= $old{len};
+
+			$old{ooff} += $old{len};
+			$old{doff} += $old{len};
+			$old{len} = 0;
+		}
+		else { # old len is greater than new len
+			if ($old{doff} != $new{doff}) {
+				$offsets[$index][0] = $new{ooff};
+				$offsets[$index][1] = $new{len};
+				$offsets[$index][2] = $new{doff};
+				$index++;
+			}
+
+			$old{ooff} += $new{len};
+			$old{doff} += $new{len};
+			$old{len} -= $new{len};	
+
+			$new{ooff} += $new{len};
+			$new{doff} += $new{len};
+			$new{len} = 0;
+		}
+	}
+#	print "a $old{ooff}:$old{len}:$old{doff}\t$new{ooff}:$new{len}:$new{doff}\n\n";
+}
+
+close($ofd);
+close($nfd);
+
+if (!defined($offsets[0][0])) {
+	print STDERR "0 MiB are different.\n";
+	exit 0;
+}
+
+#print "". join "", map { "$_->[0]:$_->[1]:$_->[2]\n" } sort { $a->[0] <=> $b->[0] } @offsets;
+my @sorted = sort { $a->[2] <=> $b->[2] } @offsets;
+
+my $size = 0;
+my %line;
+@offsets = ();
+$index = 1;
+$done =0;
+
+$line{ooff} = $sorted[0][0];
+$line{len} = $sorted[0][1];
+$line{doff} = $sorted[0][2];
+while (!$done) {
+	if (!defined $sorted[$index]) {
+		push @offsets, $sorted[$index-1][0].":".$sorted[$index-1][1];
+		$done = 1;
+		last;
+	}
+	push @offsets, "$line{ooff}:$line{len}";
+	$size += $line{len};
+	$line{ooff} = $sorted[$index][0];
+	$line{len} = $sorted[$index][1];
+	$line{doff} = $sorted[$index][2];
+	$index++;
+}
+
+if ($size == 0) {
+	exit 0;
+}
+
+my $mb = $size/1024/1024;
+
+print STDERR "$mb MiB are different.\n";
+
+foreach my $offset (@offsets) {
+	print "$offset\n";
+}
+
+exit 0;

@@ -1,0 +1,68 @@
+#!/bin/bash
+
+. /etc/redmirror/functions
+
+if [ -z "$1" ]; then
+	echo "Usage: `basename $0` [--remote REMOTE_HOST] [--key-file /path/to/keyfile.gpg] VOL1 [VOL2 ...]"
+	exit 1
+fi
+
+. $GPG_DAEMON_FILE
+
+if [ -z "$GPG_AGENT_INFO" ]; then
+	echo "GPG agent is not loaded - aborting."
+	exit 1
+fi
+
+while [[ "$1" =~ ^-- ]]; do
+	if [ "$1" = "--key-file" ]; then
+		KEY_FILE="$2"
+		shift
+	elif [ "$1" = "--remote" ]; then
+		REMOTE="ssh $2"
+		shift
+	fi
+	shift
+done
+
+for i in '--allow-discards' '--perf-same_cpu_crypt' '--perf-submit_from_crypt_cpus'; do
+	HELP=$($REMOTE cryptsetup --help)
+	if echo "$HELP" |grep -q -- $i; then
+		CRYPTSETUP_OPTS="$i $CRYPTSETUP_OPTS"
+	fi
+done
+
+for i in $@; do
+	if [ -z "$REMOTE" ] && ! [ -e "$i" ]; then
+		echo "$i does not exist."
+		exit 1
+	fi
+
+	VOL=$(basename $i)
+	VOL_PATH=$(dirname $i)
+
+	if [ -n "$KEY_FILE" ]; then
+		KEY="$KEY_FILE"
+	else
+		KEY="$GPG_KEY_DIR/${VOL}.gpg"
+
+		if ! [ -e "$KEY" ]; then
+			KEY="$GPG_KEY_DIR/$(echo $VOL |perl -lne 's/\d{4}(-\d{2}){5}_[^_]+_//; s/-drbd$//; print').gpg"
+		fi
+	fi
+
+	if ! [ -e "$KEY" ]; then
+		echo "Could not find key for ${VOL}."
+		exit 1
+	fi
+
+	OUTPUT=$(gpg --yes --no-tty -d $KEY 2> /dev/null | $REMOTE cryptsetup luksOpen $CRYPTSETUP_OPTS $VOL_PATH/$VOL $VOL-luks --key-file /proc/self/fd/0 2>&1)
+	rc=$?
+
+	if [ $rc -ne 0 ]; then
+		echo "Failed to open $VOL: $OUTPUT"
+		exit 1
+	fi
+done
+
+exit 0

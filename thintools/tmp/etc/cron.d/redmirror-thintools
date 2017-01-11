@@ -1,0 +1,38 @@
+SHELL=/bin/bash
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+MAILTO=root
+
+# Example of job definition:
+# .---------------- minute (0 - 59)
+# |  .------------- hour (0 - 23)
+# |  |  .---------- day of month (1 - 31)
+# |  |  |  .------- month (1 - 12) OR jan,feb,mar,apr ...
+# |  |  |  |  .---- day of week (0 - 6) (Sunday=0 or 7) OR sun,mon,tue,wed,thu,fri,sat
+# |  |  |  |  |
+# *  *  *  *  * user-name  command to be executed
+
+# Thinmeta dumps
+30  0  *  *  * root /usr/libexec/thin_metadump-cron
+
+# DRBD create snapshots
+ 0  *  *  *  * root /usr/libexec/drbd-snapshot-all hourly
+10 23  *  *  * root /usr/libexec/drbd-snapshot-all daily
+30 23  *  *  6 root /usr/libexec/drbd-snapshot-all weekly
+45 23  1  *  * root /usr/libexec/drbd-snapshot-all monthly
+59 23 31 12  * root /usr/libexec/drbd-snapshot-all yearly
+
+# DRBD cleanup snapshots
+ 5  1  *  *  * root /usr/libexec/drbd-snapshot-all hourly 36
+10  1  *  *  * root /usr/libexec/drbd-snapshot-all daily 8
+20  1  *  *  * root /usr/libexec/drbd-snapshot-all weekly 5
+30  1  1  *  * root /usr/libexec/drbd-snapshot-all monthly 13
+40  1 31 12  * root /usr/libexec/drbd-snapshot-all yearly 3
+
+# DRBD handler cleanup
+50  1  *  *  * root /usr/libexec/drbd-snapshot-all after-resync-target 3
+ 0  2  *  *  * root /usr/libexec/drbd-snapshot-all before-resync-target 3
+10  2  *  *  * root /usr/libexec/drbd-snapshot-all before-resync-source 3
+20  2  *  *  * root /usr/libexec/drbd-snapshot-all split-brain 3
+30  2  *  *  * root /usr/libexec/drbd-snapshot-all pri-lost 3
+40  2  *  *  * root /usr/libexec/drbd-snapshot-all pri-lost-after-sb 3
+50  2  *  *  * root /usr/libexec/drbd-snapshot-all on-stop 3
