@@ -8,7 +8,7 @@ LOCAL_HV_VG=
 # If the remote volume group has a different name than the local volume group, set it here.
 # The default is 'data' or if set, LOCAL_HV_VG.
 # This means that if LOCAL_HV_VG is set, you must specify the name of
-#  REMOTE_HV_VG if it differs from LOCAL_HV_VG even if it is 'pool0'.
+#  REMOTE_HV_VG if it differs from LOCAL_HV_VG even if it is 'data'.
 REMOTE_HV_VG=
 
 # Set the name of the local volume group thinpool.
