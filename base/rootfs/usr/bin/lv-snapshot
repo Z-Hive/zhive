@@ -62,7 +62,7 @@ VG=`echo $INPUT |awk -F "/" '{print $1}'`
 
 fsync /dev/$VG/$VOL
 
-if redmirror-api lvcreate $FLAG -s -n $SNAPSHOT $VG/$VOL; then
+if redmirror-api lvcreate -An $FLAG -s -n $SNAPSHOT $VG/$VOL; then
 	$ECHO && echo /dev/$VG/$SNAPSHOT
 else
 	echo "Error: Failed to snapshot to $VG/$SNAPSHOT from $VG/$VOL" >&2

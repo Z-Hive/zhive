@@ -100,7 +100,7 @@ for i in $DRBDS; do
 		fi
 
 		# If Primary and disconnected, this will fall through and snapshot.
-		$SNAPSHOT_PRIO lvcreate -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME &> /dev/null
+		$SNAPSHOT_PRIO lvcreate -An -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME &> /dev/null
 
 		sleep 1
 
