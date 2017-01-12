@@ -119,10 +119,18 @@ if $OPT_HELP || [ "$#" -eq 0 ]; then
 fi
 
 VMS=$(vm-list $VM_LIST_OPTS "$@")
-
 if [ -z "$VMS" ]; then
 	echo >&2 "No VMs found, empty list returned by: \`vm-list $VM_LIST_OPTS $*\`."
 	exit 1
+fi
+
+UNMANAGED=$(vm-list --unmanaged $VMS)
+if [ -n "$UNMANAGED" ]; then
+	echo >&2 "Warnings: The following VM(s) are unmanaged:"
+	echo >&2 "  $UNMANAGED"
+	echo >&2 "Will not wait for VM(s) to ${ACTION}."
+
+	WAIT=false
 fi
 
 if $CONFIRM && ! confirm $ACTION "$VMS"; then
@@ -162,6 +170,15 @@ fi
 
 COUNT=0
 while $WAIT && vm-list $VM_LIST_OPTS $VMS |grep -q .; do
+	FAILED=$(vm-list --failed $VMS)
+	if [ -n "$FAILED" ]; then
+		echo >&2 "Warnings: The following VM(s) are in a failed state:"
+		echo >&2 "  $FAILED"
+		echo >&2 "Will not wait for VM(s) to ${ACTION}."
+
+		WAIT=false
+	fi
+
 	let COUNT++
 	if [ $COUNT -gt 50 ]; then
 		COUNT=0

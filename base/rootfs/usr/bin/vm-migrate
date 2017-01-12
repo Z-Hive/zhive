@@ -43,17 +43,8 @@ fi
 
 UNMANAGED=$(vm-list --unmanaged $VMS)
 if [ -n "$UNMANAGED" ]; then
-	echo >&2 "Warnings: The following VMs are unmanaged:"
+	echo >&2 "Warnings: The following VM(s) are unmanaged:"
 	echo >&2 "  $UNMANAGED"
-	echo >&2 "Will not wait for migrations to finish."
-
-	WAIT=false
-fi
-
-FAILED=$(vm-list --failed $VMS)
-if [ -n "$FAILED" ]; then
-	echo >&2 "Warnings: The following VMs are in a failed state:"
-	echo >&2 "  $FAILED"
 	echo >&2 "Will not wait for migrations to finish."
 
 	WAIT=false
@@ -66,19 +57,32 @@ if [ -z "$HOST" ]; then
 	[ -n "$VMS_REMOTE" ] && vm-assign $LOCAL_HV_FQDN $VMS_REMOTE
 	[ -n "$VMS_LOCAL" ]  && vm-assign $REMOTE_HV_FQDN $VMS_LOCAL
 
-	if $WAIT; then
-		while ([ -n "$VMS_LOCAL" ] && vm-list -q --started --host $LOCAL_HV_FQDN $VMS_LOCAL) ||
+	while $WAIT && ([ -n "$VMS_LOCAL" ] && vm-list -q --started --host $LOCAL_HV_FQDN $VMS_LOCAL) ||
 			([ -n "$VMS_REMOTE" ]  && vm-list -q --started --host $REMOTE_HV_FQDN $VMS_REMOTE); do
-			sleep .1
-		done
-	fi
+		FAILED=$(vm-list --failed $VMS)
+		if [ -n "$FAILED" ]; then
+			echo >&2 "Warnings: The following VM(s) are in a failed state:"
+			echo >&2 "  $FAILED"
+			echo >&2 "Will not wait for migrations to finish."
+
+			WAIT=false
+		fi
+
+		sleep .1
+	done
 else
 	vm-assign $HOST $VMS
-	if $WAIT; then
-		while vm-list -q --started --host $HOST $VMS; do
-			sleep .1
-		done
-	fi
+	while $WAIT && vm-list -q --started --host $HOST $VMS; do
+		FAILED=$(vm-list --failed $VMS)
+		if [ -n "$FAILED" ]; then
+			echo >&2 "Warnings: The following VM(s) are in a failed state:"
+			echo >&2 "  $FAILED"
+			echo >&2 "Will not wait for migrations to finish."
+
+			WAIT=false
+		fi
+		sleep .1
+	done
 fi
 
 exit 0
