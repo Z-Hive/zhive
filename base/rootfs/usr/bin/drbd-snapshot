@@ -39,7 +39,7 @@ RESOURCE=$1
 NEW_RES_NAME=$2
 
 if [ -z "$RESOURCE" ]; then
-	echo "Usage: `basename $0` [--local|--remote|--disconnect|--no-reconnect] RESOURCE_TO_SNAP [SNAPSHOT_NAME|--tag TAG]"
+	echo "Usage: $(basename $0) [--local|--remote|--disconnect|--no-reconnect] RESOURCE_TO_SNAP [SNAPSHOT_NAME|--tag TAG]"
 	echo "  if --local|--remote and --disconnect are both specified, --disconnect will be ignored."
 	echo "  --no-reconnect also assumes --disconnect."
 	exit 1
@@ -60,9 +60,9 @@ if [ -z "$DISK" ]; then
 	exit 1
 fi
 
-if [[ "`drbdadm role $RESOURCE`" =~ ^Primary ]] && ! $REMOTE_ONLY; then
+if [[ "$(drbdadm role $RESOURCE)" =~ ^Primary ]] && ! $REMOTE_ONLY; then
 	fsync /dev/drbd/by-res/$RESOURCE
-elif [ "`drbdadm role $RESOURCE`" != "Secondary/Secondary" ] && ! $LOCAL_ONLY; then
+elif [[ "$(redmirror-api --host $REMOTE_HV_IP drbdadm role $RESOURCE)" =~ ^Primary ]] && ! $LOCAL_ONLY; then
 	redmirror-api --host $REMOTE_HV_IP fsync /dev/drbd/by-res/$RESOURCE
 fi
 
