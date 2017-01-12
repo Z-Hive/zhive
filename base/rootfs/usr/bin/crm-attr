@@ -11,10 +11,11 @@ GetOptions(
 	"type=s"	=> \$type,
 	"key=s"		=> \$key,
 	"quiet|q"	=> \$quiet,
-) or usage();
+) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
 	usage();
+	exit 1;
 }
 
 
@@ -42,6 +43,7 @@ elsif ($type eq 'instance') {
 else {
 	print STDERR "Unsupported type $type.\n";
 	usage();
+	exit 1;
 }
 
 my @key = split(/,/, $key);
@@ -78,7 +80,6 @@ sub usage
 	print STDERR "    from the output of crm_resource -q -r resource_name\n";
 	print STDERR "  --quiet|-q omits output.\n";
 	print STDERR "  Return value: exits true if the specified key,chain contains a value, otherwise false.\n";
-	exit 1;
 }
 
 sub popen

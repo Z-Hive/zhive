@@ -13,8 +13,11 @@ GetOptions(
 	"add"		=> \$opts{add},
 	"name=s"	=> \$opts{name},
 	"authorize-ssh-apikey=s"	=> \&authorize_ssh_apikey,
-) or usage();
+) or usage() && exit 1;
 
+if (!defined($ARGV[0])) {
+	usage() && exit 1;
+}
 
 my ($pubkey, $password);
 if (defined($opts{init}) || defined($opts{add})) {
@@ -121,8 +124,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]]\n";
-	exit 1;
+	print STDERR "Usage: $0 [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]] [--authorize-ssh-apikey pubkey]\n";
 }
 
 sub authorize_ssh_apikey
