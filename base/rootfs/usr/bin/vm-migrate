@@ -18,25 +18,50 @@ while [[ "$1" =~ ^-- ]]; do
 done
 
 if [ -z "$1" ]; then
-	echo >&2 "Usage: $(basename $0) [--nowait|--host hypervisor] (vm|@group) [...]"
-	echo >&2 "  Migrates the given VM to the other hypervisor (or given hypervisor if specified)"
-	echo >&2 "  --nowait will return without waiting for migration to complete."
+	echo >&2 "Usage: $(basename $0) [--nowait] [--host hypervisor] (vm|@group) [...]"
+	echo >&2 "  Migrates the given VM(s) to the hypervisor they are not running on."
+	echo >&2 "    --host hypervisor  Specify to migrate VMs to hypervisor."
+	echo >&2 "    --nowait           Return without waiting for migration to complete."
 	exit 1
 fi
 
 if ! redmirror-api --host $REMOTE_HV_IP true ; then
-	echo >&2 "Cannot connect to ${REMOTE_HV_FQDN}. Aborting."
+	echo >&2 "Cannot connect to remote hypervisor ${REMOTE_HV_FQDN}. Aborting."
 	exit 1
 fi
 
-if ! [ -z "$HOST" ] && [ "$HOST" != "$LOCAL_HV_FQDN" ] && [ "$HOST" != "$REMOTE_HV_FQDN" ]; then
+if [ -n "$HOST" ] && [ "$HOST" != "$LOCAL_HV_FQDN" ] && [ "$HOST" != "$REMOTE_HV_FQDN" ]; then
    echo >&2 "$HOST is not a member of Redmirror."
    exit 1
 fi
 
+VMS=$(vm-list --started "$@")
+if [ -z "$VMS" ]; then
+	echo >&2 "No VMs found."
+	exit 1
+fi
+
+UNMANAGED=$(vm-list --unmanaged $VMS)
+if [ -n "$UNMANAGED" ]; then
+	echo >&2 "Warnings: The following VMs are unmanaged:"
+	echo >&2 "  $UNMANAGED"
+	echo >&2 "Will not wait for migrations to finish."
+
+	WAIT=false
+fi
+
+FAILED=$(vm-list --failed $VMS)
+if [ -n "$FAILED" ]; then
+	echo >&2 "Warnings: The following VMs are in a failed state:"
+	echo >&2 "  $FAILED"
+	echo >&2 "Will not wait for migrations to finish."
+
+	WAIT=false
+fi
+
 if [ -z "$HOST" ]; then
-	VMS_LOCAL=$(vm-list --started --host $LOCAL_HV_FQDN "$@")
-	VMS_REMOTE=$(vm-list --started --host $REMOTE_HV_FQDN "$@")
+	VMS_LOCAL=$(vm-list --started --host $LOCAL_HV_FQDN $VMS)
+	VMS_REMOTE=$(vm-list --started --host $REMOTE_HV_FQDN $VMS)
 
 	[ -n "$VMS_REMOTE" ] && vm-assign $LOCAL_HV_FQDN $VMS_REMOTE
 	[ -n "$VMS_LOCAL" ]  && vm-assign $REMOTE_HV_FQDN $VMS_LOCAL
@@ -48,12 +73,6 @@ if [ -z "$HOST" ]; then
 		done
 	fi
 else
-	VMS=$(vm-list --started "$@")
-	if [ -z "$VMS" ]; then
-		echo >&2 ""
-		exit 1
-	fi
-
 	vm-assign $HOST $VMS
 	if $WAIT; then
 		while vm-list -q --started --host $HOST $VMS; do
