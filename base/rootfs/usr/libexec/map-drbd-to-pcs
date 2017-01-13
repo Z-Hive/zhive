@@ -1,4 +1,6 @@
 #!/usr/bin/perl
+# This is a slow operation because it does a dumpxml for all local and remove VMs
+# in order to find all disks attached to all VMs to generate a cache.
 
 use strict;
 use warnings;
