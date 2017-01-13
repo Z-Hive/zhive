@@ -169,7 +169,9 @@ sub _vm_list_match
 	return 0 if $opt->{stopped} && !defined($opt->{host}) && $r->{active} eq 'true';
 	return 0 if $opt->{stopped} && defined($opt->{host}) && defined($r->{node}) && defined($r->{node}->{$opt->{host}});
 	return 0 if $opt->{failed} && $r->{failed} eq 'false';
+	return 0 if $opt->{notfailed} && $r->{failed} eq 'true';
 	return 0 if $opt->{unmanaged} && $r->{managed} eq 'true';
+	return 0 if $opt->{managed} && $r->{managed} eq 'false';
 
 	return 1;
 }

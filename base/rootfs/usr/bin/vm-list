@@ -19,7 +19,9 @@ GetOptions(
 
 	"started"	=> \$filter_opts{started},
 	"stopped"	=> \$filter_opts{stopped},
+	"notfailed"	=> \$filter_opts{notfailed},
 	"failed"	=> \$filter_opts{failed},
+	"managed"	=> \$filter_opts{managed},
 	"unmanaged"	=> \$filter_opts{unmanaged}
 ) or usage() && exit 1;
 
@@ -55,7 +57,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [--started|--stopped|--failed|--unmanaged|--host hypervisor|--quiet|-q] [--locate] \@group|VM [...].\n";
+	print STDERR "Usage: $0 [--started|--stopped|--notfailed|--failed|--managed|--unmanaged|--host hypervisor|--quiet|-q] [--locate] \@group|VM [...].\n";
 	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all VMs managed by Redmirror.\n";
 	print STDERR "  You can list as many groups and VMs as you wish in any order, so long as they exist.\n";
 	print STDERR "  --locate includes the name of the hypervisor that VM is assigned to or running on.\n";
