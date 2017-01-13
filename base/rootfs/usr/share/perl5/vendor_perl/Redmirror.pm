@@ -6,6 +6,7 @@ use warnings;
 use Redmirror::HV;
 use Redmirror::VM;
 
+use Sys::Virt;
 use Getopt::Long;
 use XML::LibXML::Simple;
 
@@ -100,7 +101,6 @@ sub vm_list
 		$args = shift(@list);
 	}
 
-
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_resources};
 
@@ -121,6 +121,8 @@ sub vm_list
 	my @resources = $self->get_vms(@list);
 	@resources = grep { _vm_list_match($args, $xml->{$_}) } @resources;
 
+	my @ret;
+
 	# Add metadata to the object
 	foreach my $vm_name (@resources) {
 		my $r = $xml->{$vm_name};
@@ -138,9 +140,14 @@ sub vm_list
 			$obj->{vm_location} = $vm_assignments->{$vm_name}->{node};
 		}
 		$obj->{vm_assignment} = $vm_assignments->{$vm_name}->{node};
+
+		# Build the VM object to return;
+		my $vm = Redmirror::VM->new( %{ $obj } );
+		$vm->{_virt} = $self->_init_libvirt() if $args->{connect};
+		push @ret, $vm;
 	}
 
-	return map { Redmirror::VM->new( %{ $xml->{$_}->{obj} } ) } @resources;
+	return @ret;
 }
 
 sub get_vms
@@ -234,6 +241,26 @@ sub _get_vms
 	}
 
 	return @ret;
+}
+
+sub redvars
+{
+	my $exp = shift;
+	our $cache;
+
+	if (!defined($cache->{$exp})) {
+		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
+	}
+
+	return @{ $cache->{$exp} };
+}
+
+sub _init_libvirt
+{
+	my $self = shift;
+
+	return $self->{_virt} if $self->{_virt};
+	return $self->{_virt} = Sys::Virt->new(uri => 'qemu:///system');
 }
 
 sub popen

@@ -7,7 +7,9 @@ use parent 'Redmirror::Object';
 use strict;
 use warnings;
 
+use Redmirror::Device::Disk;
 use Redmirror::Common;
+use XML::LibXML::Simple;
 use Data::Dumper;
 
 sub _class_api_methods
@@ -40,6 +42,7 @@ sub _class_vars
 
 	return {
 		%{ $self->SUPER::_class_vars() },
+		_virt => "Sys::Virt",
 	};
 }
 
@@ -96,6 +99,44 @@ sub cleanup
 	popen('vm-cleanup', $self->{vm_name});
 
 	return !($? >> 8);
+}
+
+sub _device_tree
+{
+	my $self = shift;
+
+	if (!defined($self->{_virt})) {
+		Fatal("_virt is undefined for $self->{vm_name}.");
+	}
+
+	my $dom = $self->{_dom} = $self->{_virt}->get_domain_by_name($self->{vm_name});
+	if (!$dom) {
+		Fatal("Couldn't obtain domain object for $self->{vm_name}");
+	}
+
+	my $xml = $dom->get_xml_description();
+
+	my $dom_tree;
+	eval { $dom_tree = XMLin($xml, ForceArray => [ qw/disk device controller interface serial input video graphics console/ ]) };
+
+	if ($@) {
+		Error("Unable to parse XML for $self->{vm_name}", $@, $xml);
+		return undef;
+	}
+
+	my $dev_tree =  $dom_tree->{devices};
+
+	return $dev_tree;
+}
+
+sub disks {
+	my $self = shift;
+
+	my $dev_tree = $self->_device_tree();
+	
+	return undef unless defined $dev_tree;
+
+	return map { Redmirror::Device::Disk->new(dev => $_->{source}->{dev}) } @{ $dev_tree->{disk} };
 }
 
 1;

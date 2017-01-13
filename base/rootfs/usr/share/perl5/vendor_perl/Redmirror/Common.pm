@@ -113,6 +113,15 @@ sub Error
 	print $fh "Error: " . join(' ', @_) . "\n";
 }
 
+sub Fatal
+{
+	my $fh = $logfiles{fatal};
+	print $fh "Fatal: " . join(' ', @_) . "\n";
+
+	Backtrace();
+
+	exit 1;
+}
 
 sub itoa26
 {
