@@ -1,0 +1,40 @@
+#!/bin/bash
+set -e
+
+# fsck flag override
+if [[ $1 =~ ^- ]]; then
+	ARG="$1"
+	shift
+else
+	ARG="-fn"
+fi
+
+for i in $*; do
+	echo Checking $i...
+	PARTITIONS=`ls $i-part*`
+	for p in $PARTITIONS; do
+		file -s $p
+		if [[ `file -sL $p` =~ ext[234] ]]; then
+			echo "This partition is an ext4/3/2"
+			e2fsck $ARG $p | tee /root/fscklogs/`basename $p`.log
+		elif [[ `file -sL $p` =~ LVM ]]; then
+			PV=`readlink $p |cut -d '/' -f3`
+			VG=`pvs |grep "/dev/$PV" |awk '{print $2}'`
+			lvchange -ay $VG
+			for v in `lvs -o lv_name,vg_name |grep $VG`; do
+				if [ $v != $VG ]; then
+					if [[ `file -sL /dev/$VG/$v` =~ ext[234] ]]; then
+						echo "This partition is an ext4/3/2"
+						e2fsck $ARG /dev/$VG/$v | tee /root/fscklogs/`basename $p`-$VG-$v.log
+					fi
+				fi
+			done
+			lvchange -an $VG
+		else
+			echo "Skipping volume $p, as it is not an EXT[234] FS or LVM"
+			file -sL $p
+		fi
+		sleep 1
+	done
+	echo
+done
