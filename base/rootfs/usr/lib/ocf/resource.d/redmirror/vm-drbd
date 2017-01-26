@@ -685,7 +685,7 @@ VirtualDomain_Migrate_To() {
 		WRONG_DISKS=`$VIRSH domblklist $DOMAIN_NAME |grep -vP "^(Target|-)" |awk '{print $2}' |grep -vP "^-$" |grep -vP "$OCF_RESKEY_san_regex"`
 		if ! [ -z "$WRONG_DISKS" ]; then
 			ocf_log error "Some disks attached to $DOMAIN_NAME do not match resource option san_regex='$OCF_RESKEY_san_regex': $WRONG_DISKS"
-			ocf_exit_reason "Not all disks attached are supported."
+			ocf_exit_reason "Disk(s) do not match san_regex: $WRONG_DISK"
 			return $OCF_ERR_GENERIC
 		fi
 
