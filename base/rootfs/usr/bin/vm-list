@@ -79,7 +79,6 @@ sub usage
 
 	print STDERR "  --started      Display only started VMs\n";
 	print STDERR "  --stopped      Display only stopped VMs\n";
-	print STDERR "  --failed       Display only failed VMs\n";
 	print STDERR "  --managed      Display only managed VMs\n";
 	print STDERR "  --unmanaged    Display only unmanaged VMs\n";
 	print STDERR "  --failed       Display only failed VMs\n";

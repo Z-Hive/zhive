@@ -18,10 +18,10 @@ while [[ "$1" =~ ^-- ]]; do
 done
 
 if [ -z "$1" ]; then
-	echo >&2 "Usage: $(basename $0) [--nowait] [--host hypervisor] (vm|@group) [...]"
+	echo >&2 "Usage: $(basename $0) [options] (vm|@group) [...]"
 	echo >&2 "  Migrates the given VM(s) to the hypervisor they are not running on."
-	echo >&2 "    --host hypervisor  Specify to migrate VMs to hypervisor."
-	echo >&2 "    --nowait           Return without waiting for migration to complete."
+	echo >&2 "  --host <hv>  Specify to migrate VMs to hypervisor."
+	echo >&2 "  --nowait     Return without waiting for migration to complete."
 	exit 1
 fi
 
