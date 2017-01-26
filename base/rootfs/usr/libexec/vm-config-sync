@@ -14,9 +14,32 @@ for RESOURCE in $RESOURCES; do
 	LAST_UPDATED=$(crm-attr --type meta --key config_last_updated $RESOURCE)
 	LAST_UPDATED_LOC=$(echo $LAST_UPDATED |cut -d , -f 1)
 	LAST_UPDATED_EPOCH=$(echo $LAST_UPDATED |cut -d , -f 2)
+	FORCE_UPDATE=false
 
-	if hv-list --online $LAST_UPDATED_LOC -q @all && [ "$LAST_UPDATED_LOC" != "$LOCAL_HV_FQDN" ]; then
+	if [ -z "$LAST_UPDATED" ]; then
+		echo >&2 "WARNING: LAST_UPDATED is not populated."
+		FORCE_UPDATE=true
+	fi
+	if [ -z "$LAST_UPDATED_LOC" ]; then
+		echo >&2 "WARNING: LAST_UPDATED_LOC is not populated."
+		FORCE_UPDATE=true
+	fi
+	if [ -z "$LAST_UPDATED_EPOCH" ]; then
+		echo >&2 "WARNING: LAST_UPDATED_EPOCH is not populated."
+		FORCE_UPDATE=true
+	fi
+
+	if $FORCE_UPDATE; then
+		LAST_UPDATED_LOC=$(vm-locate $RESOURCE)
+		LAST_UPDATED_EPOCH=$(date +%s)
+		pcs resource update $RESOURCE meta config_last_updated="$LAST_UPDATED_LOC,$LAST_UPDATED_EPOCH"
+	fi
+
+	if hv-list -q --online $LAST_UPDATED_LOC && [ "$LAST_UPDATED_LOC" != "$LOCAL_HV_FQDN" ]; then
 		CONFIG=$(crm-attr --type instance --key config $RESOURCE)
+		if [ -z "$CONFIG" ]; then
+			CONFIG="/etc/libvirt/qemu/$RESOURCE.xml"
+		fi
 		CONFIG_MOD_EPOCH=$(stat -c %Y $CONFIG)
 
 		if [ "0$LAST_UPDATED_EPOCH" -gt "0$CONFIG_MOD_EPOCH" ]; then
