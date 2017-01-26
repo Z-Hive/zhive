@@ -1,0 +1,96 @@
+use strict;
+use warnings;
+
+=head1 LV.pm
+=cut
+
+package Redmirror::Device::Disk::LVM::LV;
+use parent 'Redmirror::Device::Disk';
+
+use Redmirror::Common;
+
+sub _class_vars_serializable
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars_serializable() },
+		name	=> 'name_t',
+		vg		=> 'Redmirror::Device::Disk::LVM::VG',
+	};
+}
+
+sub _class_vars_required
+{
+	return [ qw/vg/ ];
+}
+
+sub lvchange
+{
+	my $self = shift;
+	my %args = @_;
+
+	my @flags;
+
+	if (defined($args{ignoreskip})) {
+		if ($args{ignoreskip} == 1) {
+			push @flags, '-K';
+		}
+		elsif ($args{ignoreskip} =~ m/^[01]$/) {
+			$self->throw("Invalid option for ignoreskip: " . $args{ignoreskip});		
+		}
+	}
+	if (defined($args{skipactive})) {
+		if ($args{skipactive} == 1) {
+			push @flags, '-ky';
+		}
+		elsif ($args{skipactive} == 0) {
+			push @flags, '-kn';
+		}
+		else {
+			$self->throw("Invalid option for skipactive: " . $args{skipactive});
+		}		
+	}
+	if (defined($args{activate})) {
+		if ($args{activate} == 1) {
+			push @flags, '-ay';
+		}
+		elsif ($args{activate} == 0) {
+			push @flags, '-an';
+		}
+		else {
+			$self->throw("Invalid option for activate: " . $args{activate});
+		}
+	}
+
+	my $txt = popen('lvchange', @flags, $self->{vg}->get_name() . '/' . $self->{name});
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
+sub lvremove
+{
+	my $self = shift;
+
+	my $txt = popen('lvremove', '--force', $self->{vg}->get_name() . '/' . $self->{name});
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
+sub get_path
+{
+	my $self = shift;
+	my $vg = $self->{vg}->get_name();
+	
+	return "/dev/$vg/" . $self->{name};
+}
+
+1;
