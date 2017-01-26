@@ -9,11 +9,14 @@ use JSON;
 
 my (%opts, %filter_opts);
 
+$opts{delimiter} = "\t";
+
 GetOptions(
-	"json"		=> \$opts{json},
-	"order|o=s"	=> \$opts{order},
-	"locate"	=> \$opts{locate},
-	"quiet|q"	=> \$opts{quiet},
+	"json"			=> \$opts{json},
+	"order|o=s"		=> \$opts{order},
+	"delimiter|d=s" => \$opts{delimiter},
+	"locate"		=> \$opts{locate},
+	"quiet|q"		=> \$opts{quiet},
 
 	"host=s"	=> \$filter_opts{host},
 
@@ -29,6 +32,11 @@ if (!defined($ARGV[0])) {
 	usage() && exit 1;
 }
 
+if (defined($filter_opts{stopped}) && defined($filter_opts{host})) {
+	print STDERR "--stopped and --host <hv> are mutually exclusive.\n";
+	exit 1;
+}
+
 my $r = Redmirror->new();
 
 my @vms = $r->vm_list(\%filter_opts, @ARGV);
@@ -41,27 +49,49 @@ if ($opts{json}) {
 if (!@vms) {
 	exit 1;
 }
+elsif ($opts{quiet}) {
+    exit 0;
+}
+
+# Print output
+my @order = ( "vm_name" );
+if (defined($opts{locate})) {
+	@order = ("vm_name", "vm_location");
+}
+
+if (defined($opts{order})) {
+	@order = split(/,/, $opts{order});
+}
 
 foreach my $vm (@vms) {
-	my $print = $vm->{vm_name};
-
-	if ($filter_opts{locate}) {
-		$print .= " " . $vm->{vm_location};
-	}
-	$print .= "\n";
-
-	print $print unless $opts{quiet};
+	print join($opts{delimiter},
+		map { defined($vm->{$_}) ? $vm->{$_} : "(undef)" } @order)
+		. "\n";
 }
 
 exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [--started|--stopped|--notfailed|--failed|--managed|--unmanaged|--host hypervisor|--quiet|-q] [--locate] \@group|VM [...].\n";
+	print STDERR "Usage: $0 [options] \@group|VM [...].\n";
 	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all VMs managed by Redmirror.\n";
-	print STDERR "  You can list as many groups and VMs as you wish in any order, so long as they exist.\n";
-	print STDERR "  --locate includes the name of the hypervisor that VM is assigned to or running on.\n";
-	print STDERR "  --quiet|-q omits output.\n";
+	print STDERR "    You can list as many groups and VMs as you wish in any order, so long as they exist.\n";
+
+	print STDERR "  --started      Display only started VMs\n";
+	print STDERR "  --stopped      Display only stopped VMs\n";
+	print STDERR "  --failed       Display only failed VMs\n";
+	print STDERR "  --managed      Display only managed VMs\n";
+	print STDERR "  --unmanaged    Display only unmanaged VMs\n";
+	print STDERR "  --failed       Display only failed VMs\n";
+	print STDERR "  --notfailed    Display only VMs that are not failed\n";
+
+	print STDERR "  --host <hv>    Display only VMs assigned to <hv>\n";
+	print STDERR "  --locate       Same as -o vm_name,vm_location\n";
+	print STDERR "  --order|o      Changes column order\n";
+	print STDERR "  --delimiter|d  Changes column delimiter\n";
+	print STDERR "  --json         Outputs as JSON\n";
+	print STDERR "  --quiet|-q     Omits output\n";
+
 	print STDERR "  Return value: exits true if any VMs matching the filter were found, otherwise false.\n";
 	print STDERR "  If calling this in a script and you need to pass the empty set without getting  usage, pass '' as one of the arguments.\n";
 }

@@ -8,8 +8,13 @@ use Getopt::Long;
 use JSON;
 
 my (%opts, %filter_opts);
+
+$opts{delimiter} = "\t";
+
 GetOptions(
 	"json"				=> \$opts{json},
+	"order|o=s"			=> \$opts{order},
+	"delimiter|d=s"		=> \$opts{delimiter},
 	"quiet|q"			=> \$opts{quiet},
 
 	"host=s"			=> \$filter_opts{host},
@@ -31,26 +36,50 @@ my $r = Redmirror->new();
 
 my @hvs = $r->hv_list(\%filter_opts, @ARGV);
 
+if (!@hvs) {
+	exit 1;
+}
+elsif ($opts{quiet}) {
+    exit 0;
+}
+
 if ($opts{json}) {
 	print to_json([ @hvs ], { pretty => 1, convert_blessed => 1 });
 	exit 0;
 }
 
-foreach my $hv (@hvs) {
-	print $hv->{hv_name} . "\n";
+# Print output
+my @order = ( "hv_name" );
+if (defined($opts{order})) {
+	@order = split(/,/, $opts{order});
 }
 
-exit 1 if ! @hvs;
+foreach my $hv (@hvs) {
+	print join($opts{delimiter},
+		map { defined($hv->{$_}) ? $hv->{$_} : "(undef)" } @order)
+		. "\n";
+}
 
 exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [--online|--offline|--active|--standby|--is_dc|--id N|--host hypervisor_name|--quiet|-q] \@group|HV [...].\n";
+	print STDERR "Usage: $0 [options] \@group|HV [...].\n";
 	print STDERR "  \@group lists the HVs in the specified group. \@all implicitly lists all HVs managed by Redmirror.\n";
-	print STDERR "  You can list as many groups and HVs as you wish in any order, so long as they exist.\n";
-	print STDERR "  --quiet|-q omits output.\n";
+	print STDERR "    You can list as many groups and HVs as you wish in any order, so long as they exist.\n";
+
+	print STDERR "  --online     List online hypervisors\n";
+	print STDERR "  --offline    List offline hypervisors\n";
+	print STDERR "  --active     List active hypervisors\n";
+	print STDERR "  --standby    List standby hypervisors\n";
+	print STDERR "  --is_dc      List the domain controller\n";
+
+	print STDERR "  --host <hv>  List specified hypervisor\n";
+	print STDERR "  --id N       List hypervisor with id N\n";
+	print STDERR "  --json       Outputs as JSON\n";
+	print STDERR "  --quiet|-q   Omits output\n";
+
 	print STDERR "  online/offline and active/standby are mutually exclusive options. Specifying both gives undefined output.\n";
+	print STDERR "  If calling this in a script and you need to pass the empty set without getting usage, pass '' as one of the arguments.\n";
 	print STDERR "  Return value: exits true if any HVs matching the filter were found, otherwise false.\n";
-	print STDERR "  If calling this in a script and you need to pass the empty set without getting  usage, pass '' as one of the arguments.\n";
 }
