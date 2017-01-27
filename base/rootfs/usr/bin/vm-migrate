@@ -3,6 +3,7 @@
 . /etc/redmirror/functions
 
 WAIT=true
+EXIT=0
 
 while [[ "$1" =~ ^-- ]]; do
 	case "$1" in
@@ -22,6 +23,7 @@ if [ -z "$1" ]; then
 	echo >&2 "  Migrates the given VM(s) to the hypervisor they are not running on."
 	echo >&2 "  --host <hv>  Specify to migrate VMs to hypervisor."
 	echo >&2 "  --nowait     Return without waiting for migration to complete."
+	echo >&2 "  Exit 0 if successful, 1 if general error and 2 if any VMs failed to migrate."
 	exit 1
 fi
 
@@ -41,15 +43,6 @@ if [ -z "$VMS" ]; then
 	exit 1
 fi
 
-UNMANAGED=$(vm-list --unmanaged $VMS)
-if [ -n "$UNMANAGED" ]; then
-	echo >&2 "Warnings: The following VM(s) are unmanaged:"
-	echo >&2 "  $UNMANAGED"
-	echo >&2 "Will not wait for migrations to finish."
-
-	WAIT=false
-fi
-
 if [ -z "$HOST" ]; then
 	VMS_LOCAL=$(vm-list --started --host $LOCAL_HV_FQDN $VMS)
 	VMS_REMOTE=$(vm-list --started --host $REMOTE_HV_FQDN $VMS)
@@ -57,32 +50,33 @@ if [ -z "$HOST" ]; then
 	[ -n "$VMS_REMOTE" ] && vm-assign $LOCAL_HV_FQDN $VMS_REMOTE
 	[ -n "$VMS_LOCAL" ]  && vm-assign $REMOTE_HV_FQDN $VMS_LOCAL
 
-	while $WAIT && ([ -n "$VMS_LOCAL" ] && vm-list -q --started --host $LOCAL_HV_FQDN $VMS_LOCAL) ||
-			([ -n "$VMS_REMOTE" ]  && vm-list -q --started --host $REMOTE_HV_FQDN $VMS_REMOTE); do
-		FAILED=$(vm-list --failed $VMS)
-		if [ -n "$FAILED" ]; then
-			echo >&2 "Warnings: The following VM(s) are in a failed state:"
-			echo >&2 "  $FAILED"
-			echo >&2 "Will not wait for migrations to finish."
-
-			WAIT=false
-		fi
-
+	while $WAIT && ([ -n "$VMS_LOCAL" ] && vm-list -q --started --notfailed --managed --host $LOCAL_HV_FQDN $VMS_LOCAL) ||
+			([ -n "$VMS_REMOTE" ]  && vm-list -q --started --notfailed --managed --host $REMOTE_HV_FQDN $VMS_REMOTE); do
 		sleep .1
 	done
 else
 	vm-assign $HOST $VMS
-	while $WAIT && vm-list -q --started --host $HOST $VMS; do
-		FAILED=$(vm-list --failed $VMS)
-		if [ -n "$FAILED" ]; then
-			echo >&2 "Warnings: The following VM(s) are in a failed state:"
-			echo >&2 "  $FAILED"
-			echo >&2 "Will not wait for migrations to finish."
-
-			WAIT=false
-		fi
+	while $WAIT && vm-list -q --started --notfailed --managed --host $HOST $VMS; do
 		sleep .1
 	done
 fi
 
-exit 0
+if ! $WAIT; then
+	exit $EXIT
+fi
+
+FAILED=$(vm-list --failed $VMS)
+if [ -n "$FAILED" ]; then
+	echo >&2 "Warnings: The following VM(s) failed to migrate:"
+	echo >&2 "$FAILED"
+	EXIT=2
+fi
+
+UNMANAGED=$(vm-list --unmanaged --notfailed $@)
+if [ -n "$UNMANAGED" ]; then
+	echo >&2 "Warnings: The following VM(s) are unmanaged and did not migrate:"
+	echo >&2 "$UNMANAGED"
+	EXIT=2
+fi
+
+exit $EXIT
