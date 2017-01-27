@@ -4,6 +4,7 @@ function ctl_usage() {
 	echo >&2 "Usage: $(basename $0) (start|stop|manage|unmanage|cleanup|delete) [--nowait] [--force] (VM|@groupname) [...]"
 	echo >&2 "  @all is a special group that includes all VMs managed by Redmirror." 
 	echo >&2 "  --nowait will not wait for confirmation of action, and has no effect in some cases such as assign."
+	echo >&2 "  Exits 0 for success, 1 for general error and 2 if any specified VMs are in a failed state."
 	exit 1
 }
 
@@ -13,6 +14,7 @@ function usage() {
 	echo >&2 "  @all is a special group that includes all VMs managed by Redmirror." 
 	echo >&2 "  --nowait  will not wait for confirmation of the ${ACTION}."
 	echo >&2 "$HELP_EXTRA"
+	echo >&2 "  Exits 0 for success, 1 for general error and 2 if any specified VMs are in a failed state."
 	exit 1
 }
 
@@ -69,12 +71,12 @@ BATCH=true
 CONFIRM=false
 case "$ACTION" in
 	start)
-		VM_LIST_OPTS='--stopped'
+		VM_LIST_OPTS='--stopped --notfailed --managed'
 		PCS_ACTION='enable'
 		WAIT=true
 	;;
 	stop)
-		VM_LIST_OPTS='--started'
+		VM_LIST_OPTS='--started --notfailed --managed'
 		PCS_ACTION='disable'
 		WAIT=true
 		HELP_OPTS="[--force|--destroy]"
@@ -170,14 +172,6 @@ fi
 
 COUNT=0
 while $WAIT && vm-list $VM_LIST_OPTS $VMS |grep -q .; do
-	FAILED=$(vm-list --failed $VMS)
-	if [ -n "$FAILED" ]; then
-		echo >&2 "Warnings: The following VM(s) are in a failed state:"
-		echo >&2 "  $FAILED"
-		echo >&2 "Will not wait for VM(s) to ${ACTION}."
-
-		WAIT=false
-	fi
 
 	let COUNT++
 	if [ $COUNT -gt 50 ]; then
@@ -188,5 +182,13 @@ while $WAIT && vm-list $VM_LIST_OPTS $VMS |grep -q .; do
 	fi
 	sleep .1
 done
+
+FAILED=$(vm-list --failed $VMS)
+if [ -n "$FAILED" ]; then
+	echo >&2 "Warnings: The following VM(s) are in a failed state:"
+	echo >&2 "$FAILED"
+
+	exit 2
+fi
 
 exit 0
