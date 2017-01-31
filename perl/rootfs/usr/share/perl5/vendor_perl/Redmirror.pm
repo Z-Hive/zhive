@@ -24,6 +24,11 @@ sub _crm_mon
 	my $self = shift;
 
 	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
+
+	if (($? >> 8) != 0) {
+		die("crm_mon exited with an error. Is pacemaker running?");
+	}
+
 	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource' ]);
 
 	my $xml = $self->{_crm_mon_xml};
