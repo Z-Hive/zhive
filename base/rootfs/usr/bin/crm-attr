@@ -46,6 +46,12 @@ else {
 	exit 1;
 }
 
+if (!defined($key)) {
+	print STDERR "--key is required.\n";
+	usage();
+	exit 1;
+}
+
 my @key = split(/,/, $key);
 
 do {
@@ -75,11 +81,11 @@ exit 1;
 
 sub usage
 {
-	print STDERR "Usage: $0 --type [util|meta|op|instance] --key key,chain [--quiet|-q]\n";
-	print STDERR "  --key takes a comma separated list of XML decendants, going from parent to child\n";
-	print STDERR "    from the output of crm_resource -q -r resource_name\n";
-	print STDERR "  --quiet|-q omits output.\n";
-	print STDERR "  Return value: exits true if the specified key,chain contains a value, otherwise false.\n";
+	print STDERR "Usage: $0 --type (util|meta|op|instance) --key key,chain [--quiet|-q]\n";
+	print STDERR "  --key       takes a comma separated list of XML decendants, going from parent to child\n";
+	print STDERR "               from the output of crm_resource -q -r resource_name\n";
+	print STDERR "  --quiet|-q  omits output.\n";
+	print STDERR "  Return:     exits true if the specified key,chain contains a value, otherwise false.\n";
 }
 
 sub popen
