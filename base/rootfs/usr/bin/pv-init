@@ -41,7 +41,13 @@ $opts{vgname}		//= 'data';
 $opts{poolname}		//= 'pool0';
 
 safe_system(qw/pvcreate --dataalignment/, $opts{alignment}, @ARGV);
-if (system('vgdisplay', $opts{vgname}) >> 8) {
+
+open(OLDSTDERR, '>&STDERR');
+open(STDERR, '>/dev/null');
+my $ret = system('vgdisplay', $opts{vgname});
+open(STDERR, '>&', *OLDSTDERR);
+
+if ($ret >> 8) {
 	safe_system('vgcreate', $opts{vgname}, @ARGV);
 }
 else {
@@ -58,6 +64,7 @@ else {
 
 safe_system(qw/lvcreate -n/, $opts{poolname}, '-L', $opts{poolsize}, $opts{vgname}, @datavols);
 safe_system(qw/lvcreate -n/, $opts{poolname} . '_meta', '-L', $opts{metasize}, $opts{vgname}, $opts{metavol});
+print STDERR "You may ignore any warnings below.\n";
 safe_system(qw/lvconvert -y --type thin-pool -c/, $opts{chunksize}, '--poolmetadata', "$opts{vgname}/$opts{poolname}_meta", "$opts{vgname}/$opts{poolname}");
 
 exit 0;
