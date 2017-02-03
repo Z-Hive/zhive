@@ -12,9 +12,10 @@ for RESOURCE in $(drbdadm sh-resources); do
 	VSIZE=$(cat $LVS_FILE | grep -P "^\s+$DISK_NAME\s+" | awk '{print $2}' |sed 's/m//')
 	DATA_PERCENT=$(cat $LVS_FILE | grep -P "^\s+$DISK_NAME\s+" | awk '{print $3}')
 	BASE_USAGE=$(echo "$VSIZE * $DATA_PERCENT / 100" | bc -l)
-	SNAP_USAGE=$(thin_metadump-blk_usage _$DISK_NAME\\.gz |sed 's/ mb//')
+	SNAP_USAGE=$(thinmeta-blk-usage _$DISK_NAME\\.gz |sed 's/ mb//')
+	SNAP_COUNT=$(cat $LVS_FILE |grep -cP "_$DISK_NAME\s*$");
 
-	echo "$RESOURCE $BASE_USAGE $VSIZE $SNAP_USAGE"
+	echo "$RESOURCE $BASE_USAGE $VSIZE $SNAP_USAGE $SNAP_COUNT"
 done
 
 rm $LVS_FILE

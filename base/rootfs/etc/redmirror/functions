@@ -16,7 +16,7 @@ MIGRATION_SEMAPHORE='/var/run/resource-agents/redmirror-migration-limit.sem'
 # These are default values that should be defined in redmirror.conf. Do not
 # modify this file as it will be replaced by the package manager on update.
 
-THINMETA_DIR_DEFAULT='/mnt/thin-meta'
+THINMETA_DIR_DEFAULT='/var/lib/redmirror/thinmeta'
 : ${LOCAL_THINMETA_DIR=${THINMETA_DIR_DEFAULT}}
 : ${REMOTE_THINMETA_DIR=${LOCAL_THINMETA_DIR}}
 

@@ -12,7 +12,10 @@ MAILTO=root
 # *  *  *  *  * user-name  command to be executed
 
 # Thinmeta dumps
-30  0  *  *  * root /usr/libexec/thin_metadump-cron
+30  0  *  *  * root /usr/libexec/thinmeta-dump-all
+
+# Clean up old thin meta
+30  0  *  *  6 root /usr/libexec/thinmeta-cleanup
 
 # DRBD create snapshots
  0  *  *  *  * root /usr/libexec/drbd-snapshot-all hourly
