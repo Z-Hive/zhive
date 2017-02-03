@@ -56,7 +56,7 @@ if [ -z "$HOST" ]; then
 	done
 else
 	vm-assign $HOST $VMS
-	while $WAIT && vm-list -q --started --notfailed --managed --host $HOST $VMS; do
+	while $WAIT && vm-list -q --stopped --notfailed --managed --host $HOST $VMS; do
 		sleep .1
 	done
 fi
