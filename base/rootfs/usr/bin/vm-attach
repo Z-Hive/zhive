@@ -2,275 +2,125 @@
 
 use strict;
 use warnings;
-use Switch;
-use Getopt::Long;
 
-my $host = shift;
-my $type = shift;
+use Redmirror::Common;
+use Data::Dumper;
 
-if (!defined($host) || !defined($type)) {
-    usage();
-    exit 1;
+my $vm = shift;
+
+if (!defined($vm) || !@ARGV) {
+	usage();
 }
 
-my $location = popen('vm-locate', $host);
+my $location = popen('vm-locate', $vm);
 chomp($location);
-my $redvars = get_redvars();
+my %redvars = redvars();
 
-if ($location ne $redvars->{LOCAL_HV_FQDN}) {
-	exec(qw/redmirror-api --host/, $location, 'vm-attach', $host, $type, @ARGV);
+if ($location ne $redvars{LOCAL_HV_FQDN}) {
+	exec(qw/redmirror-api --host/, $location, 'vm-attach', $vm, @ARGV);
 }
 
-my $reported_name = popen("virsh list --name |grep $host");
-chomp($reported_name);
-if ($host ne $reported_name) {
-	print STDERR "$host does not appear to be a Virtual Machine.\n";
-	exit 1;
+foreach my $device (@ARGV) {
+	my $template = substr($device, 0, index($device, ':'));
+	my $opts = substr($device, index($device, ':') + 1);
+	my @opts = split(/,/, $opts) if defined $opts;
+
+	my %vars;
+	foreach my $opt (@opts) {
+		my ($var, $val) = split(/=/, $opt);
+		$vars{$var} = $val;
+	}
+
+	my $xml = parse_template($template, %vars);
+	if (!defined($xml)) {
+		print STDERR "Failed to parse XML for $template - skipping.\n";
+		next;
+	}
+
+	open(my $fh, "|-", qw(virsh attach-device), $vm, qw(/proc/self/fd/0 --persistent));
+	print $fh "$xml";
+	close($fh);
+
+	if (($? >> 8) != 0) {
+		print STDERR "Failed to attach device using template $template:\n";
+		print STDERR "$xml\n";
+	}
+
+	system(qw/pcs resource update/, $vm, 'meta', "config_last_updated=$location," . time());
 }
 
-my ($opt, $ret);
-
-$opt->{host} = $host;
-
-GetOptions(
-	"disk=s"        => \$opt->{disk},
-	"mac=s"         => \$opt->{mac},
-	"model=s"       => \$opt->{model},
-	"src=s"         => \$opt->{src},
-);
-
-sanitize($opt);
-
-switch ($type) {
-	case 'disk' {
-		$ret = attach_disk($redvars, $opt);
-	}
-	case 'interface' {
-		$ret = attach_interface($redvars, $opt);
-	}
-	else {
-		$ret = usage();
-	}
-}
-
-exit $ret;
-
-###############################
+exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 VM disk|interface\n";
-	print STDERR "  Options for disk:\n";
-	print STDERR "    --model virtio|scsi|ide\n";
-	print STDERR "    --disk /path/to/disk\n\n";
-	print STDERR "  Options for interface:\n";
-	print STDERR "    --model bridge\n";
-	print STDERR "    --mac MAC_ADDR\n";
-	print STDERR "    --src SOURCE\n\n";
-
-	return 1;
+	print STDERR "Usage: $0 vm-name [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...] [...]\n";
+	print STDERR "  example: vm1 disk/default:src_vol=/path/to/disk,disk_letter=a\n";
+	print STDERR "  if [/name] is not specified, it uses type/defaualt if a default exists.\n";
 }
 
-sub attach_disk
+sub parse_template
 {
-	my $redvars = shift;
-	my $opt = shift;
+	my $file = shift;
+	my %vars = @_;
 
-	if (!defined($opt->{disk})) {
-		print STDERR "Missing --disk option.\n";
-		return 1;
-	}
+	chdir '/etc/redmirror/templates/devices/';
 
-	# This test should be performed on the host the machine is running on.
-	if (! -b $opt->{disk}) {
-		print STDERR $opt->{disk} . " does not appear to be a block device.\n";
-		return 1;
-	}
-
-	if (!defined ($opt->{model})) {
-		print STDERR "Missing --model option.\n";
-		return 1;
-	}
-
-	my $prefix;
-	if ($opt->{model} eq 'virtio') {
-		$prefix = 'vd';
-	}
-	elsif ($opt->{model} eq 'scsi') {
-		$prefix = 'sd';
-	}
-	elsif ($opt->{model} eq 'ide') {
-		print STDERR 'Disk model ' . $opt->{model} . "is not currently supported.\n";
-		return 1;
-	}
-	else {
-		print STDERR $opt->{model} . "is not a valid model.\n";
-		return 1;
-	}
-
-	my $disk_num = get_first_drive_num($opt->{host}, $prefix);
-
-	my %vars;
-	$vars{'src_vol'}		= $opt->{disk};
-	$vars{'unit'}			= $disk_num;
-	$vars{'disk_letter'}	= itoa26($disk_num);
-
-	my $xml;
-	open(FILE, "<", '/etc/redmirror/templates/disk-' . $opt->{model} . '.xml');
-	local($/);
-	$xml = <FILE>;
-	close(FILE);
-
-	foreach my $var (keys %vars) {
-		$xml =~ s/\$$var/$vars{$var}/gs;
-	}
-
-	system("echo \"$xml\" | virsh attach-device " . $opt->{host} .  ' /proc/self/fd/0 --persistent > /dev/null');
-
-	return ($? >> 8);
-}
-
-sub attach_interface
-{
-	my $redvars = shift;
-	my $opt = shift;
-
-	if (!defined ($opt->{src})) {
-		print STDERR "Missing option --src.\n";
-		return 1;
-	}
-
-	if (!defined($opt->{model})) {
-		$opt->{model} = 'bridge';
-	}
-
-	my %vars;
-	$vars{'mac_addr'}	= $opt->{mac};
-	$vars{'src'}		= $opt->{src};
-
-	my $xml;
-	open(FILE, "<", '/etc/redmirror/templates/network-' . $opt->{model} . '.xml');
-	local($/);
-	$xml = <FILE>;
-	close(FILE);
-
-	if (!defined $opt->{mac}) {
-		$xml =~ s|<mac address='\$mac_addr'/>||;
-	}
-	foreach my $var (keys %vars) {
-		$xml =~ s/\$$var/$vars{$var}/gs;
-	}
-
-	if ($opt->{model} eq 'bridge') {
-		system("brctl show |grep -Pq '^" . $opt->{src} . "\\s+'");
-
-		if (($? >> 8) != 0) {
-			print STDERR "Could not find bridge " . $opt->{src} . ".\n";
-			return 1;
-		}
-	}
-
-	system("echo \"$xml\" | virsh attach-device " . $opt->{host} . ' /proc/self/fd/0 --persistent > /dev/null');
-
-	return ($? >> 8);
-}
-
-sub get_redvars
-{
-	my $vars;
-	my $raw_vars = popen('/usr/libexec/redvars');
-
-	foreach my $line (split /\n/, $raw_vars) {
-		if ($line =~ /^([^=]+)=(.+)$/) {
-			$vars->{$1} = $2;
-		}
-	}
-
-	return $vars;
-}
-
-sub get_first_drive_num
-{
-	my $host = shift;
-	my $prefix = shift;
-
-
-	my $attached = popen("(virsh domblklist $host; virsh domblklist $host --inactive) |sort -u |grep ^$prefix |cut -d ' ' -f1 |sed 's/^$prefix//'");
-
-	my $num = 1;
-	foreach my $used_letter (split /\n/, $attached) {
-		my $letter = itoa26($num);
-		if ($letter ne $used_letter) {
-			last;
-		}
-		$num++;
-	}
-
-	return $num;
-}
-
-sub sanitize
-{
-	my $opt = shift;
-
-	foreach my $key (keys %$opt) {
-		my $regex;
-		if ($key =~ /(host|src|model)/) {
-			$regex = '[a-zA-Z0-9_.-]+';
-		}
-		elsif ($key eq 'disk') {
-			$regex = '[a-zA-Z0-9_./-]+';
-		}
-		elsif ($key eq 'mac') {
-			$regex = '([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}';
+	if (-d $file) {
+		if (-e "$file/default") {
+			$file = "$file/default";
 		}
 		else {
-			undef $regex;
-		}
-
-		if (defined($regex) && defined($opt->{$key}) && $opt->{$key} !~ /^$regex$/) {
-			print "Variable $key failed sanitization.\n";
-			exit 1;
+			print STDERR "$file/default does not exist.\n";
+			return undef;
 		}
 	}
-}
 
-sub itoa26
-{
-	my $n = shift;
-	my $s = "";
-
-	while ($n > 0){
-		my $r = ($n - 1) % 26;
-		$s = chr($r + 97) . $s;
-		$n = int(($n - $r) / 26);
-	}
-	return $s;
-}
-
-sub popen
-{
-	my @args = @_;
-	my $output = '';
-
-	my $child_pid = open(O, '-|');
-
-	if (!defined $child_pid) {
-		Error("Could not fork: $!(" . join(' ', @args) . ')');
+	my $fh;
+	if (!open($fh, '<', $file)) {
+		print STDERR "Failed to open template file $file: $!\n";
 		return undef;
 	}
 
-	if ($child_pid) {
-		while (<O>) {
-			$output .= $_;
+	my $ret;
+	my $num = 1;
+	while (my $line = <$fh>) {
+		# Enable the syntax of omitting lines by placing ?{var} at the beginning of the line.
+		# If the var is undefined, skip the line.
+		if ($line =~ s/^\s*\?{(\w+)}//) {
+			next unless defined($vars{$1});
 		}
-		close(O);
-	}
-	else {
-		open STDERR, '>&', STDOUT;
-		close STDIN;
-		exec @args;
-	}
 
-	return $output;
+		while ($line =~ /(\$(\w+))/g || $line =~ /(\${(\w+)})/ || $line =~ /(\${(\w+):([^}]+)})/g) {
+			my ($exp, $var, $val);
+			$exp = $1;
+			$var = $2;
+			$val = $3;
+
+			if (defined($vars{$var})) {
+				$val = $vars{$var};
+			}
+			else {
+				$val = $val;
+			}
+
+			if (defined($val)) {
+				$line =~ s!\Q$exp\E!$val!;
+			}
+			else {
+				print STDERR "Missing value in $file for variable $exp\n";
+				close($fh);
+				return undef;
+			}
+		}
+		if ($line =~ /\${?\w+/) {
+			print "Malformed expression in $file at line $num:\n$line";
+			close($fh);
+			return undef;
+		}
+		$ret .= $line;
+		$num++;
+	}
+	close($fh);
+
+	return $ret;
 }
