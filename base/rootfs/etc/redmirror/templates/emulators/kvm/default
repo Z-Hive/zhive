@@ -2,9 +2,9 @@
   <name>$name</name>
   <memory unit='MiB'>$mem</memory>
   <currentMemory unit='MiB'>$mem</currentMemory>
-  <vcpu placement='static'>$vcpu</vcpu>
+  <vcpu placement='static'>${vcpu:2}</vcpu>
   <os>
-    <type arch='x86_64' machine='pc'>hvm</type>
+    <type arch='${arch:x86_64}' machine='pc'>hvm</type>
     <boot dev='hd'/>
   </os>
   <features>
