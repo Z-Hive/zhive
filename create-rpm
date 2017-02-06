@@ -69,7 +69,7 @@ elif [ "$PACKAGE" = 'redmirror-repo' ]; then
 	gpg --armor --export > $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
 fi
 
-if [ $PACKAGE != 'redmirror-repo' ]; then
+if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
 	cd $TAR_PATH/usr/bin
 	SCRIPTS=$(ls)
 fi
