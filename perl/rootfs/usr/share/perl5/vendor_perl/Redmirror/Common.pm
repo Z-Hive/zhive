@@ -129,7 +129,8 @@ sub redvars
 	our $cache;
 
 	if (!defined($exp)) {
-		$exp = '.';
+		# only get lines with a single '='
+		$exp = '^[^=]+=[^=]+$';
 	}
 	
 	if (!defined($cache->{$exp})) {
