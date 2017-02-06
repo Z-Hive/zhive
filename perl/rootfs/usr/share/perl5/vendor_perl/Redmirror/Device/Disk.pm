@@ -53,8 +53,6 @@ sub _detect_class
 	my $major = ($rdev >> 8) & 0xff;
 	my $minor = (($rdev >> 12) & 0xffffff00) + ($rdev & 0xff);
 
-	Debug($rdev, $major, $minor);
-
 	return 'Redmirror::Device::Disk::DRBD' if ($major == 147);
 
 	if ($major == 253) {
