@@ -1,8 +1,8 @@
 <domain type='kvm'>
   <name>$name</name>
-  <memory unit='MiB'>$maxmem_mb</memory>
-  <currentMemory unit='MiB'>$memory_mb</currentMemory>
-  <vcpu placement='static'>$ncpus</vcpu>
+  <memory unit='MiB'>$mem</memory>
+  <currentMemory unit='MiB'>$mem</currentMemory>
+  <vcpu placement='static'>$vcpu</vcpu>
   <os>
     <type arch='x86_64' machine='pc'>hvm</type>
     <boot dev='hd'/>
@@ -12,10 +12,7 @@
     <apic/>
     <pae/>
   </features>
-  <cpu mode='host-model'>
-    <model fallback='allow'>$host_model</model>
-    <feature policy='require' name='x2apic'/>
-  </cpu>
+?{model} <cpu mode='host-model'><model fallback='allow'>$model</model><feature policy='require' name='x2apic'/></cpu>
   <clock offset='utc'/>
   <on_poweroff>destroy</on_poweroff>
   <on_reboot>restart</on_reboot>
@@ -24,22 +21,19 @@
     <emulator>/usr/libexec/qemu-kvm</emulator>
 	<disk type='block' device='cdrom'>
 	  <driver name='qemu' type='raw'/>
+?{iso}  <source file='$iso'/>
   	  <target dev='hdc' bus='ide'/>
 	  <readonly/>
 	  <address type='drive' controller='0' bus='1' target='0' unit='0'/>
 	</disk>
     <controller type='scsi' index='0' model='virtio-scsi'>
       <driver queues='4'/>
-      <address type='pci' domain='0x0000' bus='0x00' slot='0x06' function='0x0'/>
     </controller>
     <controller type='scsi' index='1'>
-      <address type='pci' domain='0x0000' bus='0x00' slot='0x04' function='0x0'/>
     </controller>
     <controller type='ide' index='0'>
-      <address type='pci' domain='0x0000' bus='0x00' slot='0x01' function='0x1'/>
     </controller>
     <controller type='usb' index='0'>
-      <address type='pci' domain='0x0000' bus='0x00' slot='0x01' function='0x2'/>
     </controller>
     <controller type='pci' index='0' model='pci-root'/>
     <serial type='pty'>
@@ -50,6 +44,7 @@
     </console>
     <input type='mouse' bus='ps2'/>
     <input type='keyboard' bus='ps2'/>
+    <input type='tablet' bus='usb'/>
     <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1'>
       <listen type='address' address='127.0.0.1'/>
     </graphics>
