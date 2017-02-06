@@ -1,8 +1,10 @@
 #!/usr/bin/perl
 
-use Sys::Syslog qw(:standard :macros);
 use strict;
 use warnings;
+
+use Sys::Syslog qw(:standard :macros);
+use Redmirror::Common;
 
 openlog("redmirror-api", 'pid', LOG_USER);
 
@@ -348,45 +350,6 @@ sub drbd_delete
 	unlink "/etc/drbd.d/$res.res";
 
 	exit 0;
-}
-
-sub popen
-{
-	my @args = @_;
-	my $output = "";
-
-	my $child_pid = open(O, "-|");
-
-	if (!defined $child_pid) {
-		Error("Could not fork: $!(" . join(" ", @args) . ")");
-		return undef;
-	}
-
-	if ($child_pid) {
-		while (<O>) {
-			$output .= $_;
-		}
-		close(O);
-	}
-	else {
-		open STDERR, ">&", STDOUT;
-		close STDIN;
-		exec @args;
-	}
-
-	return $output;
-}
-
-sub redvars
-{
-	my $exp = shift;
-	our $cache;
-	
-	if (!defined($cache->{$exp})) {
-		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
-	}
-
-	return @{ $cache->{$exp} };
 }
 
 sub gcd

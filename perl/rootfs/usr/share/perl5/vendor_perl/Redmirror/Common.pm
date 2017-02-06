@@ -17,7 +17,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(itoa26 atoi26 randbytes_base64 popen hashdive Backtrace Debug Error);
+	@EXPORT = qw(redvars itoa26 atoi26 randbytes_base64 popen hashdive Backtrace Debug Error);
 	@EXPORT_OK = (@EXPORT, 'throw');
 
 	foreach (qw/debug error warning log/) {
@@ -121,6 +121,22 @@ sub Fatal
 	Backtrace();
 
 	exit 1;
+}
+
+sub redvars
+{
+	my $exp = shift;
+	our $cache;
+
+	if (!defined($exp)) {
+		$exp = '.';
+	}
+	
+	if (!defined($cache->{$exp})) {
+		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
+	}
+
+	return @{ $cache->{$exp} };
 }
 
 sub itoa26

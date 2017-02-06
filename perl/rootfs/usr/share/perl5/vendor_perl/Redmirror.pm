@@ -5,6 +5,7 @@ use warnings;
 
 use Redmirror::HV;
 use Redmirror::VM;
+use Redmirror::Common;
 
 use Sys::Virt;
 use Getopt::Long;
@@ -250,52 +251,12 @@ sub _get_vms
 	return @ret;
 }
 
-sub redvars
-{
-	my $exp = shift;
-	our $cache;
-
-	if (!defined($cache->{$exp})) {
-		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
-	}
-
-	return @{ $cache->{$exp} };
-}
-
 sub _init_libvirt
 {
 	my $self = shift;
 
 	return $self->{_virt} if $self->{_virt};
 	return $self->{_virt} = Sys::Virt->new(uri => 'qemu:///system');
-}
-
-sub popen
-{
-	my @args = @_;
-	my $output = "";
-	my $o;
-
-	my $child_pid = open($o, "-|");
-
-	if (!defined $child_pid) {
-		Error("Could not fork: $!(" . join(" ", @args) . ")");
-		return undef;
-	}
-
-	if ($child_pid) {
-		while (<$o>) {
-			$output .= $_;
-		}
-		close($o);
-	}
-	else {
-		open(STDERR, ">&", STDOUT);
-		close(STDIN);
-		exec @args;
-	}
-
-	return $output;
 }
 
 1;
