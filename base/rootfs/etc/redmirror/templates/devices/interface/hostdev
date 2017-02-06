@@ -1,0 +1,6 @@
+<interface type='hostdev' managed='yes'>
+  ?{mac}  <mac address='$mac'/>
+  <source>
+	<address type='pci' domain='${domain:0x0000}' bus='$bus' slot='$slot' function='$function'/>
+  </source>
+</interface>
