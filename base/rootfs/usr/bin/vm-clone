@@ -72,7 +72,7 @@ for NEW_VM in $@; do
 done
 
 if [ -n "$IMPORT_LIST" ]; then
-	red-manage import $IMPORT_LIST
+	vm-import $IMPORT_LIST
 fi
 
 exit 0
