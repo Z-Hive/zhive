@@ -1,0 +1,36 @@
+#!/bin/bash
+
+SCRIPT=$(basename $0)
+EXIT=0
+
+HV=$1
+if [ -z "$HV" ]; then
+	echo >&2 "Usage: $SCRIPT HV"
+	exit 1
+fi
+
+case $SCRIPT in
+	hv-standby)
+		if pcs cluster standby "$HV"; then
+			echo "$HV successfully set to standby"
+		else
+			echo >&2 "Failed to standby ${HV}."
+			EXIT=1
+		fi
+	;;
+	hv-unstandby)
+		if pcs cluster unstandby "$HV"; then
+			echo "$HV successfully set to unstandby"
+		else
+			echo >&2 "Failed to unstandby ${HV}."
+			EXIT=1
+		fi
+	;;
+	hv-manage)
+		echo >&2 "This script is not designed to be called directly."
+		echo >&2 "Supported scripts: hv-standby, hv-unstandby"
+		EXIT=1
+	;;
+esac
+
+exit $EXIT
