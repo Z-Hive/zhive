@@ -1,0 +1,3 @@
+<interface type='user'>
+  ?{mac}  <mac address='$mac'/>
+</interface>

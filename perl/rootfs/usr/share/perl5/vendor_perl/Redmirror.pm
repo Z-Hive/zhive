@@ -163,6 +163,13 @@ sub get_vms
 	return $self->_group_buildlist('/etc/redmirror/groups', $self->{_crm_mon_xml_resources}, {}, @res);
 }
 
+sub libvirt
+{
+	my $self = shift;
+
+	return $self->_init_libvirt();
+}
+
 sub _vm_list_match
 {
 	my ($opt, $r) = @_;

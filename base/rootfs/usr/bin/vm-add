@@ -3,11 +3,11 @@
 use strict;
 use warnings;
 
+use Getopt::Long;
+
+use Redmirror;
 use Redmirror::Common;
 use Redmirror::Template;
-
-use Getopt::Long;
-use Data::Dumper;
 
 my (%vm_opts, %opts);
 
@@ -26,6 +26,12 @@ GetOptions(
 
 if (!defined($vm_opts{name}) || !defined($vm_opts{mem})) {
 	usage();
+	exit 1;
+}
+
+my $r = Redmirror->new();
+if ($r->vm_list($vm_opts{name})) {
+	print STDERR "$vm_opts{name} already exists. Aborting.\n";
 	exit 1;
 }
 
@@ -55,11 +61,9 @@ if (!defined($xml)) {
 	exit 1;
 }
 
-if (open(my $fh, "|-", qw(virsh define /proc/self/fd/0))) {
-	print $fh "$xml";
-	close($fh);
-}
-else {
+my $virt = $r->libvirt();
+
+if (! $virt->define_domain($xml)) {
 	print STDERR "Failed to define $vm_opts{name}.\n";
 	exit 1;
 }
@@ -92,7 +96,21 @@ exit 0;
 ######################################################################
 
 sub usage {
-	print STDERR "s\n";
+	print STDERR "Usage: $0 [opts] -n name -m memory_mb [device1 [device2 ...]]\n";
+	print STDERR "  --name|-n       name       Virtual machine name\n";
+	print STDERR "  --memory|-m     memory_mb  VM memory in megabytes\n";
+	print STDERR "  --vcpu-count|-c vcpus      Number of virtual CPUs\n";
+	print STDERR "  --iso|-i        iso_file   Path to an ISO to attach to the VM\n";
+	print STDERR "  --type|-t       type:var=val,...\n";
+	print STDERR "                  See /etc/redmirror/templates/emulators/.\n";
+	print STDERR "                  Default is 'kvm', but you can create your own templates.\n";
+	print STDERR "                  For example, you might specify -t kvm/my_template,myvar=val.\n";
+	print STDERR "  --add-disk|-d   size[,type=disk_type[,var=val[,...]]]\n";
+	print STDERR "                  See /etc/redmirror/templates/devices/disk/.\n";
+	print STDERR "                  Default is 'scsi-unmap'; you can create your own templates.\n";
+	print STDERR "                  For example, you might specify -d 1g,type=ide .\n";
+	print STDERR "  Example: vm-add -n my_vm -m 1024 -d 10g interface:bridge=br0\n";
+	print STDERR "  See vm-attach documentation for device definitions.\n";
 }
 
 sub create_disk {
