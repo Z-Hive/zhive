@@ -1,0 +1,51 @@
+#!/bin/bash
+
+if [ -z "$@" ]; then
+	echo >&2 "Usage: $(basename $0) /path/to/vm1.xml [/path/to/vm2.xml ...]"
+	exit 1
+fi
+
+. /etc/redmirror/functions
+
+RET=0
+
+TEMP=`mktemp`
+pcs cluster cib $TEMP
+
+for XML in $@; do
+	if ! [ -e "$XML" ]; then
+		echo >&2 "No such file $XML"
+		RET=1
+		continue
+	fi
+
+	NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
+
+	if [[ "$NAME" =~ ^[0-9] ]]; then
+		echo >&2 "Name of VM cannot start with a number ($NAME)."
+		RET=1
+		continue
+	fi
+
+	if ! virsh dominfo $NAME &> /dev/null; then
+		if ! virsh define $XML; then
+			echo >&2 "Couldn't define $XML!"
+			RET=1
+			continue
+		fi
+	fi
+
+	pcs -f $TEMP resource create $NAME ocf:redmirror:vm-drbd \
+		config="/etc/libvirt/qemu/${NAME}.xml" \
+		hypervisor="qemu:///system" \
+		migration_transport="ssh" \
+		meta allow-migrate="true" start_prio="50" target-role="Stopped" \
+			config_last_updated="$LOCAL_HV_FQDN,$(date +%s)"
+
+	pcs -f $TEMP constraint location add migrate-$NAME $NAME $LOCAL_HV_FQDN 100
+done
+
+pcs cluster cib-push $TEMP
+rm -f $TEMP
+
+exit $RET
