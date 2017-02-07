@@ -1,9 +1,6 @@
 #!/bin/bash
 
-if [ "$1" = '--nowait' ]; then
-	DRBD_ADD_ARGS=$1
-	shift
-fi
+DRBD_ADD_ARGS=''
 
 RESOURCE=$1
 NAME=$2

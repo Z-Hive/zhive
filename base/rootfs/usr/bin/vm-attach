@@ -10,6 +10,7 @@ my $vm = shift;
 
 if (!defined($vm) || !@ARGV) {
 	usage();
+	exit 1;
 }
 
 my $location = popen('vm-locate', $vm);
@@ -31,7 +32,7 @@ foreach my $device (@ARGV) {
 		$vars{$var} = $val;
 	}
 
-	my $xml = parse_template('devices', $template, %vars);
+	my $xml = Redmirror::Template::parse_template('devices', $template, %vars);
 	if (!defined($xml)) {
 		print STDERR "Failed to parse XML for $template - skipping.\n";
 		next;

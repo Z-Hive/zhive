@@ -83,6 +83,9 @@ case "$ACTION" in
 		HELP_EXTRA+=$'  --destroy stop VM immediately, do not wait for guest OS shutdown.\n'
 		HELP_EXTRA+=$'  --force   skip confirmation of destroy\n'
 
+		if $OPT_FORCE && ! $OPT_DESTROY; then
+			echo >&2 "vm-stop: --force does nothing without --destroy"
+		fi
 		if $OPT_DESTROY; then
 			CONFIRM=true
 		fi

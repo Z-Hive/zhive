@@ -2,6 +2,9 @@
 
 . /etc/redmirror/functions
 
+# Only run this if a VM is failed
+vm-list -q --failed @all || exit 0
+
 # Check for DRBD resource in cache, regenerate cache if there is no match.
 MAPPING=`grep -m1 ":$DRBD_RESOURCE:" $DRBD_PCS_CACHE 2> /dev/null`
 if [ -z "$MAPPING" ]; then

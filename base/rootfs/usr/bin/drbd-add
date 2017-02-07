@@ -4,15 +4,12 @@
 
 LUKS=false
 APIACTION='add'
-WAIT=true
 
 while [[ "$1" =~ ^- ]]; do
 	if [ "$1" = '--luks' ]; then
 		LUKS=true
 	elif [ "$1" = '-n' ]; then
 		APIACTION='add-res'
-	elif [ "$1" = '--nowait' ]; then
-		WAIT=false
 	fi
 	shift
 done
@@ -26,7 +23,6 @@ if [ -z "$NAME" ] ; then
 	echo "Usage: `basename $0` [--luks] NAME DISKSIZE[bBsSkKmMgGtTpPeE]" 1>&2
 	echo "  -n       skips the creation of logical volumes." 1>&2
 	echo "  --luks   format the DRBD with luks." 1>&2
-	echo "  --nowait Don't wait for UpToDate/UpToDate." 1>&2
 	exit 1
 fi
 
@@ -71,7 +67,7 @@ else
 	exit 1
 fi
 
-while $WAIT && [ "$(drbdadm dstate $NAME)" != 'UpToDate/UpToDate' ]; do
+while [ "$(drbdadm dstate $NAME)" != 'UpToDate/UpToDate' ]; do
 	sleep .1
 done
 

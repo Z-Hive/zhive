@@ -1,0 +1,124 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror::Common;
+use Redmirror::Template;
+
+use Getopt::Long;
+use Data::Dumper;
+
+my (%vm_opts, %opts);
+
+$opts{type} = 'kvm';
+
+GetOptions(
+	"name|n=s"			=> \$vm_opts{name},
+	"memory|m=s"		=> \$vm_opts{mem},
+	"vcpu-count|c=i"	=> \$vm_opts{vcpu},
+	"iso|i=s"			=> \$opts{iso},
+
+
+	"add-disk|d=s"		=> \@{ $opts{disks} },
+	"type|t=s"			=> \$opts{type}
+) or usage() && exit 1;
+
+if (!defined($vm_opts{name}) || !defined($vm_opts{mem})) {
+	usage();
+	exit 1;
+}
+
+if ($opts{type} =~ m/^([^:]+):?(.*)$/) {
+	my $type = $1;
+	my $opts = $2;
+	my @opts = split(/,/, $opts) if defined $opts;
+
+	foreach my $opt (@opts) {
+		my ($var, $val) = split(/=/, $opt);
+		if (defined($vm_opts{$var}) && $vm_opts{$var} ne $val) {
+			print STDERR "WARNING: Replacing vm_opt $var $vm_opts{$var} with $val.\n";
+		}
+		$vm_opts{$var} = $val;
+	}
+}
+else {
+	print STDERR "Malformed expression for --type.\n";
+	usage();
+	exit 1;
+}
+
+my $xml = Redmirror::Template::parse_template('emulators', $opts{type}, %vm_opts);
+
+if (!defined($xml)) {
+	print STDERR "Failed to parse template emulators/$opts{type}\n";
+	exit 1;
+}
+
+if (open(my $fh, "|-", qw(virsh define /proc/self/fd/0))) {
+	print $fh "$xml";
+	close($fh);
+}
+else {
+	print STDERR "Failed to define $vm_opts{name}.\n";
+	exit 1;
+}
+
+if (($? >> 8) != 0) {
+	print STDERR "Failed to define $vm_opts{name} using template:\n$xml\n";
+	exit 1;
+}
+
+system('vm-import', "/etc/libvirt/qemu/$vm_opts{name}.xml");
+
+if (($? >> 8) != 0) {
+	print STDERR "Failed to import $vm_opts{name}.\n";
+	exit 1;
+}
+
+my $num = 0;
+foreach my $disk_arg (@{ $opts{disks} }) {
+	$disk_arg .= ",dev=sd" . itoa26($num+1);
+	my $disk_device = create_disk($vm_opts{name} . "_$num", $disk_arg);
+	push(@ARGV, $disk_device) if $disk_device;
+
+	$num++;
+}
+
+exec('vm-attach', $vm_opts{name}, @ARGV) if @ARGV;
+
+exit 0;
+
+######################################################################
+
+sub usage {
+	print STDERR "s\n";
+}
+
+sub create_disk {
+	my $name = shift;
+	my $opts = shift;
+	my @opts = split(/,/, $opts);
+
+	my $size = shift @opts;
+	
+	my %vars;
+	foreach my $arg (@opts) {
+		my ($var, $val) = split(/=/, $arg);
+		$vars{$var} = $val;
+	}
+
+	system('drbd-add', exists($vars{luks}) ? '--luks' : (), $name, $size);
+	if (($? >> 8) != 0) {
+		print STDERR "Failed to create disk $name.\n";
+		exit 1;
+	}
+
+	my $type = $vars{type};
+	delete $vars{type};
+	$type //= 'default';
+
+	$vars{vol} = "/dev/drbd/by-res/$name";
+
+	return "disk/$type:" . join(',', map { "$_=$vars{$_}" } keys (%vars));
+}
