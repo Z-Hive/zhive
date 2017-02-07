@@ -291,8 +291,20 @@ sub popen
 sub popen3
 {
 	my ($cmd, $stdin, $stdout, $stderr) = @_;
-	$$stdout = '';
-	$$stderr = '';
+
+	if (ref($cmd) ne 'ARRAY') {
+		throw("popen3: First argument must be an array.");
+	}
+
+	if (!defined $stdout) {
+		$stdout = \my $outfoo;
+	}
+	if (!defined $stderr) {
+		$stderr = \my $errfoo;
+	}
+
+	# We don't care what may or may not have been passed to stderr or stdout
+	$$stdout = $$stderr = undef;
 
 	pipe(my $out_from_child, my $out_to_parent);
 	pipe(my $err_from_child, my $err_to_parent);
@@ -320,7 +332,12 @@ sub popen3
 
 	$s->add($out_from_child);
 	$s->add($err_from_child);
-	$s->add($to_child);
+	if (defined($stdin) && $stdin ne '') {
+		$s->add($to_child);
+	}
+	else {
+		close($to_child);
+	}
 
 	do {
 		IO::Select->select($s, $s, $s, undef);
@@ -332,6 +349,7 @@ sub popen3
 
 				my $len = sysread($out_from_child, $data, 65536);
 				if ($len) {
+					$$stdout = '' if ! defined $$stdout;
 					$$stdout .= $data;
 				}
 				else {
@@ -344,6 +362,7 @@ sub popen3
 
 				my $len = sysread($err_from_child, $data, 65536);
 				if ($len) {
+					$$stderr = '' if ! defined $$stderr;
 					$$stderr .= $data;
 				}
 				else {
@@ -386,8 +405,7 @@ sub popen3
 		}
 	} while ($s->count());
 
-	return 0 if $s->has_exception(0);
-	return 1;
+	return $$stdout;
 }
 
 sub throw
