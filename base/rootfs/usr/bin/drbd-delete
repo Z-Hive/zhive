@@ -3,7 +3,7 @@
 . /etc/redmirror/functions
 
 FORCE=false
-if [ "$1" = "--force" ]; then
+if [ "$1" = "--force" ] || [ "$1" = "-f" ]; then
 	FORCE=true
 	shift
 fi
@@ -11,11 +11,12 @@ fi
 RES=$1
 
 if [ -z "$RES" ]; then
-	echo "Usage: $(basename $0) [--force] RESOURCE"
+	echo >&2 "Usage: $(basename $0) [--force|-f] RESOURCE"
 	exit 1
 fi
 
 if ! drbdadm sh-resource $RES > /dev/null; then
+	echo >&2 "No such DRBD resource ${RES}."
 	exit 1
 fi
 
