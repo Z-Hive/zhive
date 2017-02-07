@@ -22,9 +22,16 @@ if ($location ne $redvars{LOCAL_HV_FQDN}) {
 }
 
 foreach my $device (@ARGV) {
-	my $template = substr($device, 0, index($device, ':'));
-	my $opts = substr($device, index($device, ':') + 1);
-	my @opts = split(/,/, $opts) if defined $opts;
+	my ($template, @opts);
+	my $idx = index($device, ':');
+	if ($idx < 0) {
+		$template = $device;
+	}
+	else {
+		$template = substr($device, 0, index($device, ':'));
+		my $opts = substr($device, index($device, ':') + 1);
+		@opts = split(/,/, $opts) if defined $opts;
+	}
 
 	my %vars;
 	foreach my $opt (@opts) {

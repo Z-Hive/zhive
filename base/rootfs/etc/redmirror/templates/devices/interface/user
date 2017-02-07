@@ -1,3 +1,4 @@
 <interface type='user'>
   ?{mac}  <mac address='$mac'/>
+  <model type='${model:virtio}'/>
 </interface>
