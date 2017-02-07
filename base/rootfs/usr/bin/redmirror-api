@@ -6,6 +6,11 @@ use warnings;
 use Sys::Syslog qw(:standard :macros);
 use Redmirror::Common;
 
+if (!@ARGV) {
+	print STDERR "No arguments.\n";
+	exit 1;
+}
+
 openlog("redmirror-api", 'pid', LOG_USER);
 
 my $ARGS;
@@ -322,6 +327,8 @@ sub drbd_init
 sub drbd_delete
 {
 	my ($argv, $res) = @_;
+
+	my ($stdout, $stderr);
 
 	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
 
