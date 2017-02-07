@@ -4,8 +4,8 @@ use strict;
 use warnings;
 
 use Getopt::Long;
-use MIME::Base64;
-use Data::Dumper;
+
+use Redmirror::Common;
 
 my %opts;
 GetOptions(
@@ -119,8 +119,7 @@ if (defined($opts{add})) {
 
 exit 0;
 
-
-
+####################
 
 sub usage
 {
@@ -160,57 +159,4 @@ sub authorize_ssh_apikey
 	}
 
 	exit 0;
-}
-
-
-sub popen
-{
-	my @args = @_;
-	my $output = "";
-
-	my $child_pid = open(O, "-|");
-
-	if (!defined $child_pid) {
-		Error("Could not fork: $!(" . join(" ", @args) . ")");
-		return undef;
-	}
-
-	if ($child_pid) {
-		while (<O>) {
-			$output .= $_;
-		}
-		close(O);
-	}
-	else {
-		open STDERR, ">&", STDOUT;
-		close STDIN;
-		exec @args;
-	}
-
-	return $output;
-}
-
-sub randbytes_base64
-{
-	my $bytes = shift;
-	my $eol = shift || '';
-
-	my ($ret, $s);
-	if (open(my $r, '/dev/urandom')) {
-		my $len;
-
-		do {
-			$len = sysread($r, $s, $bytes);
-			$ret .= $s;
-			$bytes -= $len;
-		} while($len && $bytes > 0);
-
-		if ($bytes > 0) {
-			print STDERR "Unable to read entropy from /dev/urandom: r => $r, bytes => $bytes, len => $len: $!";
-		}
-
-		close($r);
-	}
-
-	return encode_base64($ret, $eol);
 }
