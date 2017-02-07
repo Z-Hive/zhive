@@ -3,8 +3,9 @@ use warnings;
 
 package Redmirror::Common;
 
+use IO::Handle;
+use IO::Select;
 use MIME::Base64;
-
 use POSIX;
 
 my %logfiles;
@@ -17,7 +18,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(redvars itoa26 atoi26 randbytes_base64 popen hashdive Backtrace Debug Error);
+	@EXPORT = qw(redvars itoa26 atoi26 gcd lcm randbytes_base64 popen popen3 hashdive Backtrace Debug Error);
 	@EXPORT_OK = (@EXPORT, 'throw');
 
 	foreach (qw/debug error warning log/) {
@@ -177,6 +178,32 @@ sub atoi26
 	return $num;
 }
 
+sub gcd
+{
+	my ($a, $b) = @_;
+
+	while (1) {
+		if ($a == 0) {
+			return $b;
+		}
+		$b = $b % $a;
+		if ($b == 0) {
+			return $a;
+		}
+		$a = $a % $b;
+	}
+}
+
+sub lcm
+{
+	my ($a, $b) = @_;
+
+	my $gcd = gcd($a, $b);
+	return 0 unless $gcd;
+
+	return $a / $gcd * $b;
+}
+
 sub randbytes_base64
 {
 	my $bytes = shift;
@@ -259,6 +286,108 @@ sub popen
 	}
 
 	return $output;
+}
+
+sub popen3
+{
+	my ($cmd, $stdin, $stdout, $stderr) = @_;
+	$$stdout = '';
+	$$stderr = '';
+
+	pipe(my $out_from_child, my $out_to_parent);
+	pipe(my $err_from_child, my $err_to_parent);
+
+	my $pid = open(my $to_child, "|-");
+	if (!$pid) {
+		close($err_from_child);
+		close($out_from_child);
+
+		open(STDOUT, ">&", $out_to_parent); 
+		open(STDERR, ">&", $err_to_parent); 
+
+		$out_to_parent->autoflush(1);
+		$err_to_parent->autoflush(1);
+		exec(@$cmd);
+		exit 0;
+	}
+
+	close($err_to_parent);
+	close($out_to_parent);
+
+	$to_child->autoflush(1);
+
+	my $s = IO::Select->new;
+
+	$s->add($out_from_child);
+	$s->add($err_from_child);
+	$s->add($to_child);
+
+	do {
+		IO::Select->select($s, $s, $s, undef);
+
+		my @readers = $s->can_read(0);
+		foreach my $fh (@readers) {
+			if ($fh == $out_from_child) {
+				my $data;
+
+				my $len = sysread($out_from_child, $data, 65536);
+				if ($len) {
+					$$stdout .= $data;
+				}
+				else {
+					$s->remove($out_from_child);
+					close($out_from_child);
+				}
+			}
+			elsif($fh == $err_from_child) {
+				my $data;
+
+				my $len = sysread($err_from_child, $data, 65536);
+				if ($len) {
+					$$stderr .= $data;
+				}
+				else {
+					$s->remove($err_from_child);
+					close($err_from_child);
+				}
+			}
+		}
+
+		my @writers = $s->can_write(0);
+		foreach my $fh (@writers) {
+			if ($fh == $to_child) {
+				$to_child->blocking(0);
+
+				my $len = syswrite($to_child, $stdin);
+				if ($len) {
+					$stdin = substr($stdin, $len);
+					if ($stdin eq '') {
+						$s->remove($to_child);
+						close($to_child);
+					}
+					else {
+						$to_child->blocking(1);
+					}
+				}
+				else {
+					$s->remove($to_child);
+					close($to_child);
+				}
+			}
+		}
+
+		my @except = $s->has_exception(0);
+		foreach my $fh (@except) {
+			print STDERR "exception on fh=$fh\n";
+		}
+
+		if (@except) {
+			last;
+		}
+	} while ($s->count());
+
+	return 0 if $s->has_exception(0);
+	return 1;
 }
 
 sub throw
