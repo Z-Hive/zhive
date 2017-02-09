@@ -1,0 +1,169 @@
+drbd-delete:
+	* make date of `date`_deleted_ be the same on both sides
+
+drbd-rename:
+	* implement as drbd-clone, drbd-delete
+
+drbd-revert:
+	* (args) drbdname date
+	* implement using drbd-delete, drbd-clone.
+	* come up with some other tag than _deleted_ (before-revert?)
+
+drbd-list:
+	* %vmname will list VM DRBDs
+	* @group expands to DRBDs owned in VMs in @group
+	* parse drbdadm sh-status
+
+drbd-get-vm script
+	* see if cache contains what we want
+	* if yes; continue
+	* if no; obtain lock and check again
+	* if no; run map script
+	* check again
+	* unlock
+	* refactor anything that uses the cache to use drbd-get-vm:
+		* drbd-resize
+		* cleanup-pacemaker-resource
+
+map-drbd-to-pcs
+	* use '/var/cache/redmirror/drbd-pacemaker-mapping' configured in /etc/redmirror/functions (DRBD_PCS_CACHE)
+
+vm-add:
+	* --cline src_vmname,snapdate
+	* --bisect?
+
+vm-snapshot:
+	* napshot all volumes with same date
+	* --pause: pauses VM during snapshot
+	* remaining options pass to drbd-snapshot
+
+vm-revert:
+	* (args) vmname date
+
+vm-rename:
+	* (args) old new
+
+drbd handlers:
+	* 10-ioprio
+	* on-secondary: for i in `pgrep -fw drbd$minor`; do ioprio -c2 -n6 -p$i; done
+	* on-primary: for i in `pgrep -fw drbd$minor`; do ioprio -c2 -n3 -p$i; done
+
+redmirror --check
+	* redmirror --check is run on prestart and outputs to stderr
+		* warnings:
+			* check for GRUB_DISABLE_OS_PROBER (not defined or false)
+			* global_filter = [] must be in lvm.conf
+		* recommendations:
+			* lvm.conf
+				* reserved_stack = 512
+				* reserved_memory = 131072
+				* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
+			* corosync.conf
+				* disable log-to-file (sp?)
+
+redmirror --init:
+	* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
+
+Documentation:
+	* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
+	* hv-start --force will start redmirror even if the peer is not up
+
+luks-gpg-genkey
+	* add redmirror-api luks-gpg getkey VM_NAME
+
+luks-gpg-open
+	* use the host of config_last_updated to fetch the key if you don't have one
+
+organize packages for open source vs commercial
+create copywrite notices at the top of all scripts
+hot clone: qemu monitor: `migrate "exec: clone-helper vmname"; send header, xml, stdin to virsh restore
+
+pcs-watch
+	* detect failures and display them
+
+Pool refactor:
+	* detect pool in drbd-snapshot-all with lvs -o pool_lv
+	* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
+	* refactor thin_metadump to check that segment1 -> type is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
+	* refactor drbd-add to take --(local|remote)-pool
+
+vm-group [list,add,rm] [groupname [vmname]]
+	* vm-migrate @group, ...
+
+kernel command line = redmirror=0 - skip activation
+	* test
+
+vm-attach
+	* primary if drbd
+	* refuse to attach disk if not drbd and not on HV running the VM
+
+kernel:
+	re-grub on kernel removal
+
+mv /root/.gnupg to /etc/redmirror/gpg/ (gpg --homedir)
+
+vm-start:
+	-add options for hibernate and resume-on-hv-boot
+
+after-resync-target:
+	* throttle snapshots host-wide
+
+hv-standby:
+	* get total local used and total remote free
+	* fail to standby if all of local used cannot fit in remote free
+	* require --force for vm-list --failed @all
+	* require --force for DRBDs in unusual state
+
+create a redmirror-mgmt git (redmirror-desktop based?)
+	-icewm
+	-virt-manager (with patch)
+	-lightdm
+	-tigervnc
+
+monitoring checks:
+	* lv sizes differ between DRBD peers
+	* split brain
+	* vm running on more than 1 peer
+	* pcs shows an error
+	* DRBD shows unusual state
+	* hypervisor in standby
+	* cluster in maintenance-mode
+	* complain if automatic updates are disabled
+	* warn if updates are available
+
+ocf:
+	* on-diskless migration (monitor function)
+		VM assignment with higher number
+		Remove assignment on after-resync-target
+
+vm-clone:
+	* hot clone into destination VMs with new disk snapshots/networks
+	* clone VM and shutdown clone for clean filesystem snapshots
+	* VM save to disk
+	* VM revert including memory snapshot
+	* periodic VM revert from none good master state
+
+Testing:
+	* install microsoft hyper-v, xen and virtualbox in VM and test viability
+	* 3 or more HVs deep?
+
+Future:
+	* make perl script that tracks progress and states of resources for parallel shutdown
+		 vm-stop, vm-start, drbd-connect-all
+	* reduce DRBD console verbosity
+	* prevent kmod-drbd from removing older versions when installing for new kernel
+		(should be able to boot previous kernels without issue)
+	* qemu-kvm lxc wrapper
+	* drbd-vol-transfer:
+		user origin order and snapshot new volumes from origin volumes before syncing them (after syncing origin)
+	* man pages
+	* drbd-connect-all-slowly
+		set simultaneous as an argument or redmirror.conf option
+	* busy wait sleep backoff (.1, .5, 1, ...)
+	* split brain fencing
+	* live CD
+	* snapshot mounting in mgmt
+	* gluster (/iso)
+	* UPS refactor
+		* dbus (Google for CentOS 7 UPS power events) geekdesk has a UPS
+	
