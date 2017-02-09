@@ -29,6 +29,11 @@ if (!defined($vm_opts{name}) || !defined($vm_opts{mem})) {
 	exit 1;
 }
 
+if ($vm_opts{name} =~ m/^\d+/) {
+	print STDERR "VM name cannot start with a number. Aborting.\n";
+	exit 1;
+}
+
 my $r = Redmirror->new();
 if ($r->vm_list($vm_opts{name})) {
 	print STDERR "$vm_opts{name} already exists. Aborting.\n";

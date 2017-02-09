@@ -21,7 +21,6 @@ if ($ARGV[0] eq '--host') {
 }
 
 my $cmds = {
-	scp 		=> sub { unsafe_exec(@ARGV) },
 	systemctl	=> {
 		start	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },

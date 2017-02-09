@@ -2,6 +2,11 @@
 
 pre_start()
 {
+	if grep -q 'redmirror=0' /proc/cmdline && ! [ -e '/var/run/redmirror/continue' ]; then
+		echo >&2 'Redmirror disabled on kernel cmdline. Use `hv-start --force` to continue.'
+		exit 1
+	fi
+
 	echo 'Waiting for Corosync membership.'
 	while ! crm_node -n &> /dev/null; do
 		sleep 1
