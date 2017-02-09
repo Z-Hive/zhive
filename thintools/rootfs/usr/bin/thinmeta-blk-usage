@@ -2,10 +2,16 @@
 
 set -e
 
+QUIET=false
+if [ "$1" = '--quiet' ] || [ "$1" = '-q' ]; then
+	QUIET=true
+	shift
+fi
+
 VOLUME=$1
 
 if [ -z "$VOLUME" ]; then
-	echo >&2 "Usage: $(basename $0) volume"
+	echo >&2 "Usage: $(basename $0) [--quiet|-q] volume"
 	exit 1
 fi
 
@@ -21,7 +27,9 @@ fi
 VOLS=`find $LOCAL_THINMETA_DIR |grep $VOLUME || true`
 
 if [ -z "$VOLS" ]; then
-	echo >&2 "Couldn't find metadata for $VOLUME."
+	if ! $QUIET; then
+		echo >&2 "Couldn't find metadata for $VOLUME"
+	fi
 	echo "0 mb"
 
 	exit 1
