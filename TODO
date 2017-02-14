@@ -62,10 +62,6 @@ Create document for handlers variables:
 		RESOURCE=suse-dev.ewheeler.net
 		ROLE=Primary/Secondary
 
-drbd handlers:
-	* 10-ioprio
-	* on-secondary: for i in `pgrep -fw drbd$minor`; do ioprio -c2 -n6 -p$i; done
-
 redmirror --check
 	* redmirror --check is run on prestart and outputs to stderr
 		* warnings:
