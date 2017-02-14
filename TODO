@@ -46,10 +46,25 @@ vm-revert:
 vm-rename:
 	* (args) old new
 
+Create document for handlers variables:
+	* on-primary:
+		ACTION=change
+		DEVICE=drbd8007
+		DEVLINKS='/dev/drbd/by-disk/data/suse-dev.ewheeler.net-drbd /dev/drbd/by-res/suse-dev.ewheeler.net /dev/drbd/primary/suse-dev.ewheeler.net'
+		DEVNAME=/dev/drbd8007
+		DEVPATH=/devices/virtual/block/drbd8007
+		DEVTYPE=disk
+		DISK=data/suse-dev.ewheeler.net-drbd
+		DISK_RO=0
+		DRBD_RESOURCE=suse-dev.ewheeler.net
+		MAJOR=147
+		MINOR=8007
+		RESOURCE=suse-dev.ewheeler.net
+		ROLE=Primary/Secondary
+
 drbd handlers:
 	* 10-ioprio
 	* on-secondary: for i in `pgrep -fw drbd$minor`; do ioprio -c2 -n6 -p$i; done
-	* on-primary: for i in `pgrep -fw drbd$minor`; do ioprio -c2 -n3 -p$i; done
 
 redmirror --check
 	* redmirror --check is run on prestart and outputs to stderr

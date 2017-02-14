@@ -1,0 +1,5 @@
+#!/bin/bash
+
+for pid in $(pgrep -fw ${DEVICE}_); do
+	ionice -c2 -n3 -p$pid &> /dev/null
+done
