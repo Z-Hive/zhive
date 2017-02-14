@@ -11,7 +11,7 @@ my $xml = popen('pcs', 'cluster', 'cib', 'scope=resources');
 my $pcs = XMLin($xml, ForceArray => ["nvpair"], ForceArray => ["primitive"]);
 $pcs = $pcs->{'primitive'};
 
-my %vars = map { split(/=/) } grep { /^REMOTE_HV_IP=/ } split(/\n/, popen('/usr/libexec/redvars'));
+my %vars = map { split(/=/) } grep { /^(REMOTE_HV_IP|DRBD_PCS_CACHE)=/ } split(/\n/, popen('/usr/libexec/redvars'));
 
 my %output;
 
@@ -38,7 +38,7 @@ foreach my $pcs_resource (keys %{ $pcs }) {
 	$drbd_resource = undef;
 }
 
-open(OUT, '>', '/var/cache/redmirror/drbd-pacemaker-mapping')
+open(OUT, '>', $vars{DRBD_PCS_CACHE})
 	or die "Couldn't open file: $!";
 
 print OUT "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";

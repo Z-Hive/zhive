@@ -1,3 +1,9 @@
+bash auto completion:
+	* Maybe include _redmirror_ in the function name
+	* try to get everything in bin to work with bash completion
+		complete -F _comp_vm_start vm-start
+		_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
+
 drbd-delete:
 	* make date of `date`_deleted_ be the same on both sides
 
@@ -24,9 +30,6 @@ drbd-get-vm script
 	* refactor anything that uses the cache to use drbd-get-vm:
 		* drbd-resize
 		* cleanup-pacemaker-resource
-
-map-drbd-to-pcs
-	* use '/var/cache/redmirror/drbd-pacemaker-mapping' configured in /etc/redmirror/functions (DRBD_PCS_CACHE)
 
 vm-add:
 	* --cline src_vmname,snapdate
