@@ -20,10 +20,6 @@ drbd-list:
 	* @group expands to DRBDs owned in VMs in @group
 	* parse drbdadm sh-status
 
-/etc/redmirror/functions
-	* replacing all locking to dynamically set LOCKFD
-		(check semaphore code)
-
 vm-add:
 	* --cline src_vmname,snapdate
 	* --bisect?
@@ -149,6 +145,10 @@ vm-clone:
 	* VM save to disk
 	* VM revert including memory snapshot
 	* periodic VM revert from none good master state
+
+/etc/redmirror/functions
+	* replacing all locking to dynamically set LOCKFD
+		(check semaphore code)
 
 Testing:
 	* install microsoft hyper-v, xen and virtualbox in VM and test viability
