@@ -52,7 +52,7 @@ if $AUTO_PRIMARY; then
 fi
 
 # Check if a VM is running and resize down the stack
-VMNAME=$(fgrep :$DRBD_RES: $DRBD_PCS_CACHE |cut -d : -f3)
+VMNAME=$(drbd-get-vm $DRBD_RES)
 if [ -z "$VMNAME" ]; then
 	exit 0
 fi
