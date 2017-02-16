@@ -12,7 +12,7 @@ MAILTO=root
 # *  *  *  *  * user-name  command to be executed
 
 # Thinmeta dumps
-30  0  *  *  * root /usr/libexec/thinmeta-dump-all; thinmeta-stats > /var/log/redmirror/thinmeta/`date +\%F`-stats
+30  3  *  *  * root /usr/libexec/thinmeta-dump-all; thinmeta-stats > /var/log/redmirror/thinmeta/`date +\%F`-stats
 
 # Clean up old thin meta
 30  0  *  *  6 root /usr/libexec/thinmeta-cleanup
