@@ -20,16 +20,9 @@ drbd-list:
 	* @group expands to DRBDs owned in VMs in @group
 	* parse drbdadm sh-status
 
-drbd-get-vm script
-	* see if cache contains what we want
-	* if yes; continue
-	* if no; obtain lock and check again
-	* if no; run map script
-	* check again
-	* unlock
-	* refactor anything that uses the cache to use drbd-get-vm:
-		* drbd-resize
-		* cleanup-pacemaker-resource
+/etc/redmirror/functions
+	* replacing all locking to dynamically set LOCKFD
+		(check semaphore code)
 
 vm-add:
 	* --cline src_vmname,snapdate
