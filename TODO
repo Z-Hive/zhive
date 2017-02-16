@@ -5,7 +5,8 @@ bash auto completion:
 		_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
 
 drbd-delete:
-	* make date of `date`_deleted_ be the same on both sides
+	* refactor to allow passing a date to drbd-snapshot (which gets passed to lv-snapshot)
+	* snapshot into _deleted_ and then `redmirror-api drbd delete`
 
 drbd-rename:
 	* implement as drbd-clone, drbd-delete

@@ -145,6 +145,7 @@ sem_down() {
 		exit 1
 	fi
 	
+	# Get lowest available FD
 	exec {LOCKFD}>>"$LOCKFILE"
 
 	DONE=false
@@ -165,6 +166,7 @@ sem_down() {
 		sleep 1
 	done
 
+	# Release FD
 	exec {LOCKFD}>&-
 }
 
