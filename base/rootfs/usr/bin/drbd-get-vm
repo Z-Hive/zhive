@@ -1,0 +1,45 @@
+#!/bin/bash
+
+DRBD=$1
+
+if [ -z "$DRBD" ]; then
+	echo >&2 "Usage: $(basename $0) drbd"
+	exit 1
+fi
+
+# Verify that $DRBD exists
+DRBD=$(drbdadm sh-resource $DRBD 2> /dev/null)
+if [ -z "$DRBD" ]; then
+	echo >&2 "No such DRBD volume $DRBD"
+	exit 1
+fi
+
+. /etc/redmirror/functions
+
+VM=$(grep ":$DRBD:" $DRBD_PCS_CACHE |cut -d : -f3)
+if [ -n "$VM" ]; then
+	echo $VM
+	exit 0
+fi
+
+LOCKFILE='/var/lock/drbd-get-vm.lock'
+LOCKFD=98
+_prepare_locking $LOCKFD $LOCKFILE
+
+exlock $LOCKFD
+
+VM=$(grep ":$DRBD:" $DRBD_PCS_CACHE |cut -d : -f3)
+if [ -z "$VM" ]; then
+	/usr/libexec/map-drbd-to-pcs
+fi
+VM=$(grep ":$DRBD:" $DRBD_PCS_CACHE |cut -d : -f3)
+
+unlock $LOCKFD
+
+if [ -z "$VM" ]; then
+	echo >&2 "No virtual machine with the DRBD volume $DRBD attached to it."
+	exit 1
+fi
+
+echo $VM
+exit 0
