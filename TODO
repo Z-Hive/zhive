@@ -1,5 +1,5 @@
 vm-snapshot:
-	* napshot all volumes with same date
+	* snapshot all volumes with same date
 	* --pause: pauses VM during snapshot
 	* remaining options pass to drbd-snapshot
 	* when cloning a drbd, clone the luks key (symlink)
