@@ -17,27 +17,27 @@ done
 NAME=$1
 DISKSIZE=$2
 
-DISKPATH=/dev/drbd/by-res/$NAME
+DISKPATH="/dev/drbd/by-res/$NAME"
 
 if [ -z "$NAME" ] ; then
-	echo "Usage: `basename $0` [--luks] NAME DISKSIZE[bBsSkKmMgGtTpPeE]" 1>&2
-	echo "  -n       skips the creation of logical volumes." 1>&2
-	echo "  --luks   format the DRBD with luks." 1>&2
+	echo >&2 "Usage: $(basename $0) [options] name size[bBsSkKmMgGtTpPeE]"
+	echo >&2 "  -n      Skips the creation of logical volumes."
+	echo >&2 "  --luks  Format the DRBD with luks."
 	exit 1
 fi
 
 if $LUKS && ! [ -x "$(which luks-gpg-genkey 2> /dev/null)" ]; then
-	echo "Option --luks can only be used if redmirror-luks is installed" 1>&2
+	echo >&2 "Option --luks requires package redmirror-luks"
 	exit 1
 fi
 
 if [ -z "$DISKSIZE" ] && [ "$APIACTION" = 'add' ]; then
-	echo "ERROR: Cannot create an LV without a size." 1>&2
+	echo >&2 "Cannot create an LV without a size."
 	exit 1
 fi
 
 if [ -e "/etc/drbd.d/${NAME}.res" ] ; then
-	echo "ERROR: $NAME already exists: /etc/drbd.d/${NAME}.res" 1>&2
+	echo >&2 "DRBD $NAME already exists: /etc/drbd.d/${NAME}.res"
 	exit 1
 fi
 
@@ -54,7 +54,7 @@ REMOTE_LCM_SIZE=$(redmirror-api --host $REMOTE_HV_IP drbd $APIACTION $NAME "$SEC
 RC=$?
 
 if [ $RC -eq 0 ] && ! redmirror-api drbd $APIACTION $NAME "$SECRET" $PORT $REMOTE_LCM_SIZE $LOCAL_HV_THINPOOL > /dev/null; then
-	echo "Error: Created remote volume and resource but failed to create local volume or resource $NAME." 1>&2
+	echo >&2 "Created remote volume and resource but failed to create local volume or resource $NAME."
 	exit 1
 fi
 
@@ -63,7 +63,7 @@ if redmirror-api --host $REMOTE_HV_IP drbdadm up $NAME && drbdadm up $NAME; then
 		drbdadm primary --force $NAME
 	fi
 else
-	echo "Error: Unable to up the volume after adding." 1>&2
+	echo >&2 "Unable to up the volume after adding."
 	exit 1
 fi
 
