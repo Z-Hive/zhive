@@ -33,7 +33,7 @@ if ! redmirror-api --host $REMOTE_HV_IP true ; then
 fi
 
 if [ -n "$HOST" ] && [ "$HOST" != "$LOCAL_HV_FQDN" ] && [ "$HOST" != "$REMOTE_HV_FQDN" ]; then
-   echo >&2 "$HOST is not a member of Redmirror."
+   echo >&2 "The specified host ($HOST) is not a member of Redmirror. Aborting."
    exit 1
 fi
 
