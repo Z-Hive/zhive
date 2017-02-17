@@ -1,37 +1,22 @@
-bash auto completion:
-	* Maybe include _redmirror_ in the function name
-	* try to get everything in bin to work with bash completion
-		complete -F _comp_vm_start vm-start
-		_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
-
-drbd-delete:
-	* refactor to allow passing a date to drbd-snapshot (which gets passed to lv-snapshot)
-	* snapshot into _deleted_ and then `redmirror-api drbd delete`
-
-drbd-rename:
-	* implement as drbd-clone, drbd-delete
+vm-snapshot:
+	* napshot all volumes with same date
+	* --pause: pauses VM during snapshot
+	* remaining options pass to drbd-snapshot
+	* when cloning a drbd, clone the luks key (symlink)
 
 drbd-revert:
 	* (args) drbdname date
 	* implement using drbd-delete, drbd-clone.
 	* come up with some other tag than _deleted_ (before-revert?)
 
-drbd-list:
-	* %vmname will list VM DRBDs
-	* @group expands to DRBDs owned in VMs in @group
-	* parse drbdadm sh-status
-
-vm-add:
-	* --cline src_vmname,snapdate
-	* --bisect?
-
-vm-snapshot:
-	* napshot all volumes with same date
-	* --pause: pauses VM during snapshot
-	* remaining options pass to drbd-snapshot
-
 vm-revert:
 	* (args) vmname date
+
+bash auto completion:
+	* Maybe include _redmirror_ in the function name
+	* try to get everything in bin to work with bash completion
+		complete -F _comp_vm_start vm-start
+		_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
 
 vm-rename:
 	* (args) old new
@@ -151,11 +136,11 @@ vm-clone:
 	* replacing all locking to dynamically set LOCKFD
 		(check semaphore code)
 
-Testing:
+===== Testing ====
 	* install microsoft hyper-v, xen and virtualbox in VM and test viability
 	* 3 or more HVs deep?
 
-Future:
+===== Future =====
 	* make perl script that tracks progress and states of resources for parallel shutdown
 		 vm-stop, vm-start, drbd-connect-all
 	* reduce DRBD console verbosity
@@ -174,4 +159,21 @@ Future:
 	* gluster (/iso)
 	* UPS refactor
 		* dbus (Google for CentOS 7 UPS power events) geekdesk has a UPS
-	
+
+drbd-list:
+	* %vmname will list VM DRBDs
+	* @group expands to DRBDs owned in VMs in @group
+	* parse drbdadm sh-status
+
+drbd-delete:
+	* refactor to allow passing a date to drbd-snapshot (which gets passed to lv-snapshot)
+	* snapshot into _deleted_ and then `redmirror-api drbd delete`
+
+drbd-rename:
+	* implement as drbd-clone, drbd-delete
+
+vm-add:
+	* --clone src_vmname,snapdate
+	* --bisect?
+
+iso torrent list
