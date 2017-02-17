@@ -30,7 +30,7 @@ TEMP=$(mktemp)
 pcs cluster cib $TEMP
 
 if [ "$DEST" != "$LOCAL_HV_FQDN" ] 	&& [ "$DEST" != "$REMOTE_HV_FQDN" ] && [ "$DEST" != '--clear' ]; then
-	echo >&2 "$DEST is not a member of Redmirror - skipping."
+	echo >&2 "The specified host ($DEST) is not a member of Redmirror. Aborting."
 	exit 1
 fi
 
