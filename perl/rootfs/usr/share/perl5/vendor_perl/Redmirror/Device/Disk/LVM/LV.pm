@@ -76,7 +76,7 @@ sub lvremove
 {
 	my $self = shift;
 
-	my $txt = popen('lvremove', '--force', $self->{vg}->get_name() . '/' . $self->{name});
+	my $txt = popen('lvremove', '-An', '--force', $self->{vg}->get_name() . '/' . $self->{name});
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

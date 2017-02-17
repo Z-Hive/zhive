@@ -254,7 +254,7 @@ sub drbd_add {
 
 	my $ll_dev = drbd_ll_dev($res, $vars{LOCAL_HV_VG});
 	if (! -e "$ll_dev") {
-		popen3([ 'lvcreate',
+		popen3([ 'lvcreate', '-An',
 				'-n', $res . '-drbd',
 				'-T', "$vars{LOCAL_HV_VG}/" . (defined($pool)?$pool:$vars{LOCAL_HV_THINPOOL}),
 				'-V', $size . 'k' ],
@@ -369,7 +369,7 @@ sub drbd_delete
 		exit 1;
 	}
 
-	popen3([ qw/lvremove -f/, $ll_dev ],
+	popen3([ qw/lvremove -An -f/, $ll_dev ],
 		undef, $stdout, $stderr
 	);
 	syslog(LOG_INFO, "lvremove $ll_dev: $stdout") if defined $stdout;

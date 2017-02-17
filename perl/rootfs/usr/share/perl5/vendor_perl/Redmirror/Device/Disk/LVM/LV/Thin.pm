@@ -30,7 +30,7 @@ sub lvsnapshot
 	}
 
 	my $newlv = Redmirror::Device::Disk::LVM::LV::Thin->new(name => $args{name}, size => $self->{size}, vg => $self->{vg});
-	my $txt = popen('lvcreate', $flag, '-s', '-n', $args{name}, $self->{vg}->get_name() . '/' . $self->{name});
+	my $txt = popen('lvcreate', $flag, '-An', '-s', '-n', $args{name}, $self->{vg}->get_name() . '/' . $self->{name});
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

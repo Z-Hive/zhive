@@ -23,7 +23,7 @@ sub lvcreate
 
 	my $lv = Redmirror::Device::Disk::LVM::LV::Thin->new(%args, vg => $self->{vg});
 
-	my $txt = popen('lvcreate', '-n', $lv->{name}, '-T', $self->{vg}->get_name() . '/' . $self->{name}, -V, $lv->{size});
+	my $txt = popen('lvcreate', '-An', '-n', $lv->{name}, '-T', $self->{vg}->get_name() . '/' . $self->{name}, -V, $lv->{size});
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
