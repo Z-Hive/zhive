@@ -1,3 +1,11 @@
+vm-config:
+	* --drbd-list
+	* vm = r->vm_list(name)
+	* vm->get_disks()
+
+vm-migrate/vm-list:
+	* issue with --stopped and --host not working together
+
 vm-snapshot:
 	* snapshot all volumes with same date
 	* --pause: pauses VM during snapshot
