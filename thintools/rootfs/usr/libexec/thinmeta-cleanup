@@ -9,7 +9,7 @@ for i in $LOCAL_THINMETA_DIR/*-drbd.gz; do
 	NAME=$(basename $i .gz)
 
 	if ! grep -qP "^\s*$NAME\s*$" $LVS_FILE; then
-		rm -fv $i
+		rm -f $i > /dev/null
 	fi
 done
 
