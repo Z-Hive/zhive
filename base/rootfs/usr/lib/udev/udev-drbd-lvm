@@ -1,0 +1,46 @@
+#!/usr/bin/perl
+
+use warnings;
+use strict;
+use Sys::Hostname;
+use XML::LibXML::Simple;
+
+if (!@ARGV) {
+	print STDERR "Usage: $0 /dev/disk/path1 [/dev/disk/path2 ...]\n";
+	print STDERR "  Prints DRBD_RES=resname for the DRBD resource if any of the paths\n";
+	print STDERR "  match the DRBD lower level device for this host.\n";
+	exit 1;
+}
+
+open(my $in, '/usr/sbin/drbdadm dump-xml|')
+	or die "Cannot dump DRBD xml: $!";
+
+my $xml;
+{ local $/; $xml = <$in>; }
+close($in);
+
+
+my $resources =  XMLin($xml,
+					ForceArray => 'section',
+						KeyAttr => {
+							section => 'name',
+							option => 'name',
+							host => 'name',
+							volume => 'disk',
+							resource => 'name'
+						},
+						ContentKey => '-value'
+					);
+
+foreach my $name (keys $resources->{resource}) {
+	my $resource = $resources->{resource}->{$name};
+
+	foreach my $path (@ARGV) {
+		if (defined($resource->{host}->{hostname()}->{volume}->{$path})) {
+			print "DRBD_RES=$name\n";
+			last;
+		}
+	}
+}
+
+exit 0;

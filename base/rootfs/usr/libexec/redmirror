@@ -22,15 +22,6 @@ pre_start()
 	# Functions must be dotted only after corosync has started.
 	. /etc/redmirror/functions
 
-	modprobe drbd
-
-	# Bring the resources up without connecting
-	for i in $(drbdadm sh-minor all); do
-		drbdadm new-resource minor-$i
-		drbdadm new-minor minor-$i
-		drbdadm attach minor-$i
-	done
-
 	# Test remote access to HV2 if more than one node
 	CFG_NODE_COUNT=0$(coro-query --cfg-node-count)
 	if [ $CFG_NODE_COUNT -ge 2 ]; then

@@ -1,0 +1,18 @@
+ACTION!="add|change", GOTO="lvm_end"
+ENV{DM_ACTIVATION}!="1", GOTO="lvm_end"
+ENV{DM_UDEV_RULES_VSN}!="?*", GOTO="lvm_end"
+ENV{DM_UUID}!="LVM-?*", GOTO="lvm_end"
+ENV{ID_FS_TYPE}!="drbd", GOTO="lvm_end"
+
+ENV{PATH}="/usr/local/sbin:/usr/sbin:/usr/local/bin:/usr/bin"
+
+IMPORT{program}+="udev-drbd-lvm $env{DEVLINKS} $env{DEVNAME}"
+
+ENV{DRBD_RES}=="", GOTO="lvm_end"
+
+# Up DRBD and attach the disks, but do not connect
+RUN+="/usr/sbin/drbdadm new-resource $env{DRBD_RES}"
+RUN+="/usr/sbin/drbdadm new-minor $env{DRBD_RES}"
+RUN+="/usr/sbin/drbdadm attach $env{DRBD_RES}"
+
+LABEL="lvm_end"
