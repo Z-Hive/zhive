@@ -36,7 +36,7 @@ if [ -z "$VOLS" ]; then
 fi
 
 TEMP=$(mktemp -p "$LOCAL_THINMETA_DIR/tmp")
-SIZE=$(( $(zcat $VOLS |awk -F ':' '{print $3 ":" $2}' |sort -T "$LOCAL_THINMETA_DIR/tmp" -u > $TEMP
+SIZE=$(( $(zcat $VOLS |awk -F ':' '{print $3 ":" $2}' |sort -T "$LOCAL_THINMETA_DIR/tmp" -un > $TEMP
 
 cat $TEMP | perl -lne '
 	my ($o, $c) = split /:/;
@@ -46,7 +46,7 @@ cat $TEMP | perl -lne '
 		print $o+$cur_o;
 		$cur_o += $blk_size;
 	}
-' |sort -T "$LOCAL_THINMETA_DIR/tmp" -u |wc -l) * $BLK_SIZE/1024/1024))
+' |sort -T "$LOCAL_THINMETA_DIR/tmp" -un |wc -l) * $BLK_SIZE/1024/1024))
 
 rm "$TEMP"
 
