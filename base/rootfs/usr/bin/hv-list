@@ -64,20 +64,22 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [options] \@group|HV [...].\n";
+	print STDERR "Usage: $0 [options] \@group|HV [...]\n";
 	print STDERR "  \@group lists the HVs in the specified group. \@all implicitly lists all HVs managed by Redmirror.\n";
 	print STDERR "    You can list as many groups and HVs as you wish in any order, so long as they exist.\n";
 
-	print STDERR "  --online     List online hypervisors\n";
-	print STDERR "  --offline    List offline hypervisors\n";
-	print STDERR "  --active     List active hypervisors\n";
-	print STDERR "  --standby    List standby hypervisors\n";
-	print STDERR "  --is_dc      List the domain controller\n";
+	print STDERR "  --online       List online hypervisors\n";
+	print STDERR "  --offline      List offline hypervisors\n";
+	print STDERR "  --active       List active hypervisors\n";
+	print STDERR "  --standby      List standby hypervisors\n";
+	print STDERR "  --is_dc        List the domain controller\n";
 
-	print STDERR "  --host <hv>  List specified hypervisor\n";
-	print STDERR "  --id N       List hypervisor with id N\n";
-	print STDERR "  --json       Outputs as JSON\n";
-	print STDERR "  --quiet|-q   Omits output\n";
+	print STDERR "  --host <hv>    List specified hypervisor\n";
+	print STDERR "  --id N         List hypervisor with id N\n";
+	print STDERR "  --order|o      Changes column order\n";
+	print STDERR "  --delimiter|d  Changes column delimiter\n";
+	print STDERR "  --json         Outputs as JSON\n";
+	print STDERR "  --quiet|-q     Omits output\n";
 
 	print STDERR "  online/offline and active/standby are mutually exclusive options. Specifying both gives undefined output.\n";
 	print STDERR "  If calling this in a script and you need to pass the empty set without getting usage, pass '' as one of the arguments.\n";

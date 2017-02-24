@@ -73,7 +73,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [options] \@group|VM [...].\n";
+	print STDERR "Usage: $0 [options] \@group|VM [...]\n";
 	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all VMs managed by Redmirror.\n";
 	print STDERR "    You can list as many groups and VMs as you wish in any order, so long as they exist.\n";
 
