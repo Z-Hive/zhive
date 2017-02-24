@@ -53,6 +53,26 @@ sub _crm_mon
 
 }
 
+=pod Valid filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
+$VAR1 = {
+          'flags_susp' => '',
+          'pdsk' => 'UpToDate',
+          'disk' => 'UpToDate',
+          'volume' => '0',
+          'res_name' => 'foo',
+          'minor' => '7740',
+          'flags_aftr_isp' => '',
+          'resynced_percent' => '',
+          'flags_peer_isp' => '',
+          'sh_status_process' => undef,
+          'cstate' => 'Connected',
+          'peer' => 'Secondary',
+          'known' => 'Configured',
+          'role' => 'Secondary',
+          'flags_user_isp' => ''
+        };
+=cut
+
 sub drbd_list
 {
 	my ($self, @list) = @_;
