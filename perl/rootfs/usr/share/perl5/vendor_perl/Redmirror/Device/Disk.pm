@@ -18,6 +18,8 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		dev		=> 'path_t',
+		major	=> 'int_t',
+		minor	=> 'int_t'
 	};
 }
 
@@ -25,14 +27,28 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (!defined($args{dev})) {
-		Fatal("dev must be defined when calling $class-\>new", \%args);
+	my $path = $args{dev};
+
+	if (!defined($path)) {
+		throw("dev must be defined when calling $class-\>new", \%args);
 	}
 
-	$class = _detect_class($args{dev});
-	print STDERR $class;
+	my ($major, $minor) = @args{qw/major minor/};
+	if (!defined($major) || !defined($minor)) {
+		if (-e $path && ! -b $path) {
+			throw("$path is not a block device.");
+		}
+		elsif (! -e $path) {
+			throw("$path does not exist.");
+		}
 
-	return Redmirror::Object::new($class, %args);
+		$major = _get_major($path);
+		$minor = _get_minor($path);
+	}
+
+	$class = _detect_class($path, $major, $minor);
+
+	return Redmirror::Object::new($class, %args, major => $major, minor => $minor);
 }
 
 sub get_path
@@ -42,16 +58,27 @@ sub get_path
 	return $self->{dev};
 }
 
-sub _detect_class
+sub _get_major
 {
 	my $path = shift;
 
-	return 'Redmirror::Device::Disk::File' if (-s $path);
+	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($path);
+	return ($rdev >> 8) & 0xff;
+}
+
+sub _get_minor
+{
+	my $path = shift;
 
 	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($path);
+	return (($rdev >> 12) & 0xffffff00) + ($rdev & 0xff);
+}
 
-	my $major = ($rdev >> 8) & 0xff;
-	my $minor = (($rdev >> 12) & 0xffffff00) + ($rdev & 0xff);
+sub _detect_class
+{
+	my $path = shift;
+	my $major = shift;
+	my $minor = shift;
 
 	return 'Redmirror::Device::Disk::DRBD' if ($major == 147);
 

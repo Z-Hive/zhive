@@ -10,6 +10,7 @@ use Redmirror::Common;
 use Sys::Virt;
 use Getopt::Long;
 use XML::LibXML::Simple;
+use Sys::Hostname;
 
 sub new
 {
@@ -52,9 +53,110 @@ sub _crm_mon
 
 }
 
+sub drbd_list
+{
+	my ($self, @list) = @_;
+
+	my $args = {};
+	if (ref($list[0]) eq 'HASH') {
+		$args = shift(@list);
+	}
+
+	my $xml = $self->_drbd_xml();
+
+	foreach my $drbd_name (keys %{ $xml }) {
+		my $drbd = $xml->{$drbd_name};
+		my $obj = $drbd->{obj} = {};
+
+		$obj->{name} = $drbd_name;
+		$obj->{ll_dev} = [ keys($drbd->{host}->{hostname()}->{volume}) ]->[0];
+		$obj->{hosts} = [ keys($drbd->{host}) ];
+	}
+
+	open(my $drbd_status, "drbdadm sh-status |")
+		or throw("Could not run drbdadm sh-status: $!");
+
+	my $res;
+	my $drbds;
+	while (defined(my $line = <$drbd_status>)) {
+		chomp($line);
+		next unless length($line);
+
+		my ($var, $val) = split(/=/, $line);
+		$var =~ s/^_//;
+
+		if ($var eq 'conf_res_name') {
+			$res = $val;
+			next;
+		}
+
+		if (defined($res)) {
+			$drbds->{$res}->{$var} = $val;
+		}
+	}
+	close($drbd_status);
+
+	my @drbds = grep { _drbd_list_match($args, $drbds->{$_}) } $self->get_drbds(@list);
+
+	return map { Redmirror::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
+}
+
+sub get_drbds
+{
+	my ($self, @drbds) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/groups/drbd', $self->{_drbd_xml}, {}, @drbds);
+}
+
+sub _drbd_list_match
+{
+	my ($opt, $h) = @_;
+
+	return 0 unless defined($h);
+
+	foreach my $key (keys %{ $opt }) {
+		return 0 if (defined($opt->{$key}) && defined($h->{$key}) && lc($opt->{$key}) ne lc($h->{$key}));
+	}
+
+	return 1;
+}
+
+sub _drbd_xml
+{
+	my $self = shift;
+
+	open(my $in, 'drbdadm dump-xml|')
+		or throw("Cannot dump DRBD xml: $!");
+
+	my $xml;
+	{ local $/; $xml = <$in>; }
+	close($in);
+
+	my $resources =  XMLin($xml,
+						ForceArray => 'section',
+							KeyAttr => {
+								section => 'name',
+								option => 'name',
+								host => 'name',
+								volume => 'disk',
+								resource => 'name'
+							},
+							ContentKey => '-value'
+						);
+
+	$self->{_drbd_xml} = $resources->{resource};
+
+	return $self->{_drbd_xml};
+}
+
 sub hv_list
 {
-	my ($self, $args, @list) = @_;
+	my ($self, @list) = @_;
+
+	my $args = {};
+	if (ref($list[0]) eq 'HASH') {
+		$args = shift(@list);
+	}
 
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_nodes};
@@ -82,7 +184,7 @@ sub get_hvs
 {
 	my ($self, @hvs) = @_;
 
-	return $self->_group_buildlist('/etc/redmirror/hvgroups', $self->{_crm_mon_xml_nodes}, {}, @hvs);
+	return $self->_group_buildlist('/etc/redmirror/groups/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
 }
 
 sub _hv_list_match
@@ -160,7 +262,7 @@ sub get_vms
 {
 	my ($self, @res) = @_;
 
-	return $self->_group_buildlist('/etc/redmirror/groups', $self->{_crm_mon_xml_resources}, {}, @res);
+	return $self->_group_buildlist('/etc/redmirror/groups/vm', $self->{_crm_mon_xml_resources}, {}, @res);
 }
 
 sub libvirt
@@ -208,46 +310,11 @@ sub _group_buildlist
 			if (open(my $in, '<', "$dir/$group")) {
 				@list = <$in>;
 				chomp foreach (@list);
-				push @ret, $self->_get_vms($seen, @list);
+				push @ret, $self->_group_buildlist($dir, $xml, $seen, @list);
 				close($in);
 			}
 			else {
-				warn "Unable to open $dir/$group: $!";
-			}
-		}
-		else {
-			push @ret, $r if !$seen->{$r}++;
-		}
-	}
-
-	return @ret;
-}
-
-sub _get_vms
-{
-	my ($self, $seen, @resources) = @_;
-	my $xml = $self->{_crm_mon_xml_resources};
-	my @ret;
-
-	foreach my $r (@resources) {
-		if ($r eq '@all') {
-			push @ret, sort grep { !$seen->{$_}++ } keys (%$xml);
-		}
-		elsif ($r =~ /^\@/) {
-			next if $seen->{$r}++;	# Actually, this is a group, but no cycles...
-
-			my $group = $r;
-			$group =~ s/^\@//;
-
-			my @resources;
-			if (open(my $in, '<', "/etc/redmirror/groups/$group")) {
-				@resources = <$in>;
-				chomp foreach (@resources);
-				push @ret, $self->_get_vms($seen, @resources);
-				close($in);
-			}
-			else {
-				warn "Unable to open /etc/redmirror/groups/$group: $!";
+				print STDERR "Warning: Group \@$group doesn't exist.\n";
 			}
 		}
 		else {

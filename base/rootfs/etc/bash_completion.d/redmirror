@@ -1,16 +1,16 @@
-__redmirror_comp_vm_start() { COMPREPLY=( $(compgen -W "$(__redmirror_list_groups) $(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
-__redmirror_comp_vm_stop() { COMPREPLY=( $(compgen -W "$(__redmirror_list_groups) $(vm-list --started @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
+__redmirror_comp_vm_start() { COMPREPLY=( $(compgen -W "$(__redmirror_list_vm_groups) $(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
+__redmirror_comp_vm_stop() { COMPREPLY=( $(compgen -W "$(__redmirror_list_vm_groups) $(vm-list --started @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
 
 __redmirror_comp_vm_assign() {
 	if [ "$COMP_CWORD" -eq 1 ]; then
 		COMPREPLY=( $(compgen -W "$(hv-list @all)" -- "${COMP_WORDS[COMP_CWORD]}")  );
 	else
-		COMPREPLY=( $(compgen -W "$(__redmirror_list_groups) $(vm-list @all)" -- "${COMP_WORDS[COMP_CWORD]}")  );
+		COMPREPLY=( $(compgen -W "$(__redmirror_list_vm_groups) $(vm-list @all)" -- "${COMP_WORDS[COMP_CWORD]}")  );
 	fi
 }
 
-__redmirror_list_groups() {
-	perl -e 'print "\@all\n"; print map { "\@$_\n" } grep { -f "/etc/redmirror/groups/$_" } readdir $d if opendir($d, "/etc/redmirror/groups");'
+__redmirror_list_vm_groups() {
+	perl -e 'print "\@all\n"; print map { "\@$_\n" } grep { -f "/etc/redmirror/groups/vm/$_" } readdir $d if opendir($d, "/etc/redmirror/groups/vm");'
 }
 
 complete -F __redmirror_comp_vm_start vm-start

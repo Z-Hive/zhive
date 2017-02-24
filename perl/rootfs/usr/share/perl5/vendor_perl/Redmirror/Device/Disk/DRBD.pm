@@ -11,6 +11,132 @@ use parent 'Redmirror::Device::Disk';
 
 use Redmirror::Common;
 
+sub _class_vars_serializable
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars_serializable() },
+		hosts		=> 'ARRAY',
+		ll_dev		=> 'path_t',
+		name		=> 'name_t'
+	};
+}
+
+sub new
+{
+	my ($class, %args) = @_;
+
+	if (!defined($args{name})) {
+		throw("Missing required argument name.");
+	}
+
+	my $name = $args{name};
+
+	$args{major} = 147;
+	if (!defined($args{minor})) {
+		$args{minor} = popen('drbdadm', 'sh-minor', $name);
+		chomp($args{minor});
+	}
+	
+	$class->SUPER::new(dev => "/dev/drbd/by-res/$name", %args);
+}
+
+sub status
+{
+	my $self = shift;
+
+	my $status = popen('drbdsetup', 'sh-status', $self->{minor});
+
+	my %status;
+	foreach my $x (split(/\s+/s, $status)) {
+		my ($var, $val) = split(/=/, $x);
+		$var =~ s/^_//;
+		$status{$var} = $val;
+	}
+
+	return \%status;
+}
+
+sub cstate
+{
+	my $self = shift;
+
+	return popen('drbdsetup', 'cstate', $self->{minor});
+}
+
+sub dstate
+{
+	my $self = shift;
+
+	return popen('drbdsetup', 'dstate', $self->{minor});
+}
+
+sub up_noconnect {
+	my $self = shift;
+
+	my $ret = 1;
+	foreach my $action (qw/new-resource new-minor attach/) {
+		system('drbdadm', $action, "minor-$self->{minor}");
+		$ret = ($? >> 8) == 0;
+		last if !$ret;
+	}
+
+	return $ret;
+}
+
+sub up
+{
+	my $self = shift;
+
+	system('drbdadm', 'up', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
+sub down
+{
+	my $self = shift;
+
+	system('drbdadm', 'down', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
+sub connect
+{
+	my $self = shift;
+
+	system('drbdadm', 'connect', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
+sub disconnect
+{
+	my $self = shift;
+
+	system('drbdadm', 'disconnect', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
+sub primary
+{
+	my $self = shift;
+
+	system('drbdadm', 'primary', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
+sub secondary
+{
+	my $self = shift;
+
+	system('drbdadm', 'secondary', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
+1;
+
+=pod Old code, might be useful
+
 our $START_PORT = 7700;
 
 sub _class_vars_serializable
@@ -162,5 +288,6 @@ sub _get_template
 	return $templates->{$type};
 }
 
-
 1;
+
+=cut

@@ -18,7 +18,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(redvars itoa26 atoi26 gcd lcm randbytes_base64 popen popen3 hashdive Backtrace Debug Error);
+	@EXPORT = qw(redvars itoa26 atoi26 gcd lcm randbytes_base64 popen popen3 hashdive Backtrace Debug Error Fatal);
 	@EXPORT_OK = (@EXPORT, 'throw');
 
 	foreach (qw/debug error warning log/) {
