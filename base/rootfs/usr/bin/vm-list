@@ -74,8 +74,9 @@ exit 0;
 sub usage
 {
 	print STDERR "Usage: $0 [options] \@group|VM [...]\n";
-	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all VMs managed by Redmirror.\n";
-	print STDERR "    You can list as many groups and VMs as you wish in any order, so long as they exist.\n";
+	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all\n";
+	print STDERR "    VMs managed by Redmirror. You can list as many groups and VMs as you wish.\n";
+	print STDERR "\n";
 
 	print STDERR "  --started      Display only started VMs\n";
 	print STDERR "  --stopped      Display only stopped VMs\n";
@@ -83,6 +84,7 @@ sub usage
 	print STDERR "  --unmanaged    Display only unmanaged VMs\n";
 	print STDERR "  --failed       Display only failed VMs\n";
 	print STDERR "  --notfailed    Display only VMs that are not failed\n";
+	print STDERR "\n";
 
 	print STDERR "  --host <hv>    Display only VMs assigned to <hv>\n";
 	print STDERR "  --locate       Same as -o vm_name,vm_location\n";
@@ -90,7 +92,9 @@ sub usage
 	print STDERR "  --delimiter|d  Changes column delimiter\n";
 	print STDERR "  --json         Outputs as JSON\n";
 	print STDERR "  --quiet|-q     Omits output\n";
+	print STDERR "\n";
 
-	print STDERR "  Return value: exits true if any VMs matching the filter were found, otherwise false.\n";
-	print STDERR "  If calling this in a script and you need to pass the empty set without getting  usage, pass '' as one of the arguments.\n";
+	print STDERR "  If calling this in a script and you need to pass the empty set without\n";
+	print STDERR "    getting  usage, pass '' as one of the arguments.\n";
+	print STDERR "  Exit codes: 0 if any VMs were found, otherwise 1.\n";
 }

@@ -66,7 +66,7 @@ sub usage
 {
 	print STDERR "Usage: $0 [options] \@group|drbd [...]\n";
 	print STDERR "  \@group lists the DRBDs in the specified group. \@all implicitly lists all\n";
-	print STDERR "    DRBDs. You can list as many groups and DRBDs as you wish in any order.\n";
+	print STDERR "    DRBDs. You can list as many groups and DRBDs as you wish.\n";
 	print STDERR "\n";
 
 	print STDERR "  --role        <role>    Local Role\n";
@@ -78,10 +78,10 @@ sub usage
 	print STDERR "  --secondary             Locally secondary\n";
 	print STDERR "\n";
 
-	print STDERR "  --json         Outputs as JSON\n";
-	print STDERR "  --order|o      Changes column order\n";
-	print STDERR "  --delimiter|d  Changes column delimiter\n";
-	print STDERR "  --quiet|-q     Omits output\n";
+	print STDERR "  --json                  Outputs as JSON\n";
+	print STDERR "  --order|o               Changes column order\n";
+	print STDERR "  --delimiter|d           Changes column delimiter\n";
+	print STDERR "  --quiet|-q              Omits output\n";
 	print STDERR "\n";
 
 	print STDERR "  Valid roles:   Primary, Secondary, Unknown\n";
@@ -92,6 +92,5 @@ sub usage
 
 	print STDERR "  If calling this in a script and you need to pass the empty set without\n";
 	print STDERR "    getting usage, pass '' as one of the arguments.\n";
-	print STDERR "  Return value: exits true if any DRBDs matching the filter were found,\n";
-	print STDERR "    otherwise false.\n";
+	print STDERR "  Exit codes: 0 if any DRBDs were found, otherwise 1.\n";
 }
