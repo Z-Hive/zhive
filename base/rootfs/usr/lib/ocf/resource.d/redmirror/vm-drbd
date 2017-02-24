@@ -467,7 +467,7 @@ VirtualDomain_Start() {
 	if ocf_is_true $LUKS; then
 		if ! luks_open localhost $LUKS_DRBDS; then
 			drbd_change_role secondary
-			ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running."
+			ocf_exit_reason "Couldn't open LUKS! Will retry after 'luks-gpg unlock'."
 			return $OCF_ERR_GENERIC
 		fi
 	fi
@@ -532,7 +532,7 @@ VirtualDomain_Stop() {
 					init $PREV_RUNLEVEL
 				fi
 
-				ocf_exit_reason "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}."
+				ocf_exit_reason "PCS issued a shutdown, but resource is not disabled. Check logs and issue 'vm-cleanup ${DOMAIN_NAME}'."
 				return $OCF_ERR_GENERIC
 			fi
 
@@ -685,7 +685,7 @@ VirtualDomain_Migrate_To() {
 		WRONG_DISKS=`$VIRSH domblklist $DOMAIN_NAME |grep -vP "^(Target|-)" |awk '{print $2}' |grep -vP "^-$" |grep -vP "$OCF_RESKEY_san_regex"`
 		if ! [ -z "$WRONG_DISKS" ]; then
 			ocf_log error "Some disks attached to $DOMAIN_NAME do not match resource option san_regex='$OCF_RESKEY_san_regex': $WRONG_DISKS"
-			ocf_exit_reason "Disk(s) do not match san_regex: $WRONG_DISK"
+			ocf_exit_reason "Cannot migrate, the following disk(s) do not match san_regex: $WRONG_DISK"
 			return $OCF_ERR_GENERIC
 		fi
 
@@ -711,7 +711,7 @@ VirtualDomain_Migrate_To() {
 		if ocf_is_true $LUKS; then
 			if ! luks_open $target_node $LUKS_DRBDS; then
 				drbd_change_role secondary $target_node
-				ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running on ${target_node}."
+				ocf_exit_reason "Couldn't open LUKS! Will retry after 'luks-gpg unlock' on ${target_node}."
 				return $OCF_ERR_GENERIC
 			fi
 		fi
@@ -756,7 +756,7 @@ VirtualDomain_Migrate_To() {
 			return $OCF_SUCCESS
 		fi
 	else
-		ocf_exit_reason "$DOMAIN_NAME not active locally!"
+		ocf_exit_reason "Cannot migrate, VM is not running. Check logs and issue 'vm-cleanup $DOMAIN_NAME'."
 		return $OCF_ERR_GENERIC
 	fi
 }
@@ -869,11 +869,11 @@ vm_can_migrate()
 		role=`$DRBDADM role $DRBD_VOL`
 
 		if [ "$cstate" != "Connected" ];then
-			ocf_exit_reason "DRBD $DRBD_VOL is not connected!"
+			ocf_exit_reason "Migration failed, DRBD $DRBD_VOL is not connected. Will retry after-resync-target."
 			return $OCF_ERR_GENERIC
 		fi
 		if ! [[ "$dstate" =~ UpToDate$ ]]; then
-			ocf_exit_reason "DRBD $DRBD_VOL is not UpToDate on the migration target!"
+			ocf_exit_reason "Migration failed, DRBD $DRBD_VOL is not UpToDate on peer. Will retry after-resync-target."
 			return $OCF_ERR_GENERIC
 		fi
 		if [[ "$role" =~ Primary$ ]]; then
@@ -881,7 +881,7 @@ vm_can_migrate()
 			role=`$DRBDADM role $DRBD_VOL`
 
 			if [[ "$role" =~ Primary$ ]]; then
-				ocf_exit_reason "DRBD $DRBD_VOL is already primary on the far end! role: $role"
+				ocf_exit_reason "Migration failed, DRBD $DRBD_VOL is already primary peer! role: $role"
 
 				return $OCF_ERR_GENERIC
 			fi

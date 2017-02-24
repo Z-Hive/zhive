@@ -132,6 +132,8 @@ ocf:
 	* on-diskless migration (monitor function)
 		VM assignment with higher number
 		Remove assignment on after-resync-target
+	* attempt to secondary peer if primary on migration
+		* might need to try to close luks
 
 vm-clone:
 	* hot clone into destination VMs with new disk snapshots/networks
