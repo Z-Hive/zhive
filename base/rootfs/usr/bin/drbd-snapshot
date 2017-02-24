@@ -42,8 +42,10 @@ if [ -z "$RESOURCE" ]; then
 	echo >&2 "Usage: $(basename $0) [options] drbd_resource [snapshot_name|--tag tag]"
 	echo >&2 "  --local         Snapshot local disk only."
 	echo >&2 "  --remote        Snapshot remote disk only."
-	echo >&2 "  --disconnect    Disconnect DRBD prior to snapshotting. Ignored if --remote|--local is specified."
-	echo >&2 "  --no-reconnect  Do no reconnect DRBD after snappshotting. Assumes --disconnect."
+	echo >&2 "  --disconnect    Disconnect DRBD prior to snapshotting."
+	echo >&2 "                    Ignored if --remote|--local is specified."
+	echo >&2 "  --no-reconnect  Do no reconnect DRBD after snappshotting."
+	echo >&2 "                    Assumes --disconnect."
 	exit 1
 fi
 

@@ -83,9 +83,13 @@ exit 1;
 
 sub usage
 {
-	print STDERR "Usage: $0 --type (util|meta|op|instance) --key key,chain [--quiet|-q]\n";
-	print STDERR "  --key       takes a comma separated list of XML decendants, going from parent to child\n";
-	print STDERR "               from the output of crm_resource -q -r resource_name\n";
-	print STDERR "  --quiet|-q  omits output.\n";
-	print STDERR "  Return:     exits true if the specified key,chain contains a value, otherwise false.\n";
+	print STDERR "Usage: $0 [--quiet|-q] --type <type> --key <key>\n";
+	print STDERR "  --quiet|-q     Omits output.\n";
+	print STDERR "  --type <type>  Type of query. Valid types are util, meta, op and instance.\n";
+	print STDERR "  --key  <key>   Takes a comma separated list of XML decendants, going from\n";
+	print STDERR "                   parent to child from the output of\n";
+	print STDERR "                   crm_resource -q -r resource_name\n";
+	print STDERR "\n";
+
+	print STDERR "  Exit codes: 0 if the specified key,chain contains a value, otherwise 1.\n";
 }
