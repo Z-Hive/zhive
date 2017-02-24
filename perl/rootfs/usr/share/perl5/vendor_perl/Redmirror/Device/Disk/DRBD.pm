@@ -62,14 +62,21 @@ sub cstate
 {
 	my $self = shift;
 
-	return popen('drbdsetup', 'cstate', $self->{minor});
+	my $cstate = popen('drbdsetup', 'cstate', $self->{minor});
+	chomp($cstate);
+
+	return $cstate;
 }
 
+# Returns state as "disk/pdsk", for example "UpToDate/UpToDate"
 sub dstate
 {
 	my $self = shift;
 
-	return popen('drbdsetup', 'dstate', $self->{minor});
+	my $dstate = popen('drbdsetup', 'dstate', $self->{minor});
+	chomp($dstate);
+
+	return $dstate;
 }
 
 sub up_noconnect {
