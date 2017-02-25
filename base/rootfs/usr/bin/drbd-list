@@ -85,9 +85,10 @@ sub usage
 	print STDERR "\n";
 
 	print STDERR "  Valid roles:   Primary, Secondary, Unknown\n";
-	print STDERR "  Valid dstates: UpToDate, Outdated, Inconsistent, Diskless, Unknown\n";
+	print STDERR "  Valid dstates: UpToDate, Outdated, Inconsistent, Diskless, DUnknown\n";
+	print STDERR "                 Consistent\n";
 	print STDERR "  Valid cstates: Connected, StandAlone, WFConnection, SyncSource, SyncTarget,\n";
-	print STDERR "                 VerifyS, VerifyT, Unconfigured\n";
+	print STDERR "                 PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured\n";
 	print STDERR "\n";
 
 	print STDERR "  If calling this in a script and you need to pass the empty set without\n";
