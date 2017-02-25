@@ -47,15 +47,15 @@ if [ -z "$HOST" ]; then
 	VMS_LOCAL=$(vm-list --started --host $LOCAL_HV_FQDN $VMS)
 	VMS_REMOTE=$(vm-list --started --host $REMOTE_HV_FQDN $VMS)
 
-	[ -n "$VMS_REMOTE" ] && vm-assign $LOCAL_HV_FQDN $VMS_REMOTE
-	[ -n "$VMS_LOCAL" ]  && vm-assign $REMOTE_HV_FQDN $VMS_LOCAL
+	[ -n "$VMS_REMOTE" ] && vm-assign --host $LOCAL_HV_FQDN $VMS_REMOTE
+	[ -n "$VMS_LOCAL" ]  && vm-assign --host $REMOTE_HV_FQDN $VMS_LOCAL
 
 	while $WAIT && ([ -n "$VMS_LOCAL" ] && vm-list -q --started --notfailed --managed --host $LOCAL_HV_FQDN $VMS_LOCAL) ||
 			([ -n "$VMS_REMOTE" ]  && vm-list -q --started --notfailed --managed --host $REMOTE_HV_FQDN $VMS_REMOTE); do
 		sleep .1
 	done
 else
-	vm-assign $HOST $VMS
+	vm-assign --host $HOST $VMS
 	while $WAIT && vm-list -q --stopped --notfailed --managed --host $HOST $VMS; do
 		sleep .1
 	done
