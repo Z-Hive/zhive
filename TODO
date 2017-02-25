@@ -25,6 +25,7 @@ bash auto completion:
 	* try to get everything in bin to work with bash completion
 		complete -F _comp_vm_start vm-start
 		_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
+	* fix vm-assign/migrate completion
 
 vm-rename:
 	* (args) old new
@@ -151,8 +152,6 @@ vm-clone:
 	* 3 or more HVs deep?
 
 ===== Future =====
-	* make perl script that tracks progress and states of resources for parallel shutdown
-		 vm-stop, vm-start, drbd-connect-all
 	* reduce DRBD console verbosity
 	* prevent kmod-drbd from removing older versions when installing for new kernel
 		(should be able to boot previous kernels without issue)

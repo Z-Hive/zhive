@@ -467,7 +467,7 @@ VirtualDomain_Start() {
 	if ocf_is_true $LUKS; then
 		if ! luks_open localhost $LUKS_DRBDS; then
 			drbd_change_role secondary
-			ocf_exit_reason "Couldn't open LUKS! Will retry after 'luks-gpg unlock'."
+			ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running."
 			return $OCF_ERR_GENERIC
 		fi
 	fi
@@ -532,7 +532,7 @@ VirtualDomain_Stop() {
 					init $PREV_RUNLEVEL
 				fi
 
-				ocf_exit_reason "PCS issued a shutdown, but resource is not disabled. Check logs and issue 'vm-cleanup ${DOMAIN_NAME}'."
+				ocf_exit_reason "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}."
 				return $OCF_ERR_GENERIC
 			fi
 
@@ -685,7 +685,7 @@ VirtualDomain_Migrate_To() {
 		WRONG_DISKS=`$VIRSH domblklist $DOMAIN_NAME |grep -vP "^(Target|-)" |awk '{print $2}' |grep -vP "^-$" |grep -vP "$OCF_RESKEY_san_regex"`
 		if ! [ -z "$WRONG_DISKS" ]; then
 			ocf_log error "Some disks attached to $DOMAIN_NAME do not match resource option san_regex='$OCF_RESKEY_san_regex': $WRONG_DISKS"
-			ocf_exit_reason "Cannot migrate, the following disk(s) do not match san_regex: $WRONG_DISK"
+			ocf_exit_reason "Disk(s) do not match san_regex: $WRONG_DISK"
 			return $OCF_ERR_GENERIC
 		fi
 
@@ -711,7 +711,7 @@ VirtualDomain_Migrate_To() {
 		if ocf_is_true $LUKS; then
 			if ! luks_open $target_node $LUKS_DRBDS; then
 				drbd_change_role secondary $target_node
-				ocf_exit_reason "Couldn't open LUKS! Will retry after 'luks-gpg unlock' on ${target_node}."
+				ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running on ${target_node}."
 				return $OCF_ERR_GENERIC
 			fi
 		fi
@@ -756,7 +756,7 @@ VirtualDomain_Migrate_To() {
 			return $OCF_SUCCESS
 		fi
 	else
-		ocf_exit_reason "Cannot migrate, VM is not running. Check logs and issue 'vm-cleanup $DOMAIN_NAME'."
+		ocf_exit_reason "$DOMAIN_NAME not active locally!"
 		return $OCF_ERR_GENERIC
 	fi
 }
@@ -775,6 +775,10 @@ VirtualDomain_Monitor() {
 	VirtualDomain_Status
 	rc=$?
 	if [ ${rc} -eq ${OCF_SUCCESS} ]; then
+		if ! drbd-list --dstate UpToDate $DRBD_RESOURCES && ! drbd-list --dstate Consistent $DRBD_RESOURCES; then
+			ocf_log warn "Not all DRBDs are UpToDate locally, migrating VM."
+			vm-assign --reason 'drbd_error' --prio 150 --host $REMOTE_HV_FQDN $DOMAIN_NAME
+		fi
 		# OK, the generic status check turned out fine.  Now, if we
 		# have monitor scripts defined, run them one after another.
 		for script in ${OCF_RESKEY_monitor_scripts}; do
@@ -869,11 +873,11 @@ vm_can_migrate()
 		role=`$DRBDADM role $DRBD_VOL`
 
 		if [ "$cstate" != "Connected" ];then
-			ocf_exit_reason "Migration failed, DRBD $DRBD_VOL is not connected. Will retry after-resync-target."
+			ocf_exit_reason "DRBD $DRBD_VOL is not connected!"
 			return $OCF_ERR_GENERIC
 		fi
 		if ! [[ "$dstate" =~ UpToDate$ ]]; then
-			ocf_exit_reason "Migration failed, DRBD $DRBD_VOL is not UpToDate on peer. Will retry after-resync-target."
+			ocf_exit_reason "DRBD $DRBD_VOL is not UpToDate on the migration target!"
 			return $OCF_ERR_GENERIC
 		fi
 		if [[ "$role" =~ Primary$ ]]; then
@@ -881,7 +885,7 @@ vm_can_migrate()
 			role=`$DRBDADM role $DRBD_VOL`
 
 			if [[ "$role" =~ Primary$ ]]; then
-				ocf_exit_reason "Migration failed, DRBD $DRBD_VOL is already primary peer! role: $role"
+				ocf_exit_reason "DRBD $DRBD_VOL is already primary on the far end! role: $role"
 
 				return $OCF_ERR_GENERIC
 			fi
@@ -1086,20 +1090,6 @@ if [ -z $DOMAIN_NAME ]; then
 fi
 EMULATOR_STATE="${HA_RSCTMP}/VirtualDomain-${DOMAIN_NAME}-emu.state"
 
-# Libvirtd is not required to be running during
-# the monitor operations. A statefile is not required
-# either. We can retrieve the domain name from the config.
-case $1 in
-	status)
-		VirtualDomain_Status
-		exit $?
-		;;
-	monitor)
-		VirtualDomain_Monitor
-		exit $?
-		;;
-esac
-
 # Define the domain on startup, and re-define whenever someone deleted
 # the state file, or touched the config.
 if [ ! -e $STATEFILE ] || [ $OCF_RESKEY_config -nt $STATEFILE ]; then
@@ -1137,6 +1127,14 @@ done
 
 rc=''
 case $1 in
+	status)
+		VirtualDomain_Status
+		rc=$?
+		;;
+	monitor)
+		VirtualDomain_Monitor
+		rc=$?
+		;;
 	start)
 		VirtualDomain_Start
 		rc=$?

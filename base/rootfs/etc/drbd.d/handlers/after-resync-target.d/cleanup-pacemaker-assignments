@@ -1,0 +1,5 @@
+#!/bin/bash
+
+VM=$(drbd-get-vm $DRBD_RESOURCE)
+
+vm-assign --clear-reason 'drbd_error' $VM
