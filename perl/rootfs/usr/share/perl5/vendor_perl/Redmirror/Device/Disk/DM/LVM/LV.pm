@@ -4,8 +4,8 @@ use warnings;
 =head1 LV.pm
 =cut
 
-package Redmirror::Device::Disk::LVM::LV;
-use parent 'Redmirror::Device::Disk';
+package Redmirror::Device::Disk::DM::LVM::LV;
+use parent 'Redmirror::Device::Disk::DM';
 
 use Redmirror::Common;
 
@@ -16,7 +16,7 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		name	=> 'name_t',
-		vg		=> 'Redmirror::Device::Disk::LVM::VG',
+		vg		=> 'Redmirror::Device::Disk::DM::LVM::VG',
 	};
 }
 

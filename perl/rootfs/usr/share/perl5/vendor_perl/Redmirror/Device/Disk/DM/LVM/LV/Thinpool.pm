@@ -4,8 +4,8 @@ use warnings;
 =head1 Thinpool.pm
 =cut
 
-package Redmirror::Device::Disk::LVM::LV::Thinpool;
-use parent 'Redmirror::Device::Disk::LVM::LV';
+package Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
+use parent 'Redmirror::Device::Disk::DM::LVM::LV';
 
 use Redmirror::Common;
 
@@ -21,7 +21,7 @@ sub lvcreate
 	my $self = shift;
 	my %args = @_;
 
-	my $lv = Redmirror::Device::Disk::LVM::LV::Thin->new(%args, vg => $self->{vg});
+	my $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
 
 	my $txt = popen('lvcreate', '-An', '-n', $lv->{name}, '-T', $self->{vg}->get_name() . '/' . $self->{name}, -V, $lv->{size});
 

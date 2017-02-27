@@ -4,8 +4,8 @@ use warnings;
 =head1 Thin.pm
 =cut
 
-package Redmirror::Device::Disk::LVM::LV::Thin;
-use parent 'Redmirror::Device::Disk::LVM::LV';
+package Redmirror::Device::Disk::DM::LVM::LV::Thin;
+use parent 'Redmirror::Device::Disk::DM::LVM::LV';
 
 use Redmirror::Common;
 
@@ -29,7 +29,7 @@ sub lvsnapshot
 		$flag = '-ky';
 	}
 
-	my $newlv = Redmirror::Device::Disk::LVM::LV::Thin->new(name => $args{name}, size => $self->{size}, vg => $self->{vg});
+	my $newlv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $args{name}, size => $self->{size}, vg => $self->{vg});
 	my $txt = popen('lvcreate', $flag, '-An', '-s', '-n', $args{name}, $self->{vg}->get_name() . '/' . $self->{name});
 
 	if (($? >> 8) != 0) {

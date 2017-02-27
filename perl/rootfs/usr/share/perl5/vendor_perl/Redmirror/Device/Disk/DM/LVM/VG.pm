@@ -4,7 +4,7 @@ use warnings;
 =head1 VG.pm
 =cut
 
-package Redmirror::Device::Disk::LVM::VG;
+package Redmirror::Device::Disk::DM::LVM::VG;
 use parent 'Redmirror::Object';
 
 use Redmirror::Common;
@@ -49,10 +49,10 @@ sub get_lv_by_name
 
 	my $lv_class;
 	if ($attr =~ m/^\s*V/) {
-		$lv_class = 'Redmirror::Device::Disk::LVM::LV::Thin';
+		$lv_class = 'Redmirror::Device::Disk::DM::LVM::LV::Thin';
 	}
 	else {
-		$lv_class = 'Redmirror::Device::Disk::LVM::LV';
+		$lv_class = 'Redmirror::Device::Disk::DM::LVM::LV';
 	}
 
 	my $lv = $lv_class->new(name => $lv_name, size => $size, vg => $self);
