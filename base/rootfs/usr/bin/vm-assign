@@ -8,13 +8,13 @@ CLEAR=false
 
 function usage()
 {
-	echo >&2 "Usage: $0 (--host <hypervisor>|--clear) [options] (vm|@group) [...]"
+	echo >&2 "Usage: vm-assign (--host <hypervisor>|--clear) [options] (vm|@group) [...]"
 	echo >&2 "  Assigns listed VMs to run on the hypervisor specified by <host>."
-	echo >&2 "  --host|-h   <hv>        Hypervisor to assign VMs to"
+	echo >&2 "  --host|-h         <hv>  Hypervisor to assign VMs to"
 	echo >&2 "  --clear|-c              Remove hypervisor assignments and allow Pacemaker to"
 	echo >&2 "                          put it where it would like."
-	echo >&2 "  --clear-reason|-C <r>   Remove assignment reason <r>."
-	echo >&2 "  --reason|-r <reason>    Reason for assignment (defaults to migrate)"
+	echo >&2 "  --clear-reason|-C  <r>  Remove assignment reason <r>."
+	echo >&2 "  --reason|-r   <reason>  Reason for assignment (defaults to migrate)"
 	echo >&2 "  --prio|-p   <priority>  Assignment priority (defaults to 100)"
 	echo >&2 ""
 	echo >&2 "  If @group is specified, vm-assign will check /etc/redmirror/groups/vm/<group>"

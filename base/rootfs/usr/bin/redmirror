@@ -123,7 +123,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]] [--authorize-ssh-apikey pubkey]\n";
+	print STDERR "Usage: redmirror [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]] [--authorize-ssh-apikey pubkey]\n";
 }
 
 sub authorize_ssh_apikey

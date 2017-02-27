@@ -70,7 +70,7 @@ safe_system(qw/lvconvert -y --type thin-pool -c/, $opts{chunksize}, '--poolmetad
 exit 0;
 
 sub usage {
-	print STDERR "Usage: $0 (--poolsize|-s size) [--alignment|-a offset] [--metasize|-m size] [--vgname|-v name] [--poolname|-p name] vol1 [vol2...]\n";
+	print STDERR "Usage: pv-init (--poolsize|-s size) [--alignment|-a offset] [--metasize|-m size] [--vgname|-v name] [--poolname|-p name] vol1 [vol2...]\n";
 }
 
 sub safe_system

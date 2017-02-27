@@ -94,7 +94,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [options]\n";
+	print STDERR "Usage: coro-query [options]\n";
 	print STDERR "  --host <host> --status  Join status of <host>\n";
 	print STDERR "  --joined-node-count     Number of joined nodes\n";
 	print STDERR "  --cfg-node-count        Number of configured nodes\n";

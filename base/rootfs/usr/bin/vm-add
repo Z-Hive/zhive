@@ -101,7 +101,7 @@ exit 0;
 ######################################################################
 
 sub usage {
-	print STDERR "Usage: $0 [opts] -n name -m memory_mb [device1 [device2 ...]]\n";
+	print STDERR "Usage: vm-add [opts] -n name -m memory_mb [device1 [device2 ...]]\n";
 	print STDERR "  --name|-n       name       Virtual machine name\n";
 	print STDERR "  --memory|-m     memory_mb  VM memory in megabytes\n";
 	print STDERR "  --vcpu-count|-c vcpus      Number of virtual CPUs\n";
@@ -114,6 +114,7 @@ sub usage {
 	print STDERR "                  See /etc/redmirror/templates/devices/disk/.\n";
 	print STDERR "                  Default is 'scsi-unmap'; you can create your own templates.\n";
 	print STDERR "                  For example, you might specify -d 1g,type=ide .\n";
+	print STDERR "\n";
 	print STDERR "  Example: vm-add -n my_vm -m 1024 -d 10g interface:bridge=br0\n";
 	print STDERR "  See vm-attach documentation for device definitions.\n";
 }

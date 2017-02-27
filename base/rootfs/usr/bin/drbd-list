@@ -64,7 +64,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [options] \@group|drbd [...]\n";
+	print STDERR "Usage: drbd-list [options] \@group|drbd [...]\n";
 	print STDERR "  \@group lists the DRBDs in the specified group. \@all implicitly lists all\n";
 	print STDERR "    DRBDs. You can list as many groups and DRBDs as you wish.\n";
 	print STDERR "\n";

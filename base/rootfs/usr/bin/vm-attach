@@ -61,7 +61,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 vm-name [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...] [...]\n";
+	print STDERR "Usage: vm-attach vm-name [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...] [...]\n";
 	print STDERR "  example: vm1 disk/default:src_vol=/path/to/disk,disk_letter=a\n";
 	print STDERR "  if [/name] is not specified, it uses type/defaualt if a default exists.\n";
 }
