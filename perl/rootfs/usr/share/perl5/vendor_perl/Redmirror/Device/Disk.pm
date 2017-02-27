@@ -7,9 +7,9 @@ use parent 'Redmirror::Object';
 use Redmirror::Common;
 use Redmirror::Device::Disk::File;
 use Redmirror::Device::Disk::DRBD;
-use Redmirror::Device::Disk::LUKS;
-use Redmirror::Device::Disk::LVM::LV;
-use Redmirror::Device::Disk::LVM::LV::Thin;
+use Redmirror::Device::Disk::DM::LUKS;
+use Redmirror::Device::Disk::DM::LVM::LV;
+use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
 sub _class_vars_serializable
 {
@@ -86,9 +86,9 @@ sub _detect_class
 		my $table = popen('dmsetup', 'table', $path);
 		my @table = split(/ /, $table);
 
-		return 'Redmirror::Device::Disk::LUKS' if ($table[2] eq 'crypt');
-		return 'Redmirror::Device::Disk::LVM::LV::Thin' if ($table[2] eq 'thin');
-		return 'Redmirror::Device::Disk::LVM::LV' if ($table[2] eq 'linear');
+		return 'Redmirror::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
+		return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
+		return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 	}
 
 	return 'Redmirror::Device::Disk' if (-b $path);
