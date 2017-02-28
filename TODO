@@ -150,6 +150,7 @@ vm-clone:
 ===== Testing ====
 	* install microsoft hyper-v, xen and virtualbox in VM and test viability
 	* 3 or more HVs deep?
+	* run all commands with redmirror stopped. Everything should fail gracefully
 
 ===== Future =====
 	* reduce DRBD console verbosity

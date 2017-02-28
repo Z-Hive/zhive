@@ -47,8 +47,14 @@ do {
 	}
 
 	if (keys(%tries)) {
-		open(my $event, "drbdsetup events2 all |");
-		<$event>;
-		close($event);
+		sleep 1;
+# Bug causes kernel panic: 
+		# drbdadm up foo
+		# drbdsetup events2 foo | true
+		# drbdadm down foo; ls -d /sys/devices/virtual/bdi/147:7740
+		# drbdadm up foo
+#		open(my $event, "drbdsetup events2 all |");
+#		<$event>;
+#		close($event);
 	}
 } while (@drbds);
