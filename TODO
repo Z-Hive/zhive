@@ -72,15 +72,9 @@ Pool refactor:
 vm-group [list,add,rm] [groupname [vmname]]
 	* vm-migrate @group, ...
 
-kernel command line = redmirror=0 - skip activation
-	* test
-
 vm-attach
 	* primary if drbd
 	* refuse to attach disk if not drbd and not on HV running the VM
-
-kernel:
-	re-grub on kernel removal
 
 mv /root/.gnupg to /etc/redmirror/gpg/ (gpg --homedir)
 
@@ -135,6 +129,7 @@ vm-clone:
 	* install microsoft hyper-v, xen and virtualbox in VM and test viability
 	* 3 or more HVs deep?
 	* run all commands with redmirror stopped. Everything should fail gracefully
+	* test kernel command line = redmirror=0
 
 ===== Future =====
 	* reduce DRBD console verbosity
