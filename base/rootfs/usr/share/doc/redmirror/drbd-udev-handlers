@@ -1,0 +1,121 @@
+# Below is a list of environment variables available to scripts utilizing the
+# drbd handlers. BASH environment variables also exist but are not listed.
+
+== on-primary
+ACTION=change
+DEVICE=drbd7740
+DEVLINKS='/dev/drbd/by-disk/data/foo-drbd /dev/drbd/by-res/foo /dev/drbd/primary/foo'
+DEVNAME=/dev/drbd7740
+DEVPATH=/devices/virtual/block/drbd7740
+DEVTYPE=disk
+DISK=data/foo-drbd
+DISK_RO=0
+DRBD_RESOURCE=foo
+MAJOR=147
+MINOR=7740
+RESOURCE=foo
+ROLE=Primary/Secondary
+SUBSYSTEM=block
+
+== on-secondary
+ACTION=change
+DEVICE=drbd7740
+DEVLINKS='/dev/drbd/by-disk/data/foo-drbd /dev/drbd/by-res/foo'
+DEVNAME=/dev/drbd7740
+DEVPATH=/devices/virtual/block/drbd7740
+DEVTYPE=disk
+DISK=data/foo-drbd
+DISK_RO=1
+DRBD_RESOURCE=foo
+MAJOR=147
+MINOR=7740
+RESOURCE=foo
+ROLE=Secondary/Secondary
+
+== on-up
+ACTION=add
+DEVICE=drbd7740
+DEVLINKS='/dev/drbd/by-disk/data/foo-drbd /dev/drbd/by-res/foo'
+DEVNAME=/dev/drbd7740
+DEVPATH=/devices/virtual/block/drbd7740
+DEVTYPE=disk
+DISK=data/foo-drbd
+DRBD_RESOURCE=foo
+MAJOR=147
+MINOR=7740
+RESOURCE=foo
+ROLE=Unconfigured
+
+== on-down
+ACTION=remove
+DEVICE=drbd7740
+DEVLINKS='/dev/drbd/by-disk/data/foo-drbd /dev/drbd/by-res/foo'
+DEVNAME=/dev/drbd7740
+DEVPATH=/devices/virtual/block/drbd7740
+DEVTYPE=disk
+DISK=data/foo-drbd
+DRBD_RESOURCE=foo
+MAJOR=147
+MINOR=7740
+RESOURCE=foo
+ROLE=Secondary/Secondary
+
+== before-resync-source
+DRBD_CONF=/etc/drbd.conf
+DRBD_DONT_WARN_ON_VERSION_MISMATCH=1
+DRBD_LL_DISK=/dev/data/foo-drbd
+DRBD_MINOR=7740
+DRBD_PEER=hv2.redmirror.com
+DRBD_PEERS=hv2.redmirror.com
+DRBD_PEER_ADDRESS=10.0.1.2
+DRBD_PEER_AF=ipv4
+DRBD_RESOURCE=foo
+DRBD_VOLUME=0
+
+== before-resync-target
+DRBD_CONF=/etc/drbd.conf
+DRBD_DONT_WARN_ON_VERSION_MISMATCH=1
+DRBD_LL_DISK=/dev/data/foo-drbd
+DRBD_MINOR=7740
+DRBD_PEER=hv2.redmirror.com
+DRBD_PEERS=hv2.redmirror.com
+DRBD_PEER_ADDRESS=10.0.1.2
+DRBD_PEER_AF=ipv4
+DRBD_RESOURCE=foo
+DRBD_VOLUME=0
+
+== after-resync-target
+DRBD_CONF=/etc/drbd.conf
+DRBD_DONT_WARN_ON_VERSION_MISMATCH=1
+DRBD_LL_DISK=/dev/data/foo-drbd
+DRBD_MINOR=7740
+DRBD_PEER=hv2.redmirror.com
+DRBD_PEERS=hv2.redmirror.com
+DRBD_PEER_ADDRESS=10.0.1.2
+DRBD_PEER_AF=ipv4
+DRBD_RESOURCE=foo
+DRBD_VOLUME=0
+
+== initial-split-brain
+DRBD_CONF=/etc/drbd.conf
+DRBD_DONT_WARN_ON_VERSION_MISMATCH=1
+DRBD_LL_DISK=/dev/data/foo-drbd
+DRBD_MINOR=7740
+DRBD_PEER=hv2.redmirror.com
+DRBD_PEERS=hv2.redmirror.com
+DRBD_PEER_ADDRESS=10.0.1.2
+DRBD_PEER_AF=ipv4
+DRBD_RESOURCE=foo
+DRBD_VOLUME=0
+
+== split-brain.d
+DRBD_CONF=/etc/drbd.conf
+DRBD_DONT_WARN_ON_VERSION_MISMATCH=1
+DRBD_LL_DISK=/dev/data/foo-drbd
+DRBD_MINOR=7740
+DRBD_PEER=hv2.redmirror.com
+DRBD_PEERS=hv2.redmirror.com
+DRBD_PEER_ADDRESS=10.0.1.2
+DRBD_PEER_AF=ipv4
+DRBD_RESOURCE=foo
+DRBD_VOLUME=0
