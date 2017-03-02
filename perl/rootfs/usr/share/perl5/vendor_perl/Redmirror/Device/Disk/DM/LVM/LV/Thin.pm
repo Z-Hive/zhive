@@ -7,30 +7,48 @@ use warnings;
 package Redmirror::Device::Disk::DM::LVM::LV::Thin;
 use parent 'Redmirror::Device::Disk::DM::LVM::LV';
 
+use POSIX;
+
 use Redmirror::Common;
 
 sub _class_vars_required
 {
-	return [ qw/name size/ ];
+	return [ qw/name/ ];
 }
 
-sub lvsnapshot
+sub snapshot
 {
 	my $self = shift;
 	my %args = @_;
 
-	if (not $args{name}) {
-		$self->throw("Name is required to create a snapshot.");
+	my $date = $args{date};
+	$date //= strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
+	delete $args{date};
+
+	my $tag = $args{tag};
+	$tag //= 'manual';
+	delete $args{tag};
+
+	my %default_flags = (
+		name				=> "${date}_${tag}_$self->{name}", # Redmirror's snapshot name format
+		setactivationskip	=> 'n',
+		autobackup			=> 'n',
+	);
+	my %flags = %default_flags;
+
+	foreach my $key (keys %args) {
+		$flags{$key} = $args{$key};
 	}
 
-	# Default behavior is to activate snapshot (-kn sets skip activation to no).
-	my $flag = '-kn';
-	if (defined($args{skipactive}) && $args{skipactive} == 1) {
-		$flag = '-ky';
-	}
+	my @flags = map { ( "--$_", $flags{$_} ) } keys %flags;
 
-	my $newlv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $args{name}, size => $self->{size}, vg => $self->{vg});
-	my $txt = popen('lvcreate', $flag, '-An', '-s', '-n', $args{name}, $self->{vg}->get_name() . '/' . $self->{name});
+	my $txt;
+	popen3([ 'lvcreate', @flags, '--snapshot', $self->{vg}->get_name() . '/' . $self->{name} ],
+		undef,
+		\$txt,
+		\$txt);
+
+	my $newlv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

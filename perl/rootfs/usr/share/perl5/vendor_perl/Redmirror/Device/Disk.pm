@@ -4,7 +4,7 @@ use warnings;
 package Redmirror::Device::Disk;
 use parent 'Redmirror::Object';
 
-use Redmirror::Common;
+use Redmirror::Common qw/throw popen/;
 use Redmirror::Device::Disk::File;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LUKS;
@@ -34,7 +34,12 @@ sub new
 	}
 
 	my ($major, $minor) = @args{qw/major minor/};
-	if (!defined($major) || !defined($minor)) {
+
+	# Minor may be undef, such as in the case of deactivated LVM volumes.
+	# However, major must always be defined. If it is not defined, then
+	# $args{dev} must define the path to the block device. Since in that case
+	# the device exists, get the minor at the same time.
+	if (!defined($major)) {
 		if (-e $path && ! -b $path) {
 			throw("$path is not a block device.");
 		}
@@ -46,7 +51,7 @@ sub new
 		$minor = _get_minor($path);
 	}
 
-	$class = _detect_class($path, $major, $minor);
+	$class = _detect_class($path, $major) if $class eq __PACKAGE__;
 
 	return Redmirror::Object::new($class, %args, major => $major, minor => $minor);
 }
@@ -78,7 +83,6 @@ sub _detect_class
 {
 	my $path = shift;
 	my $major = shift;
-	my $minor = shift;
 
 	return 'Redmirror::Device::Disk::DRBD' if ($major == 147);
 

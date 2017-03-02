@@ -8,6 +8,7 @@ package Redmirror::Device::Disk::DM::LVM::LV;
 use parent 'Redmirror::Device::Disk::DM';
 
 use Redmirror::Common;
+use Redmirror::Device::Disk::DM::LVM::VG;
 
 sub _class_vars_serializable
 {
@@ -25,6 +26,19 @@ sub _class_vars_required
 	return [ qw/vg/ ];
 }
 
+sub new
+{
+	my ($class, %args) = @_;
+
+	if (ref($args{vg}) ne 'Redmirror::Device::Disk::DM::LVM::VG') {
+		$args{vg} = Redmirror::Device::Disk::DM::LVM::VG->new(name => $args{vg});
+	}
+	$args{dev} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
+
+	return $class->SUPER::new(%args, major => 253);
+}
+
+# TODO: Activate must set the minor!
 sub lvchange
 {
 	my $self = shift;
