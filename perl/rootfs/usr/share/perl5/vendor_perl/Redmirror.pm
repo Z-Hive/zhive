@@ -1,4 +1,5 @@
 package Redmirror;
+use parent 'Redmirror::Object';
 
 use strict;
 use warnings;

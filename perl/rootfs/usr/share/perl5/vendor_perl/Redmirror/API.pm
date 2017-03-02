@@ -98,7 +98,7 @@ sub _instantiate_from_deserialized_hash
 
 	my $ret;
 
-	if (ref($h) eq 'HASH' && keys(%$h) == 2 && defined($h->{_obj}) && defined($h->{_class})) {
+	if (ref($h) eq 'HASH' && keys(%$h) == 3 && defined($h->{_obj}) && defined($h->{_class})) {
 		if (!$self->_can_deserialize($h->{_class})) {
 			$self->throw("Deserializing $h->{_class} is not supported. See Redmirror::API::_can_serialize");
 		}
@@ -168,9 +168,11 @@ sub AUTOLOAD {
 		{
 			allow_blessed	=> 1,
 			convert_blessed	=> 1,
-			pretty			=> 1,
+#			pretty			=> 1,
 		}
 	);
+
+	print STDERR $json;
 
 	$depth--;
 

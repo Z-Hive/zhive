@@ -5,6 +5,8 @@ use warnings;
 
 use Sys::Syslog qw(:standard :macros);
 use Redmirror::Common;
+use Redmirror::API::Server::HTTPD;
+use JSON;
 
 if (!@ARGV) {
 	print STDERR "No arguments.\n";
@@ -21,6 +23,8 @@ if ($ARGV[0] eq '--host') {
 }
 
 my $cmds = {
+	'api-worker' => \&api_worker,
+
 	systemctl	=> {
 		start	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },
@@ -395,4 +399,14 @@ sub log_exec
 	syslog(LOG_INFO, $stdout) if $stdout ne '';
 	syslog(LOG_ERR, $stderr) if $stderr ne '';
 	exit $? >> 8;
+}
+
+sub api_worker
+{
+	$|++;
+	my $api = Redmirror::API::Server::HTTPD->new();
+	while (defined(my $json = <STDIN>)) {
+		print $api->_do_api_call($json) . "\n";
+	}
+	exit;
 }

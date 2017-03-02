@@ -37,7 +37,7 @@ sub _class_var_types
 		map { $_ => qr(^$_$) } (
 			'Redmirror',
 			'Redmirror::Corosync::Member',
-			'Redmirror::Device::Disk::LVM::VG'
+			'Redmirror::Device::Disk::DM::LVM::VG'
 		),
 	 };
 }
@@ -179,7 +179,7 @@ sub stringify
 {
 	my ($self) = @_;
 
-	return to_json($self, { pretty => 1, convert_blessed => 1 })
+	return to_json($self, { convert_blessed => 1 })
 }
 
 sub throw
