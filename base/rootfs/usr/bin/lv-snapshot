@@ -1,72 +1,87 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-ECHO=true
-FLAG='-kn'
+use strict;
+use warnings;
 
-while [[ "$1" =~ ^- ]]; do
-	if [ "$1" = '--skip-active' ]; then
-		FLAG='-ky'
-	elif [ "$1" = '-q' ]; then
-		ECHO=false
-	fi
-	shift
-done
+use Getopt::Long;
+use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
-INPUT=$1
-SNAPSHOT=$2
+my %opts;
+my %snap_opts = (
+		setactivationskip => 'n',
+	);
 
-if [ -z "$INPUT" ]; then
-	echo "Usage: `basename $0` [-q] [--skip-active] VG/LV_NAME [SNAPSHOT_NAME|--tag TAG]"
-	echo "  This script creates a snapshot. If a snapshot name and tag are omitted,"
-	echo "  then the snapshot name takes the format of VG/YYYY-MM-DD-HH-MM-SS_manual_LV_NAME"
-	echo "  and the full path of the new volume is printed to stdout."
-	echo
-	echo "  If --tag is specified, then the same format is used, but 'manual' is replaced with TAG."
-	echo "  If SNAPSHOT_NAME is specified, then the name is used exactly without inserting a date."
-	echo
-	echo "  --skip-active  -  Do not activate the volume after snapshotting"
-	echo "  -q             -  Do not echo the volume name after creation"
-	echo
-	echo " SNAPSHOT_NAME and --tag TAG are mutually exclusive."
-	echo
-	exit 1
-fi
+GetOptions(
+	"quiet|q"				=> \$opts{quiet},
 
-INPUT=`echo $INPUT | sed 's!/dev/!!'`
+	"setactivationskip|k"	=> sub{ $snap_opts{setactivationskip} = 'y' },
+	"name|n=s"				=> \$snap_opts{name},
+	"tag=s"					=> \$snap_opts{tag},
+	"date=s"				=> \$snap_opts{date}
+) or usage() && exit 1;
 
-if [[ ! $INPUT =~ [A-Za-z0-9._-]/[A-Za-z0-9._-] ]]; then
-	echo "Error: You must specify VG/LV_NAME" >&2
-	exit 1
-fi
+foreach my $key (keys %snap_opts) {
+	delete $snap_opts{$key} unless defined $snap_opts{$key};
+}
 
-VOL=`echo $INPUT |awk -F "/" '{print $2}'`
+if (!defined($ARGV[0])) {
+	usage() && exit 1;
+}
 
-if [ -n "$SNAPSHOT" ] && [ $SNAPSHOT = "--tag" ]; then
-	TAG=$3
-	SNAPSHOT=''
-else
-	TAG='manual'
-fi
+if (defined($snap_opts{name}) && (defined($snap_opts{tag}) || defined($snap_opts{date}))) {
+	print STDERR "--name is mutally exclusive with --tag and --date.\n";
+	exit 1;
+}
 
-if [ -z "$TAG" ]; then
-	echo "--tag options requires that you specify a tag." >&2
-	exit 1
-fi
+if (defined($snap_opts{name}) && @ARGV > 1) {
+	print STDERR "--name can only be used if a single logical volume is passed.\n";
+	exit 1;
+}
 
-if [ -z "$SNAPSHOT" ]; then
-	DATE="`date +%Y-%0m-%0d-%0H-%0M-%0S`"
-	SNAPSHOT="${DATE}_${TAG}_$VOL"
-fi
+if ($snap_opts{tag} && $snap_opts{tag} =~ m/_/) {
+	print STDERR "Tags are not allowed to contain underscores.\n";
+	exit 1;
+}
 
-VG=`echo $INPUT |awk -F "/" '{print $1}'`
+if (defined($snap_opts{date}) && $snap_opts{date} !~ m/\d{4}(-\d{2}){5}/) {
+	print STDERR "Date format must be yyyy-mm-dd-HH-MM-SS\n";
+	print STDERR "Use --name if you wish to have a different format.\n";
+	exit 1;
+}
 
-fsync /dev/$VG/$VOL
+foreach my $vol (@ARGV) {
+	my ($vg, $name);
+	if ($vol =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
+		$vg = $2;
+		$name = $3;
+	}
+	else {
+		print STDERR "Malformed volume \"$vol\".\n";
+		exit 1;
+	}
 
-if redmirror-api lvcreate -An $FLAG -s -n $SNAPSHOT $VG/$VOL; then
-	$ECHO && echo /dev/$VG/$SNAPSHOT
-else
-	echo "Error: Failed to snapshot to $VG/$SNAPSHOT from $VG/$VOL" >&2
-	exit 1
-fi
+	my $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
+	my $snapshot = $lv->snapshot(%snap_opts);
 
-exit 0
+	if (! $opts{quiet} && $snap_opts{setactivationskip} ne 'y') {
+		print "$snapshot->{dev}\n";
+	}
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: $0 [options] [/dev]/<vg>/<volume> [[/dev]/<vg>/<volume> ...]\n";
+	print STDERR "  --setactivationskip|-k  Skip volume activation.\n";
+	print STDERR "  --name|-n <name>        Name of the snapshot.\n";
+	print STDERR "  --tag     <tag>         Tag for the snapshot. Default is 'manual'.\n";
+	print STDERR "  --date    <date>        Date for the snapshot.\n";
+	print STDERR "  --quiet|-q              Suppress output.\n";
+	print STDERR "\n";
+	print STDERR "  --name can only be used if a single logical volume is passed.\n";
+	print STDERR "  --name is mutally exclusive with --tag and --date.\n";
+	print STDERR "  Default snapshot format is <date>_<tag>_<volume>\n";
+	print STDERR "  The name of the snapshot will be printed upon success unless --quiet|-q or\n";
+	print STDERR "  --setactivationskip|-k is specified.\n";
+}

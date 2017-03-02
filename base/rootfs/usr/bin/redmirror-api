@@ -357,7 +357,7 @@ sub drbd_delete
 		exit 1;
 	}
 
-	popen3([ qw/lv-snapshot -q --skip-active/, $ll_dev, qw/--tag deleted/ ],
+	popen3([ qw/lv-snapshot --setactivationskip --tag deleted/, $ll_dev ],
 		undef, $stdout, $stderr
 	);
 	syslog(LOG_INFO, "lv-snapshot $ll_dev: $stdout") if defined $stdout;
