@@ -168,11 +168,10 @@ sub AUTOLOAD {
 		{
 			allow_blessed	=> 1,
 			convert_blessed	=> 1,
-#			pretty			=> 1,
+			# Never use pretty! It breaks APIs that expect single-line JSON.
+			#pretty			=> 0,
 		}
 	);
-
-	print STDERR $json;
 
 	$depth--;
 
