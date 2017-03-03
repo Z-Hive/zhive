@@ -5,7 +5,7 @@ use warnings;
 
 use Sys::Syslog qw(:standard :macros);
 use Redmirror::Common;
-use Redmirror::API::Server::HTTPD;
+use Redmirror::API::Server;
 use JSON;
 
 if (!@ARGV) {
@@ -404,7 +404,7 @@ sub log_exec
 sub api_worker
 {
 	$|++;
-	my $api = Redmirror::API::Server::HTTPD->new();
+	my $api = Redmirror::API::Server->new();
 	while (defined(my $json = <STDIN>)) {
 		print $api->_do_api_call($json) . "\n";
 	}
