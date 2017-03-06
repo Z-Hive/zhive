@@ -136,7 +136,7 @@ sub disks {
 	
 	return undef unless defined $dev_tree;
 
-	return map { Redmirror::Device::Disk->new(dev => $_->{source}->{dev}) } @{ $dev_tree->{disk} };
+	return map { Redmirror::Device::Disk::detect(dev => $_->{source}->{dev}) } @{ $dev_tree->{disk} };
 }
 
 1;

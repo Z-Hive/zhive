@@ -23,14 +23,19 @@ sub _class_vars_serializable
 
 sub _class_vars_required
 {
-	return [ qw/vg/ ];
+	return [ qw/name vg/ ];
 }
 
 sub new
 {
 	my ($class, %args) = @_;
 
-	if (ref($args{vg}) ne 'Redmirror::Device::Disk::DM::LVM::VG') {
+	if (defined($args{dev}) && $args{dev} =~ m!/dev/([^/]+)/([^/]+)$!) {
+		$args{vg} //= $1;
+		$args{name} //= $2;
+	}
+
+	if (!ref($args{vg})) {
 		$args{vg} = Redmirror::Device::Disk::DM::LVM::VG->new(name => $args{vg});
 	}
 	$args{dev} = "/dev/" . $args{vg}->get_name() . "/$args{name}";

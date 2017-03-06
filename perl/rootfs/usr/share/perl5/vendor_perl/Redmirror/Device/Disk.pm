@@ -23,14 +23,14 @@ sub _class_vars_serializable
 	};
 }
 
-sub new
+sub detect
 {
-	my ($class, %args) = @_;
+	my %args = @_;
 
 	my $path = $args{dev};
 
 	if (!defined($path)) {
-		throw("dev must be defined when calling $class-\>new", \%args);
+		throw("dev must be defined.", \%args);
 	}
 
 	my ($major, $minor) = @args{qw/major minor/};
@@ -51,9 +51,9 @@ sub new
 		$minor = _get_minor($path);
 	}
 
-	$class = _detect_class($path, $major) if $class eq __PACKAGE__;
+	my $class = _detect_class($path, $major) if $class eq __PACKAGE__;
 
-	return Redmirror::Object::new($class, %args, major => $major, minor => $minor);
+	return $class->new(%args, major => $major, minor => $minor);
 }
 
 sub get_path

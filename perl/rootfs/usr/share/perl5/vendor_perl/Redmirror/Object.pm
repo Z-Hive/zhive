@@ -100,7 +100,7 @@ sub new
 
 	foreach my $required (@{ $self->_class_vars_required() }) {
 		if (not exists($args{$required})) {
-			$self->throw("$class-\>new: Required argument $required is missing.");
+			$self->throw("$class-\>new: Required argument '$required' is missing.");
 		}
 	}
 	if ($self->_sanitize_data()) {
@@ -169,9 +169,15 @@ sub TO_JSON
 {
 	my $self = shift;
 
-	return { _class => ref($self),
-		_obj => { map { ($_ => $self->{$_}) } keys(%{ $self->_class_vars_serializable() }) },
-		_methods => $self->_class_api_methods()
+	# If the object being serialized is an API::Client, then serialize the object instead.
+	# This may not be ideal if the serialized object points at a third machine that a second
+	# machine is supposed to call from, but hopefully we do not have that issue.
+	my $obj = $self;
+	$obj = $self->{_obj} if ref($self) =~ /^Redmirror::API::Client/;
+
+	return { _class => ref($obj),
+		_obj => { map { ($_ => $obj->{$_}) } keys(%{ $obj->_class_vars_serializable() }) },
+		_methods => $obj->_class_api_methods()
 	};
 }
 

@@ -96,8 +96,6 @@ sub _instantiate_from_deserialized_hash
 	my $self = shift;
 	my $h = shift;
 
-#	Debug($h);
-
 	my $ret;
 
 	if (ref($h) eq 'HASH' && keys(%$h) == 3 && defined($h->{_obj}) && defined($h->{_class})) {

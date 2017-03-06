@@ -3,6 +3,7 @@
 use strict;
 use warnings;
 
+use Sys::Hostname;
 use Sys::Syslog qw(:standard :macros);
 use Redmirror::Common;
 use Redmirror::API::Server;
@@ -19,7 +20,12 @@ my $ARGS;
 
 if ($ARGV[0] eq '--host') {
 	shift @ARGV;
-	exec('ssh', '-F', '/etc/redmirror/ssh/ssh_config', @ARGV);
+	if ($ARGV[0] ne hostname()) {
+		exec('ssh', '-F', '/etc/redmirror/ssh/ssh_config', @ARGV);
+	}
+	else {
+		shift @ARGV;
+	}
 }
 
 my $cmds = {

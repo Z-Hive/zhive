@@ -10,6 +10,7 @@ package Redmirror::Device::Disk::DRBD;
 use parent 'Redmirror::Device::Disk';
 
 use Redmirror::Common;
+use XML::LibXML::Simple;
 
 sub _class_vars_serializable
 {
@@ -17,9 +18,7 @@ sub _class_vars_serializable
 
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
-		hosts		=> 'ARRAY',
-		ll_dev		=> 'path_t',
-		name		=> 'name_t'
+		name => 'name_t'
 	};
 }
 
@@ -34,6 +33,7 @@ sub new
 	my $name = $args{name};
 
 	$args{major} = 147;
+
 	if (!defined($args{minor})) {
 		$args{minor} = popen('drbdadm', 'sh-minor', $name);
 		chomp($args{minor});
@@ -138,6 +138,51 @@ sub secondary
 
 	system('drbdadm', 'secondary', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
+}
+
+sub get_ll_dev
+{
+	my $self = shift;
+
+	my $ll_dev = popen(qw/drbdadm sh-ll-dev/, $self->{name});
+	chomp($ll_dev);
+
+	return Redmirror::Device::Disk::detect(dev => $ll_dev);
+}
+
+sub get_hosts
+{
+	my $self = shift;
+
+	my $xml = $self->_get_xml();
+
+	return keys($xml->{host});
+}
+
+sub _get_xml
+{
+	my $self = shift;
+
+	open(my $in, "drbdadm dump-xml $self->{name} |")
+		or throw("Could not run drbdadm dump-xml $self->{name}: $!");
+
+	my $xml_raw;
+	{ local $/; $xml_raw = <$in>; }
+	close($in);
+
+	my $xml = XMLin($xml_raw,
+		ForceArray => 'section',
+		KeyAttr => {
+			section => 'name',
+			option => 'name',
+			host => 'name',
+			volume => 'disk',
+			resource => 'name'
+		},
+		ContentKey => '-value'
+	);
+
+	return $xml;
 }
 
 1;

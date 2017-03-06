@@ -6,6 +6,7 @@ use warnings;
 
 use Redmirror::HV;
 use Redmirror::VM;
+use Redmirror::API::Client;
 use Redmirror::Common;
 
 use Sys::Virt;
@@ -52,6 +53,19 @@ sub _crm_mon
 
 	return $self->{_crm_mon_xml};
 
+}
+
+sub drbd_snapshot
+{
+	my ($self, $drbd_name, %args) = @_;
+
+	my $drbd = Redmirror::Device::Disk::DRBD->new(name => $drbd_name);
+
+	foreach my $host ($drbd->get_hosts()) {
+		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $drbd);
+		my $ll_dev_api = $drbd_api->get_ll_dev();
+		$ll_dev_api->snapshot(%args);
+	}
 }
 
 =pod Valid filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
