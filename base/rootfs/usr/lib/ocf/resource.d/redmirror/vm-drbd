@@ -460,7 +460,7 @@ VirtualDomain_Start() {
 	drbd_change_role primary
 	rc=$?
 	if [ $rc -ne $OCF_SUCCESS ]; then
-		oc_exit_reason "Failed to primary DRBD volume(s) for $DOMAIN_NAME"
+		ocf_exit_reason "Failed to primary DRBD volume(s) for $DOMAIN_NAME"
 		return $OCF_ERR_GENERIC
 	fi
 
