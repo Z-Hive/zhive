@@ -38,3 +38,5 @@ type=AVC msg=audit(1459926638.874:14540): avc:  denied  { connectto } for  pid=1
 
 # Some cron jobs call drbd, crashes can leave stale files with incorrect tags in /var/lock so we need the cronjob_lock tag
 type=AVC msg=audit(1461370103.025:218): avc:  denied  { read write } for  pid=4900 comm="drbdsetup-84" name="drbd-147-7700" dev="tmpfs" ino=20134 scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:object_r:system_cronjob_lock_t:s0 tclass=file permissive=0
+
+type=AVC msg=audit(1488920980.040:2527): avc:  denied  { append } for  pid=2069 comm="drbdadm" path="/run/resource-agents/vm-drbd_monitor.lock" dev="tmpfs" ino=39512 scontext=system_u:system_r:drbd_t:s0 tcontext=system_u:object_r:cluster_var_run_t:s0 tclass=file permissive=0

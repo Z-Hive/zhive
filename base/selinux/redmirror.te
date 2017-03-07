@@ -17,37 +17,43 @@ require {
 	class key { read view };
 	class process signal;
 	class unix_stream_socket connectto;
-	class file { read lock create write unlink open append };
+	class file { append create lock open read unlink write };
 	class lnk_file { create unlink };
-	class dir { write search read remove_name open add_name };
+	class dir { add_name open read remove_name search write };
 }
 
 #============= drbd_t ==============
 
 #!!!! This avc is allowed in the current policy
 allow drbd_t cluster_t:unix_stream_socket connectto;
+
+#!!!! The file '/run/resource-agents/vm-drbd_monitor.lock' is mislabeled on your system.  
+#!!!! Fix with $ restorecon -R -v /run/resource-agents/vm-drbd_monitor.lock
+#!!!! This avc can be allowed using the boolean 'daemons_enable_cluster_mode'
+allow drbd_t cluster_var_run_t:file append;
+
+#!!!! This avc is allowed in the current policy
 allow drbd_t system_cronjob_lock_t:file { read write };
 
 #!!!! This avc is allowed in the current policy
-allow drbd_t systemd_unit_file_t:dir { read search open };
+allow drbd_t systemd_unit_file_t:dir { open read search };
 
 #!!!! This avc is allowed in the current policy
-allow drbd_t tmp_t:file { write create unlink open };
+allow drbd_t tmp_t:file { create open unlink write };
 
 #!!!! This avc is allowed in the current policy
-allow drbd_t var_lock_t:file { read write open lock };
+allow drbd_t var_lock_t:file { lock open read write };
 
 #!!!! This avc is allowed in the current policy
-allow drbd_t var_run_t:dir { write remove_name add_name };
+allow drbd_t var_run_t:dir { add_name remove_name write };
 
 #!!!! This avc is allowed in the current policy
 allow drbd_t var_run_t:lnk_file { create unlink };
 
 #============= virsh_ssh_t ==============
-allow virsh_ssh_t cluster_t:key read;
 
 #!!!! This avc is allowed in the current policy
-allow virsh_ssh_t cluster_t:key view;
+allow virsh_ssh_t cluster_t:key { read view };
 
 #!!!! This avc is allowed in the current policy
 allow virsh_ssh_t initrc_t:key { read view };
@@ -56,6 +62,8 @@ allow virsh_ssh_t initrc_t:key { read view };
 allow virsh_ssh_t unconfined_service_t:key { read view };
 
 #============= virsh_t ==============
+
+#!!!! This avc is allowed in the current policy
 allow virsh_t cluster_var_run_t:file append;
 
 #!!!! This avc is allowed in the current policy
