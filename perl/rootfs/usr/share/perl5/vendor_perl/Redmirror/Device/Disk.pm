@@ -4,7 +4,7 @@ use warnings;
 package Redmirror::Device::Disk;
 use parent 'Redmirror::Object';
 
-use Redmirror::Common qw/throw popen Error/;
+use Redmirror::Common qw/throw popen Error Fatal/;
 use Redmirror::Device::Disk::File;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LUKS;
@@ -73,6 +73,7 @@ sub _get_major
 	my $path = shift;
 
 	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($path);
+	return undef unless $rdev;
 	return ($rdev >> 8) & 0xff;
 }
 
@@ -81,6 +82,7 @@ sub _get_minor
 	my $path = shift;
 
 	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($path);
+	return undef unless $rdev;
 	return (($rdev >> 12) & 0xffffff00) + ($rdev & 0xff);
 }
 
