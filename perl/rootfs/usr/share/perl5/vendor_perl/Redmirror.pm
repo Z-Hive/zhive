@@ -97,14 +97,18 @@ sub drbd_list
 		$args = shift(@list);
 	}
 
+	return () if !@list;
+
 	my $xml = $self->_drbd_xml();
 
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $drbd = $xml->{$drbd_name};
 		my $obj = $drbd->{obj} = {};
+		my $ll_dev = [ keys($drbd->{host}->{hostname()}->{volume}) ]->[0];
 
 		$obj->{name} = $drbd_name;
-		$obj->{ll_dev} = [ keys($drbd->{host}->{hostname()}->{volume}) ]->[0];
+		$obj->{minor} = $drbd->{host}->{hostname()}->{volume}->{$ll_dev}->{device}->[0]->{minor};
+		$obj->{ll_dev} = Redmirror::Device::Disk::detect(dev => $ll_dev);
 		$obj->{hosts} = [ keys($drbd->{host}) ];
 	}
 
@@ -122,6 +126,10 @@ sub drbd_list
 
 		if ($var eq 'conf_res_name') {
 			$res = $val;
+			# Map the XML into the resource state so that the filter can find ll_dev
+			if (defined($xml->{$res}->{obj}->{ll_dev})) {
+				$drbds->{$res}->{ll_dev} = $xml->{$res}->{obj}->{ll_dev}->{dev};
+			}
 			next;
 		}
 
@@ -131,7 +139,23 @@ sub drbd_list
 	}
 	close($drbd_status);
 
-	my @drbds = grep { _drbd_list_match($args, $drbds->{$_}) } $self->get_drbds(@list);
+	# Return DRBDs by "%vmname"
+	my @vm_drbds;
+	my @vm_list = @list;
+	my @vms = $self->vm_list({ connect => 1 }, grep { $_ =~ s/^%// } @vm_list);
+	foreach my $vm (@vms) {
+		my @disks = $vm->disks();
+
+		foreach my $disk (@disks) {
+			while (defined($disk) && ref($disk) ne 'Redmirror::Device::Disk::DRBD') {
+				$disk = $disk->get_ll_dev();
+			}
+
+			push @vm_drbds, $disk->{name} if ref($disk) eq 'Redmirror::Device::Disk::DRBD';
+		}
+	}
+
+	my @drbds = grep { _drbd_list_match($args, $drbds->{$_}) } $self->get_drbds(@list, @vm_drbds);
 
 	return map { Redmirror::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
 }
@@ -193,6 +217,8 @@ sub hv_list
 		$args = shift(@list);
 	}
 
+	return () if !@list;
+
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_nodes};
 	
@@ -243,6 +269,8 @@ sub vm_list
 	if (ref($list[0]) eq 'HASH') {
 		$args = shift(@list);
 	}
+
+	return () if !@list;
 
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_resources};

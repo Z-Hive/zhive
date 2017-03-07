@@ -1,3 +1,10 @@
+# For some reason udev is called with ACTION=change on origin LVM (thin)
+# volumes when they are being snapshotted. It would be nice to distinguish
+# between the snapshot and the origin as it passes through udev, but at the
+# moment this doesn't appear to be possible. In Redmirror the side effect is
+# that a downed DRBD volume will activate in a disconnected state if its
+# ll-dev is snapshotted. This is a minor issue that has no negative side
+# effects at this time.
 ACTION!="add|change", GOTO="lvm_end"
 ENV{DM_ACTIVATION}!="1", GOTO="lvm_end"
 ENV{DM_UDEV_RULES_VSN}!="?*", GOTO="lvm_end"

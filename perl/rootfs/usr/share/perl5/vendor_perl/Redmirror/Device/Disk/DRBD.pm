@@ -9,7 +9,7 @@ use warnings;
 package Redmirror::Device::Disk::DRBD;
 use parent 'Redmirror::Device::Disk';
 
-use Redmirror::Common;
+use Redmirror::Common qw/popen throw/;
 use XML::LibXML::Simple;
 
 sub _class_vars_serializable
@@ -18,7 +18,9 @@ sub _class_vars_serializable
 
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
-		name => 'name_t'
+		name	=> 'name_t',
+		ll_dev	=> 'redmirror_t',
+		hosts	=> 'ARRAY',
 	};
 }
 
@@ -26,8 +28,18 @@ sub new
 {
 	my ($class, %args) = @_;
 
+	if (!defined($args{name}) && defined($args{dev}) && -b $args{dev} && defined($args{minor})) {
+		$args{name} = popen('drbdadm', 'sh-resource', "minor-$args{minor}");
+		chomp($args{name});
+	}
+
 	if (!defined($args{name})) {
-		throw("Missing required argument name.");
+		if ($args{dev} =~ m!/dev/drbd/by-res/(.*)$!) {
+			$args{name} = $1;
+		}
+		else {
+			throw("Missing required argument name.");
+		}
 	}
 
 	my $name = $args{name};
@@ -147,7 +159,9 @@ sub get_ll_dev
 	my $ll_dev = popen(qw/drbdadm sh-ll-dev/, $self->{name});
 	chomp($ll_dev);
 
-	return Redmirror::Device::Disk::detect(dev => $ll_dev);
+	$self->{ll_dev} = Redmirror::Device::Disk::detect(dev => $ll_dev);
+
+	return $self->{ll_dev};
 }
 
 sub get_hosts

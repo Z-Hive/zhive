@@ -245,7 +245,7 @@ sub drbd_add {
 	my $ext_size = popen3([ 'vgs', $vars{LOCAL_HV_VG}, qw/-o vg_extent_size --noheading --units k/ ],
 		undef,
 		undef,
-		$stderr
+		\$stderr
 	);
 
 	syslog(LOG_ERR, "vgs: $stderr") if defined $stderr;
@@ -268,7 +268,7 @@ sub drbd_add {
 				'-n', $res . '-drbd',
 				'-T', "$vars{LOCAL_HV_VG}/" . (defined($pool)?$pool:$vars{LOCAL_HV_THINPOOL}),
 				'-V', $size . 'k' ],
-			undef, $stdout, $stderr
+			undef, \$stdout, \$stderr
 		);
 
 		syslog(LOG_INFO, "lvcreate: $stdout") if defined $stdout;
@@ -303,7 +303,7 @@ sub drbd_init
 	my ($stdout, $stderr);
 
 	popen3([ qw/drbdadm -- --force wipe-md/, $res ],
-		undef, $stdout, $stderr
+		undef, \$stdout, \$stderr
 	);
 
 	syslog(LOG_INFO, "drbdadm wipe-md: $stdout") if defined $stdout;
@@ -318,7 +318,7 @@ sub drbd_init
 				'--al-stripes', $vars{DRBD_AL_STRIPES},
 				'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
 				'create-md', $res ],
-			undef, $stdout, $stderr
+			undef, \$stdout, \$stderr
 		);
 
 		syslog(LOG_INFO, "drbdadm create-md: $stdout") if defined $stdout;
@@ -361,14 +361,15 @@ sub drbd_delete
 	}
 	chomp($ll_dev);
 
-	system(qw/drbdadm down/, $res);
+	system(qw/drbdadm secondary/, $res);
+	system(qw/drbdadm disconnect/, $res) unless ($? >> 8);
 	if ($? >> 8) {
-		print STDERR "Unable to down $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		print STDERR "Unable to secondary/disconnect $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
 		exit 1;
 	}
 
 	popen3([ qw/lv-snapshot --setactivationskip --tag deleted/, $ll_dev ],
-		undef, $stdout, $stderr
+		undef, \$stdout, \$stderr
 	);
 	syslog(LOG_INFO, "lv-snapshot $ll_dev: $stdout") if defined $stdout;
 	syslog(LOG_ERR, "lv-snapshot $ll_dev: $stderr") if defined $stderr;
@@ -379,8 +380,14 @@ sub drbd_delete
 		exit 1;
 	}
 
+	system(qw/drbdadm down/, $res) unless ($? >> 8);
+	if ($? >> 8) {
+		print STDERR "Unable to down $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
+		exit 1;
+	}
+
 	popen3([ qw/lvremove -An -f/, $ll_dev ],
-		undef, $stdout, $stderr
+		undef, \$stdout, \$stderr
 	);
 	syslog(LOG_INFO, "lvremove $ll_dev: $stdout") if defined $stdout;
 	syslog(LOG_ERR, "lvremove $ll_dev: $stderr") if defined $stderr;

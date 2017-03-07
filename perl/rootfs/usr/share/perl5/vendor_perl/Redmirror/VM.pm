@@ -10,7 +10,6 @@ use warnings;
 use Redmirror::Device::Disk;
 use Redmirror::Common;
 use XML::LibXML::Simple;
-use Data::Dumper;
 
 sub _class_api_methods
 {
@@ -134,9 +133,10 @@ sub disks {
 
 	my $dev_tree = $self->_device_tree();
 	
-	return undef unless defined $dev_tree;
+	return () unless defined $dev_tree;
 
-	return map { Redmirror::Device::Disk::detect(dev => $_->{source}->{dev}) } @{ $dev_tree->{disk} };
+	return  map { Redmirror::Device::Disk::detect(dev => $_->{source}->{dev}) }
+				grep { defined($_->{source}) } @{ $dev_tree->{disk} };
 }
 
 1;

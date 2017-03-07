@@ -4,7 +4,7 @@ use warnings;
 package Redmirror::Device::Disk;
 use parent 'Redmirror::Object';
 
-use Redmirror::Common qw/throw popen/;
+use Redmirror::Common qw/throw popen Error/;
 use Redmirror::Device::Disk::File;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LUKS;
@@ -43,15 +43,12 @@ sub detect
 		if (-e $path && ! -b $path) {
 			throw("$path is not a block device.");
 		}
-		elsif (! -e $path) {
-			throw("$path does not exist.");
-		}
 
 		$major = _get_major($path);
 		$minor = _get_minor($path);
 	}
 
-	my $class = _detect_class($path, $major) if $class eq __PACKAGE__;
+	my $class = _detect_class($path, $major);
 
 	return $class->new(%args, major => $major, minor => $minor);
 }
@@ -61,6 +58,14 @@ sub get_path
 	my $self = shift;
 	
 	return $self->{dev};
+}
+
+# TODO: Fall back to /sys/block/*/slaves/*/dev
+sub get_ll_dev
+{
+	my $self = shift;
+
+	return undef;
 }
 
 sub _get_major
@@ -84,15 +89,23 @@ sub _detect_class
 	my $path = shift;
 	my $major = shift;
 
+	# If major is undefined, then guess to see if this is LVM.
+	# TODO: Query lvs for the path. Return LV::Thin as appropriate.
+	if (!defined($major) && ! -e $path && $path =~ m!(/+dev/+[^/]+)/! && -d $1) {
+		$major = 253;
+	}
+
 	return 'Redmirror::Device::Disk::DRBD' if ($major == 147);
 
 	if ($major == 253) {
+		# TODO: dmsetup table could be optimized by caching or directly calling
+		# ioctl(DM_TABLE_STATUS) on /dev/mapper/control
 		my $table = popen('dmsetup', 'table', $path);
 		my @table = split(/ /, $table);
 
-		return 'Redmirror::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
 		return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
 		return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
+		return 'Redmirror::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
 	}
 
 	return 'Redmirror::Device::Disk' if (-b $path);
