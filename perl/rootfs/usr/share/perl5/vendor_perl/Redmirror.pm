@@ -103,6 +103,8 @@ sub drbd_list
 	return () if !@list;
 
 	my $xml = $self->_drbd_xml($args->{cache});
+	my $drbds = $self->_drbd_sh_status($args->{cache});
+
 	delete($args->{cache});
 
 	# Populate $xml->{$res}->{obj} as a hash ready for instantiation as a
@@ -117,33 +119,6 @@ sub drbd_list
 		$obj->{ll_dev} = $ll_dev;
 		$obj->{hosts} = [ keys($drbd->{host}) ];
 	}
-
-	open(my $drbd_status, "drbdadm sh-status |")
-		or throw("Could not run drbdadm sh-status: $!");
-
-	my $res;
-	my $drbds;
-	while (defined(my $line = <$drbd_status>)) {
-		chomp($line);
-		next unless length($line);
-
-		my ($var, $val) = split(/=/, $line);
-		$var =~ s/^_//;
-
-		if ($var eq 'conf_res_name') {
-			$res = $val;
-			# Map the XML into the resource state so that the filter can find ll_dev
-			if (defined($xml->{$res}->{obj}->{ll_dev})) {
-				$drbds->{$res}->{ll_dev} = $xml->{$res}->{obj}->{ll_dev};
-			}
-			next;
-		}
-
-		if (defined($res)) {
-			$drbds->{$res}->{$var} = $val;
-		}
-	}
-	close($drbd_status);
 
 	# Return DRBDs by "%vmname"
 	my @vm_drbds;
@@ -160,8 +135,20 @@ sub drbd_list
 			push @vm_drbds, $disk->{name} if ref($disk) eq 'Redmirror::Device::Disk::DRBD';
 		}
 	}
+	
+	my @drbd_list = $self->get_drbds(@list, @vm_drbds);
 
-	my @drbds = grep { _drbd_list_match($args, $drbds->{$_}) } $self->get_drbds(@list, @vm_drbds);
+	# Combine information from `drbdadm dump-xml` with `drbdadm sh-status` so that
+	# _drbd_list_match can filter using data from either.
+	foreach my $drbd (@drbd_list) {
+		foreach my $key (keys %{ $xml->{$drbd}->{obj} }) {
+			$drbds->{$drbd}->{$key} = $xml->{$drbd}->{obj}->{$key};
+		}
+	}
+
+	# Filter the list of DRBDs passed into the resulting list of resource names to
+	# instantiate.
+	my @drbds = grep { _drbd_list_match($args, $drbds->{$_}) } @drbd_list;
 
 	return map { Redmirror::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
 }
@@ -185,6 +172,44 @@ sub _drbd_list_match
 	}
 
 	return 1;
+}
+
+sub _drbd_sh_status
+{
+	my $self = shift;
+	my $cache = shift;
+
+	if ($cache && defined($self->{_drbd_sh_status})) {
+		return $self->{_drbd_sh_status};
+	}
+
+	open(my $drbd_status, "drbdadm sh-status |")
+		or throw("Could not run drbdadm sh-status: $!");
+
+	my $res;
+	my $drbds;
+	while (defined(my $line = <$drbd_status>)) {
+		chomp($line);
+		next unless length($line);
+
+		my ($var, $val) = split(/=/, $line);
+		$var =~ s/^_//;
+
+		if ($var eq 'conf_res_name') {
+			$res = $val;
+			next;
+		}
+
+		if (defined($res)) {
+			$drbds->{$res}->{$var} = $val;
+		}
+	}
+
+	close($drbd_status);
+
+	$self->{_drbd_sh_status} = $drbds;
+
+	return $drbds;
 }
 
 sub _drbd_xml
