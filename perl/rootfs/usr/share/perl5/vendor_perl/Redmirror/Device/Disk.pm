@@ -95,6 +95,8 @@ sub _get_minor
 	}
 }
 
+# TODO: Caching could be implemented for both lvs and dmsetup since both will return
+# all volumes at once.
 sub _detect_class
 {
 	my $path = shift;
@@ -108,7 +110,7 @@ sub _detect_class
 	}
 
 	if ($major == 253) {
-		# TODO: dmsetup table could be optimized by caching or directly calling
+		# TODO: dmsetup table could be optimized by directly calling
 		# ioctl(DM_TABLE_STATUS) on /dev/mapper/control
 		my $table = popen('dmsetup', 'table', $path);
 		my @table;
