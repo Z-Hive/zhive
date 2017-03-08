@@ -19,7 +19,7 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		name	=> 'name_t',
-		ll_dev	=> 'redmirror_t',
+		ll_dev	=> 'path_t',
 		hosts	=> 'ARRAY',
 	};
 }
@@ -159,9 +159,9 @@ sub get_ll_dev
 	my $ll_dev = popen(qw/drbdadm sh-ll-dev/, $self->{name});
 	chomp($ll_dev);
 
-	$self->{ll_dev} = Redmirror::Device::Disk::detect(dev => $ll_dev);
+	$self->{ll_dev} = $ll_dev;
 
-	return $self->{ll_dev};
+	return Redmirror::Device::Disk::detect(dev => $ll_dev);
 }
 
 sub get_hosts

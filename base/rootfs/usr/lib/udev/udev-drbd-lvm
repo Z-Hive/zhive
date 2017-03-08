@@ -15,7 +15,7 @@ if (!@ARGV) {
 my $r = Redmirror->new();
 
 foreach my $path (@ARGV) {
-	my @drbds = $r->drbd_list({ ctstate => 'Unconfigured', ll_dev => $path }, '@all');
+	my @drbds = $r->drbd_list({ cstate => 'Unconfigured', ll_dev => $path, cache => 1 }, '@all');
 	if (@drbds) {
 		print 'DRBD_RES=' . $drbds[0]->{name} . "\n";
 		last;

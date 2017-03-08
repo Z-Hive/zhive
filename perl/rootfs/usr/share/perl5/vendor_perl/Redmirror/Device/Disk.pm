@@ -4,7 +4,7 @@ use warnings;
 package Redmirror::Device::Disk;
 use parent 'Redmirror::Object';
 
-use Redmirror::Common qw/throw popen Error Fatal/;
+use Redmirror::Common qw/throw popen popen3 Error Fatal Debug/;
 use Redmirror::Device::Disk::File;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LUKS;
@@ -50,6 +50,7 @@ sub detect
 
 	my $class = _detect_class($path, $major);
 
+	return undef unless $class;
 	return $class->new(%args, major => $major, minor => $minor);
 }
 
@@ -73,8 +74,12 @@ sub _get_major
 	my $path = shift;
 
 	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($path);
-	return undef unless $rdev;
-	return ($rdev >> 8) & 0xff;
+	if (defined($rdev)) {
+		return ($rdev >> 8) & 0xff;
+	}
+	else {
+		return undef;
+	}
 }
 
 sub _get_minor
@@ -82,8 +87,12 @@ sub _get_minor
 	my $path = shift;
 
 	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($path);
-	return undef unless $rdev;
-	return (($rdev >> 12) & 0xffffff00) + ($rdev & 0xff);
+	if (defined($rdev)) {
+		return (($rdev >> 12) & 0xffffff00) + ($rdev & 0xff);
+	}
+	else {
+		return undef;
+	}
 }
 
 sub _detect_class
@@ -91,23 +100,36 @@ sub _detect_class
 	my $path = shift;
 	my $major = shift;
 
+	return 'Redmirror::Device::Disk::DRBD' if (defined($major) && $major == 147);
+
 	# If major is undefined, then guess to see if this is LVM.
-	# TODO: Query lvs for the path. Return LV::Thin as appropriate.
-	if (!defined($major) && ! -e $path && $path =~ m!(/+dev/+[^/]+)/! && -d $1) {
+	if (!defined($major) && ! -e $path && $path =~ m!^/+dev/+[^/]+/+[^/]+$!) {
 		$major = 253;
 	}
-
-	return 'Redmirror::Device::Disk::DRBD' if ($major == 147);
 
 	if ($major == 253) {
 		# TODO: dmsetup table could be optimized by caching or directly calling
 		# ioctl(DM_TABLE_STATUS) on /dev/mapper/control
 		my $table = popen('dmsetup', 'table', $path);
-		my @table = split(/ /, $table);
+		my @table;
+		if (($? >> 8) == 0) {
+			@table = split(/ /, $table);
+		}
 
-		return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
-		return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
-		return 'Redmirror::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
+		if (defined($table[2])) {
+			return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
+			return 'Redmirror::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
+			return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
+		}
+		else {
+			my $lvs = popen3([ qw/lvs --noheadings -o/, 'lv_name,pool_lv', $path ]);
+			chomp($lvs);
+			$lvs =~ s/^\s+|\s+$//g;
+			my ($lv, $pool) = split(/\s+/, $lvs);
+
+			return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if defined($pool);
+			return 'Redmirror::Device::Disk::DM::LVM::LV' if defined($lv);
+		}
 	}
 
 	return 'Redmirror::Device::Disk' if (-b $path);

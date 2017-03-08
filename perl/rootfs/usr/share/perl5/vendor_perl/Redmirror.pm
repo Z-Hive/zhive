@@ -88,6 +88,9 @@ $VAR1 = {
         };
 =cut
 
+# drbd_list validates options in args against the XML and state data structures.
+# If you pass something as an arg that does not exist in the state nore xml
+# structure, then it will return an empty list.
 sub drbd_list
 {
 	my ($self, @list) = @_;
@@ -99,8 +102,11 @@ sub drbd_list
 
 	return () if !@list;
 
-	my $xml = $self->_drbd_xml();
+	my $xml = $self->_drbd_xml($args->{cache});
+	delete($args->{cache});
 
+	# Populate $xml->{$res}->{obj} as a hash ready for instantiation as a
+	# Redmirror::Device::Disk::DRBD object.
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $drbd = $xml->{$drbd_name};
 		my $obj = $drbd->{obj} = {};
@@ -108,7 +114,7 @@ sub drbd_list
 
 		$obj->{name} = $drbd_name;
 		$obj->{minor} = $drbd->{host}->{hostname()}->{volume}->{$ll_dev}->{device}->[0]->{minor};
-		$obj->{ll_dev} = Redmirror::Device::Disk::detect(dev => $ll_dev);
+		$obj->{ll_dev} = $ll_dev;
 		$obj->{hosts} = [ keys($drbd->{host}) ];
 	}
 
@@ -128,7 +134,7 @@ sub drbd_list
 			$res = $val;
 			# Map the XML into the resource state so that the filter can find ll_dev
 			if (defined($xml->{$res}->{obj}->{ll_dev})) {
-				$drbds->{$res}->{ll_dev} = $xml->{$res}->{obj}->{ll_dev}->{dev};
+				$drbds->{$res}->{ll_dev} = $xml->{$res}->{obj}->{ll_dev};
 			}
 			next;
 		}
@@ -174,6 +180,7 @@ sub _drbd_list_match
 	return 0 unless defined($h);
 
 	foreach my $key (keys %{ $opt }) {
+		return 0 if defined($opt->{$key}) && !defined($h->{$key});
 		return 0 if (defined($opt->{$key}) && defined($h->{$key}) && lc($opt->{$key}) ne lc($h->{$key}));
 	}
 
@@ -182,7 +189,11 @@ sub _drbd_list_match
 
 sub _drbd_xml
 {
-	my $self = shift;
+	my ($self, $cache) = @_;
+
+	if ($cache && defined($self->{_drbd_xml})) {
+		return $self->{_drbd_xml};
+	}
 
 	open(my $in, 'drbdadm dump-xml|')
 		or throw("Cannot dump DRBD xml: $!");
