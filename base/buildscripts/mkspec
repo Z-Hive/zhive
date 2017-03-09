@@ -87,6 +87,7 @@ echo '/var/cache/redmirror'
 echo '/var/log/redmirror'
 echo '/usr/libexec/map-drbd-to-pcs'
 echo '/usr/libexec/redmirror'
+echo '/usr/libexec/redmirror-apid'
 echo '/usr/libexec/redmirror-api.virsh'
 echo '/usr/libexec/redvars'
 echo '/usr/libexec/vm-config-sync'
@@ -95,6 +96,7 @@ echo "/usr/bin/$SCRIPT"
 done
 if [ "$DIST" = 'el7' ]; then
 echo '/usr/lib/systemd/system/redmirror.service'
+echo '/usr/lib/systemd/system/redmirror-apid.service'
 echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
 elif [ "$DIST" = 'el6' ]; then
 echo '/etc/init.d/redmirror'
