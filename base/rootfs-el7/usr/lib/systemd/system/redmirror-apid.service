@@ -1,0 +1,15 @@
+[Unit]
+Description=Redmirror API Daemon
+
+After=pacemaker.service
+
+Requires=pacemaker.service
+
+[Install]
+WantedBy=multi-user.target
+
+[Service]
+StandardOutput=journal
+StandardError=journal
+
+ExecStart=/usr/libexec/redmirror-apid

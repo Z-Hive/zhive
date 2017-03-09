@@ -1,0 +1,156 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use IO::Socket::UNIX;
+use IO::Select;
+use POSIX;
+
+my $prefork_limit = 3;
+
+sub REAPER {
+	local $!; # don't let waitpid() overwrite current error
+	while ((my $pid = waitpid(-1, WNOHANG)) > 0) {
+		#logmsg "reaped $waitedpid" . ($? ? " with exit $?" : "");
+	}
+	$SIG{CHLD} = \&REAPER; # loathe SysV
+}
+$SIG{CHLD} = \&REAPER;
+
+my %connections;
+my %hv_servers;
+my %api_sock_to_hv_server;
+
+my $r = Redmirror->new();
+my @hvs = $r->hv_list('@all');
+my $s = IO::Select->new;
+
+umask(077);
+mkdir('/var/run/redmirror/api');
+
+# Prepare a listening socket for each hypervisor by name and add it to the IO::Select.
+foreach my $hv (@hvs) {
+	unlink "/var/run/redmirror/api/$hv->{hv_name}.sock";
+	my $server = IO::Socket::UNIX->new(
+		Type => SOCK_STREAM(),
+		Local => "/var/run/redmirror/api/$hv->{hv_name}.sock",
+		Listen => 10,
+	) or die $!;
+
+	$s->add($server);
+	$hv_servers{$server} = {
+		prefork	=> {},
+		hv_name	=> $hv->{hv_name}
+	};
+}
+
+# This while loop:
+# 1. Preforks API connections to the other servers.
+# 2. Accepts connections to the API sockets that were opened above.
+# 3. Passes API requests/responses for client connections to API connections that were preforked in #1.
+# 4. Handles cleanup of client disconnections or early API socket terminations.
+while (1) {
+	# Prefork API connections to remote hypervisors if there are less than $prefork_limit.
+	foreach my $hv_sock (keys %hv_servers) {
+		while (keys %{ $hv_servers{$hv_sock}->{prefork} } < $prefork_limit) {
+			print STDERR "Preforking API worker for " . $hv_servers{$hv_sock}->{hv_name} . "\n";
+
+			socketpair(my $child, my $parent, AF_UNIX, SOCK_STREAM, PF_UNSPEC)
+				or die $!;
+			
+			if (!fork()) {
+				close($child);
+				STDIN->fdopen($parent, 'r');
+				STDOUT->fdopen($parent, 'w');
+				$parent->autoflush(1);
+				POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
+				exec(qw/redmirror-api --host/, $hv_servers{$hv_sock}->{hv_name}, 'api-worker');
+			}
+			$child->autoflush(1);
+
+			# Map this API instance into the list of hypervisor API connections that are available
+			# for use by incoming client connections.
+			$hv_servers{$hv_sock}->{prefork}->{$child} = $child;
+			$api_sock_to_hv_server{$child} = $hv_sock;
+			$s->add($child);
+		}
+	}
+
+	IO::Select->select($s, undef, undef, undef);
+	my @readers = $s->can_read(0);
+	foreach my $fh (@readers) {
+		if (defined($hv_servers{$fh})) {
+			# If the selected file handle is a server, accept the new connection.
+			my $c = $fh->accept();
+			$c->autoflush(1);
+
+			# Get the first available API connection and remove it from the pool.
+			my $api = [ values %{ $hv_servers{$fh}->{prefork} } ]->[0];
+			delete($hv_servers{$fh}->{prefork}->{$api});
+
+			# No need to $s->add($api) because it was added by the preforker; just add the client:
+			$s->add($c);
+
+			# Map the API connection and the new client as connected to each other.
+			$connections{$c} = $api;
+			$connections{$api} = $c;
+		}
+		else {
+			# Read data from either client or server:
+			my $line = <$fh>;
+
+			if (defined($line)) {
+				# Data is available because line is defined.
+				# Get there peer socket:
+				my $out = $connections{$fh};
+
+				my $fhno = fileno($fh);
+				my $outno = fileno($out);
+
+				if (ref($out) eq "GLOB") {
+					print STDERR "[$outno>>$fhno] $line";
+				}
+				else {
+					print STDERR "[$fhno<<$outno] $line";
+				}
+
+				# Send the incoming line to the peer.
+				print $out "$line";
+			}
+			else {
+				# Disconnect and cleanup if $line is undef.
+				my $peer = $connections{$fh};
+				
+				# If the disconnected file handle is an API connection, remove its mapping.
+				my $hv_sock = $api_sock_to_hv_server{$fh};
+				if (defined($hv_sock)) {
+					delete $hv_servers{$hv_sock}->{prefork}->{$fh};
+					delete $api_sock_to_hv_server{$fh};
+				}
+					
+				# If API connections disconnect early, they will have no peer.
+				# If there is a peer, close and clean up.
+				if (defined($peer)) {
+					$hv_sock = $api_sock_to_hv_server{$peer};
+
+					# If the peer is an API connection, then put it back in the prefork pool for reuse.
+					if (defined($hv_sock)) {
+						$hv_servers{$hv_sock}->{prefork}->{$peer} = $peer;
+					}
+					else {
+						$s->remove($peer);
+						close($peer);
+					}
+					delete $connections{$peer};
+				}
+
+				# Close and cleanup the file handle itself.
+				$s->remove($fh);
+				close($fh);
+				delete $connections{$fh};
+			}
+		}
+	}
+}

@@ -115,6 +115,8 @@ if (defined($opts{add})) {
 			system(qw/redmirror-api --host/, $host, qw/systemctl stop pcsd/);
 		}
 	}
+
+	system(qw/systemctl restart redmirror-apid.service/);
 }
 
 exit 0;

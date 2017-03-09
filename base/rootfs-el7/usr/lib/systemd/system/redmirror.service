@@ -2,10 +2,12 @@
 Description=Redmirror Virtual Environment
 
 After=pacemaker.service
+After=redmirror-apid.service
 After=libvirt-guests.service
 After=sshd.service
 
 Requires=pacemaker.service
+Requires=redmirror-apid.service
 Requires=libvirt-guests.service
 
 [Install]
