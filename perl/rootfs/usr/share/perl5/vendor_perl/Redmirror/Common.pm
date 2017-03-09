@@ -264,26 +264,35 @@ sub hashdive
 sub popen
 {
 	my @args = @_;
-	my $output = '';
+	my $output;
 
-	my $child_pid = open(O, '-|');
+	# Avoid being interrupted by some other SIGCHLD handler.
+	my $old_sigchld;
+	if (defined($SIG{CHLD})) {
+		$old_sigchld = $SIG{CHLD};
+		$SIG{CHLD} = undef;
+	}
+
+	my $child_pid = open(my $o, '-|');
 
 	if (!defined $child_pid) {
 		Error("Could not fork: $!(" . join(' ', @args) . ')');
-		return undef;
 	}
-
-	if ($child_pid) {
-		while (<O>) {
+	elsif ($child_pid) {
+		$output = '';
+		while (<$o>) {
 			$output .= $_;
 		}
-		close(O);
+		close($o);
 	}
 	else {
 		open STDERR, '>&', STDOUT;
 		close STDIN;
+		POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
 		exec @args;
 	}
+
+	$SIG{CHLD} = $old_sigchld if defined($old_sigchld);
 
 	return $output;
 }
@@ -294,6 +303,13 @@ sub popen3
 
 	if (ref($cmd) ne 'ARRAY') {
 		throw("popen3: First argument must be an array.");
+	}
+
+	# Avoid being interrupted by some other SIGCHLD handler.
+	my $old_sigchld;
+	if (defined($SIG{CHLD})) {
+		$old_sigchld = $SIG{CHLD};
+		$SIG{CHLD} = undef;
 	}
 
 	if (!defined $stdout) {
@@ -319,6 +335,7 @@ sub popen3
 
 		$out_to_parent->autoflush(1);
 		$err_to_parent->autoflush(1);
+		POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
 		exec(@$cmd);
 		exit 0;
 	}
@@ -404,6 +421,8 @@ sub popen3
 			last;
 		}
 	} while ($s->count());
+
+	$SIG{CHLD} = $old_sigchld if defined($old_sigchld);
 
 	return $$stdout;
 }
