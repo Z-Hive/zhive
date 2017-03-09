@@ -1,9 +1,9 @@
 [Unit]
 Description=Redmirror API Daemon
 
-After=pacemaker.service
+After=redmirror.service
 
-Requires=pacemaker.service
+Requires=redmirror.service
 
 [Install]
 WantedBy=multi-user.target
