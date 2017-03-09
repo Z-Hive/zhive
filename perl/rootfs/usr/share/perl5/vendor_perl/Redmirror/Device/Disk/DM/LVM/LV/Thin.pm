@@ -37,7 +37,7 @@ sub snapshot
 	my %flags = %default_flags;
 
 	foreach my $key (keys %args) {
-		$flags{$key} = $args{$key};
+		$flags{$key} = $args{$key} if defined($args{$key});
 	}
 
 	my @flags = map { ( "--$_", $flags{$_} ) } keys %flags;

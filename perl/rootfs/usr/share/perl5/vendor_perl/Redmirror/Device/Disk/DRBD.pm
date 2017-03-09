@@ -9,8 +9,10 @@ use warnings;
 package Redmirror::Device::Disk::DRBD;
 use parent 'Redmirror::Device::Disk';
 
-use Redmirror::Common qw/popen throw/;
+use Redmirror::Common qw/popen throw Debug/;
 use XML::LibXML::Simple;
+use Sys::Hostname;
+use POSIX;
 
 sub _class_vars_serializable
 {
@@ -52,6 +54,30 @@ sub new
 	}
 	
 	$class->SUPER::new(dev => "/dev/drbd/by-res/$name", %args);
+}
+
+sub snapshot
+{
+	my ($self, %args) = @_;
+
+	$args{date} //= strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
+
+	my $snap_local = $args{snap_local};
+	delete($args{snap_local});
+
+	my $snap_remote = $args{snap_remote};
+	delete($args{snap_remote});
+
+	my $localhost = hostname();
+
+	foreach my $host ($self->get_hosts()) {
+		next if $snap_local && $host ne $localhost;
+		next if $snap_remote && $host eq $localhost;
+
+		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
+		my $ll_dev_api = $drbd_api->get_ll_dev();
+		$ll_dev_api->snapshot(%args);
+	}
 }
 
 sub status
