@@ -1,3 +1,20 @@
+Release:
+	* drbd-import
+	* unify groups
+	* verify that the method being called exists in the class method list
+	* vm-revert
+	* vm-snapshot
+	* bash autocomplete
+	* vm-rename
+	* delete
+		drbd-attach-all-slowly
+		pcs-init
+	* drbd-snapshot --within (time to complete)
+	* convert to perl
+		drbd-{add,delete,clone,resize,watch}
+	* drbd-add
+		Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
+
 vm-config:
 	* --drbd-list
 	* vm = r->vm_list(name)
