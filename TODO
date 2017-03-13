@@ -155,7 +155,6 @@ drbd-list:
 	* parse drbdadm sh-status
 
 drbd-delete:
-	* refactor to allow passing a date to drbd-snapshot (which gets passed to lv-snapshot)
 	* snapshot into _deleted_ and then `redmirror-api drbd delete`
 
 drbd-rename:
