@@ -4,6 +4,7 @@ use strict;
 use warnings;
 
 use Redmirror;
+use IO::Select;
 
 my $parallel = 3;
 my $max_tries = 3;
@@ -17,8 +18,16 @@ my @drbds;
 my %tries;
 my %start_time;
 
+open(my $event, "drbdsetup events |");
+my $s = IO::Select->new();
+$s->add($event);
+
 do {
 	@drbds = values(%drbds);
+
+	while ($s->can_read(0)) {
+		<$event>;
+	}
 
 	foreach my $drbd (@drbds) {
 		my $name = $drbd->{name};
@@ -47,14 +56,9 @@ do {
 	}
 
 	if (keys(%tries)) {
-		sleep 1;
-# Bug causes kernel panic: 
-		# drbdadm up foo
-		# drbdsetup events2 foo | true
-		# drbdadm down foo; ls -d /sys/devices/virtual/bdi/147:7740
-		# drbdadm up foo
-#		open(my $event, "drbdsetup events2 all |");
-#		<$event>;
-#		close($event);
+		IO::Select::select($s, undef, undef, 1);
 	}
 } while (@drbds);
+
+$s->remove($event);
+close($event);
