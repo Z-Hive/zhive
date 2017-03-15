@@ -61,12 +61,39 @@ sub get_path
 	return $self->{dev};
 }
 
+sub get_name
+{
+	my $self = shift;
+
+	my $path = $self->get_path();
+	$path =~ s!.*/!!; # basename
+
+	return $path;
+}
+
 # TODO: Fall back to /sys/block/*/slaves/*/dev
 sub get_ll_dev
 {
 	my $self = shift;
 
 	return undef;
+}
+
+sub _snapshot_date
+{
+	return strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
+}
+
+sub _snapshot_name
+{
+	my %args = @_;
+
+	throw("'name' must be specified") unless defined $args{name};
+
+	$args{date} //= _snapshot_date();
+	$args{tag} //= 'manual';
+
+	return "$args{date}_$args{tag}_$args{name}";
 }
 
 sub _get_major
