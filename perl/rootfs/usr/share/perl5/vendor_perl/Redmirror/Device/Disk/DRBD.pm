@@ -1,15 +1,14 @@
 use strict;
 use warnings;
 
-#use NetAddr::IP;
-
 =head1 DRBD.pm
 =cut
 
 package Redmirror::Device::Disk::DRBD;
 use parent 'Redmirror::Device::Disk';
 
-use Redmirror::Common qw/popen throw Debug/;
+use Redmirror::Common qw/popen throw Debug Error randbytes_base64/;
+use Redmirror::Template;
 use XML::LibXML::Simple;
 use Sys::Hostname;
 use POSIX;
@@ -56,11 +55,87 @@ sub new
 	$class->SUPER::new(dev => "/dev/drbd/by-res/$name", %args);
 }
 
+sub add_res
+{
+	my %args = @_;
+
+	my ($res_file, $template);
+
+	if (!defined($args{resource})) {
+		throw("Resource name is required to add a resource.");
+	}
+
+	if ($args{resource} !~ m/^[a-zA-Z0-9_-]+$/) {
+		throw("Resource name contains illegal characters.");
+	}
+
+	$res_file = "/etc/drbd.d/$args{resource}.res";
+
+	if (-e $res_file) {
+		throw("Resource file $res_file already exists.");
+	}
+
+	my $num = 0;
+	foreach my $host (keys %{ $args{hosts} }) {
+		next unless defined $args{hosts}->{$host};
+
+		$num++;
+		$args{"host$num"} = $host;
+		$args{"host${num}_port"} = $args{hosts}->{$host}->{port};
+		$args{"host${num}_minor"} = $args{hosts}->{$host}->{minor};
+		$args{"host${num}_address"} = $args{hosts}->{$host}->{address};
+		$args{"host${num}_ll_dev"} = $args{hosts}->{$host}->{ll_dev};
+	}
+	delete $args{hosts};
+
+	$template = Redmirror::Template::parse_template('drbd', undef, %args);
+
+	open(my $fh, '>', $res_file)
+		or throw("Couldn't write resource file for $args{resource}.");
+	
+	print $fh $template;
+
+	close($fh);
+}
+
+sub delete
+{
+	my $self = shift;
+
+	my $rename_date = Redmirror::Device::Disk::_snapshot_date();
+
+	foreach my $host ($self->get_hosts()) {
+		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
+
+		eval {
+			my $ll_dev_api = $drbd_api->get_ll_dev();
+
+			$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host");
+
+			my $new_name = Redmirror::Device::Disk::_snapshot_name(
+				name => $ll_dev_api->get_name(), tag => 'deleted', date => $rename_date);
+			$ll_dev_api->rename($new_name);
+		};
+		Error($@) if $@;
+
+		$drbd_api->delete_res();
+	}
+
+	return 1;
+}
+
+sub delete_res
+{
+	my $self = shift;
+
+	return unlink('/etc/drbd.d/' . $self->{name} . '.res');
+}
+
 sub snapshot
 {
 	my ($self, %args) = @_;
 
-	$args{date} //= strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
+	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
 
 	my $snap_local = $args{snap_local};
 	delete($args{snap_local});
@@ -74,9 +149,12 @@ sub snapshot
 		next if $snap_local && $host ne $localhost;
 		next if $snap_remote && $host eq $localhost;
 
-		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
-		my $ll_dev_api = $drbd_api->get_ll_dev();
-		$ll_dev_api->snapshot(%args);
+		eval {
+			my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
+			my $ll_dev_api = $drbd_api->get_ll_dev();
+			$ll_dev_api->snapshot(%args);
+		};
+		Error($@) if $@;
 	}
 }
 
@@ -199,6 +277,59 @@ sub get_hosts
 	return keys($xml->{host});
 }
 
+sub sh_status
+{
+	open(my $drbd_status, "drbdadm sh-status |")
+		or throw("Could not run drbdadm sh-status: $!");
+
+	my $res;
+	my $drbds;
+	while (defined(my $line = <$drbd_status>)) {
+		chomp($line);
+		next unless length($line);
+
+		my ($var, $val) = split(/=/, $line);
+		$var =~ s/^_//;
+
+		if ($var eq 'conf_res_name') {
+			$res = $val;
+			next;
+		}
+
+		if (defined($res)) {
+			$drbds->{$res}->{$var} = $val;
+		}
+	}
+
+	close($drbd_status);
+
+	return $drbds;
+}
+
+sub dump_xml_all
+{
+	open(my $in, 'drbdadm dump-xml|')
+		or throw("Cannot dump DRBD xml: $!");
+
+	my $xml;
+	{ local $/; $xml = <$in>; }
+	close($in);
+
+	my $resources =  XMLin($xml,
+						ForceArray => 'section',
+							KeyAttr => {
+								section => 'name',
+								option => 'name',
+								host => 'name',
+								volume => 'disk',
+								resource => 'name'
+							},
+							ContentKey => '-value'
+						);
+
+	return $resources->{resource};
+}
+
 sub _get_xml
 {
 	my $self = shift;
@@ -225,161 +356,61 @@ sub _get_xml
 	return $xml;
 }
 
-1;
-
-=pod Old code, might be useful
-
-our $START_PORT = 7700;
-
-sub _class_vars_serializable
+sub _get_next_minor
 {
-	my $self = shift;
+	my $xml = dump_xml_all();
 
-	return {
-		%{ $self->SUPER::_class_vars_serializable() },
-		name		=> 'name_t',
-		hosts		=> 'ARRAY',
-		disks		=> 'HASH',
-		network		=> 'ip4_t',
-		secret		=> 'freetext_t',
-	};
+	my $next_minor = 7700 - 1;
+	foreach my $drbd_name (keys %{ $xml }) {
+		my $minor = _xml_get_minor($xml, $drbd_name);
+
+		$next_minor = $minor > $next_minor ? $minor : $next_minor;
+	}
+
+	return $next_minor + 1;
 }
 
-sub _class_templates
+sub _get_next_port
 {
-	return {
-		resource => q(
-resource $resource {
-	net {
-		shared-secret $secret;
+	my $xml = dump_xml_all();
+
+	my $next_port = 7700 - 1;
+	foreach my $drbd_name (keys %{ $xml }) {
+		my $port = _xml_get_port($xml, $drbd_name);
+
+		$next_port = $port > $next_port ? $port : $next_port;
 	}
-	$host1
-	$host2
-}),
-		host => q(
-	on $host {
-		device minor $port;
-		disk $disk;
-		address $ip:$port;
-		meta-disk $meta;
-	})
-	}
+
+	return $next_port + 1;
 }
 
-sub _class_vars_required
+sub _xml_get_ll_dev
 {
-	return [ qw/name hosts disks/ ];
+	my ($xml, $drbd_name, $hostname) = @_;
+
+	$hostname //= hostname();
+
+	return [ keys($xml->{$drbd_name}->{host}->{$hostname}->{volume}) ]->[0];
 }
 
-sub new
+sub _xml_get_minor
 {
-	my $class = shift;
-	my %args = @_;
+	my ($xml, $drbd_name, $hostname) = @_;
 
-	return $class->SUPER::new(
-		secret	=> randbytes_base64(24),
-		%args,
-	);
+	$hostname //= hostname();
+
+	my $ll_dev = _xml_get_ll_dev($xml, $drbd_name);
+
+	return $xml->{$drbd_name}->{host}->{$hostname}->{volume}->{$ll_dev}->{device}->[0]->{minor};
 }
 
-sub get_host_info
+sub _xml_get_port
 {
-	my $self = shift;
-	my $host = shift;
+	my ($xml, $drbd_name, $hostname) = @_;
 
-	my $template = _get_template('host');
+	$hostname //= hostname();
 
-	my %vars = (
-		meta => 'internal',
-		host => $host->get_hostname(),
-		port => __get_next_drbd_port()
-	);
-
-	$vars{disk} = $self->{disks}->{ $vars{host} }->get_path();
-
-	foreach my $ip ($host->get_ips()) {
-		my $ip_obj = NetAddr::IP->new($ip);
-		if ($ip_obj->within(NetAddr::IP->new($self->{network}))) {
-			$vars{ip} = $ip; 
-		}
-	}
-
-	if (! $vars{ip}) {
-		$self->throw('Host ' . $host->get_hostname() . ' does not have an IP from the network ' . $self->{network});
-	}
-
-	foreach my $var (keys %vars) {
-		$template =~ s/\$$var/$vars{$var}/gs;
-	}
-
-	return $template;
-}
-
-sub save_resource
-{
-	my $self = shift;
-	my $host1 = shift;
-	my $host2 = shift;
-
-	my $res_file = '/etc/drbd.d/' . $self->{name} . '.res';
-	if (-e "$res_file") {
-		$self->throw('Resource ' . $self->{name} . 'already exists!');
-	}
-
-	my $template = _get_template('resource');
-
-	my %vars = (
-		resource	=> $self->{name},
-		secret		=> $self->{secret},
-		host1		=> $host1,
-		host2		=> $host2
-	);
-
-	foreach my $var (keys %vars) {
-		$template =~ s/\$$var/$vars{$var}/gs;
-	}
-
-	if (open(FH, '>', "$res_file")) {
-		print FH "$template\n";
-		close(FH); 
-	}
-	else {
-		$self->throw("Couldn't open resource file $res_file!");
-	}
-}
-
-# Port aquisition needs locking, possibly cluster-wide
-sub __get_next_drbd_port
-{
-	my $ret = $START_PORT;
-
-	my @ports = split /\n/, popen("grep -h '^address' /etc/drbd.d/*.res |cut -d ':' -f2 |tr -d ';' |sort -u ");
-
-	my $match = 1;
-	while ($match) {
-		$match = 0;
-
-		foreach my $port (@ports) {
-			if ($ret eq $port) {
-				$match = 1;
-				last;
-			}
-		}
-		$ret++ if $match;
-	}
-
-	return $ret;
-}
-
-sub _get_template
-{
-	my $type = shift;
-
-	my $templates = _class_templates();
-
-	return $templates->{$type};
+	return $xml->{$drbd_name}->{host}->{$hostname}->{address}->[0]->{port};
 }
 
 1;
-
-=cut
