@@ -135,7 +135,7 @@ sub disks {
 	
 	return () unless defined $dev_tree;
 
-	return  map { Redmirror::Device::Disk::detect(dev => $_->{source}->{dev}) }
+	return map { Redmirror::Device::Disk::detect(dev => $_->{source}->{dev}) }
 				grep { defined($_->{source}) } @{ $dev_tree->{disk} };
 }
 
