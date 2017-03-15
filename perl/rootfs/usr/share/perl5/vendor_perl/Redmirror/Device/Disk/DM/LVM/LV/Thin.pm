@@ -10,6 +10,7 @@ use parent 'Redmirror::Device::Disk::DM::LVM::LV';
 use POSIX;
 
 use Redmirror::Common;
+use Redmirror::Device::Disk;
 
 sub _class_vars_required
 {
@@ -21,21 +22,17 @@ sub snapshot
 	my $self = shift;
 	my %args = @_;
 
-	my $date = $args{date};
-	$date //= strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
-	delete $args{date};
-
-	my $tag = $args{tag};
-	$tag //= 'manual';
-	delete $args{tag};
-
 	my %default_flags = (
-		name				=> "${date}_${tag}_$self->{name}", # Redmirror's snapshot name format
+		name				=> Redmirror::Device::Disk::_snapshot_name(%args),
 		setactivationskip	=> 'n',
 		autobackup			=> 'n',
 	);
-	my %flags = %default_flags;
 
+	# Remove these since they are not options that can be passed to lvcreate
+	delete $args{date};
+	delete $args{tag};
+
+	my %flags = %default_flags;
 	foreach my $key (keys %args) {
 		$flags{$key} = $args{$key} if defined($args{$key});
 	}
