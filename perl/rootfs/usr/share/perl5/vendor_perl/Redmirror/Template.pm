@@ -15,6 +15,7 @@ sub parse_template
 
 	chdir "/etc/redmirror/templates/$type";
 
+	$file //= 'default';
 	if ($file =~ m!^/! && ! -f "$file") {
 		print STDERR "No such template file $file\n";
 		return undef;
