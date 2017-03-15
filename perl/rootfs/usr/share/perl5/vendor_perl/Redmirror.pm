@@ -98,10 +98,10 @@ sub drbd_list
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $drbd = $xml->{$drbd_name};
 		my $obj = $drbd->{obj} = {};
-		my $ll_dev = [ keys($drbd->{host}->{hostname()}->{volume}) ]->[0];
+		my $ll_dev = Redmirror::Device::Disk::DRBD::_xml_get_ll_dev($xml, $drbd_name);
 
 		$obj->{name} = $drbd_name;
-		$obj->{minor} = $drbd->{host}->{hostname()}->{volume}->{$ll_dev}->{device}->[0]->{minor};
+		$obj->{minor} = Redmirror::Device::Disk::DRBD::_xml_get_minor($xml, $drbd_name);
 		$obj->{ll_dev} = $ll_dev;
 		$obj->{hosts} = [ keys($drbd->{host}) ];
 	}
@@ -169,33 +169,9 @@ sub _drbd_sh_status
 		return $self->{_drbd_sh_status};
 	}
 
-	open(my $drbd_status, "drbdadm sh-status |")
-		or throw("Could not run drbdadm sh-status: $!");
+	$self->{_drbd_sh_status} = Redmirror::Device::Disk::DRBD::sh_status();
 
-	my $res;
-	my $drbds;
-	while (defined(my $line = <$drbd_status>)) {
-		chomp($line);
-		next unless length($line);
-
-		my ($var, $val) = split(/=/, $line);
-		$var =~ s/^_//;
-
-		if ($var eq 'conf_res_name') {
-			$res = $val;
-			next;
-		}
-
-		if (defined($res)) {
-			$drbds->{$res}->{$var} = $val;
-		}
-	}
-
-	close($drbd_status);
-
-	$self->{_drbd_sh_status} = $drbds;
-
-	return $drbds;
+	return $self->{_drbd_sh_status};
 }
 
 sub _drbd_xml
@@ -206,26 +182,7 @@ sub _drbd_xml
 		return $self->{_drbd_xml};
 	}
 
-	open(my $in, 'drbdadm dump-xml|')
-		or throw("Cannot dump DRBD xml: $!");
-
-	my $xml;
-	{ local $/; $xml = <$in>; }
-	close($in);
-
-	my $resources =  XMLin($xml,
-						ForceArray => 'section',
-							KeyAttr => {
-								section => 'name',
-								option => 'name',
-								host => 'name',
-								volume => 'disk',
-								resource => 'name'
-							},
-							ContentKey => '-value'
-						);
-
-	$self->{_drbd_xml} = $resources->{resource};
+	$self->{_drbd_xml} = Redmirror::Device::Disk::DRBD::dump_xml_all();
 
 	return $self->{_drbd_xml};
 }
