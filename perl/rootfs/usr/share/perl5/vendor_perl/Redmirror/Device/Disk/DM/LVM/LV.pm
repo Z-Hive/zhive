@@ -43,8 +43,45 @@ sub new
 	return $class->SUPER::new(%args, major => 253);
 }
 
+sub rename
+{
+	my $self = shift;
+	my $name = shift;
+
+	my $txt;
+	open3([ 'lvrename', '-An', $self->{vg}->get_name() . '/' . $self->{name}, $name ],
+		undef, \$txt, \$txt);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
+sub get_path
+{
+	my $self = shift;
+	my $vg = $self->{vg}->get_name();
+	
+	return "/dev/$vg/" . $self->{name};
+}
+
+sub _lvremove
+{
+	my $self = shift;
+
+	my $txt = popen('lvremove', '-An', '--force', $self->{vg}->get_name() . '/' . $self->{name});
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
 # TODO: Activate must set the minor!
-sub lvchange
+sub _lvchange
 {
 	my $self = shift;
 	my %args = @_;
@@ -89,27 +126,6 @@ sub lvchange
 	}
 
 	return 1;
-}
-
-sub lvremove
-{
-	my $self = shift;
-
-	my $txt = popen('lvremove', '-An', '--force', $self->{vg}->get_name() . '/' . $self->{name});
-
-	if (($? >> 8) != 0) {
-		$self->throw($txt);
-	}
-
-	return 1;
-}
-
-sub get_path
-{
-	my $self = shift;
-	my $vg = $self->{vg}->get_name();
-	
-	return "/dev/$vg/" . $self->{name};
 }
 
 1;
