@@ -209,7 +209,7 @@ sub randbytes_base64
 	my $bytes = shift;
 	my $eol = shift || '';
 
-	throw("randbytes_base64 requires an argument.") if not $bytes;
+	throw("randbytes_base64 missing argument: Number of bytes") if not $bytes;
 
 	my ($ret, $s);
 	if (open(my $r, '/dev/urandom')) {
