@@ -3,9 +3,7 @@ package Redmirror::Template;
 use strict;
 use warnings;
 
-use Redmirror::Common;
-
-use Getopt::Long;
+use Redmirror::Common qw/throw/;
 
 sub parse_template
 {
@@ -17,7 +15,7 @@ sub parse_template
 
 	$file //= 'default';
 	if ($file =~ m!^/! && ! -f "$file") {
-		print STDERR "No such template file $file\n";
+		throw("No such template file $file");
 		return undef;
 	}
 
@@ -26,14 +24,14 @@ sub parse_template
 			$file = "$file/default";
 		}
 		else {
-			print STDERR "$file/default does not exist.\n";
+			throw("$file/default does not exist.");
 			return undef;
 		}
 	}
 
 	my $fh;
 	if (!open($fh, '<', $file)) {
-		print STDERR "Failed to open template file $file: $!\n";
+		throw("Failed to open template file $file: $!");
 		return undef;
 	}
 
@@ -63,7 +61,7 @@ sub parse_template
 				$line =~ s!\Q$exp\E!$val!;
 			}
 			else {
-				print STDERR "Missing value in $file for variable $exp\n";
+				throw("Missing value in $file for variable $exp");
 				close($fh);
 				return undef;
 			}
