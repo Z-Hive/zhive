@@ -7,8 +7,10 @@ use parent 'Redmirror::Object';
 # You must use any package that is instantiated by the API.
 use Redmirror;
 use Redmirror::Common;
+use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 
 use JSON;
+use Data::Dumper;
 
 # These are necessary for any class that needs to be serialized by the API service:
 
@@ -78,10 +80,10 @@ sub _deserialize
 	eval {
 		$h = from_json($json);
 	};
-	$self->throw("Client: ". $@) if ($@);
+	$self->throw("Client: " . $@) if ($@);
 
 	# Throw the server-side exception, if any:
-	$self->throw("Server: ", $h->{exception}) if ($h->{exception});
+	$self->throw("Server: " . Dumper($h->{exception})) if ($h->{exception});
 
 	my $ret = $self->_instantiate_from_deserialized_hash($h->{retval});
 
