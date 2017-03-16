@@ -21,13 +21,15 @@ sub lvcreate
 	my $self = shift;
 	my %args = @_;
 
-	my $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
-
-	my $txt = popen('lvcreate', '-An', '-n', $lv->{name}, '-T', $self->{vg}->get_name() . '/' . $self->{name}, -V, $lv->{size});
+	my $txt = popen('lvcreate', '-An', '-n', $args{name}, '-T', $self->{vg}->get_name() . '/' . $self->{name}, -V, $args{size});
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	delete $args{size};
+
+	my $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
 
 	return $lv;
 }
