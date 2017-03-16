@@ -15,6 +15,13 @@ Release:
 	* drbd-add
 		Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
 
+locking: 
+	* Per-host locks
+		* drbd->get_next_minor/port
+	* Per-VM locks
+		* vm-assign
+		* start/stop/migrate
+
 vm-config:
 	* --drbd-list
 	* vm = r->vm_list(name)
