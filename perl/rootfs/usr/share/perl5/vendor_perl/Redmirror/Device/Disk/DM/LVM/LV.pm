@@ -56,6 +56,8 @@ sub rename
 		$self->throw($txt);
 	}
 
+	$self->{name} = $name;
+
 	return 1;
 }
 
