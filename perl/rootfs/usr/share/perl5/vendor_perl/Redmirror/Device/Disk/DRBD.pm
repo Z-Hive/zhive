@@ -7,11 +7,12 @@ use warnings;
 package Redmirror::Device::Disk::DRBD;
 use parent 'Redmirror::Device::Disk';
 
-use Redmirror::Common qw/popen throw Debug Error randbytes_base64/;
+use Redmirror::Common qw/popen popen3 throw Debug Error randbytes_base64 redvars/;
 use Redmirror::Template;
 use XML::LibXML::Simple;
 use Sys::Hostname;
 use POSIX;
+use Socket;
 
 sub _class_vars_serializable
 {
@@ -55,21 +56,67 @@ sub new
 	$class->SUPER::new(dev => "/dev/drbd/by-res/$name", %args);
 }
 
+# TODO: get_next_minor/port needs to be locked per host
+sub add
+{
+	my ($class, %args) = @_;
+
+	my %hosts;
+	foreach my $host (keys %{ $args{hosts} }) {
+		eval {
+			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
+
+			$hosts{$host} = { 
+				minor	=> $api->get_next_minor(),
+				port	=> $api->get_next_port(),
+				address	=> inet_ntoa([ gethostbyname($host) ]->[4]),
+				ll_dev	=> $args{hosts}->{$host}->get_path()
+			}
+		};
+		Error($@) if $@;
+	}
+
+	my $secret = randbytes_base64(32);
+	$secret =~ s![/\+]+!!g;
+	$secret = substr($secret, 0, 40);
+
+	foreach my $host (keys %{ $args{hosts} }) {
+		eval {
+			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
+
+			$api->add_res(%args, hosts => \%hosts, secret => $secret);
+		};
+		Error($@) if $@;
+	}
+
+	foreach my $host (keys %{ $args{hosts} }) {
+		eval {
+			my $api = Redmirror::API::Client->new(host => $host, obj => $class->new(name => $args{name}));
+
+			$api->init();
+		};
+		Error($@) if $@;
+	}
+
+	return $class->new(name => $args{name});
+}
+
+# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->add_res();)
 sub add_res
 {
-	my %args = @_;
+	my ($class, %args) = @_;
 
 	my ($res_file, $template);
 
-	if (!defined($args{resource})) {
+	if (!defined($args{name})) {
 		throw("Resource name is required to add a resource.");
 	}
 
-	if ($args{resource} !~ m/^[a-zA-Z0-9_-]+$/) {
+	if ($args{name} !~ m/^[a-zA-Z0-9_-]+$/) {
 		throw("Resource name contains illegal characters.");
 	}
 
-	$res_file = "/etc/drbd.d/$args{resource}.res";
+	$res_file = "/etc/drbd.d/$args{name}.res";
 
 	if (-e $res_file) {
 		throw("Resource file $res_file already exists.");
@@ -91,7 +138,7 @@ sub add_res
 	$template = Redmirror::Template::parse_template('drbd', undef, %args);
 
 	open(my $fh, '>', $res_file)
-		or throw("Couldn't write resource file for $args{resource}.");
+		or throw("Couldn't write resource file for $args{name}.");
 	
 	print $fh $template;
 
@@ -129,6 +176,32 @@ sub delete_res
 	my $self = shift;
 
 	return unlink('/etc/drbd.d/' . $self->{name} . '.res');
+}
+
+sub init
+{
+	my $self = shift;
+
+	my %vars = redvars();
+
+	my $txt = '';
+	popen3([ qw/drbdadm -- --force wipe-md/, $self->{name} ],
+		undef, \$txt, \$txt);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	$txt = '';
+	popen3([ qw/drbdadm -- --force --peer-max-bio-size 1M/,
+			'--al-stripes', $vars{DRBD_AL_STRIPES},
+			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
+			'create-md', $self->{name} ],
+		undef, \$txt, \$txt);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
 }
 
 sub snapshot
@@ -356,7 +429,7 @@ sub _get_xml
 	return $xml;
 }
 
-sub _get_next_minor
+sub get_next_minor
 {
 	my $xml = dump_xml_all();
 
@@ -370,7 +443,7 @@ sub _get_next_minor
 	return $next_minor + 1;
 }
 
-sub _get_next_port
+sub get_next_port
 {
 	my $xml = dump_xml_all();
 
