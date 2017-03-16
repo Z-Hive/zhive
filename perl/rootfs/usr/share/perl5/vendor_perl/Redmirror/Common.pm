@@ -305,6 +305,10 @@ sub popen3
 		throw("popen3: First argument must be an array.");
 	}
 
+	throw('$stdin must be a scalar ref') if defined $stdin and ref($stdin) ne 'SCALAR';
+	throw('$stdout must be a scalar ref') if defined $stdout and ref($stdout) ne 'SCALAR';
+	throw('$stderr must be a scalar ref') if defined $stderr and ref($stderr) ne 'SCALAR';
+
 	# Avoid being interrupted by some other SIGCHLD handler.
 	my $old_sigchld;
 	if (defined($SIG{CHLD})) {
