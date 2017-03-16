@@ -54,7 +54,8 @@ sub _crm_mon
 
 }
 
-=pod Valid filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
+=pod
+TODO: Validate filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
 $VAR1 = {
           'flags_susp' => '',
           'pdsk' => 'UpToDate',
@@ -376,3 +377,16 @@ sub _init_libvirt
 }
 
 1;
+
+=head1 NAME
+
+Redmirror - Used to query and manage Redmirror
+
+=head1 SYNOPSIS
+
+use Redmirror;
+
+my $r = Redmirror->new();
+
+# get a list of DRBDs
+my @drbds = $r->drbd_list();
