@@ -71,6 +71,14 @@ sub get_name
 	return $path;
 }
 
+sub getsize64
+{
+	my $self = shift;
+	my $size = popen(qw/blockdev --getsize64/, $self->get_path());
+	chomp($size);
+	return $size;
+}
+
 # TODO: Fall back to /sys/block/*/slaves/*/dev
 sub get_ll_dev
 {
@@ -107,6 +115,13 @@ sub _get_major
 	else {
 		return undef;
 	}
+}
+
+sub get_minor
+{
+	my $self = shift;
+
+	return $self->{minor};
 }
 
 sub _get_minor
@@ -151,19 +166,22 @@ sub _detect_class
 			return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 		}
 		else {
-			my $lvs = popen3([ qw/lvs --noheadings -o/, 'lv_name,pool_lv', $path ]);
-			chomp($lvs);
-			$lvs =~ s/^\s+|\s+$//g;
-			my ($lv, $pool) = split(/\s+/, $lvs);
+			my $lvs = popen3([ qw/lvs --noheadings --separator | -o/, 'lv_name,lv_layout', $path ]);
+			if (defined($lvs)) {
+				chomp($lvs);
+				$lvs =~ s/^\s+|\s+$//g;
+				my ($lv, $layout) = split(/\|/, $lvs);
 
-			return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if defined($pool);
-			return 'Redmirror::Device::Disk::DM::LVM::LV' if defined($lv);
+				return 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
+				return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
+				return 'Redmirror::Device::Disk::DM::LVM::LV' if defined($lv);
+			}
 		}
 	}
 
 	return 'Redmirror::Device::Disk' if (-b $path);
 
-	Fatal("$path is an unknown disk type.");
+	throw("$path is an unknown disk type.");
 }
 
 1;

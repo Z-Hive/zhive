@@ -66,9 +66,23 @@ sub add
 		eval {
 			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
 
+			# If the DRBD already exists, reuse its major/minor. This function can be
+			# called multiple times on an existing DRBD to regenerate the resource file
+			# for the purposes of things like changing hosts.
+			my $api_drbd = eval { $api->get_drbd_by_name($args{name}) };
+			my ($minor, $port);
+			if (defined($api_drbd)) {
+				$minor = $api_drbd->get_minor();
+				$port = $api_drbd->get_port();
+			}
+			else {
+				$minor = $api->get_next_minor();
+				$port = $api->get_next_port();
+			}
+
 			$hosts{$host} = { 
-				minor	=> $api->get_next_minor(),
-				port	=> $api->get_next_port(),
+				minor	=> $minor,
+				port	=> $port,
 				address	=> inet_ntoa([ gethostbyname($host) ]->[4]),
 				ll_dev	=> $args{hosts}->{$host}->get_path()
 			}
@@ -85,15 +99,6 @@ sub add
 			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
 
 			$api->add_res(%args, hosts => \%hosts, secret => $secret);
-		};
-		Error($@) if $@;
-	}
-
-	foreach my $host (keys %{ $args{hosts} }) {
-		eval {
-			my $api = Redmirror::API::Client->new(host => $host, obj => $class->new(name => $args{name}));
-
-			$api->init();
 		};
 		Error($@) if $@;
 	}
@@ -118,7 +123,7 @@ sub add_res
 
 	$res_file = "/etc/drbd.d/$args{name}.res";
 
-	if (-e $res_file) {
+	if (!$args{overwrite} && -e $res_file) {
 		throw("Resource file $res_file already exists.");
 	}
 
@@ -329,6 +334,14 @@ sub secondary
 	return ($? >> 8) == 0;
 }
 
+sub adjust
+{
+	my $self = shift;
+
+	system('drbdadm', 'adjust', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
 sub get_ll_dev
 {
 	my $self = shift;
@@ -348,6 +361,22 @@ sub get_hosts
 	my $xml = $self->_get_xml();
 
 	return keys($xml->{host});
+}
+
+# hostname is optional, defaults to hostname() in _xml_get_port
+sub get_port
+{
+	my ($self, $hostname) = @_;
+
+	return _xml_get_port($self->_get_xml(), $hostname);
+}
+
+# Needed for APIs to fetch DRBD objects remotely
+sub get_drbd_by_name
+{
+	my ($class, $name) = @_;
+
+	return $class->new(name => $name);
 }
 
 sub sh_status
@@ -435,7 +464,7 @@ sub get_next_minor
 
 	my $next_minor = 7700 - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
-		my $minor = _xml_get_minor($xml, $drbd_name);
+		my $minor = _xml_get_minor($xml->{$drbd_name});
 
 		$next_minor = $minor > $next_minor ? $minor : $next_minor;
 	}
@@ -449,7 +478,7 @@ sub get_next_port
 
 	my $next_port = 7700 - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
-		my $port = _xml_get_port($xml, $drbd_name);
+		my $port = _xml_get_port($xml->{$drbd_name});
 
 		$next_port = $port > $next_port ? $port : $next_port;
 	}
@@ -457,33 +486,35 @@ sub get_next_port
 	return $next_port + 1;
 }
 
+# The _xml_get_* functions expect XML as presented by $self->_get_xml(),
+# or dump_xml_all()->{resname}
 sub _xml_get_ll_dev
 {
-	my ($xml, $drbd_name, $hostname) = @_;
+	my ($xml, $hostname) = @_;
 
 	$hostname //= hostname();
 
-	return [ keys($xml->{$drbd_name}->{host}->{$hostname}->{volume}) ]->[0];
+	return [ keys(%{ $xml->{host}->{$hostname}->{volume} }) ]->[0];
 }
 
 sub _xml_get_minor
 {
-	my ($xml, $drbd_name, $hostname) = @_;
+	my ($xml, $hostname) = @_;
 
 	$hostname //= hostname();
 
-	my $ll_dev = _xml_get_ll_dev($xml, $drbd_name);
+	my $ll_dev = _xml_get_ll_dev($xml);
 
-	return $xml->{$drbd_name}->{host}->{$hostname}->{volume}->{$ll_dev}->{device}->[0]->{minor};
+	return $xml->{host}->{$hostname}->{volume}->{$ll_dev}->{device}->[0]->{minor};
 }
 
 sub _xml_get_port
 {
-	my ($xml, $drbd_name, $hostname) = @_;
+	my ($xml, $hostname) = @_;
 
 	$hostname //= hostname();
 
-	return $xml->{$drbd_name}->{host}->{$hostname}->{address}->[0]->{port};
+	return $xml->{host}->{$hostname}->{address}->[0]->{port};
 }
 
 1;

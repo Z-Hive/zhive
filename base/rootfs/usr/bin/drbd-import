@@ -1,0 +1,65 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Common qw/redvars Error/;
+use Sys::Hostname;
+
+my $remote_host = 'hvtest1.ewheeler.net';
+
+my $api = Redmirror->api_new($remote_host);
+
+my %vars = redvars('^LOCAL_');
+my $pool = Redmirror::Device::Disk::detect(dev => "/dev/$vars{LOCAL_HV_VG}/$vars{LOCAL_HV_THINPOOL}");
+
+foreach my $api_drbd ($api->drbd_list(@ARGV)) {
+	my $name = $api_drbd->get_name();
+	my $ll_dev;
+
+	eval { $ll_dev = Redmirror::Device::Disk::detect(dev => "/dev/$vars{LOCAL_HV_VG}/$name-drbd") };
+
+	if (defined($ll_dev)) {
+		my $path = $ll_dev->get_path();
+		Error("$name: Disk $path already exists, skipping.");
+		next;
+	}
+
+	if (-e "/etc/drbd.d/$name.res") {
+		Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
+		next;
+	}
+
+	foreach my $api_host ($api_drbd->get_hosts()) {
+		next if $api_host eq hostname();
+		next if $api_host eq $remote_host;
+
+		my $api_old_drbd = Redmirror::API::Client->new(host => $api_host, obj => 'Redmirror::Device::Disk::DRBD');
+		$api_old_drbd = eval { $api_old_drbd->get_drbd_by_name($name) };
+
+		if (defined($api_old_drbd) && ! eval { $api_old_drbd->down() }) {
+			Error("$name: Failed to down remote DRBD on $api_host, skipping: $@");
+		}
+	}
+
+	$api_drbd->disconnect();
+
+	my $api_ll_dev = $api_drbd->get_ll_dev();
+	$ll_dev = $pool->lvcreate(name => "$name-drbd", size => $api_ll_dev->getsize64() . 'B');
+
+	my $drbd = Redmirror::Device::Disk::DRBD->add(name => $name,
+		overwrite => 1,
+		hosts => {
+			$remote_host => $api_ll_dev,
+			hostname() => $ll_dev
+		});
+
+	$drbd->init();
+	$drbd->up();
+
+	$api_drbd->adjust();
+	$api_drbd->connect();
+}
+
+exit 0;
