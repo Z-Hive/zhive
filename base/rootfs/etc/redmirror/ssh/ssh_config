@@ -5,6 +5,8 @@ GSSAPIKeyExchange no
 KbdInteractiveAuthentication no
 PasswordAuthentication no
 ConnectTimeout 3
+ServerAliveInterval 45
+ServerAliveCountMax 60
 
 # Keyauth only, so this is safe
 StrictHostKeyChecking no
