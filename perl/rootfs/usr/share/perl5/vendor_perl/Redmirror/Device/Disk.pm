@@ -48,7 +48,7 @@ sub detect
 		$minor = _get_minor($path);
 	}
 
-	my $class = _detect_class($path, $major);
+	$class = _detect_class($path, $major);
 
 	return undef unless $class;
 	return $class->new(%args, major => $major, minor => $minor);
