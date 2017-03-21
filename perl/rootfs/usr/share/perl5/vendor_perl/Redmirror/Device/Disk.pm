@@ -25,7 +25,7 @@ sub _class_vars_serializable
 
 sub detect
 {
-	my %args = @_;
+	my ($class, %args) = @_;
 
 	my $path = $args{dev};
 

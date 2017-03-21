@@ -32,13 +32,13 @@ if (!@ARGV) {
 my $api = Redmirror::API::Client->new(host => $remote_host, obj => Redmirror->new());
 
 my %vars = redvars('^LOCAL_');
-my $pool = Redmirror::Device::Disk::detect(dev => "/dev/$vars{LOCAL_HV_VG}/$vars{LOCAL_HV_THINPOOL}");
+my $pool = Redmirror::Device::Disk->detect(dev => "/dev/$vars{LOCAL_HV_VG}/$vars{LOCAL_HV_THINPOOL}");
 
 foreach my $api_drbd ($api->drbd_list(@ARGV)) {
 	my $name = $api_drbd->get_name();
 	my $ll_dev;
 
-	eval { $ll_dev = Redmirror::Device::Disk::detect(dev => "/dev/$vars{LOCAL_HV_VG}/$name-drbd") };
+	eval { $ll_dev = Redmirror::Device::Disk->detect(dev => "/dev/$vars{LOCAL_HV_VG}/$name-drbd") };
 
 	if (defined($ll_dev)) {
 		my $path = $ll_dev->get_path();

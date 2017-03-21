@@ -13,7 +13,7 @@ sub get_ll_dev
 
 	my ($major, $minor) = split(/:/, [ $self->get_table() ]->[7]);
 
-	return Redmirror::Device::Disk::detect(major => $major, minor => $minor);
+	return Redmirror::Device::Disk->detect(major => $major, minor => $minor);
 }
 
 1;

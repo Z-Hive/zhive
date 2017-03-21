@@ -351,7 +351,7 @@ sub get_ll_dev
 
 	$self->{ll_dev} = $ll_dev;
 
-	return Redmirror::Device::Disk::detect(dev => $ll_dev);
+	return Redmirror::Device::Disk->detect(dev => $ll_dev);
 }
 
 sub get_hosts
