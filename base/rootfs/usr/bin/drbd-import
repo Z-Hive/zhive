@@ -5,11 +5,31 @@ use warnings;
 
 use Redmirror;
 use Redmirror::Common qw/redvars Error/;
+
 use Sys::Hostname;
+use Getopt::Long;
 
-my $remote_host = 'hvtest1.ewheeler.net';
+my $local_host = hostname();
+my $remote_host;
 
-my $api = Redmirror->api_new($remote_host);
+my %opts;
+GetOptions(
+	"host|h=s"			=> \$remote_host,
+	"no-init"			=> \$opts{no_init},
+	"no-connect"		=> \$opts{no_connect},
+	"no-peer-connect"	=> \$opts{no_peer_connect}
+) or usage() && exit 1;
+
+if (!defined($remote_host)) {
+	print STDERR "--host is required\n";
+	usage() && exit 1;
+}
+
+if (!@ARGV) {
+	usage() && exit 1;
+}
+
+my $api = Redmirror::API::Client->new(host => $remote_host, obj => Redmirror->new());
 
 my %vars = redvars('^LOCAL_');
 my $pool = Redmirror::Device::Disk::detect(dev => "/dev/$vars{LOCAL_HV_VG}/$vars{LOCAL_HV_THINPOOL}");
@@ -31,8 +51,10 @@ foreach my $api_drbd ($api->drbd_list(@ARGV)) {
 		next;
 	}
 
+	# Down the old host's DRBD since we are the new peer of $remote_host.
+	# This would need to be refactored to add ourself as a host for DRBD 9.
 	foreach my $api_host ($api_drbd->get_hosts()) {
-		next if $api_host eq hostname();
+		next if $api_host eq $local_host;
 		next if $api_host eq $remote_host;
 
 		my $api_old_drbd = Redmirror::API::Client->new(host => $api_host, obj => 'Redmirror::Device::Disk::DRBD');
@@ -48,18 +70,40 @@ foreach my $api_drbd ($api->drbd_list(@ARGV)) {
 	my $api_ll_dev = $api_drbd->get_ll_dev();
 	$ll_dev = $pool->lvcreate(name => "$name-drbd", size => $api_ll_dev->getsize64() . 'B');
 
-	my $drbd = Redmirror::Device::Disk::DRBD->add(name => $name,
-		overwrite => 1,
-		hosts => {
-			$remote_host => $api_ll_dev,
-			hostname() => $ll_dev
-		});
+	my $drbd = Redmirror::Device::Disk::DRBD->add(
+		name		=> $name,
+		overwrite	=> 1,
+		hosts		=> {
+			$remote_host	=> $api_ll_dev,
+			$local_host		=> $ll_dev
+		}
+	);
 
-	$drbd->init();
-	$drbd->up();
-
+	# Adjust also does a connect
 	$api_drbd->adjust();
-	$api_drbd->connect();
+	
+	if ($opts{no_peer_connect}) {
+		$api_drbd->disconnect();
+	}
+
+	if (! $opts{no_init}) {
+		$drbd->init();
+	}
+
+	$drbd->up_noconnect();
+
+	if (! $opts{no_connect}) {
+		$drbd->connect();
+	}
 }
 
 exit 0;
+
+sub usage
+{
+	print STDERR "Usage: drbd-import [options] --host hostname \@group|%vmname|drbd [...]\n";
+	print STDERR "  --host|-h hostname  Host to import DRBD(s) from\n";
+	print STDERR "  --no-init           Do not initialize (create-md) DRBD(s)\n";
+	print STDERR "  --no-connect        Do not connect DRBD(s) locally after import\n";
+	print STDERR "  --no-peer-connect   Do not connect DRBD(s) on peer after import\n";
+}
