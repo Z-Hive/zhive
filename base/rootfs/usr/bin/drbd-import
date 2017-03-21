@@ -29,16 +29,17 @@ if (!@ARGV) {
 	usage() && exit 1;
 }
 
-my $api = Redmirror::API::Client->new(host => $remote_host, obj => Redmirror->new());
+my $r = Redmirror->new();
+my $api = Redmirror::API::Client->new(host => $remote_host, obj => $r);
 
-my %vars = redvars('^LOCAL_');
-my $pool = Redmirror::Device::Disk->detect(dev => "/dev/$vars{LOCAL_HV_VG}/$vars{LOCAL_HV_THINPOOL}");
+my $pool = $r->get_pool();
+my $vg_name = $pool->{vg}->get_name();
 
 foreach my $api_drbd ($api->drbd_list(@ARGV)) {
 	my $name = $api_drbd->get_name();
 	my $ll_dev;
 
-	eval { $ll_dev = Redmirror::Device::Disk->detect(dev => "/dev/$vars{LOCAL_HV_VG}/$name-drbd") };
+	eval { $ll_dev = Redmirror::Device::Disk->detect(dev => "/dev/$vg_name/$name-drbd") };
 
 	if (defined($ll_dev)) {
 		my $path = $ll_dev->get_path();

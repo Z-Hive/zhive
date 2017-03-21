@@ -54,6 +54,15 @@ sub _crm_mon
 
 }
 
+sub get_pool
+{
+	my $self = shift;
+
+	my %redvars = redvars('^LOCAL_');
+
+	return Redmirror::Device::Disk->detect(dev => "/dev/$redvars{LOCAL_HV_VG}/$redvars{LOCAL_HV_THINPOOL}");
+}
+
 =pod
 TODO: Validate filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
 $VAR1 = {
