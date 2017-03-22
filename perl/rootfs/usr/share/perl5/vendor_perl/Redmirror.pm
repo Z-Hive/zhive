@@ -158,13 +158,13 @@ sub get_drbds
 
 sub _drbd_list_match
 {
-	my ($opt, $sh_status) = @_;
+	my ($opt, $drbd_info) = @_;
 
-	return 0 unless defined($sh_status);
+	return 0 unless defined($drbd_info);
 
 	foreach my $key (keys %{ $opt }) {
-		return 0 if (defined($opt->{$key}) && !defined($sh_status->{$key}));
-		return 0 if (defined($opt->{$key}) && defined($sh_status->{$key}) && lc($opt->{$key}) ne lc($sh_status->{$key}));
+		return 0 if (defined($opt->{$key}) && !defined($drbd_info->{$key}));
+		return 0 if (defined($opt->{$key}) && defined($drbd_info->{$key}) && lc($opt->{$key}) ne lc($drbd_info->{$key}));
 	}
 
 	return 1;
