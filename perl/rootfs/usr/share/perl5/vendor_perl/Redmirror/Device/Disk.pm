@@ -11,6 +11,8 @@ use Redmirror::Device::Disk::DM::LUKS;
 use Redmirror::Device::Disk::DM::LVM::LV;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
+use POSIX;
+
 sub _class_vars_serializable
 {
 	my $self = shift;

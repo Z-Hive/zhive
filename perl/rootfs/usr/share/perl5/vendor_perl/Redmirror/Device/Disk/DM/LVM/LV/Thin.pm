@@ -23,7 +23,7 @@ sub snapshot
 	my %args = @_;
 
 	my %default_flags = (
-		name				=> Redmirror::Device::Disk::_snapshot_name(%args),
+		name				=> Redmirror::Device::Disk::_snapshot_name(name => $self->{name}, %args),
 		setactivationskip	=> 'n',
 		autobackup			=> 'n',
 	);
