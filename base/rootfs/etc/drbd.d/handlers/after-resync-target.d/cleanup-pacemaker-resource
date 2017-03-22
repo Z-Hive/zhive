@@ -1,5 +1,6 @@
 #!/bin/bash
 
+(
 # Only run this if a virtual machine is failed
 vm-list -q --failed @all || exit 0
 
@@ -16,5 +17,4 @@ fi
 if vm-list -q --failed $PCS_RESOURCE; then
 	pcs resource cleanup $PCS_RESOURCE
 fi
-
-exit $?
+) &
