@@ -1,85 +1,195 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-. /etc/redmirror/functions
+use strict;
+use warnings;
 
-LUKS=false
-APIACTION='add'
+use Redmirror;
+use Redmirror::Common qw/lcm Error Debug/;
 
-while [[ "$1" =~ ^- ]]; do
-	if [ "$1" = '--luks' ]; then
-		LUKS=true
-	elif [ "$1" = '-n' ]; then
-		APIACTION='add-res'
-	fi
-	shift
-done
+use Sys::Hostname;
+use Getopt::Long;
 
-NAME=$1
-DISKSIZE=$2
+my $local_host = hostname();
 
-DISKPATH="/dev/drbd/by-res/$NAME"
+my %opts;
+GetOptions(
+	"size|s=s"			=> \$opts{size},
+	"import|i"			=> \$opts{import},
 
-if [ -z "$NAME" ] ; then
-	echo >&2 "Usage: $(basename $0) [options] name size[bBsSkKmMgGtTpPeE]"
-	echo >&2 "  -n      Skips the creation of logical volumes."
-	echo >&2 "  --luks  Format the DRBD with luks."
-	exit 1
-fi
+	"remote|r=s"		=> \$opts{remote_host},
+	"luks|l"			=> \$opts{luks},
 
-if $LUKS && ! [ -x "$(which luks-gpg-genkey 2> /dev/null)" ]; then
-	echo >&2 "Option --luks requires package redmirror-luks"
-	exit 1
-fi
+	"no-connect"		=> \$opts{no_connect},
+	"no-peer-connect"	=> \$opts{no_peer_connect}
+) or usage() && exit 1;
 
-if [ -z "$DISKSIZE" ] && [ "$APIACTION" = 'add' ]; then
-	echo >&2 "Cannot create an LV without a size."
-	exit 1
-fi
+if ($opts{import} && $opts{size}) {
+	print STDERR "--import and --size are mutually exclusive. Do you mean drbd-resize?\n";
+	usage() && exit 1;
+}
 
-if [ -e "/etc/drbd.d/${NAME}.res" ] ; then
-	echo >&2 "DRBD $NAME already exists: /etc/drbd.d/${NAME}.res"
-	exit 1
-fi
+if ($opts{import} && $opts{luks}) {
+	print STDERR "--import and --luks are mutually exclusive.\n";
+	usage() && exit 1;
+}
 
-# Assign port number = (last used + 1) or 7700 if none used
-LASTPORT=`grep -h address /etc/drbd.d/* 2>/dev/null | cut -f2 -d: | tr -d \; | sort -nu | tail -1`
-LASTPORT=${LASTPORT:-7699}
-PORT=$(( $LASTPORT + 1 ))
+if (! $opts{import} && ($opts{no_connect} || $opts{no_peer_connect})) {
+	print STDERR "Only --import can take --no-connect and --no-peer-connect\n";
+	usage() && exit 1;
+}
 
-SECRET=`dd if=/dev/urandom bs=1 count=30 2>/dev/null | base64 | tr -d / | tr -d +` 
+if (!$opts{size} && !$opts{import}) {
+	print STDERR "You must specify either --size or --import.\n";
+	usage() && exit 1;
+}
 
-LOCAL_EXT_SIZE=$(vgs $LOCAL_HV_VG -o vg_extent_size --noheading --units k |cut -d . -f1)
+if (!@ARGV) {
+	usage() && exit 1;
+}
 
-REMOTE_LCM_SIZE=$(redmirror-api --host $REMOTE_HV_IP drbd $APIACTION $NAME "$SECRET" $PORT $LOCAL_EXT_SIZE $REMOTE_HV_THINPOOL)
-RC=$?
+my $r = Redmirror->new();
+my $r_local = Redmirror::API::Client->new(host => $local_host, obj => $r);
+my $p_local = $r_local->get_pool();
 
-if [ $RC -eq 0 ] && ! redmirror-api drbd $APIACTION $NAME "$SECRET" $PORT $REMOTE_LCM_SIZE $LOCAL_HV_THINPOOL > /dev/null; then
-	echo >&2 "Created remote volume and resource but failed to create local volume or resource $NAME."
-	exit 1
-fi
+my $r_remote;
+my $p_remote;
 
-if redmirror-api --host $REMOTE_HV_IP drbdadm up $NAME && drbdadm up $NAME; then
-	if [ "$APIACTION" = 'add' ]; then
-		drbdadm primary --force $NAME
-	fi
-else
-	echo >&2 "Unable to up the volume after adding."
-	exit 1
-fi
+if ($opts{remote_host}) {
+	$r_remote = Redmirror::API::Client->new(host => $opts{remote_host}, obj => $r);
+	$p_remote = $r_remote->get_pool();
+}
 
-while [ "$(drbdadm dstate $NAME)" != 'UpToDate/UpToDate' ]; do
-	sleep .1
-done
+my @drbds;
+my %api_drbds;
+if ($opts{import}) {
+	%api_drbds = map { $_->get_name() => $_ } $r_remote->drbd_list(@ARGV);
+	@drbds = keys %api_drbds;
+}
+else {
+	@drbds = @ARGV;
+}
 
-if [ "$APIACTION" = 'add' ]; then
-	# Then we resize the volume to the proper size and assume clean
-	drbd-resize $DISKSIZE $NAME
+foreach my $name (@drbds) {
+	if (-e "/etc/drbd.d/$name.res") {
+		Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
+		next;
+	}
 
-	if $LUKS; then
-		echo YES | luks-gpg-genkey --format /dev/drbd/by-res/$NAME
-	fi
+	my $ll_dev_local;
+	my $ll_dev_remote;
 
-	drbdadm secondary $NAME
-fi
+	if ($opts{import}) {
+		# Down the old host's DRBD since we are the new peer of $opts{remote_host}.
+		# This would need to be refactored to add ourself as a host for DRBD 9.
+		my $api_drbd = $api_drbds{$name};
+		foreach my $api_host ($api_drbd->get_hosts()) {
+			next if $api_host eq $local_host;
+			next if $api_host eq $opts{remote_host};
 
-exit 0
+			my $api_old_drbd = Redmirror::API::Client->new(host => $api_host, obj => 'Redmirror::Device::Disk::DRBD');
+			$api_old_drbd = eval { $api_old_drbd->get_drbd_by_name($name) };
+
+			if (defined($api_old_drbd) && ! eval { $api_old_drbd->down() }) {
+				Error("$name: Failed to down remote DRBD on $api_host, skipping: $@");
+			}
+		}
+
+		$api_drbd->disconnect();
+
+		$ll_dev_remote = $api_drbd->get_ll_dev();
+		$ll_dev_local = $p_local->lvcreate(name => "$name-drbd", size => $ll_dev_remote->getsize64() . 'B');
+	}
+	elsif ($opts{remote_host}) {
+		my $vg_local = $p_local->get_vg();
+		my $vg_remote = $p_remote->get_vg();
+
+		my $ext_local = $vg_local->get_extent_size_kb();
+		my $ext_remote = $vg_remote->get_extent_size_kb();
+
+		my $size = lcm($ext_local, $ext_remote);
+
+		$ll_dev_local = $p_local->lvcreate(name => "$name-drbd", size => "${size}k");
+		$ll_dev_remote = $p_remote->lvcreate(name => "$name-drbd", size => "${size}k");
+	}
+	else {
+		$ll_dev_local = $p_local->lvcreate(name => "$name-drbd", size => $opts{size});
+	}
+
+	my $drbd = Redmirror::Device::Disk::DRBD->add(
+		name		=> $name,
+		overwrite	=> 1,
+		hosts		=> {
+			$local_host => $ll_dev_local,
+			$opts{remote_host} ? ($opts{remote_host} => $ll_dev_remote) : ()
+		}
+	);
+
+	my $drbd_local = Redmirror::API::Client->new(host => $local_host, obj => $drbd);
+	my $drbd_remote = Redmirror::API::Client->new(host => $opts{remote_host}, obj => $drbd) if $opts{remote_host};
+	
+	if ($opts{import}) {
+		# Adjust also does a connect
+		$drbd_remote->adjust();
+
+		if ($opts{no_peer_connect}) {
+			$drbd_remote->disconnect();
+		}
+
+		$drbd_local->init();
+
+		$drbd_local->up_noconnect();
+
+		if (! $opts{no_connect}) {
+			$drbd_local->connect();
+		}
+	}
+	else {
+		$drbd_local->init();
+		$drbd_local->up_noconnect();
+
+		if ($opts{remote_host}) {
+			$drbd_remote->init();
+			$drbd_remote->up();
+		}
+
+		$drbd_local->primary('force');
+
+		if ($opts{remote_host}) {
+			$drbd_local->connect();
+			$drbd_local->waitfor(pdsk => 'UpToDate', disk => 'UpToDate');
+
+			$ll_dev_local->resize($opts{size});
+			$ll_dev_remote->resize($opts{size});
+
+			$drbd_local->resize();
+		}
+		else {
+			$drbd_local->waitfor(disk => 'UpToDate');
+		}
+
+		while (!$drbd_local->secondary()) {
+			select(undef, undef, undef, .1);
+		}
+	}
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: drbd-add [options] (--import|--size size[BSKMGTPE]) drbdname [...]\n";
+	print STDERR "\n";
+	print STDERR "  --remote|-r host   The remote host to add/import to/from\n";
+	print STDERR "  --size|-s   size   The size of the DRBD(s)\n";
+	print STDERR "  --luks|-l          Format LUKS on top of DRBD(s)\n";
+	print STDERR "  --import|-i        Import DRBD(s) from --remote host\n";
+	print STDERR "\n";
+	print STDERR "  --no-connect       Do not connect DRBD(s) locally after import\n";
+	print STDERR "  --no-peer-connect  Do not connect DRBD(s) on peer after import\n";
+	print STDERR "\n";
+	print STDERR "  --import is mutually exclusive with: --size, --luks\n";
+	print STDERR "  If --import is specified, you may also list groups or VMs\n";
+	print STDERR "  in the standard format of drbdname|\@drbdgroup|\%vmname\n";
+
+	return 1;
+}
