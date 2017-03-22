@@ -108,10 +108,10 @@ sub drbd_list
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $drbd = $xml->{$drbd_name};
 		my $obj = $drbd->{obj} = {};
-		my $ll_dev = Redmirror::Device::Disk::DRBD::_xml_get_ll_dev($xml, $drbd_name);
+		my $ll_dev = Redmirror::Device::Disk::DRBD::_xml_get_ll_dev($xml->{$drbd_name});
 
 		$obj->{name} = $drbd_name;
-		$obj->{minor} = Redmirror::Device::Disk::DRBD::_xml_get_minor($xml, $drbd_name);
+		$obj->{minor} = Redmirror::Device::Disk::DRBD::_xml_get_minor($xml->{$drbd_name});
 		$obj->{ll_dev} = $ll_dev;
 		$obj->{hosts} = [ keys($drbd->{host}) ];
 	}
@@ -158,13 +158,13 @@ sub get_drbds
 
 sub _drbd_list_match
 {
-	my ($opt, $h) = @_;
+	my ($opt, $sh_status) = @_;
 
-	return 0 unless defined($h);
+	return 0 unless defined($sh_status);
 
 	foreach my $key (keys %{ $opt }) {
-		return 0 if defined($opt->{$key}) && !defined($h->{$key});
-		return 0 if (defined($opt->{$key}) && defined($h->{$key}) && lc($opt->{$key}) ne lc($h->{$key}));
+		return 0 if (defined($opt->{$key}) && !defined($sh_status->{$key}));
+		return 0 if (defined($opt->{$key}) && defined($sh_status->{$key}) && lc($opt->{$key}) ne lc($sh_status->{$key}));
 	}
 
 	return 1;
