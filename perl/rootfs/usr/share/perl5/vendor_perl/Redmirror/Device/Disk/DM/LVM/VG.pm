@@ -60,21 +60,27 @@ sub get_lv_by_name
 	return $lv;
 }
 
-sub get_lvs_by_regex
+sub get_extent_size_kb
 {
 	my $self = shift;
-	my $regex = shift;
 
-	my $lvs = popen('lvs -o lv_name ' . $self->{name} . " |grep -P '$regex'");
-	chomp($lvs);
+	my %vars = redvars('LOCAL_HV_VG');
 
-	my @vols;
-	foreach my $lv (split /\n/, $lvs) {
-		$lv =~ s/ //g;
-		push @vols, $self->get_lv_by_name($lv);
+	my $err;
+	my $ext_size = popen3([ 'vgs', $vars{LOCAL_HV_VG}, qw/-o vg_extent_size --noheading --units k/ ],
+		undef,
+		undef,
+		\$err
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($err);
 	}
 
-	return @vols;
+	chomp($ext_size);
+	$ext_size =~ s/\..*$//;
+
+	return $ext_size;
 }
 
 1;
