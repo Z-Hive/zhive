@@ -61,12 +61,34 @@ sub rename
 	return 1;
 }
 
+sub resize
+{
+	my ($self, $size) = @_;
+
+	my $txt;
+	popen3([ 'lvresize', '-An', '-L', $size, $self->{vg}->get_name() . '/' . $self->{name} ],
+		undef, \$txt, \$txt);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
 sub get_path
 {
 	my $self = shift;
 	my $vg = $self->{vg}->get_name();
 	
 	return "/dev/$vg/" . $self->{name};
+}
+
+sub get_vg
+{
+	my $self = shift;
+
+	return $self->{vg};
 }
 
 sub _lvremove
