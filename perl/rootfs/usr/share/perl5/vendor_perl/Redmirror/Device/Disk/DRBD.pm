@@ -9,10 +9,12 @@ use parent 'Redmirror::Device::Disk';
 
 use Redmirror::Common qw/popen popen3 throw Debug Error randbytes_base64 redvars/;
 use Redmirror::Template;
+
 use XML::LibXML::Simple;
 use Sys::Hostname;
-use POSIX;
+use IO::Select;
 use Socket;
+use POSIX;
 
 sub _class_vars_serializable
 {
@@ -91,7 +93,7 @@ sub add
 	}
 
 	my $secret = randbytes_base64(32);
-	$secret =~ s![/\+]+!!g;
+	$secret =~ tr![/=\+]+!!d;
 	$secret = substr($secret, 0, 40);
 
 	foreach my $host (keys %{ $args{hosts} }) {
@@ -187,11 +189,10 @@ sub init
 {
 	my $self = shift;
 
-	my %vars = redvars();
+	my %vars = redvars('^DRBD_AL');
 
 	my $txt = '';
-	popen3([ qw/drbdadm -- --force wipe-md/, $self->{name} ],
-		undef, \$txt, \$txt);
+	popen3([ qw/drbdadm -- --force wipe-md/, $self->{name} ], undef, \$txt, \$txt);
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -202,7 +203,28 @@ sub init
 			'--al-stripes', $vars{DRBD_AL_STRIPES},
 			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
 			'create-md', $self->{name} ],
-		undef, \$txt, \$txt);
+		undef, \$txt, \$txt
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+}
+
+sub resize
+{
+	my $self = shift;
+
+	my %vars = redvars('^DRBD_AL');
+
+	my $txt = '';
+
+	popen3([ qw/drbdadm --/,
+			'--al-stripes', $vars{DRBD_AL_STRIPES},
+			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
+			'--assume-clean', 'resize', $self->{name} ],
+		undef, \$txt, \$txt
+	);
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -320,9 +342,9 @@ sub disconnect
 
 sub primary
 {
-	my $self = shift;
+	my ($self, $force) = @_;
 
-	system('drbdadm', 'primary', "minor-$self->{minor}");
+	system('drbdadm', 'primary', $force ? '--force' : (), "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -377,6 +399,62 @@ sub get_drbd_by_name
 	my ($class, $name) = @_;
 
 	return $class->new(name => $name);
+}
+
+sub waitfor
+{
+	my ($self, %args) = @_;
+
+	my $status = $self->status();
+	_sh_status_validate(\%args, $status);
+
+	my $done = 1;
+	foreach my $arg (keys %args) {
+		$done = 0 if lc($status->{$arg}) ne lc($args{$arg});
+	}
+
+	return if $done;
+
+	open(my $event, '-|', qw/drbdsetup events/, $self->{name})
+		or $self->throw($!);
+	my $s = IO::Select->new();
+	$s->add($event);
+
+	my $start_time = time();
+	my $timeout = $args{timeout};
+	$timeout //= 0;
+	delete($args{timeout});
+
+	do {
+		while ($s->can_read(0)) {
+			my $line = <$event>;
+			$self->throw("Unexpected close of events file descriptor") if ! defined $line;
+		}
+
+		IO::Select::select($s, undef, undef, 1);
+
+		$status = $self->status();
+
+		$done = 1;
+		foreach my $arg (keys %args) {
+			$done = 0 if lc($status->{$arg}) ne lc($args{$arg});
+		}
+	} while (!$done && ($timeout == 0 || (time() - $start_time) < $timeout));
+
+	close($event);
+}
+
+sub _sh_status_validate
+{
+	my ($opt, $sh_status) = @_;
+
+	return 0 unless defined($sh_status);
+
+	foreach my $key (keys %{ $opt }) {
+		if (defined($opt->{$key}) && !defined($sh_status->{$key})) {
+			throw("$key is not defined as provided by drbdsetup sh-status");
+		}
+	}
 }
 
 sub sh_status
