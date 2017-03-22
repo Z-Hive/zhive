@@ -21,7 +21,15 @@ sub lvcreate
 	my $self = shift;
 	my %args = @_;
 
-	my $txt = popen('lvcreate', '-An', '-n', $args{name}, '-T', $self->{vg}->get_name() . '/' . $self->{name}, -V, $args{size});
+	my $txt;
+
+	popen3(
+		[ 'lvcreate', '-An',
+			'-n', $args{name},
+			'-T', $self->{vg}->get_name() . '/' . $self->{name},
+			'-V', $args{size} ],
+		undef, \$txt, \$txt
+	);
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
