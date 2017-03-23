@@ -1,0 +1,106 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Common qw/lcm Error Debug/;
+
+use Sys::Hostname;
+use Getopt::Long;
+
+my $local_host = hostname();
+
+my %opts;
+GetOptions(
+	"remote|r=s"		=> \$opts{remote_host},
+
+	"no-connect"		=> \$opts{no_connect},
+	"no-peer-connect"	=> \$opts{no_peer_connect}
+) or usage() && exit 1;
+
+if (!@ARGV) {
+	usage() && exit 1;
+}
+
+if (!$opts{remote_host}) {
+	Error("Missing required argument --remote");
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+my $r_local = Redmirror::API::Client->new(host => $local_host, obj => $r);
+my $p_local = $r_local->get_pool();
+
+my $r_remote = Redmirror::API::Client->new(host => $opts{remote_host}, obj => $r);
+my $p_remote = $r_remote->get_pool();
+
+my %drbds_remote = map { $_->get_name() => $_ } $r_remote->drbd_list(@ARGV);
+my @drbds = keys %drbds_remote;
+foreach my $name (@drbds) {
+	if (-e "/etc/drbd.d/$name.res") {
+		Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
+		next;
+	}
+
+	my $ll_dev_local;
+	my $ll_dev_remote;
+
+	# Down the old host's DRBD since we are the new peer of $opts{remote_host}.
+	# This would need to be refactored to add ourself as a host for DRBD 9.
+	my $drbd_remote = $drbds_remote{$name};
+	foreach my $api_host ($drbd_remote->get_hosts()) {
+		next if $api_host eq $local_host;
+		next if $api_host eq $opts{remote_host};
+
+		my $api_old_drbd = Redmirror::API::Client->new(host => $api_host, obj => 'Redmirror::Device::Disk::DRBD');
+		$api_old_drbd = eval { $api_old_drbd->get_drbd_by_name($name) };
+
+		if (defined($api_old_drbd) && ! eval { $api_old_drbd->down() }) {
+			Error("$name: Failed to down remote DRBD on $api_host, skipping: $@");
+		}
+	}
+
+	$drbd_remote->disconnect();
+
+	$ll_dev_remote = $drbd_remote->get_ll_dev();
+	$ll_dev_local = $p_local->lvcreate(name => "$name-drbd", size => $ll_dev_remote->getsize64() . 'B');
+
+	my $drbd = Redmirror::Device::Disk::DRBD->add(
+		name		=> $name,
+		overwrite	=> 1,
+		hosts		=> {
+			$local_host			=> $ll_dev_local,
+			$opts{remote_host}	=> $ll_dev_remote
+		}
+	);
+
+	my $drbd_local = Redmirror::API::Client->new(host => $local_host, obj => $drbd);
+	
+	# Adjust also does a connect
+	$drbd_remote->adjust();
+
+	if ($opts{no_peer_connect}) {
+		$drbd_remote->disconnect();
+	}
+
+	$drbd_local->init();
+
+	$drbd_local->up_noconnect();
+
+	if (! $opts{no_connect}) {
+		$drbd_local->connect();
+	}
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: drbd-import [options] --remote host drbdname|\@drbdgroup|\%vmname [...]\n";
+	print STDERR "  --remote|-r host   The remote host to import from\n";
+	print STDERR "  --no-connect       Do not connect DRBD(s) locally after import\n";
+	print STDERR "  --no-peer-connect  Do not connect DRBD(s) on peer after import\n";
+
+	return 1;
+}
