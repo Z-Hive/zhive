@@ -34,11 +34,14 @@ sub _can_deserialize
 
 	my $ok = [
 		qr/^Redmirror::Device::[a-zA-Z:]*$/,
+		qr/^Redmirror$/
 	];
 
 	foreach my $regex (@$ok) {
 		return 1 if $class =~ $regex;
 	}
+
+	Error("$class cannot deserialize");
 
 	return 1;
 	return 0;
@@ -155,13 +158,21 @@ sub AUTOLOAD {
 
 	$function =~ s/.*:://;
 
-	if (!defined($self->{_obj})) {
+	my $object = $self->{_obj};
+
+	if (!defined($object)) {
 		$self->throw("Cannot make API call with an undefined object: Did you forget to call api->api_wrap_obj()?");
+	}
+
+	# Call the local function if the class indicated that it is safe to do so.
+	if ($object->_api_local()->{$function}) {
+		$depth--;
+		return $object->$function(@_);
 	}
 
 	my $json = to_json(
 		{
-			object		=> $self->{_obj},
+			object		=> $object,
 			function	=> $function,
 			args		=> [@_],
 		},

@@ -15,7 +15,8 @@ sub new
 		throw("host must be defined.");
 	}
 
-	my $api = Redmirror::API::Client::Socket->new(%args);
+	my $api = Redmirror::API::Client::Socket->new(host => $args{host});
+	$api->api_set_obj($args{obj}) if defined($args{obj});
 
 	return $api;
 }

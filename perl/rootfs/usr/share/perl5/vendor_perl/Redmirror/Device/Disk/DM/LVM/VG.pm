@@ -24,6 +24,11 @@ sub _class_vars_required
 	return [ qw/name/ ];
 }
 
+sub _api_local
+{
+	return { get_name => 1 };
+}
+
 sub get_name
 {
 	my $self = shift;

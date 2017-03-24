@@ -11,6 +11,7 @@ sub _do_api_call
 	my $self = shift;
 	my $json = shift;
 
+	my $object_list;
 	my $single_request = 0;
 	my $request = from_json($json);
 
@@ -21,14 +22,32 @@ sub _do_api_call
 		$request = [ $request ];
 		$single_request = 1;
 	}
+	elsif (ref($request) eq 'ARRAY') {
+		# If this is an array, then the object list is the first element of the array.
+		# instantiate them once for faster access and reduce network overhead.
+		$object_list = shift @$request;
+		$_ = $self->_instantiate_from_deserialized_hash($_) foreach @$object_list;
+	}
+	else {
+		$self->throw("Invalid request type: " . ref($request));
+	}
 
 	my @resp;
 	foreach my $h (@{ $request }) {
 		my $object;
+
+		# Use the reference from the $object_list if it exists otherwise instantiate.
 		if (defined($h->{object})) {
-			$object = $self->_instantiate_from_deserialized_hash($h->{object});
+			if ($object_list) {
+				$object = $object_list->[$h->{object}];
+			}
+			else {
+				$object = $self->_instantiate_from_deserialized_hash($h->{object});
+			}
 		}
 		elsif (defined($h->{ret_idx_obj})) {
+			# If ret_idx_obj is defined, then the object is being called from the
+			# return value from something ealier in the request:
 			$object = $resp[$h->{ret_idx_obj}]->{retval}->[0];
 		}
 
@@ -47,13 +66,13 @@ sub _do_api_call
 
 		### Build and return response
 		my $resp = {
-				exception	=> $@,
-				retval		=> $return
+				$@ ? (exception => $@) : (),
+				defined($return) ? (retval => $return) : ()
 			};
 
 		push @resp, $resp;
 
-		last if $resp->{exception};
+		last if exists $resp->{exception};
 	}
 
 	if ($single_request) {

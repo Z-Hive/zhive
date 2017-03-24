@@ -11,7 +11,7 @@ sub _class_vars
 	my $self = shift;
 
 	return { %{ $self->SUPER::_class_vars },
-		host => 'hostname_t',
+		host => 'hostname_t'
 	}
 }
 

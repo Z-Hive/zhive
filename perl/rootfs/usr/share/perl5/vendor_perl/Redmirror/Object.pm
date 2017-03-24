@@ -37,6 +37,7 @@ sub _class_var_types
 		map { $_ => qr(^$_$) } (
 			'Redmirror',
 			'Redmirror::API::Request',
+			'Redmirror::API::Request::Part',
 			'Redmirror::Corosync::Member',
 			'Redmirror::Device::Disk::DM::LVM::VG'
 		),
@@ -78,6 +79,13 @@ sub _class_vars_public
 }
 
 sub _class_vars_default
+{
+	return {};
+}
+
+# Functions mapped as true in this hash will not make remote calls when
+# Redmirror::API->AUTOLOAD() is called.
+sub _api_local
 {
 	return {};
 }

@@ -11,12 +11,13 @@ our $AUTOLOAD;
 sub _class_vars
 {
 	return {
-		obj			=> 'redmirror_t',
-		req			=> 'Redmirror::API::Request',
-		idx			=> 'int_t',
-		ret_idx_obj	=> 'int_t',
-		function	=> 'name_t',
-		args		=> 'ARRAY'
+		obj				=> 'redmirror_t',
+		req				=> 'Redmirror::API::Request',
+		idx				=> 'int_t',
+		ret_idx_obj		=> 'int_t',
+		function		=> 'name_t',
+		args			=> 'ARRAY',
+		calling_part	=> 'Redmirror::API::Request::Part'
 	};
 }
 
@@ -40,8 +41,9 @@ sub AUTOLOAD {
 	$self->{args} = \@_;
 
 	my $part = Redmirror::API::Request::Part->new(
-			ret_idx_obj => $self->{idx},
-			req => $self->{req}
+			ret_idx_obj		=> $self->{idx},
+			req				=> $self->{req},
+			calling_part	=> $self
 		);
 
 	return $part;
