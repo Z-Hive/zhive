@@ -6,6 +6,7 @@ use Redmirror::API::Request::Part;
 
 use Scalar::Util 'refaddr';
 use Data::Dumper;
+use IO::Select;
 use JSON;
 
 use strict;
@@ -52,12 +53,66 @@ sub send
 
 	my $client = Redmirror::API::Client->new(host => $self->{host});
 
-	my $resp = $client->_dispatch(to_json($self->_build_request(), { allow_blessed => 1, convert_blessed => 1 }));
+	my $resp = $client->_dispatch($self->_build_json());
 
-	my $results = eval { from_json($resp) } || [];
+	return $self->_process_json($client, $resp);
+}
 
+sub async_send_requests
+{
+	my @requests = @_;
 
-	# Note that we are caching objects that are being sent.
+	my $s = IO::Select->new();
+
+	my %request_fds;
+	my %request_apis;
+
+	foreach my $req (@requests) {
+		my $api = Redmirror::API::Client->new(host => $req->{host});
+
+		$api->_json_send($req->_build_json());
+
+		my $fd = $api->_get_fd();
+		$s->add($fd);
+
+		$request_fds{$fd} = $req;
+		$request_apis{$fd} = $api;
+	}
+
+	do {
+		IO::Select->select($s, undef, undef, undef);
+		my @readers = $s->can_read(0);
+		foreach my $fd (@readers) {
+			my $req = $request_fds{$fd};
+			my $api = $request_apis{$fd};
+			my $json = $api->_json_receive();
+
+			$req->_process_json($api, $json);
+
+			delete $request_fds{$fd};
+			delete $request_apis{$fd};
+
+			$s->remove($fd);
+		}
+	} while (keys %request_fds);
+}
+
+sub result
+{
+	my ($self, $part) = @_;
+
+	my $ret = $part->{calling_part}->{_result};
+
+	return @$ret if wantarray;
+	return $ret->[0];
+}
+
+sub _process_json
+{
+	my ($self, $client, $json) = @_;
+
+	my $results = eval { from_json($json) } || [];
+
 	my $i = 0;
 	foreach my $result (@$results) {
 		$self->throw("Server: " . Dumper($result->{exception})) if ($result->{exception});
@@ -71,14 +126,11 @@ sub send
 	return $i;
 }
 
-sub result
+sub _build_json
 {
-	my ($self, $part) = @_;
+	my $self = shift;
 
-	my $ret = $part->{calling_part}->{_result};
-
-	return @$ret if wantarray;
-	return $ret->[0];
+	return to_json($self->_build_request(), { allow_blessed => 1, convert_blessed => 1 });
 }
 
 sub _build_request
