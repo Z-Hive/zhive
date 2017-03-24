@@ -87,9 +87,7 @@ sub _deserialize
 
 	my $ret = $self->_instantiate_from_deserialized_hash($h->{retval});
 
-#	Debug $ret;
 	return @$ret if wantarray;
-	
 	return $ret->[0];
 }
 

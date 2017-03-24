@@ -36,6 +36,7 @@ sub _class_var_types
 		redmirror_t		=> qr(^Redmirror:?[a-zA-Z:]*$),
 		map { $_ => qr(^$_$) } (
 			'Redmirror',
+			'Redmirror::API::Request',
 			'Redmirror::Corosync::Member',
 			'Redmirror::Device::Disk::DM::LVM::VG'
 		),
