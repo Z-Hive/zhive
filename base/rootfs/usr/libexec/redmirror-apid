@@ -25,7 +25,7 @@ my %api_sock_to_hv_server;
 
 my $r = Redmirror->new();
 my @hvs = $r->hv_list('@all');
-my $s = IO::Select->new;
+my $s = IO::Select->new();
 
 umask(077);
 mkdir('/var/run/redmirror/api');
@@ -106,8 +106,8 @@ while (1) {
 				# Get there peer socket:
 				my $out = $connections{$fh};
 
-				my $fhno = fileno($fh);
-				my $outno = fileno($out);
+				my $fhno = eval { fileno($fh) } // '(undef)';
+				my $outno = eval { fileno($out) } // '(undef)';
 
 				if (ref($out) eq "GLOB") {
 					print STDERR "[$outno>>$fhno] $line";

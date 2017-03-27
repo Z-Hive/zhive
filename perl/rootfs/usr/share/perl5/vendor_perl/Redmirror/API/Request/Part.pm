@@ -11,13 +11,14 @@ our $AUTOLOAD;
 sub _class_vars
 {
 	return {
-		obj				=> 'redmirror_t',
-		req				=> 'Redmirror::API::Request',
-		idx				=> 'int_t',
-		ret_idx_obj		=> 'int_t',
-		function		=> 'name_t',
-		args			=> 'ARRAY',
-		calling_part	=> 'Redmirror::API::Request::Part'
+		obj			=> 'redmirror_t',
+		req			=> 'Redmirror::API::Request',
+		idx			=> 'int_t',
+		ret_obj_idx	=> 'int_t',
+		function	=> 'name_t',
+		args		=> 'ARRAY',
+		request_ref	=> 'HASH',
+		req_serial	=> 'int_t'
 	};
 }
 
@@ -36,14 +37,15 @@ sub AUTOLOAD {
 	my $function = $AUTOLOAD;
 	$function =~ s/.*:://;
 
-	$self->{idx} = $self->{req}->add_part($self);
 	$self->{function} = $function;
 	$self->{args} = \@_;
+	my $cloned_part = $self->{req}->add_part($self);
 
 	my $part = Redmirror::API::Request::Part->new(
-			ret_idx_obj		=> $self->{idx},
-			req				=> $self->{req},
-			calling_part	=> $self
+			ret_obj_idx	=> $cloned_part->{idx},
+			req			=> $self->{req},
+			request_ref	=> $cloned_part,
+			req_serial	=> $self->{req}->{_req_serial}
 		);
 
 	return $part;

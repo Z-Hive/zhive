@@ -45,10 +45,10 @@ sub _do_api_call
 				$object = $self->_instantiate_from_deserialized_hash($h->{object});
 			}
 		}
-		elsif (defined($h->{ret_idx_obj})) {
-			# If ret_idx_obj is defined, then the object is being called from the
+		elsif (defined($h->{ret_obj_idx})) {
+			# If ret_obj_idx is defined, then the object is being called from the
 			# return value from something ealier in the request:
-			$object = $resp[$h->{ret_idx_obj}]->{retval}->[0];
+			$object = $resp[$h->{ret_obj_idx}]->{retval}->[0];
 		}
 
 		my $function = $h->{function};

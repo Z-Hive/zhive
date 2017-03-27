@@ -12,9 +12,30 @@ use JSON;
 use strict;
 use warnings;
 
+BEGIN {
+	use Exporter ();
+
+	our ($VERSION, @EXPORT, @ISA);
+
+	$VERSION = 1.00;
+	@ISA = ( @ISA, qw(Exporter) );
+	@EXPORT = qw(async_send_requests);
+}
+
 sub _class_vars
 {
 	return { host => 'hostname_t' };
+}
+
+sub new
+{
+	my ($class, %args) = @_;
+
+	my $self = $class->SUPER::new(%args);
+
+	$self->{_req_serial} = 0;
+
+	return $self;
 }
 
 sub add
@@ -27,24 +48,27 @@ sub add
 
 	return Redmirror::API::Request::Part->new(
 			obj => $o,
-			req => $self
+			req => $self,
+			req_serial => $self->{_req_serial}
 		);
 }
 
 sub add_part
 {
 	my ($self, $part) = @_;
+	my $cloned_part = { %$part };
 
 	$self->throw("Cannot add this part to a different request") if refaddr($part->{req}) != refaddr($self);
+	$self->throw("Cannot add this part from an older request") if $self->{_req_serial} != $part->{req_serial};
 
 	$self->{_req_list} //= [];
 
 	my $req_list = $self->{_req_list};
-	my $idx = @$req_list;
+	$cloned_part->{idx} = @$req_list;
 
-	push @$req_list, $part;
+	push @$req_list, $cloned_part;
 
-	return $idx;
+	return $cloned_part;
 }
 
 sub send
@@ -68,6 +92,8 @@ sub async_send_requests
 	my %request_apis;
 
 	foreach my $req (@requests) {
+		next unless defined $req;
+
 		my $api = Redmirror::API::Client->new(host => $req->{host});
 
 		$api->_json_send($req->_build_json());
@@ -101,7 +127,7 @@ sub result
 {
 	my ($self, $part) = @_;
 
-	my $ret = $part->{calling_part}->{_result};
+	my $ret = $part->{request_ref}->{_result};
 
 	return @$ret if wantarray;
 	return $ret->[0];
@@ -122,6 +148,7 @@ sub _process_json
 	}
 
 	$self->{_req_list} = [];
+	$self->{_req_serial}++;
 
 	return $i;
 }
@@ -161,7 +188,7 @@ sub _build_request
 	return [ \@objects, 
 		map { {
 			defined($_->{obj}) ? (object => $_->{obj}) : (),
-			defined($_->{ret_idx_obj}) ? (ret_idx_obj => $_->{ret_idx_obj}) : (),
+			defined($_->{ret_obj_idx}) ? (ret_obj_idx => $_->{ret_obj_idx}) : (),
 			function	=> $_->{function},
 			args		=> $_->{args}
 		 } } @{ $self->{_req_list} }

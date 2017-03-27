@@ -7,6 +7,7 @@ use parent 'Redmirror::Object';
 use overload
 	'""' => 'stringify';
 
+use Sys::Hostname;
 use Data::Dumper;
 
 use Redmirror::Common;
@@ -27,7 +28,7 @@ sub stringify
 	local $Data::Dumper::Indent = 1;
 	local $Data::Dumper::Terse = 1;
 
-	return "Exception: $self->{message}\n"
+	return "Exception: [$self->{hostname}] $self->{message}\n"
 		. (defined($self->{tainted_obj}) ? "tainted_obj: " . Dumper($self->{tainted_obj}) : '')
 		. "Stack trace:\n"
 		. join("\n", reverse @{$self->{stack}}) . "\n";
@@ -41,6 +42,8 @@ sub new
 	$args{stack} = [ Backtrace('noprint') ];
 
 	my $self = $class->SUPER::new(%args);
+
+	$self->{hostname} = hostname();
 
 	return $self;
 }
