@@ -48,6 +48,10 @@ sub AUTOLOAD {
 			req_serial	=> $self->{req}->{_req_serial}
 		);
 
+	# Delete these once they have been added since we don't need them.
+	delete($part->{function});
+	delete($part->{args});
+
 	return $part;
 }
 

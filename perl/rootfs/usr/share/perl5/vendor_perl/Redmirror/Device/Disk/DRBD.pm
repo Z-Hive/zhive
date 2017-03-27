@@ -8,6 +8,7 @@ package Redmirror::Device::Disk::DRBD;
 use parent 'Redmirror::Device::Disk';
 
 use Redmirror::Common qw/popen popen3 throw Debug Error randbytes_base64 redvars/;
+use Redmirror::API::Request;
 use Redmirror::Template;
 
 use XML::LibXML::Simple;
@@ -60,6 +61,54 @@ sub new
 
 # TODO: get_next_minor/port needs to be locked per host
 sub add
+{
+	my ($class, %args) = @_;
+
+	my %requests;
+
+	my %hosts;
+	foreach my $host (keys %{ $args{hosts} }) {
+		my $req = Redmirror::API::Request->new(host => $host);
+		my $drbd_class = $req->add($class);
+
+		$requests{$host} = $req;
+
+		$hosts{$host} = { 
+			minor	=> $drbd_class->get_next_minor(),
+			port	=> $drbd_class->get_next_port(),
+			ll_dev	=> $req->add($args{hosts}->{$host})->get_path(),
+			# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
+			address	=> inet_ntoa([ gethostbyname($host) ]->[4])
+		}
+	}
+
+	async_send_requests(values %requests);
+
+	foreach my $host (keys %hosts) {
+		my $req = $requests{$host};
+		$hosts{$host}->{minor} = $req->result($hosts{$host}->{minor});
+		$hosts{$host}->{port} = $req->result($hosts{$host}->{port});
+		$hosts{$host}->{ll_dev} = $req->result($hosts{$host}->{ll_dev});
+	}
+
+	my $secret = randbytes_base64(32);
+	$secret =~ tr![/=\+]+!!d;
+	$secret = substr($secret, 0, 40);
+
+	foreach my $host (keys %{ $args{hosts} }) {
+		eval {
+			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
+
+			$api->add_res(%args, hosts => \%hosts, secret => $secret);
+		};
+		Error($@) if $@;
+	}
+
+	return $class->new(name => $args{name});
+}
+
+# TODO: get_next_minor/port needs to be locked per host
+sub import_foo
 {
 	my ($class, %args) = @_;
 

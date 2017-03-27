@@ -12,6 +12,70 @@ use JSON;
 use strict;
 use warnings;
 
+=pod
+The request module is intended to provide parallelizable batch remote execution
+of requests.
+
+Usage: 
+
+my $req = Redmirror::API::Request->new(host => 'remotehost.fqdn');
+my $drbd_class = $req->add('Redmirror::Device::Disk::DRBD');
+my $drbd = $drbd_class->get_drbd_by_name('foo');
+$drbd->up();
+
+async_send_requests($req);
+
+$drbd = $req->result($drbd);
+
+The resulting DRBD object can be used directly, but it will be wrapped by
+Redmirror::API::Client so calls will by synchronous. If you would like to use
+this again as an async object:
+
+$drbd = $req->add($drbd);
+$drbd->secondary();
+$drbd->down();
+
+async_send_requests($drbd);
+
+The function async_send_requests() takes an array of requests, and those
+requests may reside on different (or maybe the same) hosts. Each request will
+be run under a select loop and results can come back asynchronously while they
+exec in parallel within (remote) API worker instances.
+
+The wire format is as follows:
+
+[
+	# Object cache: Each index represents an object that is used in the request
+	# list and is referenced by an ID.
+	[
+		{_obj => ...}, ...
+	],
+	# Request list: The array of requests that will be sent to the API worker.
+	{
+		obj => 0,                       # index into the object cache above
+		ret_obj_idx => undef,           # undefined if an object is passed
+		function => 'get_drbd_by_name', # the function to call
+		args => [ 'foo' ]               # the arguments passed to the function
+	},
+	{
+		obj => undef,                   # undefined, use ret_obj_idx`
+		ret_obj_idx => 0,               # use the return value of the 0th request as the object
+		function => 'up',               # the function to call
+		args => [ ]                     # the arguments passed to the function
+	},
+	...
+]
+
+After async_send_requests() is called, it adds the result of each request list
+entry to the same request reference so that the Request::Part can reference the
+result. This is used by $req->result($drbd) to retreive the result from the
+request.
+
+Internal note: The only value within the original request that will remain
+valid is result in order to prevent hanging references and memory leakage for
+things like array arguments and passed objects.
+=cut
+
 BEGIN {
 	use Exporter ();
 
@@ -53,6 +117,9 @@ sub add
 		);
 }
 
+# Add the Request::Part to this request (a function call was made).
+# Note that a copy of the part is placed on the request list so that the part
+# may be reused multiple times.
 sub add_part
 {
 	my ($self, $part) = @_;
@@ -133,6 +200,7 @@ sub result
 	return $ret->[0];
 }
 
+# Traverse the results and update the request references with those results.
 sub _process_json
 {
 	my ($self, $client, $json) = @_;
@@ -143,10 +211,18 @@ sub _process_json
 	foreach my $result (@$results) {
 		$self->throw("Server: " . Dumper($result->{exception})) if ($result->{exception});
 		my $ret = $client->_instantiate_from_deserialized_hash($result->{retval});
-		$self->{_req_list}->[$i]->{_result} = $ret;
+		my $req_ref = $self->{_req_list}->[$i];
+		$req_ref->{_result} = $ret;
+
+		delete($req_ref->{args});
+		delete($req_ref->{function});
+		delete($req_ref->{obj});
+
 		$i++;
 	}
 
+	# Clear the request list and increment the serial to prevent the old request parts
+	# from being added to a new request.
 	$self->{_req_list} = [];
 	$self->{_req_serial}++;
 
@@ -167,6 +243,7 @@ sub _build_request
 	my %objects;
 	my @objects;
 
+	# Build the object cache and replace the $req->{obj} with the index into the object cache.
 	foreach my $req (@{ $self->{_req_list} }) {
 		my $o = $req->{obj};
 		my $idx;
@@ -185,6 +262,7 @@ sub _build_request
 		}
 	}
 
+	# Build the reference tree to be jsonified and sent down the wire.
 	return [ \@objects, 
 		map { {
 			defined($_->{obj}) ? (object => $_->{obj}) : (),

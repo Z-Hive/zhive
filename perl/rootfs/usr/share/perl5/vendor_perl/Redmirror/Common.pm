@@ -22,7 +22,7 @@ BEGIN {
 	@EXPORT_OK = (@EXPORT, 'throw');
 
 	foreach (qw/debug error warning log/) {
-		$logfiles{$_} = *STDOUT;
+		$logfiles{$_} = *STDERR;
 	}
 	$logfiles{fatal} = *STDERR;
 	$logfiles{debug} = *STDERR;
