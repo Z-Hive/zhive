@@ -60,13 +60,11 @@ sub new
 }
 
 # TODO: get_next_minor/port needs to be locked per host
-sub add
+sub add_res
 {
 	my ($class, %args) = @_;
 
-	my %requests;
-
-	my %hosts;
+	my (%requests, %hosts);
 	foreach my $host (keys %{ $args{hosts} }) {
 		my $req = Redmirror::API::Request->new(host => $host);
 		my $drbd_class = $req->add($class);
@@ -101,7 +99,7 @@ sub add
 
 		$requests{$host} = $req;
 
-		$drbd_class->add_res(%args, hosts => \%hosts, secret => $secret);
+		$drbd_class->write_res(%args, hosts => \%hosts, secret => $secret);
 	}
 
 	async_send_requests(values %requests);
@@ -110,57 +108,61 @@ sub add
 }
 
 # TODO: get_next_minor/port needs to be locked per host
-sub import_foo
+sub import_res
 {
 	my ($class, %args) = @_;
 
-	my %hosts;
+	my (%requests, %hosts, $secret);
 	foreach my $host (keys %{ $args{hosts} }) {
-		eval {
-			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
+		my $req = Redmirror::API::Request->new(host => $host);
 
-			# If the DRBD already exists, reuse its major/minor. This function can be
-			# called multiple times on an existing DRBD to regenerate the resource file
-			# for the purposes of things like changing hosts.
-			my $api_drbd = eval { $api->get_drbd_by_name($args{name}) };
-			my ($minor, $port);
-			if (defined($api_drbd)) {
-				$minor = $api_drbd->get_minor();
-				$port = $api_drbd->get_port();
-			}
-			else {
-				$minor = $api->get_next_minor();
-				$port = $api->get_next_port();
-			}
+		my ($minor, $port);
+		if ($host eq hostname()) {
+		 	my $drbd_class = $req->add($class);
+			$minor = $drbd_class->get_next_minor();
+			$port = $drbd_class->get_next_port();
+		}
+		else {
+			my $drbd = $req->add($class)->get_drbd_by_name($args{name});
+			$minor = $drbd->get_minor();
+			$port = $drbd->get_port();
+			$secret //= $drbd->get_secret();
+		}
 
-			$hosts{$host} = { 
-				minor	=> $minor,
-				port	=> $port,
-				address	=> inet_ntoa([ gethostbyname($host) ]->[4]),
-				ll_dev	=> $args{hosts}->{$host}->get_path()
-			}
-		};
-		Error($@) if $@;
+		$requests{$host} = $req;
+
+		# If the DRBD already exists, reuse its major/minor. This function can be
+		# called multiple times on an existing DRBD to regenerate the resource file
+		# for the purposes of things like changing hosts.
+
+		$hosts{$host} = { 
+			minor	=> $minor,
+			port	=> $port,
+			ll_dev	=> $req->add($args{hosts}->{$host})->get_path(),
+			# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
+			address	=> inet_ntoa([ gethostbyname($host) ]->[4])
+		}
 	}
 
-	my $secret = randbytes_base64(32);
-	$secret =~ tr![/=\+]+!!d;
-	$secret = substr($secret, 0, 40);
+	async_send_requests(values %requests);
 
-	foreach my $host (keys %{ $args{hosts} }) {
-		eval {
-			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
+	$secret = Redmirror::API::Request->result($secret);
 
-			$api->add_res(%args, hosts => \%hosts, secret => $secret);
-		};
-		Error($@) if $@;
+	foreach my $host (keys %hosts) {
+		my $req = $requests{$host};
+		$hosts{$host}->{minor} = $req->result($hosts{$host}->{minor});
+		$hosts{$host}->{port} = $req->result($hosts{$host}->{port});
+		$hosts{$host}->{ll_dev} = $req->result($hosts{$host}->{ll_dev});
+		$hosts{$host}->{secret} = $secret;
 	}
+
+	$class->write_res(%args, hosts => \%hosts, secret => $secret);
 
 	return $class->new(name => $args{name});
 }
 
-# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->add_res();)
-sub add_res
+# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->write_res();)
+sub write_res
 {
 	my ($class, %args) = @_;
 
@@ -452,6 +454,13 @@ sub get_port
 	return _xml_get_port($self->_get_xml(), $hostname);
 }
 
+sub get_secret
+{
+	my $self = shift;
+
+	return _xml_get_secret($self->_get_xml());
+}
+
 # Needed for APIs to fetch DRBD objects remotely
 sub get_drbd_by_name
 {
@@ -573,12 +582,13 @@ sub _get_xml
 {
 	my $self = shift;
 
-	open(my $in, "drbdadm dump-xml $self->{name} |")
-		or throw("Could not run drbdadm dump-xml $self->{name}: $!");
+	my $err;
+	my $xml_raw = popen3([ qw/drbdadm dump-xml/, $self->{name} ],
+		undef, undef, \$err);
 
-	my $xml_raw;
-	{ local $/; $xml_raw = <$in>; }
-	close($in);
+	if (($? >> 8) != 0) {
+		$self->throw("Could not run drbdadm dump-xml $self->{name}: $!: $err");
+	}
 
 	my $xml = XMLin($xml_raw,
 		ForceArray => 'section',
@@ -625,6 +635,14 @@ sub get_next_port
 
 # The _xml_get_* functions expect XML as presented by $self->_get_xml(),
 # or dump_xml_all()->{resname}
+
+sub _xml_get_secret
+{
+	my $xml = shift;
+
+	return $xml->{section}->{net}->{option}->{'shared-secret'};
+}
+
 sub _xml_get_ll_dev
 {
 	my ($xml, $hostname) = @_;
