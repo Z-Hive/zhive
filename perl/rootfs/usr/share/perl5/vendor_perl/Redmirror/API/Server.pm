@@ -58,13 +58,14 @@ sub _do_api_call
 		### Execute the request (RPC call):
 		undef $@;
 
-		print STDERR "========= [" . hostname() . "] " . ref($object) . "->" . " $function\n";
+		print STDERR "==START== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 		my $return = eval {
 			if (!defined($object)) {
 				$self->throw("Object is undefined for request.");
 			}
 			[ $object->$function(@$args) ];
 		};
+		print STDERR "==DONE=== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 
 		### Build and return response
 		my $resp = {
