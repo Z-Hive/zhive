@@ -18,6 +18,7 @@ sub _class_vars_serializable
 		tainted_obj	=> 'any_t', # The object with information about what was thrown, could be undef.
 		message		=> 'freetext_t',
 		stack		=> 'ARRAY',
+		hostname	=> 'hostname_t'
 	};
 }
 
@@ -41,9 +42,7 @@ sub new
 
 	$args{stack} = [ Backtrace('noprint') ];
 
-	my $self = $class->SUPER::new(%args);
-
-	$self->{hostname} = hostname();
+	my $self = $class->SUPER::new(hostname => hostname(), %args);
 
 	return $self;
 }
