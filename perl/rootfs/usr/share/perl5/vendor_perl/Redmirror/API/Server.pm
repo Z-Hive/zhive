@@ -5,6 +5,7 @@ use warnings;
 use strict;
 
 use JSON;
+use Sys::Hostname;
 
 sub _do_api_call
 {
@@ -57,6 +58,7 @@ sub _do_api_call
 		### Execute the request (RPC call):
 		undef $@;
 
+		print STDERR "========= [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 		my $return = eval {
 			if (!defined($object)) {
 				$self->throw("Object is undefined for request.");
