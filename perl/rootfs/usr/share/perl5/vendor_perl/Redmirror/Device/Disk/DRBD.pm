@@ -96,13 +96,15 @@ sub add
 	$secret = substr($secret, 0, 40);
 
 	foreach my $host (keys %{ $args{hosts} }) {
-		eval {
-			my $api = Redmirror::API::Client->new(host => $host, obj => $class);
+		my $req = Redmirror::API::Request->new(host => $host);
+		my $drbd_class = $req->add($class);
 
-			$api->add_res(%args, hosts => \%hosts, secret => $secret);
-		};
-		Error($@) if $@;
+		$requests{$host} = $req;
+
+		$drbd_class->add_res(%args, hosts => \%hosts, secret => $secret);
 	}
+
+	async_send_requests(values %requests);
 
 	return $class->new(name => $args{name});
 }
@@ -410,6 +412,14 @@ sub adjust
 	my $self = shift;
 
 	system('drbdadm', 'adjust', "minor-$self->{minor}");
+	return ($? >> 8) == 0;
+}
+
+sub new_current_uuid
+{
+	my $self = shift;
+
+	system('drbdadm', '--clear-bitmap', 'new-current-uuid', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
