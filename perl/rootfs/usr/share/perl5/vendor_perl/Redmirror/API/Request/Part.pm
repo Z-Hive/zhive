@@ -45,7 +45,7 @@ sub AUTOLOAD {
 			ret_obj_idx	=> $cloned_part->{idx},
 			req			=> $self->{req},
 			request_ref	=> $cloned_part,
-			req_serial	=> $self->{req}->{_req_serial}
+			req_serial	=> $self->{req}->{req_serial}
 		);
 
 	# Delete these once they have been added since we don't need them.

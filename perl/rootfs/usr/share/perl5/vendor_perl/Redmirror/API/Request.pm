@@ -97,7 +97,7 @@ sub new
 
 	my $self = $class->SUPER::new(%args);
 
-	$self->{_req_serial} = 0;
+	$self->{req_serial} = 0;
 
 	return $self;
 }
@@ -110,10 +110,22 @@ sub add
 		$o = $o->{_obj};
 	}
 
+	if (ref($o) =~ /^Redmirror::API::Request::Part/) {
+
+		$o->{obj} = $o->{req}->result($o);
+
+		if (refaddr($o->{req}) == refaddr($self)) {
+			$o->{req_serial} = $self->{req_serial};
+			return $o;
+		}
+
+		$self->throw("Cannot add a request part without a result") if ! defined($o->{obj});
+	}
+
 	return Redmirror::API::Request::Part->new(
 			obj => $o,
 			req => $self,
-			req_serial => $self->{_req_serial}
+			req_serial => $self->{req_serial}
 		);
 }
 
@@ -126,7 +138,7 @@ sub add_part
 	my $cloned_part = { %$part };
 
 	$self->throw("Cannot add this part to a different request") if refaddr($part->{req}) != refaddr($self);
-	$self->throw("Cannot add this part from an older request") if $self->{_req_serial} != $part->{req_serial};
+	$self->throw("Cannot add this part from an older request") if $self->{req_serial} != $part->{req_serial};
 
 	$self->{_req_list} //= [];
 
@@ -224,7 +236,7 @@ sub _process_json
 	# Clear the request list and increment the serial to prevent the old request parts
 	# from being added to a new request.
 	$self->{_req_list} = [];
-	$self->{_req_serial}++;
+	$self->{req_serial}++;
 
 	return $i;
 }
