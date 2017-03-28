@@ -35,6 +35,8 @@ if [ -z "$VOLS" ]; then
 	exit 1
 fi
 
+mkdir -p "$LOCAL_THINMETA_DIR/tmp"
+
 TEMP=$(mktemp -p "$LOCAL_THINMETA_DIR/tmp")
 SIZE=$(( $(zcat $VOLS |awk -F ':' '{print $3 ":" $2}' |sort -T "$LOCAL_THINMETA_DIR/tmp" -un > $TEMP
 
