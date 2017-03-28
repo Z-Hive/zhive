@@ -84,6 +84,7 @@ sub get_extent_size_kb
 
 	chomp($ext_size);
 	$ext_size =~ s/\..*$//;
+	$ext_size =~ s/^\s+//;
 
 	return $ext_size;
 }
