@@ -60,7 +60,7 @@ foreach my $name (@drbds) {
 	$ll_dev_local = $req_local->result($ll_dev_local);
 	$ll_dev_remote = $req_remote->result($ll_dev_remote) if $remote_host;
 
-	my $drbd = Redmirror::Device::Disk::DRBD->add(
+	my $drbd = Redmirror::Device::Disk::DRBD->add_res(
 		name	=> $name,
 		hosts	=> {
 			$local_host => $ll_dev_local,
@@ -68,36 +68,33 @@ foreach my $name (@drbds) {
 		}
 	);
 
-	# Scope
-	{
-		my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
-		my $drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+	my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
+	my $drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
 
-		my $drbd_local = $drbd_req_local->add($drbd);
+	my $drbd_local = $drbd_req_local->add($drbd);
 
-		$drbd_local->init();
-		$drbd_local->up_noconnect();
+	$drbd_local->init();
+	$drbd_local->up_noconnect();
 
-		if ($remote_host) {
-			my $drbd_remote = $drbd_req_remote->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+	if ($remote_host) {
+		my $drbd_remote = $drbd_req_remote->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
 
-			$drbd_remote->init();
-			$drbd_remote->up_noconnect();
+		$drbd_remote->init();
+		$drbd_remote->up_noconnect();
 
-			$drbd_local->connect();
-			$drbd_remote->connect();
+		$drbd_local->connect();
+		$drbd_remote->connect();
 
-			$drbd_local->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
-			$drbd_remote->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
+		$drbd_local->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
+		$drbd_remote->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
 
-			$drbd_local->new_current_uuid();
-		}
-		else {
-			$drbd_local->primary('force');
-		}
-
-		push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
+		$drbd_local->new_current_uuid();
 	}
+	else {
+		$drbd_local->primary('force');
+	}
+
+	push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
 }
 
 async_send_requests(@drbd_reqs);
