@@ -52,6 +52,8 @@ sub AUTOLOAD {
 	delete($part->{function});
 	delete($part->{args});
 
+	$depth--;
+
 	return $part;
 }
 
