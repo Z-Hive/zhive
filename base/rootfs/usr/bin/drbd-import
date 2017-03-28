@@ -9,8 +9,6 @@ use Redmirror::Common qw/lcm Error Debug/;
 use Sys::Hostname;
 use Getopt::Long;
 
-my $local_host = hostname();
-
 my %opts;
 GetOptions(
 	"remote|r=s"		=> \$opts{remote_host},
@@ -23,19 +21,22 @@ if (!@ARGV) {
 	usage() && exit 1;
 }
 
-if (!$opts{remote_host}) {
+my $local_host = hostname();
+my $remote_host = $opts{remote_host};
+
+if (!$remote_host) {
 	Error("Missing required argument --remote");
 	usage() && exit 1;
 }
 
 my $r = Redmirror->new();
+
 my $r_local = Redmirror::API::Client->new(host => $local_host, obj => $r);
-my $p_local = $r_local->get_pool();
+my $pool_local = $r_local->get_pool();
 
-my $r_remote = Redmirror::API::Client->new(host => $opts{remote_host}, obj => $r);
-my $p_remote = $r_remote->get_pool();
-
+my $r_remote = Redmirror::API::Client->new(host => $remote_host, obj => $r);
 my %drbds_remote = map { $_->get_name() => $_ } $r_remote->drbd_list(@ARGV);
+
 my @drbds = keys %drbds_remote;
 foreach my $name (@drbds) {
 	if (-e "/etc/drbd.d/$name.res") {
@@ -46,12 +47,12 @@ foreach my $name (@drbds) {
 	my $ll_dev_local;
 	my $ll_dev_remote;
 
-	# Down the old host's DRBD since we are the new peer of $opts{remote_host}.
+	# Down the old host's DRBD since we are the new peer of $remote_host.
 	# This would need to be refactored to add ourself as a host for DRBD 9.
 	my $drbd_remote = $drbds_remote{$name};
 	foreach my $api_host ($drbd_remote->get_hosts()) {
 		next if $api_host eq $local_host;
-		next if $api_host eq $opts{remote_host};
+		next if $api_host eq $remote_host;
 
 		my $api_old_drbd = Redmirror::API::Client->new(host => $api_host, obj => 'Redmirror::Device::Disk::DRBD');
 		$api_old_drbd = eval { $api_old_drbd->get_drbd_by_name($name) };
@@ -64,14 +65,14 @@ foreach my $name (@drbds) {
 	$drbd_remote->disconnect();
 
 	$ll_dev_remote = $drbd_remote->get_ll_dev();
-	$ll_dev_local = $p_local->lvcreate(name => "$name-drbd", size => $ll_dev_remote->getsize64() . 'B');
+	$ll_dev_local = $pool_local->lvcreate(name => "$name-drbd", size => $ll_dev_remote->getsize64() . 'B');
 
 	my $drbd = Redmirror::Device::Disk::DRBD->add(
 		name		=> $name,
 		overwrite	=> 1,
 		hosts		=> {
-			$local_host			=> $ll_dev_local,
-			$opts{remote_host}	=> $ll_dev_remote
+			$local_host		=> $ll_dev_local,
+			$remote_host	=> $ll_dev_remote
 		}
 	);
 
@@ -80,17 +81,13 @@ foreach my $name (@drbds) {
 	# Adjust also does a connect
 	$drbd_remote->adjust();
 
-	if ($opts{no_peer_connect}) {
-		$drbd_remote->disconnect();
-	}
+	$drbd_remote->disconnect() if $opts{no_peer_connect};
 
 	$drbd_local->init();
 
 	$drbd_local->up_noconnect();
 
-	if (! $opts{no_connect}) {
-		$drbd_local->connect();
-	}
+	$drbd_local->connect() unless $opts{no_connect};
 }
 
 exit 0;
