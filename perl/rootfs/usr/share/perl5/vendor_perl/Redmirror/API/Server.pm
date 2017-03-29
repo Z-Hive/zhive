@@ -28,6 +28,12 @@ sub _do_api_call
 	elsif (ref($request) eq 'ARRAY') {
 		# If this is an array, then the object list is the first element of the array.
 		# instantiate them once for faster access and reduce network overhead.
+		#
+		# Available options:
+		# ignore_undef_objects: If true, skip requests where $object is undef.
+		#                       This might happen if an instantiating call returns
+		#                       null and its subsequent call would reference an undef
+		#                       object.
 		$request_options = shift @$request;
 		$object_list = $request_options->{objlist};
 		$_ = $self->_instantiate_from_deserialized_hash($_) foreach @$object_list;
@@ -53,6 +59,10 @@ sub _do_api_call
 			# If ret_obj_idx is defined, then the object is being called from the
 			# return value from something ealier in the request:
 			$object = $resp[$h->{ret_obj_idx}]->{retval}->[0];
+		}
+
+		if (!defined($object) && $request_options->{ignore_undef_objects}) {
+			next;
 		}
 
 		my $function = $h->{function};

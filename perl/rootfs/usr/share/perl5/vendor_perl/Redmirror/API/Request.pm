@@ -313,6 +313,7 @@ sub _build_request
 	# Build the reference tree to be jsonified and sent down the wire.
 	return [
 		{ 
+			%{ $self->{_options} // {} },
 			@args,
 			objlist => \@objects,
 			v		=> 1
@@ -324,6 +325,25 @@ sub _build_request
 			args		=> $_->{args}
 		 } } @{ $self->{_req_list} }
 	];
+}
+
+sub options
+{
+	my ($self, %args) = @_;
+
+	my %valid_options = (
+		ignore_undef_objects => 1
+	);
+
+	foreach my $key (keys %args) {
+		if (!defined($valid_options{$key})) {
+			$self->throw("Invalid option $key");
+		}
+
+		$self->{_options}->{$key} = $args{$key};
+	}
+
+	return { %{ $self->{_options} } };
 }
 
 1;
