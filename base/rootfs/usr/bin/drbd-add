@@ -57,6 +57,7 @@ foreach my $name (@drbds) {
 	}
 
 	async_send_requests($req_local, $req_remote);
+
 	$ll_dev_local = $req_local->result($ll_dev_local);
 	$ll_dev_remote = $req_remote->result($ll_dev_remote) if $remote_host;
 
@@ -69,7 +70,7 @@ foreach my $name (@drbds) {
 	);
 
 	my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
-	my $drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+	my $drbd_req_remote;
 
 	my $drbd_local = $drbd_req_local->add($drbd);
 
@@ -77,6 +78,8 @@ foreach my $name (@drbds) {
 	$drbd_local->up_noconnect();
 
 	if ($remote_host) {
+		$drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+
 		my $drbd_remote = $drbd_req_remote->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
 
 		$drbd_remote->init();
