@@ -72,29 +72,58 @@ sub add_res
 {
 	my ($class, %args) = @_;
 
-	my (%requests, %hosts);
+	my (%requests, %hostinfo);
 	foreach my $host (keys %{ $args{hosts} }) {
 		my $req = Redmirror::API::Request->new(host => $host);
 		my $drbd_class = $req->add($class);
 
 		$requests{$host} = $req;
 
-		$hosts{$host} = { 
-			minor	=> $drbd_class->get_next_minor(),
-			port	=> $drbd_class->get_next_port(),
-			ll_dev	=> $req->add($args{hosts}->{$host})->get_path(),
-			# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
-			address	=> inet_ntoa([ gethostbyname($host) ]->[4])
+		$hostinfo{$host} = { 
+				ll_dev	=> $req->add($args{hosts}->{$host})->get_path(),
+				# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
+				address	=> inet_ntoa([ gethostbyname($host) ]->[4])
+			};
+
+		# We must double nest iteration over $args{hosts} because we need the minors
+		# for each host as defined in the resource files on each host in order to choose
+		# a minor that does not conflict anywhere.
+		# For example, if hv1 has device-minor:hv2:5 in one resource, but hv2 believes that
+		# device-minor 5 is available, then adding that in a new resource definition on hv1
+		# would cause a problem like the following:
+		#  drbd.d/test-2.res:7: conflicting use of device-minor 'device-minor:hv2:5' ...
+		#  drbd.d/test-1.res:7: device-minor 'device-minor:hv2:5' first used here.
+		foreach my $h (keys %{ $args{hosts} }) {
+			$hostinfo{$host}->{minor}->{$h} = $drbd_class->get_next_minor($h);
+			$hostinfo{$host}->{port}->{$h} = $drbd_class->get_next_port($h);
 		}
 	}
 
 	async_send_requests(values %requests);
 
-	foreach my $host (keys %hosts) {
+	my (%best_port, %best_minor);
+	foreach my $host (keys %hostinfo) {
 		my $req = $requests{$host};
-		$hosts{$host}->{minor} = $req->result($hosts{$host}->{minor});
-		$hosts{$host}->{port} = $req->result($hosts{$host}->{port});
-		$hosts{$host}->{ll_dev} = $req->result($hosts{$host}->{ll_dev});
+		$hostinfo{$host}->{ll_dev} = $req->result($hostinfo{$host}->{ll_dev});
+
+		# Resolve the next port/minor issue described above.
+		my ($port, $minor) = (-1, -1);
+		foreach my $h (keys %{ $args{hosts} }) {
+			my $p = Redmirror::API::Request->result($hostinfo{$h}->{port}->{$host});
+			my $m = Redmirror::API::Request->result($hostinfo{$h}->{minor}->{$host});
+
+			$port = $p if $p > $port;
+			$minor = $m if $m > $minor;
+		}
+
+		$best_port{$host} = $port;
+		$best_minor{$host} = $minor;
+	}
+
+	# Assign the best ports that we found above.
+	foreach my $host (keys %{ $args{hosts} }) {
+		$hostinfo{$host}->{port} = $best_port{$host};
+		$hostinfo{$host}->{minor} = $best_minor{$host};
 	}
 
 	my $secret = randbytes_base64(32);
@@ -107,7 +136,7 @@ sub add_res
 
 		$requests{$host} = $req;
 
-		$drbd_class->write_res(%args, hosts => \%hosts, secret => $secret);
+		$drbd_class->write_res(%args, hosts => \%hostinfo, secret => $secret);
 	}
 
 	async_send_requests(values %requests);
@@ -623,11 +652,13 @@ sub _get_xml
 
 sub get_next_minor
 {
+	my ($class, $hostname) = @_;
+
 	my $xml = dump_xml_all();
 
 	my $next_minor = 7700 - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
-		my $minor = _xml_get_minor($xml->{$drbd_name});
+		my $minor = _xml_get_minor($xml->{$drbd_name}, $hostname);
 
 		$next_minor = $minor > $next_minor ? $minor : $next_minor;
 	}
@@ -637,11 +668,13 @@ sub get_next_minor
 
 sub get_next_port
 {
+	my ($class, $hostname) = @_;
+
 	my $xml = dump_xml_all();
 
 	my $next_port = 7700 - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
-		my $port = _xml_get_port($xml->{$drbd_name});
+		my $port = _xml_get_port($xml->{$drbd_name}, $hostname);
 
 		$next_port = $port > $next_port ? $port : $next_port;
 	}
