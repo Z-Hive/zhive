@@ -29,6 +29,11 @@ sub _class_vars_serializable
 	};
 }
 
+sub _api_local
+{
+	return { get_name => 1 };
+}
+
 sub new
 {
 	my ($class, %args) = @_;
@@ -54,6 +59,9 @@ sub new
 	if (!defined($args{minor})) {
 		$args{minor} = popen('drbdadm', 'sh-minor', $name);
 		chomp($args{minor});
+		if (($? >> 8) != 0) {
+			$class->throw("drbdadm sh-minor $name: $args{minor}");
+		}
 	}
 	
 	$class->SUPER::new(dev => "/dev/drbd/by-res/$name", %args);
@@ -462,11 +470,19 @@ sub get_secret
 }
 
 # Needed for APIs to fetch DRBD objects remotely
+# Returns undef if not found.
 sub get_drbd_by_name
 {
 	my ($class, $name) = @_;
 
-	return $class->new(name => $name);
+	my $minor = popen('drbdadm', 'sh-minor', $name);
+	chomp($minor);
+
+	if (($? >> 8) != 0) {
+		return undef;
+	}
+
+	return $class->new(name => $name, minor => $minor);
 }
 
 sub waitfor
