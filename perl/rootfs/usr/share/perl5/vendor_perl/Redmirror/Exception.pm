@@ -12,6 +12,16 @@ use Data::Dumper;
 
 use Redmirror::Common;
 
+BEGIN {
+	use Exporter ();
+
+	our ($VERSION, @EXPORT, @ISA);
+
+	$VERSION = 1.00;
+	@ISA = ( @ISA, qw(Exporter) );
+	@EXPORT = qw(try catch);
+}
+
 sub _class_vars_serializable
 {
 	return {
@@ -45,6 +55,27 @@ sub new
 	my $self = $class->SUPER::new(hostname => hostname(), %args);
 
 	return $self;
+}
+
+sub message
+{
+	my $self = shift;
+
+	return $self->{message};
+}
+
+sub try(&) {
+	eval {
+		shift->();
+	};
+}
+sub catch(&) {
+	if ($@) {
+		if (ref($@) ne __PACKAGE__) {
+			$@ = __PACKAGE__->new(message => $@);
+		}
+		shift->();
+	}
 }
 
 sub throw
