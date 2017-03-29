@@ -74,7 +74,7 @@ sub _do_api_call
 		print STDERR "==START== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 		my $return = eval {
 			if (!defined($object)) {
-				$self->throw("Object is undefined for request.");
+				$self->throw("Object is undefined for request undef->$function()");
 			}
 			[ $object->$function(@$args) ];
 		};
