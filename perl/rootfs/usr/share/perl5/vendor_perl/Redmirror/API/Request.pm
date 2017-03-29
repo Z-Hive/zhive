@@ -45,11 +45,18 @@ exec in parallel within (remote) API worker instances.
 The wire format is as follows:
 
 [
-	# Object cache: Each index represents an object that is used in the request
-	# list and is referenced by an ID.
-	[
-		{_obj => ...}, ...
-	],
+	{
+		# Options can be sent to the backend. Currently available options are
+		# implemented and documented in Redmirror::API::Server.
+		%options,
+
+		# Object cache: Each index represents an object that is used in the request
+		# list and is referenced by an ID.
+		objlist => [
+			{_obj => ...}, ...
+		],
+		v => 1 # version
+	},
 	# Request list: The array of requests that will be sent to the API worker.
 	{
 		obj => 0,                       # index into the object cache above
@@ -111,12 +118,28 @@ sub add
 	}
 
 	if (ref($o) =~ /^Redmirror::API::Request::Part/) {
+		# If this request part is a resultant object from a call that instantiated
+		# it as part of the return list (i.e., It was not provided with an object
+		# by the API::Request caller), then its object must be set to that of the 
+		# result to that call. If not, then keep its existing object.
+		if (!defined($o->{obj}) && defined($o->{request_ref}->{_result})) {
+			$o->{obj} = $o->{req}->result($o);
+		}
 
-		$o->{obj} = $o->{req}->result($o);
-
+		# If we are calling add to the same request and an object exists, then we can
+		# update the serial and reuse the object in this request. If the object is not
+		# defined, then we can only use the object if the serial is the same. In this
+		# latter case, someone is calling request->add on a Request::Part that was
+		# already added to the request so there is nothing to do but return that same
+		# request part.
 		if (refaddr($o->{req}) == refaddr($self)) {
-			$o->{req_serial} = $self->{req_serial};
-			return $o;
+			if (defined($o->{obj})) {
+				$o->{req_serial} = $self->{req_serial};
+				return $o;
+			}
+			elsif ($o->{req_serial} == $self->{req_serial}) {
+				return $o;
+			}
 		}
 
 		$self->throw("Cannot add a request part without a result") if ! defined($o->{obj});
@@ -150,20 +173,28 @@ sub add_part
 	return $cloned_part;
 }
 
+# Send this request by itself
 sub send
 {
-	my $self = shift;
+	my ($self, @args) = @_;
 
 	my $client = Redmirror::API::Client->new(host => $self->{host});
 
-	my $resp = $client->_dispatch($self->_build_json());
+	my $resp = $client->_dispatch($self->_build_json(@args));
 
 	return $self->_process_json($client, $resp);
 }
 
+# Send multiple requests in parallel
 sub async_send_requests
 {
 	my @requests = @_;
+
+	my %args;
+
+	if (ref($requests[0]) eq 'HASH') {
+		%args = %{ shift @requests };
+	}
 
 	my $s = IO::Select->new();
 
@@ -175,7 +206,7 @@ sub async_send_requests
 
 		my $api = Redmirror::API::Client->new(host => $req->{host});
 
-		$api->_json_send($req->_build_json());
+		$api->_json_send($req->_build_json(%args));
 
 		my $fd = $api->_get_fd();
 		$s->add($fd);
@@ -208,7 +239,12 @@ sub result
 
 	my $ret = $part->{request_ref}->{_result};
 
+	if (!defined($ret)) {
+		$part->throw("Request has no result! Did you call async_send_requests?");
+	}
+
 	return @$ret if wantarray;
+	$part->throw("!wantarray, but result has more than one element.") if @$ret > 1;
 	return $ret->[0];
 }
 
@@ -243,14 +279,14 @@ sub _process_json
 
 sub _build_json
 {
-	my $self = shift;
+	my ($self, @args) = @_;
 
-	return to_json($self->_build_request(), { allow_blessed => 1, convert_blessed => 1 });
+	return to_json($self->_build_request(@args), { allow_blessed => 1, convert_blessed => 1 });
 }
 
 sub _build_request
 {
-	my $self = shift;
+	my ($self, @args) = @_;
 
 	my %objects;
 	my @objects;
@@ -275,7 +311,12 @@ sub _build_request
 	}
 
 	# Build the reference tree to be jsonified and sent down the wire.
-	return [ \@objects, 
+	return [
+		{ 
+			@args,
+			objlist => \@objects,
+			v		=> 1
+		},
 		map { {
 			defined($_->{obj}) ? (object => $_->{obj}) : (),
 			defined($_->{ret_obj_idx}) ? (ret_obj_idx => $_->{ret_obj_idx}) : (),

@@ -12,9 +12,11 @@ sub _do_api_call
 	my $self = shift;
 	my $json = shift;
 
-	my $object_list;
 	my $single_request = 0;
 	my $request = from_json($json);
+
+	my $object_list;
+	my $request_options;
 
 	# The original code sends single API requests, however this has been extended
 	# such that multiple API requests can be run on the server if passed as an array.
@@ -26,7 +28,8 @@ sub _do_api_call
 	elsif (ref($request) eq 'ARRAY') {
 		# If this is an array, then the object list is the first element of the array.
 		# instantiate them once for faster access and reduce network overhead.
-		$object_list = shift @$request;
+		$request_options = shift @$request;
+		$object_list = $request_options->{objlist};
 		$_ = $self->_instantiate_from_deserialized_hash($_) foreach @$object_list;
 	}
 	else {

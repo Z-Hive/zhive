@@ -49,8 +49,8 @@ sub AUTOLOAD {
 		);
 
 	# Delete these once they have been added since we don't need them.
-	delete($part->{function});
-	delete($part->{args});
+	delete($self->{function});
+	delete($self->{args});
 
 	$depth--;
 
