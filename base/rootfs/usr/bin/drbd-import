@@ -4,10 +4,13 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::API::Request;
 use Redmirror::Common qw/lcm Error Debug/;
+use Redmirror::Exception;
 
 use Sys::Hostname;
 use Getopt::Long;
+use Data::Dumper;
 
 my %opts;
 GetOptions(
@@ -30,65 +33,94 @@ if (!$remote_host) {
 }
 
 my $r = Redmirror->new();
+my $pool_local = $r->get_pool();
 
-my $r_local = Redmirror::API::Client->new(host => $local_host, obj => $r);
-my $pool_local = $r_local->get_pool();
+my $req_remote = Redmirror::API::Request->new(host => $remote_host);
+my $drbd_list = $req_remote->add($r)->drbd_list(@ARGV);
 
-my $r_remote = Redmirror::API::Client->new(host => $remote_host, obj => $r);
-my %drbds_remote = map { $_->get_name() => $_ } $r_remote->drbd_list(@ARGV);
+async_send_requests($req_remote);
 
-my @drbds = keys %drbds_remote;
-foreach my $name (@drbds) {
+my %drbds_remote;
+foreach my $drbd ($req_remote->result($drbd_list)) {
+	my $name = $drbd->get_name();
+	$drbds_remote{$name}->{obj} = $drbd;
+	$drbds_remote{$name}->{hosts} = $req_remote->add($drbd)->get_hosts();
+}
+
+async_send_requests($req_remote);
+
+if (!%drbds_remote) {
+	print STDERR "Could not find specified DRBDs on $remote_host.\n";
+	exit 1;
+}
+
+my @drbd_reqs;
+foreach my $name (keys %drbds_remote) {
 	if (-e "/etc/drbd.d/$name.res") {
 		Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
 		next;
 	}
 
-	my $ll_dev_local;
-	my $ll_dev_remote;
-
 	# Down the old host's DRBD since we are the new peer of $remote_host.
 	# This would need to be refactored to add ourself as a host for DRBD 9.
-	my $drbd_remote = $drbds_remote{$name};
-	foreach my $api_host ($drbd_remote->get_hosts()) {
-		next if $api_host eq $local_host;
-		next if $api_host eq $remote_host;
+	my %req_old_hosts;
+	foreach my $host ($req_remote->result($drbds_remote{$name}->{hosts})) {
+		next if $host eq $local_host;
+		next if $host eq $remote_host;
 
-		my $api_old_drbd = Redmirror::API::Client->new(host => $api_host, obj => 'Redmirror::Device::Disk::DRBD');
-		$api_old_drbd = eval { $api_old_drbd->get_drbd_by_name($name) };
+		$req_old_hosts{$host} //= Redmirror::API::Request->new(host => $host);
+		my $req_old = $req_old_hosts{$host};
+		$req_old->options(ignore_undef_objects => 1);
 
-		if (defined($api_old_drbd) && ! eval { $api_old_drbd->down() }) {
-			Error("$name: Failed to down remote DRBD on $api_host, skipping: $@");
-		}
+		my $old_drbd = $req_old->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+		$old_drbd->down();
 	}
+
+	try {
+		async_send_requests(values %req_old_hosts);
+	};
+	catch {
+		Error("Unable to down $name on tertiary host: " . $@->message());
+	};
+	
+	my $drbd_remote = $req_remote->add($drbds_remote{$name}->{obj});
 
 	$drbd_remote->disconnect();
 
-	$ll_dev_remote = $drbd_remote->get_ll_dev();
-	$ll_dev_local = $pool_local->lvcreate(name => "$name-drbd", size => $ll_dev_remote->getsize64() . 'B');
+	my $ll_dev_remote = $drbd_remote->get_ll_dev();
+	my $size = $ll_dev_remote->getsize64();
 
-	my $drbd = Redmirror::Device::Disk::DRBD->add(
-		name		=> $name,
+	async_send_requests($req_remote);
+
+	my $ll_dev_local = $pool_local->lvcreate(name => "$name-drbd", size => $req_remote->result($size) . 'B');
+
+	my $drbd = Redmirror::Device::Disk::DRBD->add_res(
 		overwrite	=> 1,
+		name		=> $name,
 		hosts		=> {
 			$local_host		=> $ll_dev_local,
-			$remote_host	=> $ll_dev_remote
+			$remote_host	=> $req_remote->result($ll_dev_remote)
 		}
 	);
 
-	my $drbd_local = Redmirror::API::Client->new(host => $local_host, obj => $drbd);
+	my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
+	my $drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+
+	my $drbd_local = $drbd_req_local->add($drbd);
+	$drbd_remote = $drbd_req_remote->add($drbds_remote{$name}->{obj});
 	
 	# Adjust also does a connect
 	$drbd_remote->adjust();
-
 	$drbd_remote->disconnect() if $opts{no_peer_connect};
 
 	$drbd_local->init();
-
 	$drbd_local->up_noconnect();
-
 	$drbd_local->connect() unless $opts{no_connect};
+
+	push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
 }
+
+async_send_requests(@drbd_reqs);
 
 exit 0;
 

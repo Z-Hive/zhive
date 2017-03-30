@@ -72,10 +72,17 @@ sub add_res
 {
 	my ($class, %args) = @_;
 
-	my (%requests, %hostinfo);
+	my (%requests, %hostinfo, %drbds_existing);
 	foreach my $host (keys %{ $args{hosts} }) {
 		my $req = Redmirror::API::Request->new(host => $host);
+		$req->options(ignore_undef_objects => 1);
+
 		my $drbd_class = $req->add($class);
+
+		# First attempt to see if the DRBD already exists.
+		$drbds_existing{$host}->{obj} = $drbd_class->get_drbd_by_name($args{name});
+		$drbds_existing{$host}->{port} = $drbds_existing{$host}->{obj}->get_port();
+		$drbds_existing{$host}->{minor} = $drbds_existing{$host}->{obj}->get_minor();
 
 		$requests{$host} = $req;
 
@@ -105,6 +112,13 @@ sub add_res
 	foreach my $host (keys %hostinfo) {
 		my $req = $requests{$host};
 		$hostinfo{$host}->{ll_dev} = $req->result($hostinfo{$host}->{ll_dev});
+
+		# Use existing minor/port if the DRBD exists.
+		if ($req->result($drbds_existing{$host}->{obj})) {
+			$best_port{$host} = $req->result($drbds_existing{$host}->{port});
+			$best_minor{$host} = $req->result($drbds_existing{$host}->{minor});
+			next;
+		}
 
 		# Resolve the next port/minor issue described above.
 		my ($port, $minor) = (-1, -1);
@@ -144,60 +158,6 @@ sub add_res
 	return $class->new(name => $args{name});
 }
 
-# TODO: get_next_minor/port needs to be locked per host
-sub import_res
-{
-	my ($class, %args) = @_;
-
-	my (%requests, %hosts, $secret);
-	foreach my $host (keys %{ $args{hosts} }) {
-		my $req = Redmirror::API::Request->new(host => $host);
-
-		my ($minor, $port);
-		if ($host eq hostname()) {
-		 	my $drbd_class = $req->add($class);
-			$minor = $drbd_class->get_next_minor();
-			$port = $drbd_class->get_next_port();
-		}
-		else {
-			my $drbd = $req->add($class)->get_drbd_by_name($args{name});
-			$minor = $drbd->get_minor();
-			$port = $drbd->get_port();
-			$secret //= $drbd->get_secret();
-		}
-
-		$requests{$host} = $req;
-
-		# If the DRBD already exists, reuse its major/minor. This function can be
-		# called multiple times on an existing DRBD to regenerate the resource file
-		# for the purposes of things like changing hosts.
-
-		$hosts{$host} = { 
-			minor	=> $minor,
-			port	=> $port,
-			ll_dev	=> $req->add($args{hosts}->{$host})->get_path(),
-			# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
-			address	=> inet_ntoa([ gethostbyname($host) ]->[4])
-		}
-	}
-
-	async_send_requests(values %requests);
-
-	$secret = Redmirror::API::Request->result($secret);
-
-	foreach my $host (keys %hosts) {
-		my $req = $requests{$host};
-		$hosts{$host}->{minor} = $req->result($hosts{$host}->{minor});
-		$hosts{$host}->{port} = $req->result($hosts{$host}->{port});
-		$hosts{$host}->{ll_dev} = $req->result($hosts{$host}->{ll_dev});
-		$hosts{$host}->{secret} = $secret;
-	}
-
-	$class->write_res(%args, hosts => \%hosts, secret => $secret);
-
-	return $class->new(name => $args{name});
-}
-
 # Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->write_res();)
 sub write_res
 {
@@ -230,6 +190,18 @@ sub write_res
 		$args{"host${num}_address"} = $args{hosts}->{$host}->{address};
 		$args{"host${num}_ll_dev"} = $args{hosts}->{$host}->{ll_dev};
 	}
+
+	# If only one host is specified, create a fake one so that DRBD is happy.
+	if ($num == 1) {
+		my ($host) = values(%{ $args{hosts} });
+		$num++;
+		$args{"host$num"} = "_missinghost";
+		$args{"host${num}_port"} = $host->{port};
+		$args{"host${num}_minor"} = $host->{minor};
+		$args{"host${num}_address"} = "127.0.1.1";
+		$args{"host${num}_ll_dev"} = "missing";
+	}
+
 	delete $args{hosts};
 
 	$template = Redmirror::Template::parse_template('drbd', undef, %args);
@@ -390,7 +362,7 @@ sub up_noconnect {
 
 	my $ret = 1;
 	foreach my $action (qw/new-resource new-minor attach/) {
-		system('drbdadm', $action, "minor-$self->{minor}");
+		popen('drbdadm', $action, "minor-$self->{minor}");
 		$ret = ($? >> 8) == 0;
 		last if !$ret;
 	}
@@ -402,7 +374,7 @@ sub up
 {
 	my $self = shift;
 
-	system('drbdadm', 'up', "minor-$self->{minor}");
+	popen('drbdadm', 'up', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -410,7 +382,7 @@ sub down
 {
 	my $self = shift;
 
-	system('drbdadm', 'down', "minor-$self->{minor}");
+	popen('drbdadm', 'down', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -425,7 +397,7 @@ sub connect
 
 	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
 
-	system('drbdadm', 'connect', "minor-$self->{minor}", @opts);
+	popen('drbdadm', 'connect', "minor-$self->{minor}", @opts);
 	return ($? >> 8) == 0;
 }
 
@@ -433,7 +405,7 @@ sub disconnect
 {
 	my $self = shift;
 
-	system('drbdadm', 'disconnect', "minor-$self->{minor}");
+	popen('drbdadm', 'disconnect', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -441,7 +413,7 @@ sub primary
 {
 	my ($self, $force) = @_;
 
-	system('drbdadm', 'primary', $force ? '--force' : (), "minor-$self->{minor}");
+	popen('drbdadm', 'primary', $force ? '--force' : (), "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -449,7 +421,7 @@ sub secondary
 {
 	my $self = shift;
 
-	system('drbdadm', 'secondary', "minor-$self->{minor}");
+	popen('drbdadm', 'secondary', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -457,7 +429,7 @@ sub adjust
 {
 	my $self = shift;
 
-	system('drbdadm', 'adjust', "minor-$self->{minor}");
+	popen('drbdadm', 'adjust', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -465,7 +437,7 @@ sub new_current_uuid
 {
 	my $self = shift;
 
-	system('drbdadm', '--clear-bitmap', 'new-current-uuid', "minor-$self->{minor}");
+	popen('drbdadm', '--clear-bitmap', 'new-current-uuid', "minor-$self->{minor}");
 	return ($? >> 8) == 0;
 }
 
@@ -591,7 +563,7 @@ sub disk_options
 
 	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
 
-	system('drbdadm', 'disk-options', "minor-$self->{minor}", @opts);
+	popen('drbdadm', 'disk-options', "minor-$self->{minor}", @opts);
 	return ($? >> 8) == 0;
 }
 
@@ -633,7 +605,7 @@ sub net_options
 
 	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
 
-	system('drbdadm', 'net-options', "minor-$self->{minor}", @opts);
+	popen('drbdadm', 'net-options', "minor-$self->{minor}", @opts);
 	return ($? >> 8) == 0;
 }
 
