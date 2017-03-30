@@ -7,5 +7,6 @@ WantedBy=multi-user.target
 [Service]
 StandardOutput=journal
 StandardError=journal
+Restart=on-failure
 
 ExecStart=/usr/libexec/redmirror-apid
