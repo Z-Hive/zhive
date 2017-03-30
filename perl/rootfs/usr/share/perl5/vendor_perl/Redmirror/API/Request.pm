@@ -207,7 +207,7 @@ sub async_send_requests
 		return;
 	}
 	elsif (@requests == 1) {
-		return $requests[0]->send(\%args);
+		return $requests[0]->send(%args);
 	}
 
 	my $s = IO::Select->new();
