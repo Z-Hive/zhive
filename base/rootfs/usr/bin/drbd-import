@@ -16,7 +16,7 @@ my %opts;
 GetOptions(
 	"remote|r=s"		=> \$opts{remote_host},
 
-	"no-connect"		=> \$opts{no_connect},
+	"connect"			=> \$opts{connect},
 	"no-peer-connect"	=> \$opts{no_peer_connect}
 ) or usage() && exit 1;
 
@@ -27,12 +27,25 @@ if (!@ARGV) {
 my $local_host = hostname();
 my $remote_host = $opts{remote_host};
 
-if (!$remote_host) {
-	Error("Missing required argument --remote");
-	usage() && exit 1;
+my $r = Redmirror->new();
+
+# Detect remote host if not specified.
+if (!defined($remote_host)) {
+	my @hvs = grep { $_->get_name() ne $local_host } $r->hv_list('@all');
+
+	if (@hvs == 1) {
+		$remote_host = $hvs[0]->get_name();
+	}
+	elsif (@hvs > 1) {
+		Error("You must specify --remote <host>");
+		usage() && exit 1;
+	}
+	else {
+		Error("No remote hypervisor detected!");
+		exit 1;
+	}
 }
 
-my $r = Redmirror->new();
 my $pool_local = $r->get_pool();
 
 my $req_remote = Redmirror::API::Request->new(host => $remote_host);
@@ -115,7 +128,7 @@ foreach my $name (keys %drbds_remote) {
 
 	$drbd_local->init();
 	$drbd_local->up_noconnect();
-	$drbd_local->connect() unless $opts{no_connect};
+	$drbd_local->connect() if $opts{connect};
 
 	push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
 }
@@ -128,8 +141,14 @@ sub usage
 {
 	print STDERR "Usage: drbd-import [options] --remote host drbdname|\@drbdgroup|\%vmname [...]\n";
 	print STDERR "  --remote|-r host   The remote host to import from\n";
-	print STDERR "  --no-connect       Do not connect DRBD(s) locally after import\n";
+	print STDERR "  --connect          Connect DRBD(s) locally after import\n";
 	print STDERR "  --no-peer-connect  Do not connect DRBD(s) on peer after import\n";
+	print STDERR "\n";
+	print STDERR "  By default drbd-import leaves the peer in a connected state, but locally\n";
+	print STDERR "  in a disconnected state unless --connect is specified. The most common use\n";
+	print STDERR "  of drbd-import is after a failed node replacement where all remote DRBDs are\n";
+	print STDERR "  being imported, so generally you do not want to have them connected or it\n";
+	print STDERR "  will cause excessive disk IO. See drbd-connect-all-slowly.\n";
 
 	return 1;
 }
