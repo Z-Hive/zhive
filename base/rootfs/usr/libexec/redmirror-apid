@@ -117,7 +117,7 @@ while (1) {
 				}
 
 				# Send the incoming line to the peer.
-				print $out "$line";
+				print $out "$line" if defined($out);
 			}
 			else {
 				# Disconnect and cleanup if $line is undef.
