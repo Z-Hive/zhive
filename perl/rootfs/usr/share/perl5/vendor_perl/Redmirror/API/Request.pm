@@ -158,7 +158,14 @@ sub add
 sub add_part
 {
 	my ($self, $part) = @_;
-	my $cloned_part = { %$part };
+	my $cloned_part = { };
+
+	# Only keep the pieces that we absolutely need to palce into the req_list and
+	# return as Request::Part::AUTOLOAD's request_ref that would be used in the
+	# future to get a result.
+	foreach my $key (qw/function args obj ret_obj_idx/) {
+		$cloned_part->{$key} = $part->{$key} if defined $part->{$key};
+	}
 
 	$self->throw("Cannot add this part to a different request") if refaddr($part->{req}) != refaddr($self);
 	$self->throw("Cannot add this part from an older request") if $self->{req_serial} != $part->{req_serial};
@@ -188,12 +195,19 @@ sub send
 # Send multiple requests in parallel
 sub async_send_requests
 {
-	my @requests = @_;
+	my @requests = grep { defined($_) } @_;
 
 	my %args;
 
 	if (ref($requests[0]) eq 'HASH') {
 		%args = %{ shift @requests };
+	}
+
+	if (!@requests) {
+		return;
+	}
+	elsif (@requests == 1) {
+		return $requests[0]->send(\%args);
 	}
 
 	my $s = IO::Select->new();
