@@ -15,7 +15,9 @@ GetOptions(
 	"size|s=s"			=> \$opts{size},
 
 	"remote|r=s"		=> \$opts{remote_host},
-	"luks|l"			=> \$opts{luks},
+	"luks|L"			=> sub { Error("--luks not yet implemented"); exit 1; }, #\$opts{luks},
+
+	"local-only|l"		=> \$opts{local_only}
 ) or usage() && exit 1;
 
 my @drbds = @ARGV;
@@ -32,6 +34,19 @@ my $local_host = hostname();
 my $remote_host = $opts{remote_host};
 
 my $r = Redmirror->new();
+
+# Detect remote host if not specified.
+if (!defined($remote_host) && !$opts{local_only}) {
+	my @hvs = grep { $_->get_name() ne $local_host } $r->hv_list('@all');
+
+	if (@hvs == 1) {
+		$remote_host = $hvs[0]->get_name();
+	}
+	elsif (@hvs > 1) {
+		Error("You must specify --remote <host> or --local-only");
+		usage() && exit 1;
+	}
+}
 
 my $req_local = Redmirror::API::Request->new(host => $local_host);
 my $pool_local = $req_local->add($r)->get_pool();
@@ -76,6 +91,7 @@ foreach my $name (@drbds) {
 
 	$drbd_local->init();
 	$drbd_local->up_noconnect();
+	$drbd_local->disk_options('disk-flushes' => 'no', 'md-flushes' => 'no');
 
 	if ($remote_host) {
 		$drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
@@ -84,18 +100,25 @@ foreach my $name (@drbds) {
 
 		$drbd_remote->init();
 		$drbd_remote->up_noconnect();
+		$drbd_remote->disk_options('disk-flushes' => 'no', 'md-flushes' => 'no');
 
-		$drbd_local->connect();
-		$drbd_remote->connect();
+		# Connect with minimal delay (.1s).
+		$drbd_local->connect('ping-timeout' => 1);
+		$drbd_remote->connect('ping-timeout' => 1);
 
 		$drbd_local->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
 		$drbd_remote->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
 
 		$drbd_local->new_current_uuid();
+
+		# Revert any settings to those specified by the config.
+		$drbd_remote->adjust();
 	}
 	else {
 		$drbd_local->primary('force');
 	}
+
+	$drbd_local->adjust();
 
 	push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
 }
@@ -109,7 +132,8 @@ sub usage
 	print STDERR "Usage: drbd-add [options] --size size[BSKMGTPE] drbdname [...]\n";
 	print STDERR "  --size|-s   size  The size of the DRBD(s). Default is M.\n";
 	print STDERR "  --remote|-r host  The remote host to add the DRBD(s) to\n";
-	print STDERR "  --luks|-l         Format LUKS on top of DRBD(s)\n";
+	print STDERR "  --luks|-L         Format LUKS on top of DRBD(s)\n";
+	print STDERR "  --local-only|l    Only create the DRBD(s) locally\n";
 
 	return 1;
 }

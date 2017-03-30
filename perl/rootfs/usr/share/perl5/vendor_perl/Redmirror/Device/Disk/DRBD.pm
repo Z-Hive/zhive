@@ -416,9 +416,16 @@ sub down
 
 sub connect
 {
-	my $self = shift;
+	my ($self, %args) = @_;
 
-	system('drbdadm', 'connect', "minor-$self->{minor}");
+	my $valid_args = {
+		'ping-timeout'	=> 1,
+		'ping-int'		=> 1
+	};
+
+	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
+
+	system('drbdadm', 'connect', "minor-$self->{minor}", @opts);
 	return ($? >> 8) == 0;
 }
 
@@ -555,6 +562,79 @@ sub waitfor
 	} while (!$done && ($timeout == 0 || (time() - $start_time) < $timeout));
 
 	close($event);
+}
+
+sub disk_options
+{
+	my ($self, %args) = @_;
+
+	my $valid_args = {
+		'on-io-error'               => 1,
+		'fencing'                   => 1,
+		'disk-barrier'              => 1,
+		'disk-flushes'              => 1,
+		'disk-drain'                => 1,
+		'md-flushes'                => 1,
+		'resync-rate'               => 1,
+		'resync-after'              => 1,
+		'al-extents'                => 1,
+		'al-updates'                => 1,
+		'discard-zeroes-if-aligned' => 1,
+		'c-plan-ahead'              => 1,
+		'c-delay-target'            => 1,
+		'c-fill-target'             => 1,
+		'c-max-rate'                => 1,
+		'c-min-rate'                => 1,
+		'disk-timeout'              => 1,
+		'read-balancing'            => 1,
+	};
+
+	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
+
+	system('drbdadm', 'disk-options', "minor-$self->{minor}", @opts);
+	return ($? >> 8) == 0;
+}
+
+sub net_options
+{
+	my ($self, %args) = @_;
+
+	my $valid_args = {
+		'protocol'               => 1,
+		'timeout'                => 1,
+		'max-epoch-size'         => 1,
+		'max-buffers'            => 1,
+		'unplug-watermark'       => 1,
+		'connect-int'            => 1,
+		'ping-int'               => 1,
+		'sndbuf-size'            => 1,
+		'rcvbuf-size'            => 1,
+		'ko-count'               => 1,
+		'allow-two-primaries'    => 1,
+		'cram-hmac-alg'          => 1,
+		'shared-secret'          => 1,
+		'after-sb-0pri'          => 1,
+		'after-sb-1pri'          => 1,
+		'after-sb-2pri'          => 1,
+		'always-asbp'            => 1,
+		'rr-conflict'            => 1,
+		'ping-timeout'           => 1,
+		'data-integrity-alg'     => 1,
+		'tcp-cork'               => 1,
+		'on-congestion'          => 1,
+		'congestion-fill'        => 1,
+		'congestion-extents'     => 1,
+		'csums-alg'              => 1,
+		'csums-after-crash-only' => 1,
+		'verify-alg'             => 1,
+		'use-rle'                => 1,
+		'socket-check-timeout'   => 1,
+	};
+
+	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
+
+	system('drbdadm', 'net-options', "minor-$self->{minor}", @opts);
+	return ($? >> 8) == 0;
 }
 
 sub _sh_status_validate
