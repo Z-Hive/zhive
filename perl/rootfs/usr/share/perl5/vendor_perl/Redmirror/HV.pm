@@ -34,4 +34,16 @@ sub _class_vars_required
 	return [ qw/hv_name/ ];
 }
 
+sub _api_local
+{
+	return { get_name => 1 };
+}
+
+sub get_name
+{
+	my $self = shift;
+
+	return $self->{hv_name};
+}
+
 1;
