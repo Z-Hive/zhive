@@ -61,7 +61,9 @@ sub _do_api_call
 			$object = $resp[$h->{ret_obj_idx}]->{retval}->[0];
 		}
 
+		# IMPORTANT! If you skip an iteration, be sure to push onto @resp.
 		if (!defined($object) && $request_options->{ignore_undef_objects}) {
+			push @resp, { retval => undef };
 			next;
 		}
 
