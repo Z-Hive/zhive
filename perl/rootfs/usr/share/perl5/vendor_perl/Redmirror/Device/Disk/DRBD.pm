@@ -75,14 +75,15 @@ sub add_res
 	my (%requests, %hostinfo, %drbds_existing);
 	foreach my $host (keys %{ $args{hosts} }) {
 		my $req = Redmirror::API::Request->new(host => $host);
-		$req->options(ignore_undef_objects => 1);
-
 		my $drbd_class = $req->add($class);
 
-		# First attempt to see if the DRBD already exists.
-		$drbds_existing{$host}->{obj} = $drbd_class->get_drbd_by_name($args{name});
-		$drbds_existing{$host}->{port} = $drbds_existing{$host}->{obj}->get_port();
-		$drbds_existing{$host}->{minor} = $drbds_existing{$host}->{obj}->get_minor();
+		if ($args{overwrite}) {
+			# First attempt to see if the DRBD already exists.
+			$req->options(ignore_undef_objects => 1);
+			$drbds_existing{$host}->{obj} = $drbd_class->get_drbd_by_name($args{name});
+			$drbds_existing{$host}->{port} = $drbds_existing{$host}->{obj}->get_port();
+			$drbds_existing{$host}->{minor} = $drbds_existing{$host}->{obj}->get_minor();
+		}
 
 		$requests{$host} = $req;
 
@@ -114,7 +115,7 @@ sub add_res
 		$hostinfo{$host}->{ll_dev} = $req->result($hostinfo{$host}->{ll_dev});
 
 		# Use existing minor/port if the DRBD exists.
-		if ($req->result($drbds_existing{$host}->{obj})) {
+		if ($args{overwrite} && $req->result($drbds_existing{$host}->{obj})) {
 			$best_port{$host} = $req->result($drbds_existing{$host}->{port});
 			$best_minor{$host} = $req->result($drbds_existing{$host}->{minor});
 			next;
