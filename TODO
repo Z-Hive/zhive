@@ -1,10 +1,4 @@
 Release:
-	* drbd-import
-		* add options
-			connect-all-slowly at end
-			no init
-			no connect
-			no peer connect
 	* unify groups
 	* verify that the method being called exists in the class method list
 	* vm-revert
@@ -16,9 +10,14 @@ Release:
 		pcs-init
 	* drbd-snapshot --within (time to complete)
 	* convert to perl
-		drbd-{add,delete,clone,resize,watch}
+		drbd-{delete,clone,resize,watch}
 	* drbd-add
 		Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
+	* git grep fixes
+		* API::Client
+		* Data::Dumper
+		* redmirror-api
+		* print STDERR (in perl/rootfs)
 
 locking: 
 	* Per-host locks
@@ -26,11 +25,6 @@ locking:
 	* Per-VM locks
 		* vm-assign
 		* start/stop/migrate
-
-vm-config:
-	* --drbd-list
-	* vm = r->vm_list(name)
-	* vm->get_disks()
 
 vm-migrate/vm-list:
 	* issue with --stopped and --host not working together
@@ -40,6 +34,13 @@ vm-snapshot:
 	* --pause: pauses VM during snapshot
 	* remaining options pass to drbd-snapshot
 	* when cloning a drbd, clone the luks key (symlink)
+	* Format for cron:
+		 0  *  *  *  * root drbd-snapshot --tag hourly --local --dstate UpToDate --peer-role Primary \%@all
+		 1  *  *  *  * root drbd-snapshot --tag hourly --local --dstate UpToDate --role Primary --cstate !Connected \%@all
+		10 23  *  *  * root drbd-snapshot --tag daily   --role Primary \%@all
+		30 23  *  *  6 root drbd-snapshot --tag weekly  --role Primary \%@all
+		45 23  1  *  * root drbd-snapshot --tag monthly --role Primary \%@all
+		59 23 31 12  * root drbd-snapshot --tag yearly  --role Primary \%@all
 
 drbd-revert:
 	* (args) drbdname date
