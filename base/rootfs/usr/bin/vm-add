@@ -132,7 +132,7 @@ sub create_disk {
 		$vars{$var} = $val;
 	}
 
-	system('drbd-add', exists($vars{luks}) ? '--luks' : (), $name, $size);
+	system('drbd-add', exists($vars{luks}) ? '--luks' : (), '--size', $size, $name);
 	if (($? >> 8) != 0) {
 		print STDERR "Failed to create disk $name.\n";
 		exit 1;
