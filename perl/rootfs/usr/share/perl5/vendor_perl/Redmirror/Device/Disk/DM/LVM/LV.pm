@@ -49,7 +49,7 @@ sub rename
 	my $name = shift;
 
 	my $txt;
-	open3([ 'lvrename', '-An', $self->{vg}->get_name() . '/' . $self->{name}, $name ],
+	popen3([ 'lvrename', '-An', $self->{vg}->get_name() . '/' . $self->{name}, $name ],
 		undef, \$txt, \$txt);
 
 	if (($? >> 8) != 0) {
