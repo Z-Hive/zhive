@@ -7,10 +7,9 @@ use Redmirror;
 use Redmirror::Device::Disk::DRBD;
 use Getopt::Long;
 
-use Data::Dumper;
-
 my %opts;
 my %snap_opts;
+my %list_opts;
 
 GetOptions(
 	"disconnect"	=> \$opts{disconnect},
@@ -24,8 +23,16 @@ GetOptions(
 	"setactivationskip|k"	=> sub{ $snap_opts{setactivationskip} = 'y' },
 	"name|n=s"				=> \$snap_opts{name},
 	"tag=s"					=> \$snap_opts{tag},
-	"date=s"				=> \$snap_opts{date}
+	"date=s"				=> \$snap_opts{date},
 
+	"role=s"			=> \$list_opts{role},
+	"peer-role=s"		=> \$list_opts{peer},
+	"dstate=s"			=> \$list_opts{disk},
+	"peer-dstate=s"		=> \$list_opts{pdsk},
+	"cstate=s"			=> \$list_opts{cstate},
+	"ll-dev=s"			=> \$list_opts{ll_dev},
+	"primary"			=> sub{ $list_opts{role} = 'Primary' },
+	"secondary"			=> sub{ $list_opts{role} = 'Secondary' },
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -34,7 +41,7 @@ if (!defined($ARGV[0])) {
 
 my $r = Redmirror->new();
 
-my @drbds = $r->drbd_list(@ARGV);
+my @drbds = $r->drbd_list(\%list_opts, @ARGV);
 
 foreach my $drbd (@drbds) {
 	$drbd->disconnect() if $opts{disconnect};
@@ -62,4 +69,8 @@ sub usage
 	print STDERR "\n";
 	print STDERR "  --setactivationskip|k       Do not activate snapshot\n";
 	print STDERR "  --name|n <name>             Snapshot name\n";
+	print STDERR "\n";
+	print STDERR "  You may also use filter options available in drbd-list.\n";
+
+	return 1;
 }
