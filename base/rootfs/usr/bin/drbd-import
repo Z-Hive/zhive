@@ -10,7 +10,6 @@ use Redmirror::Exception;
 
 use Sys::Hostname;
 use Getopt::Long;
-use Data::Dumper;
 
 my %opts;
 GetOptions(
