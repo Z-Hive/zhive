@@ -1,37 +1,46 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-. /etc/redmirror/functions
+use warnings;
+use strict;
 
-FORCE=false
-if [ "$1" = "--force" ] || [ "$1" = "-f" ]; then
-	FORCE=true
-	shift
-fi
+use Redmirror;
+use Redmirror::Device::Disk::DRBD;
+use Getopt::Long;
 
-RES=$1
+use Data::Dumper;
 
-if [ -z "$RES" ]; then
-	echo >&2 "Usage: $(basename $0) [--force|-f] RESOURCE"
-	exit 1
-fi
+my %opts;
+my %delete_opts;
 
-if ! drbdadm sh-resource $RES > /dev/null; then
-	echo >&2 "No such DRBD resource ${RES}."
-	exit 1
-fi
+GetOptions(
+	"local|l" => \$delete_opts{local},
+) or usage() && exit 1;
 
-if ! $FORCE; then
-	echo "You are about to delete DRBD resource ${RES}."
-	echo -n "Type 'yes' to continue: "
-	read Y
-	if [ "$Y" != 'yes' ]; then
-		echo "abort."
-		exit 1
-	fi
-fi
+if (!defined($ARGV[0])) {
+	usage() && exit 1;
+}
 
-redmirror-api drbd delete $RES &
-redmirror-api --host $REMOTE_HV_IP drbd delete $RES &
-wait
+my $r = Redmirror->new();
 
-exit 0
+my @drbds = $r->drbd_list(@ARGV);
+
+foreach my $drbd (@drbds) {
+	$drbd->delete(%delete_opts);
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: drbd-delete [options] (res1|\%vmname|\@group) [...]\n";
+	print STDERR "  Delete DRBD(s) by resource name.\n";
+	print STDERR "  Specify \%vmname or \%\@vm_group to delete all DRBDS attached.\n";
+	print STDERR "  You may also specifiy \@groups defined here:\n";
+	print STDERR "    /etc/redmirror/groups/drbd/\n";
+	print STDERR "\n";
+	print STDERR "  --local|l  Delete local only.\n";
+	print STDERR "\n";
+	print STDERR "  Logical volumes will be renamed to <date>_deleted_<name>-drbd.\n";
+
+	return 1;
+}
