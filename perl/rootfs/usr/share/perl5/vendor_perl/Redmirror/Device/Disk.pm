@@ -98,7 +98,7 @@ sub _snapshot_name
 {
 	my %args = @_;
 
-	throw("'name' must be specified") unless defined $args{name};
+	throw("Redmirror::Device::Disk::_snapshot_name: 'name' must be specified") unless defined $args{name};
 
 	$args{date} //= _snapshot_date();
 	$args{tag} //= 'manual';
