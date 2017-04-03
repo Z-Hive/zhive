@@ -7,10 +7,11 @@ use warnings;
 package Redmirror::Device::Disk::DM::LVM::LV::Thin;
 use parent 'Redmirror::Device::Disk::DM::LVM::LV';
 
-use POSIX;
-
 use Redmirror::Common;
 use Redmirror::Device::Disk;
+
+use POSIX;
+use File::Basename;
 
 sub _class_vars_required
 {
@@ -19,11 +20,12 @@ sub _class_vars_required
 
 sub snapshot
 {
-	my $self = shift;
-	my %args = @_;
+	my ($self, %args) = @_;
 
 	my %default_flags = (
-		name				=> Redmirror::Device::Disk::_snapshot_name(name => $self->{name}, %args),
+		# $self->getname() is last in the argument list since this is the default name.
+		# Don't let it get overwritten.
+		name				=> Redmirror::Device::Disk::_snapshot_name(%args, name => $self->get_name()),
 		setactivationskip	=> 'n',
 		autobackup			=> 'n',
 	);
@@ -52,6 +54,16 @@ sub snapshot
 	}
 
 	return $newlv;
+}
+
+sub get_name
+{
+	my $self = shift;
+
+	my $name = basename($self->{dev});
+	$name =~ s/-drbd//;
+
+	return $name;
 }
 
 1;
