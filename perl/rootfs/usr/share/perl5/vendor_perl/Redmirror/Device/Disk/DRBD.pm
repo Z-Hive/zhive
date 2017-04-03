@@ -217,11 +217,14 @@ sub write_res
 
 sub delete
 {
-	my $self = shift;
+	my ($self, %args) = @_;
 
 	my $rename_date = Redmirror::Device::Disk::_snapshot_date();
+	my $localhost = hostname();
 
 	foreach my $host ($self->get_hosts()) {
+		next if $args{local} && $host ne $localhost;
+
 		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
 
 		eval {
