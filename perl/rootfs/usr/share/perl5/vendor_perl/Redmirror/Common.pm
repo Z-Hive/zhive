@@ -33,7 +33,7 @@ END {
 		close($logfiles{$_});
 	}
 }
-=pod
+
 $SIG{__DIE__} =
 	sub
 	{
@@ -44,7 +44,7 @@ $SIG{__DIE__} =
 			Backtrace() if (!$^S);
 		}
 	};
-=cut
+
 sub Backtrace
 {
 	my $noprint = shift;
