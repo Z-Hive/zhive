@@ -4,6 +4,7 @@ use warnings;
 use strict;
 
 use Redmirror;
+use Redmirror::Common;
 use Redmirror::Device::Disk::DRBD;
 use Getopt::Long;
 
