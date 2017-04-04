@@ -149,8 +149,18 @@ sub _detect_class
 	return 'Redmirror::Device::Disk::DRBD' if (defined($major) && $major == 147);
 
 	# If major is undefined, then guess to see if this is LVM.
-	if (!defined($major) && ! -e $path && $path =~ m!^/+dev/+[^/]+/+[^/]+$!) {
-		$major = 253;
+	if (!defined($major)) {
+		if (! -e $path) {
+			if ($path =~ m!^/+dev/+[^/]+/+[^/]+$!) {
+				$major = 253;
+			}
+			elsif ($path =~ m!^/dev/drbd!) {
+				return 'Redmirror::Device::Disk::DRBD';
+			}
+			else {
+				throw("Redmirror::Device::Disk::_detect_class: $path does not exist.");
+			}
+		}
 	}
 
 	if ($major == 253) {
