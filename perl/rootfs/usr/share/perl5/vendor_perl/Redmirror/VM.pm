@@ -108,9 +108,9 @@ sub _device_tree
 		Fatal("_virt is undefined for $self->{vm_name}.");
 	}
 
-	my $dom = $self->{_dom} = $self->{_virt}->get_domain_by_name($self->{vm_name});
+	my $dom = $self->{_dom} = eval { $self->{_virt}->get_domain_by_name($self->{vm_name}) };
 	if (!$dom) {
-		Fatal("Couldn't obtain domain object for $self->{vm_name}");
+		$self->throw("Couldn't obtain domain object for $self->{vm_name}: $@");
 	}
 
 	my $xml = $dom->get_xml_description();
