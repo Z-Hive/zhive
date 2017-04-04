@@ -160,6 +160,11 @@ vm-clone:
 	* 3 or more HVs deep?
 	* run all commands with redmirror stopped. Everything should fail gracefully
 	* test kernel command line = redmirror=0
+	* Test VMs with: 
+		* No cluster resource
+		* No libvirt resource on 1 HV or the other or both
+		* No DRBD disk, but referenced by libvirt on 1 HV or the other or both
+
 
 ===== Future =====
 	* reduce DRBD console verbosity
