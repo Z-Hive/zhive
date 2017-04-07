@@ -1,0 +1,108 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Exception;
+use Redmirror::API::Request;
+use Redmirror::Device::Disk;
+use Redmirror::Common qw/lcm Error Debug/;
+
+use Sys::Hostname;
+use Getopt::Long;
+
+my %opts;
+my %lv_list_opts;
+GetOptions(
+	"local-only|l"	=> \$opts{local_only},
+	"resync-peer|r"	=> \$opts{resync_peer},
+
+	"tag|t=s"		=> \$lv_list_opts{snap_tag},
+	"date|d=s"		=> \$lv_list_opts{snap_date}
+) or usage() && exit 1;
+
+if (!@ARGV) {
+	usage() && exit 1;
+}
+
+my $local_host = hostname();
+
+my $r = Redmirror->new();
+my @drbds = $r->drbd_list(@ARGV);
+
+my $req_local = Redmirror::API::Request->new(host => $local_host);
+my %req_remote;
+
+foreach my $drbd (@drbds) {
+	my $name = $drbd->get_name();
+	my $status = $drbd->status();
+
+	if (! $opts{local_only} && $status->{cstate} !~ /Connected|Sync[ST]|Verify[ST]/) {
+		Error("Cannot revert $name because it is not connected.");
+		next;
+	}
+
+	if ($status->{role} eq 'Primary' || (! $opts{local_only} && $status->{peer} eq 'Primary')) {
+		Error("Cannot revert $name because it is primary.");
+		next;
+	}
+
+	# Somehow assert that $lv_local is defined before issuing the rename.
+	my $lv_local = $req_local->add('Redmirror::Device::Disk::DM::LVM')->lv_list(snap_name => "$name-drbd", %lv_list_opts);
+
+	my $drbd_local = $req_local->add($drbd);
+	my $ll_dev_local = $drbd_local->get_ll_dev();
+
+	$drbd_local->down();
+
+	my $date = Redmirror::Device::Disk::_snapshot_date();
+	$ll_dev_local->rename(tag => 'reverted', date => $date);
+
+	$lv_local->snapshot(setactivationskip => 'n', name => "$name-drbd");
+
+	$drbd_local->up_noconnect();
+	$drbd_local->connect();
+
+	if (! $opts{local_only}) {
+		my $remote_host = $drbd->get_remote_hosts();
+		$req_remote{$remote_host} //= Redmirror::API::Request->new(host => $remote_host);
+
+		my $drbd_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+		$drbd_remote->down();
+
+		my $ll_dev_remote = $drbd_remote->get_ll_dev();
+		$ll_dev_remote->rename(tag => 'reverted', date => $date);
+
+		my $lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(snap_name => "$name-drbd", %lv_list_opts);
+		$lv_remote->snapshot(setactivationskip => 'n', name => "$name-drbd");
+
+		$drbd_remote->up_noconnect();
+		$drbd_remote->connect();
+	}
+
+	try {
+		async_send_requests($req_local, values %req_remote);
+	};
+	catch {
+		if (!$req_local->has_result($lv_local) || !defined($req_local->result($lv_local))) {
+			Error("Unable to find a logical volume on $local_host matching the options that you provided.");
+		}
+		if (!$req_local->has_result($ll_dev_local) || !defined($req_local->result($ll_dev_local))) {
+			Error("Unable to find lower level device for $name");
+		}
+	};
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: drbd-add [options] --size size[BSKMGTPE] drbdname [...]\n";
+	print STDERR "  --size|-s   size  The size of the DRBD(s). Default is M.\n";
+	print STDERR "  --remote|-r host  The remote host to add the DRBD(s) to\n";
+	print STDERR "  --luks|-L         Format LUKS on top of DRBD(s)\n";
+	print STDERR "  --local-only|l    Only create the DRBD(s) locally\n";
+
+	return 1;
+}
