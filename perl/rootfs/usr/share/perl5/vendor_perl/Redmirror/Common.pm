@@ -356,9 +356,6 @@ sub popen3
 	if (defined($stdin) && $stdin ne '') {
 		$s->add($to_child);
 	}
-	else {
-		close($to_child);
-	}
 
 	do {
 		IO::Select->select($s, $s, $s, undef);
@@ -404,6 +401,7 @@ sub popen3
 					if ($stdin eq '') {
 						$s->remove($to_child);
 						close($to_child);
+						$to_child = undef;
 					}
 					else {
 						$to_child->blocking(1);
@@ -412,6 +410,7 @@ sub popen3
 				else {
 					$s->remove($to_child);
 					close($to_child);
+					$to_child = undef;
 				}
 			}
 		}
@@ -425,6 +424,10 @@ sub popen3
 			last;
 		}
 	} while ($s->count());
+
+	if (defined($to_child)) {
+		close($to_child);
+	}
 
 	$SIG{CHLD} = $old_sigchld if defined($old_sigchld);
 
