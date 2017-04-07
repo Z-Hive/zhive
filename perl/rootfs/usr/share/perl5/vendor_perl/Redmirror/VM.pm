@@ -1,25 +1,25 @@
 package Redmirror::VM;
-
-use Redmirror::Object;
-
 use parent 'Redmirror::Object';
 
 use strict;
 use warnings;
 
-use Redmirror::Device::Disk;
+use Redmirror::Object;
 use Redmirror::Common;
+use Redmirror::Device::Disk;
+
 use XML::LibXML::Simple;
 
 sub _class_api_methods
 {
 	return [
-		qw/migrate
-		assign
-		start
-		stop
-		cleanup
-		/
+		qw(
+			migrate
+			assign
+			start
+			stop
+			cleanup
+		)
 	];
 }
 
@@ -52,8 +52,7 @@ sub _class_vars_required
 
 sub assign
 {
-	my $self = shift;
-	my $hv = shift;
+	my ($self, $hv) = @_;
 
 	popen('vm-assign', '--host', $hv, $self->{vm_name});
 
@@ -62,8 +61,7 @@ sub assign
 
 sub migrate
 {
-	my $self = shift;
-	my @args = @_;
+	my ($self, @args) = @_;
 
 	popen('vm-migrate', $self->{vm_name});
 
@@ -72,8 +70,7 @@ sub migrate
 
 sub start
 {
-	my $self = shift;
-	my @args = @_;
+	my ($self, @args) = @_;
 
 	popen('vm-start', $self->{vm_name});
 
@@ -82,8 +79,7 @@ sub start
 
 sub stop
 {
-	my $self = shift;
-	my @args = @_;
+	my ($self, @args) = @_;
 
 	popen('vm-stop', $self->{vm_name});
 
@@ -92,21 +88,29 @@ sub stop
 
 sub cleanup
 {
-	my $self = shift;
-	my @args = @_;
+	my ($self, @args) = @_;
 
 	popen('vm-cleanup', $self->{vm_name});
 
 	return !($? >> 8);
 }
 
+sub snapshot
+{
+	my ($self, %args) = @_;
+
+	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
+
+	foreach my $disk ($self->get_disks()) {
+		$disk->snapshot(%args);
+	}
+}
+
 sub _device_tree
 {
 	my $self = shift;
 
-	if (!defined($self->{_virt})) {
-		Fatal("_virt is undefined for $self->{vm_name}.");
-	}
+	$self->{_virt} //= Redmirror::libvirt();
 
 	my $dom = $self->{_dom} = eval { $self->{_virt}->get_domain_by_name($self->{vm_name}) };
 	if (!$dom) {
@@ -128,7 +132,7 @@ sub _device_tree
 	return $dev_tree;
 }
 
-sub disks {
+sub get_disks {
 	my $self = shift;
 
 	my $dev_tree = $self->_device_tree();
