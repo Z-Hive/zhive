@@ -91,6 +91,7 @@ sub usage
 	print STDERR "                 Consistent\n";
 	print STDERR "  Valid cstates: Connected, StandAlone, WFConnection, SyncSource, SyncTarget,\n";
 	print STDERR "                 PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured\n";
+	print STDERR "  The above options can also be negated by using '^' (e.g. ^UpToDate).\n";
 	print STDERR "\n";
 
 	print STDERR "  If calling this in a script and you need to pass the empty set without\n";

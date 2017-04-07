@@ -17,14 +17,14 @@ GetOptions(
 	"no-reconnect"	=> sub{ $opts{no_reconnect} = $opts{disconnect} = 1 },
 
 	# drbd->snapshot() options
-	"local"			=> \$snap_opts{snap_local},
-	"remote"		=> \$snap_opts{snap_remote},
+	"local|l"		=> \$snap_opts{snap_local},
+	"remote|r"		=> \$snap_opts{snap_remote},
 
 	# lv->snapshot() options
 	"setactivationskip|k"	=> sub{ $snap_opts{setactivationskip} = 'y' },
 	"name|n=s"				=> \$snap_opts{name},
-	"tag=s"					=> \$snap_opts{tag},
-	"date=s"				=> \$snap_opts{date},
+	"tag|t=s"				=> \$snap_opts{tag},
+	"date|d=s"				=> \$snap_opts{date},
 
 	"role=s"			=> \$list_opts{role},
 	"peer-role=s"		=> \$list_opts{peer},
@@ -61,15 +61,15 @@ sub usage
 	print STDERR "    /etc/redmirror/groups/drbd/\n";
 	print STDERR "  If no name is passed, the snapshot will be 'date_tag_drbd-ll-dev\n";
 	print STDERR "\n";
-	print STDERR "  --disconnect                Disconnect before snapshot.\n";
-	print STDERR "  --no-reconnect              Do not reconnect (Assumes --disconnect).\n";
-	print STDERR "  --local                     Snapshot local only.\n";
-	print STDERR "  --remote                    Snapshot remote only.\n";
-	print STDERR "  --tag  <tag>                Snapshot tag (default is 'manual').\n";
-	print STDERR "  --date <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
+	print STDERR "  --disconnect                  Disconnect before snapshot.\n";
+	print STDERR "  --no-reconnect                Do not reconnect (Assumes --disconnect).\n";
+	print STDERR "  --local|l                     Snapshot local only.\n";
+	print STDERR "  --remote|r                    Snapshot remote only.\n";
+	print STDERR "  --tag|t  <tag>                Snapshot tag (default is 'manual').\n";
+	print STDERR "  --date|d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
 	print STDERR "\n";
-	print STDERR "  --setactivationskip|k       Do not activate snapshot\n";
-	print STDERR "  --name|n <name>             Snapshot name\n";
+	print STDERR "  --setactivationskip|k         Do not activate snapshot\n";
+	print STDERR "  --name|n <name>               Snapshot name\n";
 	print STDERR "\n";
 	print STDERR "  You may also use filter options available in drbd-list.\n";
 
