@@ -18,6 +18,7 @@ Release:
 		* Data::Dumper
 		* redmirror-api
 		* print STDERR (in perl/rootfs)
+	* Package and sign JSON::XS from epel
 
 locking: 
 	* Per-host locks
