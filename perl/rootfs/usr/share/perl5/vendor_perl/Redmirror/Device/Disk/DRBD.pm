@@ -1,11 +1,8 @@
-use strict;
-use warnings;
-
-=head1 DRBD.pm
-=cut
-
 package Redmirror::Device::Disk::DRBD;
 use parent 'Redmirror::Device::Disk';
+
+use strict;
+use warnings;
 
 use Redmirror::Common qw/popen popen3 throw Debug Error randbytes_base64 redvars/;
 use Redmirror::API::Request;
@@ -219,7 +216,6 @@ sub delete
 {
 	my ($self, %args) = @_;
 
-	my $rename_date = Redmirror::Device::Disk::_snapshot_date();
 	my $localhost = hostname();
 
 	foreach my $host ($self->get_hosts()) {
@@ -232,9 +228,7 @@ sub delete
 
 			$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host");
 
-			my $new_name = Redmirror::Device::Disk::_snapshot_name(
-				name => $ll_dev_api->get_name(), tag => 'deleted', date => $rename_date);
-			$ll_dev_api->rename($new_name);
+			$ll_dev_api->rename(tag => 'deleted');
 		};
 		Error($@) if $@;
 
@@ -464,6 +458,22 @@ sub get_hosts
 	my $xml = $self->_get_xml();
 
 	return keys($xml->{host});
+}
+
+sub get_remote_hosts
+{
+	my $self = shift;
+
+	my @remotes = grep { $_ ne hostname() } $self->get_hosts();
+
+	if (wantarray) {
+		return @remotes;
+	}
+	elsif (@remotes > 1) {
+		$self->throw("More than one host, but cannot return an array to caller because !wantarray");
+	}
+
+	return $remotes[0];
 }
 
 # hostname is optional, defaults to hostname() in _xml_get_port
@@ -778,3 +788,6 @@ sub _xml_get_port
 }
 
 1;
+
+=head1 DRBD.pm
+=cut
