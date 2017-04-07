@@ -26,7 +26,10 @@ sub _class_vars_required
 
 sub _api_local
 {
-	return { get_name => 1 };
+	return {
+		get_name => 1,
+		get_path => 1
+	};
 }
 
 sub get_name
@@ -34,6 +37,13 @@ sub get_name
 	my $self = shift;
 
 	return $self->{name};
+}
+
+sub get_path
+{
+	my $self = shift;
+
+	return "/dev/$self->{name}";
 }
 
 sub get_lv_by_name
