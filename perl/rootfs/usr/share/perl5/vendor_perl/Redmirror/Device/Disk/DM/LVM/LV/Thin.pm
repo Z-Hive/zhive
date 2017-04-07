@@ -60,10 +60,7 @@ sub get_name
 {
 	my $self = shift;
 
-	my $name = basename($self->{dev});
-	$name =~ s/-drbd//;
-
-	return $name;
+	return basename($self->{dev});
 }
 
 1;
