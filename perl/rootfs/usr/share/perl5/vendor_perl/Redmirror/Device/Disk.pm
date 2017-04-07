@@ -178,16 +178,7 @@ sub _detect_class
 			return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 		}
 		else {
-			my $lvs = popen3([ qw/lvs --noheadings --separator | -o/, 'lv_name,lv_layout', $path ]);
-			if (defined($lvs)) {
-				chomp($lvs);
-				$lvs =~ s/^\s+|\s+$//g;
-				my ($lv, $layout) = split(/\|/, $lvs);
-
-				return 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
-				return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
-				return 'Redmirror::Device::Disk::DM::LVM::LV' if defined($lv);
-			}
+			return Redmirror::Device::Disk::DM::LVM::detect_class($path);
 		}
 	}
 
