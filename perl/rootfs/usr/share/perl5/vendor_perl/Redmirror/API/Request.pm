@@ -229,6 +229,8 @@ sub async_send_requests
 		$request_apis{$fd} = $api;
 	}
 
+	my @results;
+
 	do {
 		IO::Select->select($s, undef, undef, undef);
 		my @readers = $s->can_read(0);
@@ -237,7 +239,7 @@ sub async_send_requests
 			my $api = $request_apis{$fd};
 			my $json = $api->_json_receive();
 
-			$req->_process_json($api, $json);
+			push @results, { req => $req, api => $api, json => $json };
 
 			delete $request_fds{$fd};
 			delete $request_apis{$fd};
@@ -245,6 +247,14 @@ sub async_send_requests
 			$s->remove($fd);
 		}
 	} while (keys %request_fds);
+
+	# We have to process the collected results after finishing the file descriptor work
+	# so we don't leave any remote APIs with incomplete requests. Unfortunately this means
+	# we have to buffer results in RAM, so fix this if it becomes a problem.
+	foreach my $result (@results) {
+		$result->{req}->_process_json($result->{api}, $result->{json});
+		delete($result->{json});
+	}
 }
 
 sub result
@@ -260,6 +270,13 @@ sub result
 	return @$ret if wantarray;
 	$part->throw("!wantarray, but result has more than one element.") if @$ret > 1;
 	return $ret->[0];
+}
+
+sub has_result
+{
+	my ($self, $part) = @_;
+
+	return defined($part->{request_ref}) && exists($part->{request_ref}->{_result});
 }
 
 # Traverse the results and update the request references with those results.
