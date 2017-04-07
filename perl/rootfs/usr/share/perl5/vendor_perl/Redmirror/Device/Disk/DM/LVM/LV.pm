@@ -43,10 +43,19 @@ sub new
 	return $class->SUPER::new(%args, major => 253);
 }
 
+# Rename will use tags and dates to rename a volume to something like 2017-04-05-11-56-15_manual_vm-template
+# unless "name" is passed as an argument, in which case it uses that name exactly.
 sub rename
 {
-	my $self = shift;
-	my $name = shift;
+	my ($self, %args) = @_;
+
+	my $name = $args{name};
+	if (!defined($name)) {
+		$name = Redmirror::Device::Disk::_snapshot_name(name => $self->{name}, %args);
+	}
+	elsif (defined($args{tag}) || defined($args{date})) {
+		$self->throw("You cannot pass a name with a date and tag since name overrides the name.");
+	}
 
 	my $txt;
 	popen3([ 'lvrename', '-An', $self->{vg}->get_name() . '/' . $self->{name}, $name ],
