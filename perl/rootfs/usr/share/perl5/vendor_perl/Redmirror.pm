@@ -14,6 +14,8 @@ use Getopt::Long;
 use XML::LibXML::Simple;
 use Sys::Hostname;
 
+our $libvirt_connection;
+
 sub new
 {
 	my ($class, %args) = @_;
@@ -121,7 +123,7 @@ sub drbd_list
 	my @vm_list = @list;
 	my @vms = $self->vm_list({ connect => 1 }, grep { $_ =~ s/^%// } @vm_list);
 	foreach my $vm (@vms) {
-		my @disks = $vm->disks();
+		my @disks = $vm->get_disks();
 
 		foreach my $disk (@disks) {
 			while (defined($disk) && ref($disk) ne 'Redmirror::Device::Disk::DRBD') {
@@ -164,7 +166,15 @@ sub _drbd_list_match
 
 	foreach my $key (keys %{ $opt }) {
 		return 0 if (defined($opt->{$key}) && !defined($drbd_info->{$key}));
-		return 0 if (defined($opt->{$key}) && defined($drbd_info->{$key}) && lc($opt->{$key}) ne lc($drbd_info->{$key}));
+
+		if (defined($opt->{$key}) && defined($drbd_info->{$key})) {
+			if ($opt->{$key} =~ /^\^(.+)$/) {
+				return 0 if lc($1) eq lc($drbd_info->{$key});
+			}
+			else {
+				return 0 if lc($opt->{$key}) ne lc($drbd_info->{$key});
+			}
+		}
 	}
 
 	return 1;
@@ -302,9 +312,7 @@ sub vm_list
 		$obj->{vm_assignment} = $vm_assignments->{$vm_name}->{node};
 
 		# Build the VM object to return;
-		my $vm = Redmirror::VM->new( %{ $obj } );
-		$vm->{_virt} = $self->_init_libvirt() if $args->{connect};
-		push @ret, $vm;
+		push @ret, Redmirror::VM->new( %{ $obj } );
 	}
 
 	return @ret;
@@ -315,13 +323,6 @@ sub get_vms
 	my ($self, @res) = @_;
 
 	return $self->_group_buildlist('/etc/redmirror/groups/vm', $self->{_crm_mon_xml_resources}, {}, @res);
-}
-
-sub libvirt
-{
-	my $self = shift;
-
-	return $self->_init_libvirt();
 }
 
 sub _vm_list_match
@@ -377,12 +378,9 @@ sub _group_buildlist
 	return @ret;
 }
 
-sub _init_libvirt
+sub libvirt
 {
-	my $self = shift;
-
-	return $self->{_virt} if $self->{_virt};
-	return $self->{_virt} = Sys::Virt->new(uri => 'qemu:///system');
+	return $libvirt_connection //= Sys::Virt->new(uri => 'qemu:///system');
 }
 
 1;
