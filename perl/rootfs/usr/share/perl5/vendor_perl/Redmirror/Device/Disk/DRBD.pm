@@ -226,13 +226,16 @@ sub delete
 		eval {
 			my $ll_dev_api = $drbd_api->get_ll_dev();
 
-			$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host");
+			$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host: $!");
 
 			$ll_dev_api->rename(tag => 'deleted');
 		};
-		Error($@) if $@;
-
-		$drbd_api->delete_res();
+		if ($@) {
+			Error($@);
+		}
+		else {
+			$drbd_api->delete_res();
+		}
 	}
 
 	return 1;
@@ -322,7 +325,7 @@ sub status
 {
 	my $self = shift;
 
-	my $status = popen('drbdsetup', 'sh-status', $self->{minor});
+	my $status = popen('drbdsetup', 'sh-status', $self->get_minor());
 
 	my %status;
 	foreach my $x (split(/\s+/s, $status)) {
@@ -338,7 +341,7 @@ sub cstate
 {
 	my $self = shift;
 
-	my $cstate = popen('drbdsetup', 'cstate', $self->{minor});
+	my $cstate = popen('drbdsetup', 'cstate', $self->get_minor());
 	chomp($cstate);
 
 	return $cstate;
@@ -349,7 +352,7 @@ sub dstate
 {
 	my $self = shift;
 
-	my $dstate = popen('drbdsetup', 'dstate', $self->{minor});
+	my $dstate = popen('drbdsetup', 'dstate', $self->get_minor());
 	chomp($dstate);
 
 	return $dstate;
@@ -358,9 +361,11 @@ sub dstate
 sub up_noconnect {
 	my $self = shift;
 
+	my $minor = $self->get_minor();
+
 	my $ret = 1;
 	foreach my $action (qw/new-resource new-minor attach/) {
-		popen('drbdadm', $action, "minor-$self->{minor}");
+		popen('drbdadm', $action, "minor-$minor");
 		$ret = ($? >> 8) == 0;
 		last if !$ret;
 	}
@@ -372,7 +377,7 @@ sub up
 {
 	my $self = shift;
 
-	popen('drbdadm', 'up', "minor-$self->{minor}");
+	popen('drbdadm', 'up', 'minor-' . $self->get_minor());
 	return ($? >> 8) == 0;
 }
 
@@ -380,7 +385,7 @@ sub down
 {
 	my $self = shift;
 
-	popen('drbdadm', 'down', "minor-$self->{minor}");
+	popen('drbdadm', 'down', 'minor-' . $self->get_minor());
 	return ($? >> 8) == 0;
 }
 
@@ -395,7 +400,7 @@ sub connect
 
 	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
 
-	popen('drbdadm', 'connect', "minor-$self->{minor}", @opts);
+	popen('drbdadm', 'connect', 'minor-' . $self->get_minor(), @opts);
 	return ($? >> 8) == 0;
 }
 
@@ -403,7 +408,7 @@ sub disconnect
 {
 	my $self = shift;
 
-	popen('drbdadm', 'disconnect', "minor-$self->{minor}");
+	popen('drbdadm', 'disconnect', 'minor-' . $self->get_minor());
 	return ($? >> 8) == 0;
 }
 
@@ -411,7 +416,7 @@ sub primary
 {
 	my ($self, $force) = @_;
 
-	popen('drbdadm', 'primary', $force ? '--force' : (), "minor-$self->{minor}");
+	popen('drbdadm', 'primary', $force ? '--force' : (), 'minor-' . $self->get_minor());
 	return ($? >> 8) == 0;
 }
 
@@ -419,7 +424,7 @@ sub secondary
 {
 	my $self = shift;
 
-	popen('drbdadm', 'secondary', "minor-$self->{minor}");
+	popen('drbdadm', 'secondary', 'minor-' . $self->get_minor());
 	return ($? >> 8) == 0;
 }
 
@@ -427,7 +432,7 @@ sub adjust
 {
 	my $self = shift;
 
-	popen('drbdadm', 'adjust', "minor-$self->{minor}");
+	popen('drbdadm', 'adjust', 'minor-' . $self->get_minor());
 	return ($? >> 8) == 0;
 }
 
@@ -435,7 +440,7 @@ sub new_current_uuid
 {
 	my $self = shift;
 
-	popen('drbdadm', '--clear-bitmap', 'new-current-uuid', "minor-$self->{minor}");
+	popen('drbdadm', '--clear-bitmap', 'new-current-uuid', 'minor-' . $self->get_minor());
 	return ($? >> 8) == 0;
 }
 
@@ -489,6 +494,13 @@ sub get_secret
 	my $self = shift;
 
 	return _xml_get_secret($self->_get_xml());
+}
+
+sub get_minor
+{
+	my $self = shift;
+
+	return _xml_get_minor($self->_get_xml());
 }
 
 # Needed for APIs to fetch DRBD objects remotely
@@ -577,7 +589,7 @@ sub disk_options
 
 	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
 
-	popen('drbdadm', 'disk-options', "minor-$self->{minor}", @opts);
+	popen('drbdadm', 'disk-options', 'minor-' . $self->get_minor(), @opts);
 	return ($? >> 8) == 0;
 }
 
@@ -619,7 +631,7 @@ sub net_options
 
 	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
 
-	popen('drbdadm', 'net-options', "minor-$self->{minor}", @opts);
+	popen('drbdadm', 'net-options', 'minor-' . $self->get_minor(), @opts);
 	return ($? >> 8) == 0;
 }
 
