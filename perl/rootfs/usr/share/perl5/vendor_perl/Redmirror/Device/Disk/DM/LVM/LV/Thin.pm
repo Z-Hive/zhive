@@ -1,9 +1,6 @@
 use strict;
 use warnings;
 
-=head1 Thin.pm
-=cut
-
 package Redmirror::Device::Disk::DM::LVM::LV::Thin;
 use parent 'Redmirror::Device::Disk::DM::LVM::LV';
 
@@ -56,11 +53,60 @@ sub snapshot
 	return $newlv;
 }
 
-sub get_name
-{
-	my $self = shift;
-
-	return basename($self->{dev});
-}
-
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::Device::Disk::DM::LVM::LV::Thin - Manage LVM Thin volumes
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+
+    $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
+
+    $snapshot = $lv->snapshot(tag => 'hourly');
+
+
+=head1 DESCRIPTION
+
+Given a name and a volume group, a Thin object can be instantiated and actions
+can be done on them. This package has methods specific to LVM Thin volumes in
+it. Please see Redmirror::Device::Disk::DM::LVM::LV for more methods that can
+be used with a Redmirror::Device::Disk::DM::LVM::LV::Thin object.
+
+
+=head2 Methods
+
+=over 4
+
+=item my $lvsnap = $lvthin->snapshot(%args);
+
+Create a snapshot of $lvthin. Allowed arguments are:
+
+=over 4
+
+=item date
+
+Override the date. Format is YY-mm-dd-HH-MM-SS
+
+=item tag
+
+The tag of the snapshot. Defaults to C<manual>
+
+=item name
+
+The name to give the snapshot. This option is mutually exclusive
+with date and name.
+
+=item setactivationskip y|n
+
+Flag LVM to skip activation of the snapshot
+
+=back
+
+See C<man lvcreate> for more options.
+
+=back

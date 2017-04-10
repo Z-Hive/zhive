@@ -93,6 +93,13 @@ sub get_path
 	return "/dev/$vg/" . $self->{name};
 }
 
+sub get_name
+{
+	my $self = shift;
+
+	return $self->{name};
+}
+
 sub get_vg
 {
 	my $self = shift;
