@@ -7,12 +7,14 @@ use warnings;
 use Redmirror::HV;
 use Redmirror::VM;
 use Redmirror::API::Client;
+use Redmirror::API::Request;
 use Redmirror::Common;
+use Redmirror::Exception;
 
 use Sys::Virt;
+use Sys::Hostname;
 use Getopt::Long;
 use XML::LibXML::Simple;
-use Sys::Hostname;
 
 our $libvirt_connection;
 
@@ -63,6 +65,280 @@ sub get_pool
 	my %redvars = redvars('^LOCAL_');
 
 	return Redmirror::Device::Disk->detect(dev => "/dev/$redvars{LOCAL_HV_VG}/$redvars{LOCAL_HV_THINPOOL}");
+}
+
+sub drbd_add
+{
+	my ($self, @drbds) = @_;
+
+	my $opts = {};
+	if (ref($drbds[0]) eq 'HASH') {
+		$opts = shift(@drbds);
+	}
+
+	return () if !@drbds;
+
+	if (!$opts->{size}) {
+		Error("Missing required argument size");
+		return ();
+	}
+
+	my $local_host = hostname();
+	my $remote_host = $opts->{remote_host};
+
+	# Detect remote host if not specified.
+	if (!defined($remote_host) && !$opts->{local_only}) {
+		my @hvs = grep { $_->get_name() ne $local_host } $self->hv_list('@all');
+
+		if (@hvs == 1) {
+			$remote_host = $hvs[0]->get_name();
+		}
+		elsif (@hvs > 1) {
+			Error("You must specify remote => <host> or local-only => 1");
+			return ();
+		}
+	}
+
+	my $req_local = Redmirror::API::Request->new(host => $local_host);
+	my $pool_local = $req_local->add($self)->get_pool();
+
+	my ($req_remote, $pool_remote);
+	if ($remote_host) {
+		$req_remote = Redmirror::API::Request->new(host => $remote_host);
+		$pool_remote = $req_remote->add($self)->get_pool();
+	}
+
+	my @drbd_reqs;
+	foreach my $name (@drbds) {
+		if (-e "/etc/drbd.d/$name.res") {
+			Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
+			next;
+		}
+
+		my $ll_dev_local = $req_local->add($pool_local)->lvcreate(name => "$name-drbd", size => $opts->{size});
+
+		my $ll_dev_remote;
+		if ($remote_host) {
+			$ll_dev_remote = $req_remote->add($pool_remote)->lvcreate(name => "$name-drbd", size => $opts->{size});
+		}
+
+		async_send_requests($req_local, $req_remote);
+
+		$ll_dev_local = $req_local->result($ll_dev_local);
+		$ll_dev_remote = $req_remote->result($ll_dev_remote) if $remote_host;
+
+		my $drbd = Redmirror::Device::Disk::DRBD->add_res(
+			name	=> $name,
+			hosts	=> {
+				$local_host => $ll_dev_local,
+				$remote_host ? ($remote_host => $ll_dev_remote) : ()
+			}
+		);
+
+		my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
+		my $drbd_req_remote;
+
+		my $drbd_local = $drbd_req_local->add($drbd);
+
+		$drbd_local->init();
+		$drbd_local->up_noconnect();
+		$drbd_local->disk_options('disk-flushes' => 'no', 'md-flushes' => 'no');
+
+		if ($remote_host) {
+			$drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+
+			my $drbd_remote = $drbd_req_remote->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+
+			$drbd_remote->init();
+			$drbd_remote->up_noconnect();
+			$drbd_remote->disk_options('disk-flushes' => 'no', 'md-flushes' => 'no');
+
+			# Connect with minimal delay (.1s).
+			$drbd_local->connect('ping-timeout' => 1);
+			$drbd_remote->connect('ping-timeout' => 1);
+
+			$drbd_local->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
+			$drbd_remote->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
+
+			$drbd_local->new_current_uuid();
+
+			# Revert any settings to those specified by the config.
+			$drbd_remote->adjust();
+		}
+		else {
+			$drbd_local->primary('force');
+		}
+
+		$drbd_local->adjust();
+
+		push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
+	}
+
+	async_send_requests(@drbd_reqs);
+}
+
+sub drbd_import
+{
+	my ($self, @drbds) = @_;
+
+	my $opts = {};
+	if (ref($drbds[0]) eq 'HASH') {
+		$opts = shift(@drbds);
+	}
+
+	return if !@drbds;
+
+	my $local_host = hostname();
+	my $remote_host = $opts->{remote_host};
+
+	# Detect remote host if not specified.
+	if (!defined($remote_host)) {
+		my @hvs = grep { $_->get_name() ne $local_host } $self->hv_list('@all');
+
+		if (@hvs == 1) {
+			$remote_host = $hvs[0]->get_name();
+		}
+		elsif (@hvs > 1) {
+			Error("Missing argument remote.");
+			usage() && exit 1;
+		}
+		else {
+			Error("No remote hypervisor detected!");
+			exit 1;
+		}
+	}
+
+	my $pool_local = $self->get_pool();
+
+	my $req_remote = Redmirror::API::Request->new(host => $remote_host);
+	my $drbd_list = $req_remote->add($self)->drbd_list(@ARGV);
+
+	async_send_requests($req_remote);
+
+	my %drbds_remote;
+	foreach my $drbd ($req_remote->result($drbd_list)) {
+		my $name = $drbd->get_name();
+		$drbds_remote{$name}->{obj} = $drbd;
+		$drbds_remote{$name}->{hosts} = $req_remote->add($drbd)->get_hosts();
+	}
+
+	async_send_requests($req_remote);
+
+	if (!%drbds_remote) {
+		print STDERR "Could not find specified DRBDs on $remote_host.\n";
+		exit 1;
+	}
+
+	my @drbd_reqs;
+	foreach my $name (keys %drbds_remote) {
+		if (-e "/etc/drbd.d/$name.res") {
+			Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
+			next;
+		}
+
+		# Down the old host's DRBD since we are the new peer of $remote_host.
+		# This would need to be refactored to add ourself as a host for DRBD 9.
+		my %req_old_hosts;
+		foreach my $host ($req_remote->result($drbds_remote{$name}->{hosts})) {
+			next if $host eq $local_host;
+			next if $host eq $remote_host;
+
+			$req_old_hosts{$host} //= Redmirror::API::Request->new(host => $host);
+			my $req_old = $req_old_hosts{$host};
+			$req_old->options(ignore_undef_objects => 1);
+
+			my $old_drbd = $req_old->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+			$old_drbd->down();
+		}
+
+		try {
+			async_send_requests(values %req_old_hosts);
+		};
+		catch {
+			Error("Unable to down $name on tertiary host: " . $@->message());
+		};
+		
+		my $drbd_remote = $req_remote->add($drbds_remote{$name}->{obj});
+
+		$drbd_remote->disconnect();
+
+		my $ll_dev_remote = $drbd_remote->get_ll_dev();
+		my $size = $ll_dev_remote->getsize64();
+
+		async_send_requests($req_remote);
+
+		my $ll_dev_local = $pool_local->lvcreate(name => "$name-drbd", size => $req_remote->result($size) . 'B');
+
+		my $drbd = Redmirror::Device::Disk::DRBD->add_res(
+			overwrite	=> 1,
+			name		=> $name,
+			hosts		=> {
+				$local_host		=> $ll_dev_local,
+				$remote_host	=> $req_remote->result($ll_dev_remote)
+			}
+		);
+
+		my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
+		my $drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+
+		my $drbd_local = $drbd_req_local->add($drbd);
+		$drbd_remote = $drbd_req_remote->add($drbds_remote{$name}->{obj});
+		
+		# Adjust also does a connect
+		$drbd_remote->adjust();
+		$drbd_remote->disconnect() if $opts->{no_peer_connect};
+
+		$drbd_local->init();
+		$drbd_local->up_noconnect();
+		$drbd_local->connect() if $opts->{connect};
+
+		push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
+	}
+
+	async_send_requests(@drbd_reqs);
+}
+
+sub drbd_snapshot
+{
+	my ($self, @drbds) = @_;
+
+	my $opts = {};
+	if (ref($drbds[0]) eq 'HASH') {
+		$opts = shift(@drbds);
+	}
+
+	return if !@drbds;
+
+	my $disconnect = $opts->{disconnect};
+	my $no_reconnect = $opts->{no_reconnect};
+
+	# If no_reconnect, assume disconnect
+	$disconnect = $no_reconnect if $no_reconnect;
+
+	delete($opts->{disconnect});
+	delete($opts->{no_reconnect});
+
+	foreach my $drbd (@drbds) {
+		$drbd->disconnect() if $disconnect;
+		$drbd->snapshot(%$opts);
+		$drbd->connect() if $disconnect && !$no_reconnect;
+	}
+}
+
+sub drbd_delete
+{
+	my ($self, @drbds) = @_;
+
+	my $opts = {};
+	if (ref($drbds[0]) eq 'HASH') {
+		$opts = shift(@drbds);
+	}
+
+	return if !@drbds;
+
+	foreach my $drbd (@drbds) {
+		$drbd->delete(%$opts);
+	}
 }
 
 =pod
@@ -384,6 +660,7 @@ sub libvirt
 }
 
 1;
+__END__
 
 =head1 NAME
 

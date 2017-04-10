@@ -9,23 +9,24 @@ use Redmirror::Device::Disk::DRBD;
 use Getopt::Long;
 
 my %opts;
-my %snap_opts;
 my %list_opts;
 
 GetOptions(
+	# $r->drbd_snapshot() options
 	"disconnect"	=> \$opts{disconnect},
-	"no-reconnect"	=> sub{ $opts{no_reconnect} = $opts{disconnect} = 1 },
+	"no-reconnect"	=> \$opts{no_reconnect},
 
-	# drbd->snapshot() options
-	"local|l"		=> \$snap_opts{snap_local},
-	"remote|r"		=> \$snap_opts{snap_remote},
+	# $drbd->snapshot() options
+	"local|l"		=> \$opts{snap_local},
+	"remote|r"		=> \$opts{snap_remote},
 
-	# lv->snapshot() options
-	"setactivationskip|k"	=> sub{ $snap_opts{setactivationskip} = 'y' },
-	"name|n=s"				=> \$snap_opts{name},
-	"tag|t=s"				=> \$snap_opts{tag},
-	"date|d=s"				=> \$snap_opts{date},
+	# $lv->snapshot() options
+	"setactivationskip|k"	=> sub{ $opts{setactivationskip} = 'y' },
+	"name|n=s"				=> \$opts{name},
+	"tag|t=s"				=> \$opts{tag},
+	"date|d=s"				=> \$opts{date},
 
+	# $r->drbd_list() options
 	"role=s"			=> \$list_opts{role},
 	"peer-role=s"		=> \$list_opts{peer},
 	"dstate=s"			=> \$list_opts{disk},
@@ -36,19 +37,16 @@ GetOptions(
 	"secondary"			=> sub{ $list_opts{role} = 'Secondary' },
 ) or usage() && exit 1;
 
-if (!defined($ARGV[0])) {
+my @drbds = @ARGV;
+if (!@drbds) {
 	usage() && exit 1;
 }
 
 my $r = Redmirror->new();
 
-my @drbds = $r->drbd_list(\%list_opts, @ARGV);
+@drbds = $r->drbd_list(\%list_opts, @drbds);
 
-foreach my $drbd (@drbds) {
-	$drbd->disconnect() if $opts{disconnect};
-	$drbd->snapshot(%snap_opts);
-	$drbd->connect() if $opts{disconnect} && !$opts{no_reconnect};
-}
+$r->drbd_snapshot(\%opts, @drbds);
 
 exit 0;
 

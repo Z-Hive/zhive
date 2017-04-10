@@ -4,29 +4,28 @@ use warnings;
 use strict;
 
 use Redmirror;
-use Redmirror::Device::Disk::DRBD;
+
 use Getopt::Long;
 
-use Data::Dumper;
-
 my %opts;
-my %delete_opts;
-
 GetOptions(
-	"local|l" => \$delete_opts{local},
+	"local|l" => \$opts{local},
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
 	usage() && exit 1;
 }
 
+my @drbds = @ARGV;
+if (!@drbds) {
+	usage() && exit 1;
+}
+
 my $r = Redmirror->new();
 
-my @drbds = $r->drbd_list(@ARGV);
+@drbds = $r->drbd_list(@drbds);
 
-foreach my $drbd (@drbds) {
-	$drbd->delete(%delete_opts);
-}
+$r->drbd_delete(\%opts, @drbds);
 
 exit 0;
 
