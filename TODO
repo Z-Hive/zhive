@@ -6,7 +6,6 @@ Release:
 	* bash autocomplete
 	* vm-rename
 	* delete
-		drbd-attach-all-slowly
 		pcs-init
 	* drbd-snapshot --within (time to complete)
 	* convert to perl
