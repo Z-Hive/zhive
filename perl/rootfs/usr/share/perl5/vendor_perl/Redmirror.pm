@@ -13,7 +13,6 @@ use Redmirror::Exception;
 
 use Sys::Virt;
 use Sys::Hostname;
-use Getopt::Long;
 use XML::LibXML::Simple;
 
 our $libvirt_connection;
@@ -323,6 +322,92 @@ sub drbd_snapshot
 		$drbd->snapshot(%$opts);
 		$drbd->connect() if $disconnect && !$no_reconnect;
 	}
+}
+
+sub drbd_revert
+{
+	my ($self, @drbds) = @_;
+
+	my $opts = {};
+	if (ref($drbds[0]) eq 'HASH') {
+		$opts = shift(@drbds);
+	}
+
+	return 0 if !@drbds;
+
+	my %lv_list_opts = (
+		snap_tag	=> $opts->{snap_tag},
+		snap_date	=> $opts->{snap_date}
+	);
+	delete($opts->{snap_tag});
+	delete($opts->{snap_date});
+
+	my $local_host = hostname();
+
+	my $req_local = Redmirror::API::Request->new(host => $local_host);
+	my %req_remote;
+
+	foreach my $drbd (@drbds) {
+		my $name = $drbd->get_name();
+		my $status = $drbd->status();
+
+		if (! $opts->{local_only} && $status->{cstate} !~ /Connected|Sync[ST]|Verify[ST]/) {
+			Error("Cannot revert $name because it is not connected.");
+			next;
+		}
+
+		if ($status->{role} eq 'Primary' || (! $opts->{local_only} && $status->{peer} eq 'Primary')) {
+			Error("Cannot revert $name because it is primary.");
+			next;
+		}
+
+		# Somehow assert that $lv_local is defined before issuing the rename.
+		my $lv_local = $req_local->add('Redmirror::Device::Disk::DM::LVM')->lv_list(snap_name => "$name-drbd", %lv_list_opts);
+
+		my $drbd_local = $req_local->add($drbd);
+		my $ll_dev_local = $drbd_local->get_ll_dev();
+
+		$drbd_local->down();
+
+		my $date = Redmirror::Device::Disk::_snapshot_date();
+		$ll_dev_local->rename(tag => 'reverted', date => $date);
+
+		$lv_local->snapshot(setactivationskip => 'n', name => "$name-drbd");
+
+		$drbd_local->up_noconnect();
+		$drbd_local->connect();
+
+		if (! $opts->{local_only}) {
+			my $remote_host = $drbd->get_remote_hosts();
+			$req_remote{$remote_host} //= Redmirror::API::Request->new(host => $remote_host);
+
+			my $drbd_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+			$drbd_remote->down();
+
+			my $ll_dev_remote = $drbd_remote->get_ll_dev();
+			$ll_dev_remote->rename(tag => 'reverted', date => $date);
+
+			my $lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(snap_name => "$name-drbd", %lv_list_opts);
+			$lv_remote->snapshot(setactivationskip => 'n', name => "$name-drbd");
+
+			$drbd_remote->up_noconnect();
+			$drbd_remote->connect();
+		}
+
+		try {
+			async_send_requests($req_local, values %req_remote);
+		};
+		catch {
+			if (!$req_local->has_result($lv_local) || !defined($req_local->result($lv_local))) {
+				Error("Unable to find a logical volume on $local_host matching the options that you provided.");
+			}
+			if (!$req_local->has_result($ll_dev_local) || !defined($req_local->result($ll_dev_local))) {
+				Error("Unable to find lower level device for $name");
+			}
+		};
+	}
+
+	return 1;
 }
 
 sub drbd_delete
