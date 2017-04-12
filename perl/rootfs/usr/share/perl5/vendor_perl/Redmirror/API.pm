@@ -5,7 +5,6 @@ package Redmirror::API;
 use parent 'Redmirror::Object';
 
 # You must use any package that is instantiated by the API.
-use Redmirror;
 use Redmirror::Common;
 use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
