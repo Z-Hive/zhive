@@ -67,17 +67,17 @@ sub new
 # TODO: get_next_minor/port needs to be locked per host
 sub add_res
 {
-	my ($class, %args) = @_;
+	my ($class, %opts) = @_;
 
 	my (%requests, %hostinfo, %drbds_existing);
-	foreach my $host (keys %{ $args{hosts} }) {
+	foreach my $host (keys %{ $opts{hosts} }) {
 		my $req = Redmirror::API::Request->new(host => $host);
 		my $drbd_class = $req->add($class);
 
-		if ($args{overwrite}) {
+		if ($opts{overwrite}) {
 			# First attempt to see if the DRBD already exists.
 			$req->options(ignore_undef_objects => 1);
-			$drbds_existing{$host}->{obj} = $drbd_class->get_drbd_by_name($args{name});
+			$drbds_existing{$host}->{obj} = $drbd_class->get_drbd_by_name($opts{name});
 			$drbds_existing{$host}->{port} = $drbds_existing{$host}->{obj}->get_port();
 			$drbds_existing{$host}->{minor} = $drbds_existing{$host}->{obj}->get_minor();
 		}
@@ -85,12 +85,12 @@ sub add_res
 		$requests{$host} = $req;
 
 		$hostinfo{$host} = { 
-				ll_dev	=> $req->add($args{hosts}->{$host})->get_path(),
+				ll_dev	=> $req->add($opts{hosts}->{$host})->get_path(),
 				# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
 				address	=> inet_ntoa([ gethostbyname($host) ]->[4])
 			};
 
-		# We must double nest iteration over $args{hosts} because we need the minors
+		# We must double nest iteration over $opts{hosts} because we need the minors
 		# for each host as defined in the resource files on each host in order to choose
 		# a minor that does not conflict anywhere.
 		# For example, if hv1 has device-minor:hv2:5 in one resource, but hv2 believes that
@@ -98,7 +98,7 @@ sub add_res
 		# would cause a problem like the following:
 		#  drbd.d/test-2.res:7: conflicting use of device-minor 'device-minor:hv2:5' ...
 		#  drbd.d/test-1.res:7: device-minor 'device-minor:hv2:5' first used here.
-		foreach my $h (keys %{ $args{hosts} }) {
+		foreach my $h (keys %{ $opts{hosts} }) {
 			$hostinfo{$host}->{minor}->{$h} = $drbd_class->get_next_minor($h);
 			$hostinfo{$host}->{port}->{$h} = $drbd_class->get_next_port($h);
 		}
@@ -112,7 +112,7 @@ sub add_res
 		$hostinfo{$host}->{ll_dev} = $req->result($hostinfo{$host}->{ll_dev});
 
 		# Use existing minor/port if the DRBD exists.
-		if ($args{overwrite} && $req->result($drbds_existing{$host}->{obj})) {
+		if ($opts{overwrite} && $req->result($drbds_existing{$host}->{obj})) {
 			$best_port{$host} = $req->result($drbds_existing{$host}->{port});
 			$best_minor{$host} = $req->result($drbds_existing{$host}->{minor});
 			next;
@@ -120,7 +120,7 @@ sub add_res
 
 		# Resolve the next port/minor issue described above.
 		my ($port, $minor) = (-1, -1);
-		foreach my $h (keys %{ $args{hosts} }) {
+		foreach my $h (keys %{ $opts{hosts} }) {
 			my $p = Redmirror::API::Request->result($hostinfo{$h}->{port}->{$host});
 			my $m = Redmirror::API::Request->result($hostinfo{$h}->{minor}->{$host});
 
@@ -133,7 +133,7 @@ sub add_res
 	}
 
 	# Assign the best ports that we found above.
-	foreach my $host (keys %{ $args{hosts} }) {
+	foreach my $host (keys %{ $opts{hosts} }) {
 		$hostinfo{$host}->{port} = $best_port{$host};
 		$hostinfo{$host}->{minor} = $best_minor{$host};
 	}
@@ -142,70 +142,70 @@ sub add_res
 	$secret =~ tr![/=\+]+!!d;
 	$secret = substr($secret, 0, 40);
 
-	foreach my $host (keys %{ $args{hosts} }) {
+	foreach my $host (keys %{ $opts{hosts} }) {
 		my $req = Redmirror::API::Request->new(host => $host);
 		my $drbd_class = $req->add($class);
 
 		$requests{$host} = $req;
 
-		$drbd_class->write_res(%args, hosts => \%hostinfo, secret => $secret);
+		$drbd_class->write_res(%opts, hosts => \%hostinfo, secret => $secret);
 	}
 
 	async_send_requests(values %requests);
 
-	return $class->new(name => $args{name});
+	return $class->new(name => $opts{name});
 }
 
 # Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->write_res();)
 sub write_res
 {
-	my ($class, %args) = @_;
+	my ($class, %opts) = @_;
 
 	my ($res_file, $template);
 
-	if (!defined($args{name})) {
+	if (!defined($opts{name})) {
 		throw("Resource name is required to add a resource.");
 	}
 
-	if ($args{name} !~ m/^[a-zA-Z0-9_-]+$/) {
+	if ($opts{name} !~ m/^[a-zA-Z0-9_-]+$/) {
 		throw("Resource name contains illegal characters.");
 	}
 
-	$res_file = "/etc/drbd.d/$args{name}.res";
+	$res_file = "/etc/drbd.d/$opts{name}.res";
 
-	if (!$args{overwrite} && -e $res_file) {
+	if (!$opts{overwrite} && -e $res_file) {
 		throw("Resource file $res_file already exists.");
 	}
 
 	my $num = 0;
-	foreach my $host (keys %{ $args{hosts} }) {
-		next unless defined $args{hosts}->{$host};
+	foreach my $host (keys %{ $opts{hosts} }) {
+		next unless defined $opts{hosts}->{$host};
 
 		$num++;
-		$args{"host$num"} = $host;
-		$args{"host${num}_port"} = $args{hosts}->{$host}->{port};
-		$args{"host${num}_minor"} = $args{hosts}->{$host}->{minor};
-		$args{"host${num}_address"} = $args{hosts}->{$host}->{address};
-		$args{"host${num}_ll_dev"} = $args{hosts}->{$host}->{ll_dev};
+		$opts{"host$num"} = $host;
+		$opts{"host${num}_port"} = $opts{hosts}->{$host}->{port};
+		$opts{"host${num}_minor"} = $opts{hosts}->{$host}->{minor};
+		$opts{"host${num}_address"} = $opts{hosts}->{$host}->{address};
+		$opts{"host${num}_ll_dev"} = $opts{hosts}->{$host}->{ll_dev};
 	}
 
 	# If only one host is specified, create a fake one so that DRBD is happy.
 	if ($num == 1) {
-		my ($host) = values(%{ $args{hosts} });
+		my ($host) = values(%{ $opts{hosts} });
 		$num++;
-		$args{"host$num"} = "_missinghost";
-		$args{"host${num}_port"} = $host->{port};
-		$args{"host${num}_minor"} = $host->{minor};
-		$args{"host${num}_address"} = "127.0.1.1";
-		$args{"host${num}_ll_dev"} = "missing";
+		$opts{"host$num"} = "_missinghost";
+		$opts{"host${num}_port"} = $host->{port};
+		$opts{"host${num}_minor"} = $host->{minor};
+		$opts{"host${num}_address"} = "127.0.1.1";
+		$opts{"host${num}_ll_dev"} = "missing";
 	}
 
-	delete $args{hosts};
+	delete $opts{hosts};
 
-	$template = Redmirror::Template::parse_template('drbd', undef, %args);
+	$template = Redmirror::Template::parse_template('drbd', undef, %opts);
 
 	open(my $fh, '>', $res_file)
-		or throw("Couldn't write resource file for $args{name}.");
+		or throw("Couldn't write resource file for $opts{name}.");
 	
 	print $fh $template;
 
@@ -214,12 +214,12 @@ sub write_res
 
 sub delete
 {
-	my ($self, %args) = @_;
+	my ($self, %opts) = @_;
 
 	my $localhost = hostname();
 
 	foreach my $host ($self->get_hosts()) {
-		next if $args{local} && $host ne $localhost;
+		next if $opts{local} && $host ne $localhost;
 
 		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
 
@@ -296,15 +296,15 @@ sub resize
 
 sub snapshot
 {
-	my ($self, %args) = @_;
+	my ($self, %opts) = @_;
 
-	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
+	$opts{date} //= Redmirror::Device::Disk::_snapshot_date();
 
-	my $snap_local = $args{snap_local};
-	delete($args{snap_local});
+	my $snap_local = $opts{snap_local};
+	delete($opts{snap_local});
 
-	my $snap_remote = $args{snap_remote};
-	delete($args{snap_remote});
+	my $snap_remote = $opts{snap_remote};
+	delete($opts{snap_remote});
 
 	my $localhost = hostname();
 
@@ -315,7 +315,7 @@ sub snapshot
 		eval {
 			my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
 			my $ll_dev_api = $drbd_api->get_ll_dev();
-			$ll_dev_api->snapshot(%args);
+			$ll_dev_api->snapshot(%opts);
 		};
 		Error($@) if $@;
 	}
@@ -391,14 +391,14 @@ sub down
 
 sub connect
 {
-	my ($self, %args) = @_;
+	my ($self, %opts) = @_;
 
-	my $valid_args = {
+	my $valid_opts = {
 		'ping-timeout'	=> 1,
 		'ping-int'		=> 1
 	};
 
-	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
+	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
 	popen('drbdadm', 'connect', 'minor-' . $self->get_minor(), @opts);
 	return ($? >> 8) == 0;
@@ -489,18 +489,18 @@ sub get_port
 	return _xml_get_port($self->_get_xml(), $hostname);
 }
 
-sub get_secret
-{
-	my $self = shift;
-
-	return _xml_get_secret($self->_get_xml());
-}
-
 sub get_minor
 {
 	my $self = shift;
 
 	return _xml_get_minor($self->_get_xml());
+}
+
+sub get_secret
+{
+	my $self = shift;
+
+	return _xml_get_secret($self->_get_xml());
 }
 
 # Needed for APIs to fetch DRBD objects remotely
@@ -521,14 +521,14 @@ sub get_drbd_by_name
 
 sub waitfor
 {
-	my ($self, %args) = @_;
+	my ($self, %opts) = @_;
 
 	my $status = $self->status();
-	_sh_status_validate(\%args, $status);
+	_sh_status_validate(\%opts, $status);
 
 	my $done = 1;
-	foreach my $arg (keys %args) {
-		$done = 0 if lc($status->{$arg}) ne lc($args{$arg});
+	foreach my $arg (keys %opts) {
+		$done = 0 if lc($status->{$arg}) ne lc($opts{$arg});
 	}
 
 	return if $done;
@@ -539,9 +539,9 @@ sub waitfor
 	$s->add($event);
 
 	my $start_time = time();
-	my $timeout = $args{timeout};
+	my $timeout = $opts{timeout};
 	$timeout //= 0;
-	delete($args{timeout});
+	delete($opts{timeout});
 
 	do {
 		while ($s->can_read(0)) {
@@ -554,8 +554,8 @@ sub waitfor
 		$status = $self->status();
 
 		$done = 1;
-		foreach my $arg (keys %args) {
-			$done = 0 if lc($status->{$arg}) ne lc($args{$arg});
+		foreach my $arg (keys %opts) {
+			$done = 0 if lc($status->{$arg}) ne lc($opts{$arg});
 		}
 	} while (!$done && ($timeout == 0 || (time() - $start_time) < $timeout));
 
@@ -564,9 +564,9 @@ sub waitfor
 
 sub disk_options
 {
-	my ($self, %args) = @_;
+	my ($self, %opts) = @_;
 
-	my $valid_args = {
+	my $valid_opts = {
 		'on-io-error'               => 1,
 		'fencing'                   => 1,
 		'disk-barrier'              => 1,
@@ -587,7 +587,7 @@ sub disk_options
 		'read-balancing'            => 1,
 	};
 
-	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
+	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
 	popen('drbdadm', 'disk-options', 'minor-' . $self->get_minor(), @opts);
 	return ($? >> 8) == 0;
@@ -595,9 +595,9 @@ sub disk_options
 
 sub net_options
 {
-	my ($self, %args) = @_;
+	my ($self, %opts) = @_;
 
-	my $valid_args = {
+	my $valid_opts = {
 		'protocol'               => 1,
 		'timeout'                => 1,
 		'max-epoch-size'         => 1,
@@ -629,7 +629,7 @@ sub net_options
 		'socket-check-timeout'   => 1,
 	};
 
-	my @opts = map { "--$_=$args{$_}" } grep { defined($valid_args->{$_}) } keys %args;
+	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
 	popen('drbdadm', 'net-options', 'minor-' . $self->get_minor(), @opts);
 	return ($? >> 8) == 0;
@@ -800,6 +800,192 @@ sub _xml_get_port
 }
 
 1;
+__END__
 
-=head1 DRBD.pm
-=cut
+=head1 NAME
+
+Redmirror::Device::Disk::DRBD - Manage DRBD volumes
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk::DRBD;
+
+    $drbd = Redmirror::Device::Disk::DRBD->new(name => $name);
+
+    $drbd->up();
+
+
+=head2 Methods
+
+=over 4
+
+=item my $drbd = Redmirror::Device::Disk::DRBD->add_res(%opts);
+
+Create a resource file for a new DRBD. Allowed arguments are:
+
+=over 4
+
+=item name
+
+Name of the DRBD
+
+=item hosts
+
+Hash of hosts to be configured. Requires one host, optionally taking a second in the format $hostname => $ll_dev
+
+=back
+
+=item $drbd->delete(%opts);
+
+Delete a DRBD. Allowed arguments are:
+
+=over 4
+
+=item local
+
+Delete locally only
+
+=back
+
+=item $drbd->init();
+
+Initialize the DRBD
+
+=item $drbd->resize();
+
+Send a resize request to $drbd
+
+=item $drbd->snapshot(%opts);
+
+Snapshot $drbd. Allowed arguments are:
+
+=over 4
+
+=item snap_local
+
+Snapshot locally only
+
+=item snap_remote
+
+Snapshot remotely only
+
+=item date
+
+Override the date. Format is C<YY-mm-dd-HH-MM-SS>
+
+=item tag
+
+The tag of the snapshot. Defaults to C<manual>
+
+=item name
+
+The name to give the snapshot. This option is mutually exclusive with date and name.
+
+=item setactivationskip y|n
+
+Flag LVM to skip activation of the snapshot
+
+=back
+
+=item my $status = $drbd->status();
+
+Returns the status of $drbd as a I<HASHREF>. Fields include flags_susp, pdsk, disk, volume, res_name, minor, flags_aftr_isp, resynced_percent, flags_peer_isp, sh_status_process, cstate, peer, known, role, and flags_user_isp
+
+=item my $cstate = $drbd->cstate();
+
+Returns the cstate of $drbd
+
+=item my $dstate = $drbd->dstate();
+
+Returns the dstate of $drbd
+
+=item $drbd->up_noconnect();
+
+Up $drbd without connecting it
+
+=item $drbd->up();
+
+=item $drbd->down();
+
+=item $drbd->connect(%opts);
+
+See drbdadm connect --help for possible options.
+
+=item $drbd->disconnect();
+
+=item $drbd->primary();
+
+=item $drbd->secondary();
+
+=item $drbd->adjust();
+
+=item $drbd->new_current_uuid();
+
+Clear the bitmap and generate a new UUID for $drbd
+
+=item my $ll_dev = $drbd->get_ll_dev();
+
+Get the lower level device of $drbd
+
+=item my @hosts = $drbd->get_hosts();
+
+Return the hostnames of hosts configured for $drbd
+
+=item my $remote_host = $drbd->get_remote_hosts();
+
+Returns an array of remote hosts if wantarray, otherwise returns the first detected remote host.
+
+=item my $port = $drbd->get_port();
+
+Return the port of $drbd
+
+=item my $minor = $drbd->get_minor();
+
+Return the minor of $drbd
+
+=item my $secret = $drbd->get_secret();
+
+Return the secret of $drbd
+
+=item my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($name);
+
+Returns a DRBD of the name $name
+
+=item $drbd->waitfor();
+
+Wait for $drbd's statuses to change to the values provided. Allowed arguments are:
+
+=over 4
+
+=item disk => I<value>
+
+Valid values are UpToDate, Outdated, Inconsistent, Diskless, DUnknown and Consistent.
+
+=item pdsk => I<value>
+
+Valid values are the same as for disk
+
+=item cstate => I<value>
+
+Valid values are Connected, StandAlone, WFConnection, SyncSource, SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, and Unconfigured.
+
+=item role => I<value>
+
+Valid values are Primary, Secondary, and Unknown
+
+=item peer => I<value>
+
+Valid values are the same as for role
+
+=back
+
+=item $drbd->disk_options(%opts);
+
+Change the disk options of $drbd. Format is I<option> => I<value>. See man drbd.conf.
+
+=item $drbd->net_options(%opts);
+
+Change the net options of $drbd. Format is I<option> => I<value>. See man drbd.conf.
+
+=back

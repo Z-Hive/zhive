@@ -90,7 +90,7 @@ Create a snapshot of $lvthin. Allowed arguments are:
 
 =item date
 
-Override the date. Format is YY-mm-dd-HH-MM-SS
+Override the date. Format is C<YY-mm-dd-HH-MM-SS>
 
 =item tag
 
@@ -98,8 +98,7 @@ The tag of the snapshot. Defaults to C<manual>
 
 =item name
 
-The name to give the snapshot. This option is mutually exclusive
-with date and name.
+The name to give the snapshot. This option is mutually exclusive with date and name.
 
 =item setactivationskip y|n
 
