@@ -4,7 +4,6 @@ use parent 'Redmirror::Object';
 use strict;
 use warnings;
 
-use Redmirror::Object;
 use Redmirror::Common;
 use Redmirror::Device::Disk;
 

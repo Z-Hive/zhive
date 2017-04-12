@@ -1,7 +1,4 @@
 package Redmirror::HV;
-
-use Redmirror::Object;
-
 use parent 'Redmirror::Object';
 
 use strict;

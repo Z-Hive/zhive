@@ -1,16 +1,15 @@
-use strict;
-use warnings;
-
 package Redmirror::Exception;
 use parent 'Redmirror::Object';
 
+use strict;
+use warnings;
 use overload
 	'""' => 'stringify';
 
+use Redmirror::Common;
+
 use Sys::Hostname;
 use Data::Dumper;
-
-use Redmirror::Common;
 
 BEGIN {
 	use Exporter ();
