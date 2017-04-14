@@ -9,7 +9,7 @@ Release:
 		pcs-init
 	* drbd-snapshot --within (time to complete)
 	* convert to perl
-		drbd-{delete,clone,resize,watch}
+		drbd-{clone,resize,watch}
 	* drbd-add
 		Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
 	* git grep fixes
