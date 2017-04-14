@@ -342,6 +342,16 @@ sub drbd_revert
 	delete($opts->{snap_tag});
 	delete($opts->{snap_date});
 
+	if (!defined($lv_list_opts{snap_date})) {
+		Error("Missing required argument snap_date");
+		return 0;
+	}
+
+	if (!defined($lv_list_opts{snap_tag})) {
+		Error("Missing required argument snap_tag");
+		return 0;
+	}
+
 	my $local_host = hostname();
 
 	my $req_local = Redmirror::API::Request->new(host => $local_host);
@@ -454,17 +464,17 @@ sub drbd_list
 {
 	my ($self, @list) = @_;
 
-	my $args = {};
+	my $opts = {};
 	if (ref($list[0]) eq 'HASH') {
-		$args = shift(@list);
+		$opts = shift(@list);
 	}
 
 	return () if !@list;
 
-	my $xml = $self->_drbd_xml($args->{cache});
-	my $drbds = $self->_drbd_sh_status($args->{cache});
+	my $xml = $self->_drbd_xml($opts->{cache});
+	my $drbds = $self->_drbd_sh_status($opts->{cache});
 
-	delete($args->{cache});
+	delete($opts->{cache});
 
 	# Populate $xml->{$res}->{obj} as a hash ready for instantiation as a
 	# Redmirror::Device::Disk::DRBD object.
@@ -507,7 +517,7 @@ sub drbd_list
 
 	# Filter the list of DRBDs passed into the resulting list of resource names to
 	# instantiate.
-	my @drbds = grep { _drbd_list_match($args, $drbds->{$_}) } @drbd_list;
+	my @drbds = grep { _drbd_list_match($opts, $drbds->{$_}) } @drbd_list;
 
 	return map { Redmirror::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
 }
@@ -572,9 +582,9 @@ sub hv_list
 {
 	my ($self, @list) = @_;
 
-	my $args = {};
+	my $opts = {};
 	if (ref($list[0]) eq 'HASH') {
-		$args = shift(@list);
+		$opts = shift(@list);
 	}
 
 	return () if !@list;
@@ -596,7 +606,7 @@ sub hv_list
 		$obj->{hv_resources_running} = int $hv->{resources_running} || undef;
 	}
 
-	my @hvs = grep { _hv_list_match($args, $xml->{$_}) } $self->get_hvs(@list);
+	my @hvs = grep { _hv_list_match($opts, $xml->{$_}) } $self->get_hvs(@list);
 
 	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
 }
@@ -621,13 +631,45 @@ sub _hv_list_match
 	return 1;
 }
 
+sub vm_revert
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list(@vm_names);
+
+	if (!@vms) {
+		Error("No VMs found for the given names");
+		return 0;
+	}
+
+	foreach my $vm (@vms) {
+		my @disks = $vm->get_disks();
+		foreach my $disk (@disks) {
+			if (ref($disk) ne 'Redmirror::Device::Disk::DRBD') {
+				$self->throw("vm_revert: Non-DRBD disks are not currently supported");
+			}
+		}
+
+		$vm->stop();
+		$self->drbd_revert($opts, @disks);
+		$vm->start();
+	}
+}
+
 sub vm_list
 {
 	my ($self, @list) = @_;
 
-	my $args = {};
+	my $opts = {};
 	if (ref($list[0]) eq 'HASH') {
-		$args = shift(@list);
+		$opts = shift(@list);
 	}
 
 	return () if !@list;
@@ -650,7 +692,7 @@ sub vm_list
 
 	# Filter the resources to process
 	my @resources = $self->get_vms(@list);
-	@resources = grep { _vm_list_match($args, $xml->{$_}) } @resources;
+	@resources = grep { _vm_list_match($opts, $xml->{$_}) } @resources;
 
 	my @ret;
 
