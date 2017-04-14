@@ -56,9 +56,15 @@ sub _do_api_call
 			}
 		}
 		elsif (defined($h->{ret_obj_idx})) {
-			# If ret_obj_idx is defined, then the object is being called from the
-			# return value from something ealier in the request:
-			$object = $resp[$h->{ret_obj_idx}]->{retval}->[0];
+			my $retval = $resp[$h->{ret_obj_idx}]->{retval};	
+			if (@$retval == 1) {
+				# If ret_obj_idx is defined, then the object is being called from the
+				# return value from something ealier in the request:
+				$object = $retval->[0];
+			}
+			else {
+				$self->throw("$h->{ret_obj_idx} is an array with more than one value, cannot use it as a referenced object.");
+			}
 		}
 
 		# IMPORTANT! If you skip an iteration, be sure to push onto @resp.
