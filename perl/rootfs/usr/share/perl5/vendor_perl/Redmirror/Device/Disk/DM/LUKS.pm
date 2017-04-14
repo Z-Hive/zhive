@@ -1,11 +1,8 @@
-use strict;
-use warnings;
-
-=head1 LUKS.pm
-=cut
-
 package Redmirror::Device::Disk::DM::LUKS;
 use parent 'Redmirror::Device::Disk::DM';
+
+use strict;
+use warnings;
 
 sub get_ll_dev
 {
@@ -17,3 +14,24 @@ sub get_ll_dev
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::Device::Disk::DM::LUKS - Manage a DM LUKS object
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk::DM::LUKS;
+
+=head2 Methods
+
+=over 4
+
+=item my $ll_dev = $luks->get_ll_dev();
+
+Returns the lower level device of $luks
+
+=back
+
+See Redmirror::Device::Disk::DM for more available methods

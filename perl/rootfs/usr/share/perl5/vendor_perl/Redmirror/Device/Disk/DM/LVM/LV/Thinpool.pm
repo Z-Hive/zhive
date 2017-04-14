@@ -1,11 +1,8 @@
-use strict;
-use warnings;
-
-=head1 Thinpool.pm
-=cut
-
 package Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 use parent 'Redmirror::Device::Disk::DM::LVM::LV';
+
+use strict;
+use warnings;
 
 use Redmirror::Common;
 
@@ -37,9 +34,43 @@ sub lvcreate
 
 	delete $args{size};
 
-	my $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
-
-	return $lv;
+	return Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::Device::Disk::DM::LVM::LV::Thinpool - Manage an LVM thinpool
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
+
+    $thinpool = Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $vg, name => $name);
+    $lvthin = $thinpool->lvcreate(name => $name, size => $size);
+
+
+=head2 Methods
+
+=over 4
+
+=item my $lvthin = $thinpool->lvcreate(%opts);
+
+Creates and returns a Redmirror::Device::Disk::DM::LVM::LV::Thin object. Allowed arguments are:
+
+=over 4
+
+=item name => I<name>
+
+Name of thin volume
+
+=item size => I<size>[BSKMGTPE]
+
+Size of thin volume. Default unit is M.
+
+=back
+
+=back

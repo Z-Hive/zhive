@@ -89,6 +89,13 @@ sub get_ll_dev
 	return undef;
 }
 
+sub get_minor
+{
+	my $self = shift;
+
+	return $self->{minor};
+}
+
 sub _snapshot_date
 {
 	return strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
@@ -117,13 +124,6 @@ sub _get_major
 	else {
 		return undef;
 	}
-}
-
-sub get_minor
-{
-	my $self = shift;
-
-	return $self->{minor};
 }
 
 sub _get_minor
@@ -188,3 +188,63 @@ sub _detect_class
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::Device::Disk - Manage disk objects
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk;
+
+    $disk = Redmirror::Device::Disk->detect($path);
+    $disk->getsize64();
+
+
+=head2 Methods
+
+=over 4
+
+=item my $disk = Redmirror::Device::Disk->detect(%opts);
+
+Detects the class of given arguments and returns appropriate disk object. Allowed arguments are:
+
+=over 4
+
+=item major => I<major>
+
+Device major
+
+=item minor => I<minor>
+
+Device minor
+
+=item dev => I<device>
+
+Device path
+
+=back
+
+=item my $path = $disk->get_path();
+
+Returns the path of $disk
+
+=item my $name = $disk->get_name();
+
+Returns the name of $disk
+
+=item my $size = $disk->getsize64();
+
+Returns the size (in bytes) of $disk
+
+=item my $ll_dev = $disk->get_ll_dev();
+
+Returns lower level device of $disk. This function is only useful for disk objects that have a lower level device, such as DRBD and LUKS.
+
+=item my $minor = $disk->get_minor();
+
+Returns the minor of $disk
+
+=back

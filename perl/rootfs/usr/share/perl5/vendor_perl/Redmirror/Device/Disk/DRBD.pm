@@ -826,11 +826,11 @@ Create a resource file for a new DRBD. Allowed arguments are:
 
 =over 4
 
-=item name
+=item name => I<name>
 
 Name of the DRBD
 
-=item hosts
+=item hosts => { I<host1> => I<ll_dev>, I<host2> => I<ll_dev> }
 
 Hash of hosts to be configured. Requires one host, optionally taking a second in the format $hostname => $ll_dev
 
@@ -842,7 +842,7 @@ Delete a DRBD. Allowed arguments are:
 
 =over 4
 
-=item local
+=item local => 1
 
 Delete locally only
 
@@ -862,27 +862,27 @@ Snapshot $drbd. Allowed arguments are:
 
 =over 4
 
-=item snap_local
+=item snap_local => 1
 
 Snapshot locally only
 
-=item snap_remote
+=item snap_remote => 1
 
 Snapshot remotely only
 
-=item date
+=item date => I<date>
 
 Override the date. Format is C<YY-mm-dd-HH-MM-SS>
 
-=item tag
+=item tag => I<tag>
 
 The tag of the snapshot. Defaults to C<manual>
 
-=item name
+=item name => I<name>
 
 The name to give the snapshot. This option is mutually exclusive with date and name.
 
-=item setactivationskip y|n
+=item setactivationskip I<y>|I<n>
 
 Flag LVM to skip activation of the snapshot
 

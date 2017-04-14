@@ -97,8 +97,8 @@ sub detect_class
 	}
 
 	my $layout = $lv->{lv_layout};
-	my $class;
 
+	my $class;
 	$class = 'Redmirror::Device::Disk::DM::LVM::LV' if defined($lv);
 	$class = 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
 	$class = 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
@@ -130,3 +130,50 @@ sub _lvs
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::Device::Disk::DM::LVM - Manage LVM logical volumes
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk::DM::LVM;
+
+    $lv = Redmirror::Device::Disk::DM::LVM::detect_class($path);
+
+=head2 Methods
+
+=over 4
+
+=item my @lvs = Redmirror::Device::Disk::DM::LVM->lv_list(%opts);
+
+Returns a list of LV objects given search parameters. Allowed arguments are:
+
+=over 4
+
+=item path => I<path>
+
+Path of a logical volume
+
+=item snap_date => I<date>
+
+Date of a snapshot in the format C<YY-mm-dd-HH-MM-SS>
+
+=item snap_tag => I<tag>
+
+Tag of a snapshot
+
+=item snap_name => I<name>
+
+Name of a snapshot
+
+=back
+
+For additional filter options, see `lvs -o help`
+
+=item my $class = Redmirror::Device::Disk::DM::LVM::detect_class($path);
+
+Returns the class of the logical volume $path. Currently supported classes are Redmirror::Device::Disk::DM::LVM::LV, Redmirror::Device::Disk::DM::LVM::LV::Thin, and Redmirror::Device::Disk::DM::LVM::LV::Thinpool
+
+=back

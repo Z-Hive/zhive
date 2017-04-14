@@ -1,11 +1,8 @@
-use strict;
-use warnings;
-
-=head1 VG.pm
-=cut
-
 package Redmirror::Device::Disk::DM::LVM::VG;
 use parent 'Redmirror::Object';
+
+use strict;
+use warnings;
 
 use Redmirror::Common;
 
@@ -100,3 +97,36 @@ sub get_extent_size_kb
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::Device::Disk::DM::LVM::VG - manage LVM volume group
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk::DM::LVM::VG;
+
+    $vg = Redmirror::Device::Disk::DM::LVM::VG->new(name => $name);
+
+=head2 Methods
+
+=over 4
+
+=item my $name = $vg->get_name();
+
+Returns the name of $vg
+
+=item my $path = $vg->get_path();
+
+Returns the path of $vg
+
+=item my $lv = $vg->get_lv_by_name($name);
+
+Returns an LV object of the name $name
+
+=item my $ext_size = $vg->get_extent_size_kb();
+
+Returns the extend size in kb
+
+=back

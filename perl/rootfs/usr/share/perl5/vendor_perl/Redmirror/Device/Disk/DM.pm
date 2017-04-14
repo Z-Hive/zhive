@@ -17,3 +17,27 @@ sub get_table
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::Device::Disk::DM - Manage device mapper objects.
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Disk;
+
+    $disk = Redmirror::Device::Disk->detect($path);
+    $table = $disk->get_table();
+
+=head2 Methods
+
+=over 4
+
+=item my $table = $disk->get_table();
+
+Returns the dmsetup table of $disk
+
+=back
+
+See Redmirror::Device::Disk for more available methods
