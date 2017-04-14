@@ -78,7 +78,7 @@ sub _json_receive
 	my $fh = $self->{_sock};
 
 	my $ret = <$fh>;
-	chomp($ret);
+	chomp($ret) if defined($ret);
 
 	return $ret;
 }
