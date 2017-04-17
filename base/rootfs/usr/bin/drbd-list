@@ -57,7 +57,7 @@ if (defined($opts{order})) {
 
 foreach my $drbd (@drbds) {
 	print join($opts{delimiter},
-		map { defined($drbd->{$_}) ? $drbd->{$_} : "(undef)" } @order)
+		map { defined($drbd->{$_}) ? $drbd->{$_} : "" } @order)
 		. "\n";
 }
 

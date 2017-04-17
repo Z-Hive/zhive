@@ -56,7 +56,7 @@ if (defined($opts{order})) {
 
 foreach my $hv (@hvs) {
 	print join($opts{delimiter},
-		map { defined($hv->{$_}) ? $hv->{$_} : "(undef)" } @order)
+		map { defined($hv->{$_}) ? $hv->{$_} : "" } @order)
 		. "\n";
 }
 

@@ -65,7 +65,7 @@ if (defined($opts{order})) {
 
 foreach my $vm (@vms) {
 	print join($opts{delimiter},
-		map { defined($vm->{$_}) ? $vm->{$_} : "(undef)" } @order)
+		map { defined($vm->{$_}) ? $vm->{$_} : "" } @order)
 		. "\n";
 }
 
