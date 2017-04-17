@@ -15,7 +15,12 @@ if (!defined($vm) || !@ARGV) {
 
 my $location = popen('vm-locate', $vm);
 chomp($location);
+
 my %redvars = redvars();
+
+if (!$location) {
+	$location = $redvars{LOCAL_HV_FQDN};
+}
 
 if ($location ne $redvars{LOCAL_HV_FQDN}) {
 	exec(qw/redmirror-api --host/, $location, 'vm-attach', $vm, @ARGV);
