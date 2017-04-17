@@ -6,12 +6,14 @@ use warnings;
 use Getopt::Long;
 use XML::LibXML::Simple;
 
-use Redmirror::Common;
+use Redmirror;
+use Redmirror::Common qw/Error/;
 
-my ($type, $key, $value, $quiet);
+my $quiet;
+my %opts;
 GetOptions(
-	"type=s"	=> \$type,
-	"key=s"		=> \$key,
+	"type=s"	=> \$opts{type},
+	"key=s"		=> \$opts{key},
 	"quiet|q"	=> \$quiet,
 ) or usage() && exit 1;
 
@@ -20,56 +22,15 @@ if (!defined($ARGV[0])) {
 	exit 1;
 }
 
+my $r = Redmirror->new();
 
-my $xml = popen(qw/crm_resource -q -r/, $ARGV[0]);
-if (($? >> 8) != 0) {
-	print STDERR "$xml\n";
-	exit ($? >> 8);
-}
-
-$xml =~ s/^\s*[^<]+//s;
-$xml = XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
-
-if ($type eq 'meta') {
-	$xml = $xml->{meta_attributes}->{nvpair};
-}
-elsif ($type eq 'op') {
-	$xml = $xml->{operations}->{op};
-}
-elsif ($type eq 'util') {
-	$xml = $xml->{utilization}->{nvpair};
-}
-elsif ($type eq 'instance') {
-	$xml = $xml->{instance_attributes}->{nvpair};
-}
-else {
-	print STDERR "Unsupported type $type.\n";
-	usage();
+my ($vm) = $r->vm_list($ARGV[0]);
+if (!defined($vm)) {
+	Error("No virtual machine found named $ARGV[0]");
 	exit 1;
 }
 
-if (!defined($key)) {
-	print STDERR "--key is required.\n";
-	usage();
-	exit 1;
-}
-
-my @key = split(/,/, $key);
-
-do {
-	my $k = shift @key;
-
-	if (defined($xml->{$k})) {
-		$xml = $xml->{$k};
-	}
-} while (@key);
-
-if (ref($xml) eq 'HASH') {
-	$value = $xml->{value};
-}
-else {
-	$value = $xml;
-}
+my $value = $vm->crm_attr(%opts);
 
 print "$value\n" if defined($value) && !$quiet;
 
