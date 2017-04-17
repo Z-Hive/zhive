@@ -6,6 +6,7 @@ use parent 'Redmirror::Object';
 
 # You must use any package that is instantiated by the API.
 use Redmirror::Common;
+use Redmirror::VM;
 use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 
@@ -34,6 +35,7 @@ sub _can_deserialize
 
 	my $ok = [
 		qr/^Redmirror::Device::[a-zA-Z:]*$/,
+		qr/^Redmirror::VM$/,
 		qr/^Redmirror$/
 	];
 
