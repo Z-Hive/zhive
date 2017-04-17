@@ -26,37 +26,6 @@ sub new
 	return $self;
 }
 
-sub _crm_mon
-{
-	my $self = shift;
-
-	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
-	if (($? >> 8) != 0) {
-		Fatal("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
-	}
-
-	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource' ]);
-
-	my $xml = $self->{_crm_mon_xml};
-
-	if (defined($xml->{resources}) && defined($xml->{resources}->{resource})) {
-		$self->{_crm_mon_xml_resources} = $xml->{resources}->{resource};
-	}
-	else {
-		die("Unable to find resource tree from crm_mon.");
-	}
-
-	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
-		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
-	}
-	else {
-		die("Unable to find node tree from crm_mon.");
-	}
-
-	return $self->{_crm_mon_xml};
-
-}
-
 sub get_pool
 {
 	my $self = shift;
@@ -64,6 +33,23 @@ sub get_pool
 	my %redvars = redvars('^LOCAL_');
 
 	return Redmirror::Device::Disk->detect(dev => "/dev/$redvars{LOCAL_HV_VG}/$redvars{LOCAL_HV_THINPOOL}");
+}
+
+sub libvirt
+{
+	return $libvirt_connection //= Sys::Virt->new(uri => 'qemu:///system');
+}
+
+
+###############################################################################
+############## DRBD Functions #################################################
+###############################################################################
+
+sub get_drbds
+{
+	my ($self, @drbds) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/groups/drbd', $self->{_drbd_xml}, {}, @drbds);
 }
 
 sub drbd_add
@@ -522,13 +508,6 @@ sub drbd_list
 	return map { Redmirror::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
 }
 
-sub get_drbds
-{
-	my ($self, @drbds) = @_;
-
-	return $self->_group_buildlist('/etc/redmirror/groups/drbd', $self->{_drbd_xml}, {}, @drbds);
-}
-
 sub _drbd_list_match
 {
 	my ($opt, $drbd_info) = @_;
@@ -578,6 +557,18 @@ sub _drbd_xml
 	return $self->{_drbd_xml};
 }
 
+
+###############################################################################
+############## HV Functions ###################################################
+###############################################################################
+
+sub get_hvs
+{
+	my ($self, @hvs) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/groups/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
+}
+
 sub hv_list
 {
 	my ($self, @list) = @_;
@@ -611,13 +602,6 @@ sub hv_list
 	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
 }
 
-sub get_hvs
-{
-	my ($self, @hvs) = @_;
-
-	return $self->_group_buildlist('/etc/redmirror/groups/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
-}
-
 sub _hv_list_match
 {
 	my ($opt, $h) = @_;
@@ -630,6 +614,11 @@ sub _hv_list_match
 
 	return 1;
 }
+
+
+###############################################################################
+############## VM Functions ###################################################
+###############################################################################
 
 sub vm_revert
 {
@@ -747,6 +736,42 @@ sub _vm_list_match
 	return 1;
 }
 
+
+###############################################################################
+############## Helper Functions ###############################################
+###############################################################################
+
+sub _crm_mon
+{
+	my $self = shift;
+
+	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
+	if (($? >> 8) != 0) {
+		Fatal("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
+	}
+
+	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource' ]);
+
+	my $xml = $self->{_crm_mon_xml};
+
+	if (defined($xml->{resources}) && defined($xml->{resources}->{resource})) {
+		$self->{_crm_mon_xml_resources} = $xml->{resources}->{resource};
+	}
+	else {
+		die("Unable to find resource tree from crm_mon.");
+	}
+
+	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
+		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
+	}
+	else {
+		die("Unable to find node tree from crm_mon.");
+	}
+
+	return $self->{_crm_mon_xml};
+
+}
+
 sub _group_buildlist
 {
 	my ($self, $dir, $xml, $seen, @list) = @_;
@@ -781,11 +806,6 @@ sub _group_buildlist
 	return @ret;
 }
 
-sub libvirt
-{
-	return $libvirt_connection //= Sys::Virt->new(uri => 'qemu:///system');
-}
-
 1;
 __END__
 
@@ -795,9 +815,15 @@ Redmirror - Used to query and manage Redmirror
 
 =head1 SYNOPSIS
 
-use Redmirror;
+    use Redmirror;
 
-my $r = Redmirror->new();
+    my $r = Redmirror->new();
 
-# get a list of DRBDs
-my @drbds = $r->drbd_list();
+    # get a list of DRBDs
+    my @drbds = $r->drbd_list();
+
+=head2 Methods
+
+=over 4
+
+=back
