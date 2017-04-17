@@ -210,7 +210,7 @@ sub drbd_import
 	async_send_requests($req_remote);
 
 	if (!%drbds_remote) {
-		print STDERR "Could not find specified DRBDs on $remote_host.\n";
+		Error("Could not find specified DRBDs on $remote_host.");
 		exit 1;
 	}
 
@@ -795,7 +795,7 @@ sub _group_buildlist
 				close($in);
 			}
 			else {
-				print STDERR "Warning: Group \@$group doesn't exist.\n";
+				Error("Warning: Group \@$group doesn't exist.");
 			}
 		}
 		else {
