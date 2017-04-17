@@ -1,10 +1,7 @@
+package Redmirror::Object;
+
 use strict;
 use warnings;
-
-=head1 Object.pm
-=cut
-
-package Redmirror::Object;
 
 use Redmirror::Common;
 use Redmirror::Exception;

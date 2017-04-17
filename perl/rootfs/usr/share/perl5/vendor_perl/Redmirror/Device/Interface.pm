@@ -1,8 +1,8 @@
-use strict;
-use warnings;
-
 package Redmirror::Device::Interface;
 use parent 'Redmirror::Device';
+
+use strict;
+use warnings;
 
 sub _class_vars_serializable
 {
@@ -31,3 +31,4 @@ sub _class_templates
 }
 
 1;
+__END__
