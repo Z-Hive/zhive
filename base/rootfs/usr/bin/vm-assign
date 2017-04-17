@@ -90,6 +90,7 @@ fi
 for RESOURCE in $RESOURCES; do
 	if $CLEAR; then
 		pcs -f $TEMP resource clear $RESOURCE
+		pcs -f $TEMP constraint remove "migrate-$RESOURCE"
 	elif [ -n "$CLEAR_REASON" ]; then
 		pcs -f $TEMP constraint remove "$CLEAR_REASON-$RESOURCE"
 	else
