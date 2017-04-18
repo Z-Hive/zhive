@@ -4,6 +4,21 @@ use parent 'Redmirror::Device::Disk::DM';
 use strict;
 use warnings;
 
+sub resize
+{
+	my ($self, $size) = @_;
+
+	my $ll_dev = $self->get_ll_dev();
+	$ll_dev->resize($size);
+
+	my $txt = '';
+	popen3([ qw/crytpsetup resize/, $self->get_path() ], undef, \$txt, \$txt);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+}
+
 sub get_ll_dev
 {
 	my $self = shift;
@@ -27,6 +42,10 @@ Redmirror::Device::Disk::DM::LUKS - Manage a DM LUKS object
 =head2 Methods
 
 =over 4
+
+=item $luks->resize($size);
+
+Resize lower level device and then $luks
 
 =item my $ll_dev = $luks->get_ll_dev();
 
