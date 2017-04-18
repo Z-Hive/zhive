@@ -111,6 +111,19 @@ sub snapshot
 	}
 }
 
+sub get_vm_by_name
+{
+	my ($class, $name) = @_;
+
+	my $vm = $class->new(vm_name => $name);
+
+	if (! -e $vm->crm_attr(type => 'instance', key => 'config')) {
+		throw("$name does not have a libvirt configuration on this host!");
+	}
+
+	return $vm;
+}
+
 sub get_name
 {
 	my $self = shift;

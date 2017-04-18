@@ -4,9 +4,8 @@ use strict;
 use warnings;
 
 use Getopt::Long;
-use XML::LibXML::Simple;
 
-use Redmirror;
+use Redmirror::VM;
 use Redmirror::Common qw/Error/;
 
 my $quiet;
@@ -22,9 +21,7 @@ if (!defined($ARGV[0])) {
 	exit 1;
 }
 
-my $r = Redmirror->new();
-
-my ($vm) = $r->vm_list($ARGV[0]);
+my $vm = Redmirror::VM->get_vm_by_name($ARGV[0]);
 if (!defined($vm)) {
 	Error("No virtual machine found named $ARGV[0]");
 	exit 1;
