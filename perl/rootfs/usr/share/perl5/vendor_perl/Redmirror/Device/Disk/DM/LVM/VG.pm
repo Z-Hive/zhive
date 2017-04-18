@@ -21,6 +21,7 @@ sub _class_vars_required
 	return [ qw/name/ ];
 }
 
+# Our parent is not Redmirror::Device::Disk so we must define our own:
 sub _api_local
 {
 	return {

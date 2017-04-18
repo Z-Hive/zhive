@@ -25,6 +25,14 @@ sub _class_vars_serializable
 	};
 }
 
+sub _api_local
+{
+	return {
+		get_name => 1,
+		get_path => 1
+	};
+}
+
 sub detect
 {
 	my ($class, %args) = @_;
