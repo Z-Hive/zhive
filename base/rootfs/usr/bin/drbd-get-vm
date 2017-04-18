@@ -1,45 +1,36 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-DRBD=$1
+use warnings;
+use strict;
 
-if [ -z "$DRBD" ]; then
-	echo >&2 "Usage: $(basename $0) drbd"
-	exit 1
-fi
+use Redmirror;
+use Redmirror::Device::Disk::DRBD;
 
-# Verify that $DRBD exists
-DRBD=$(drbdadm sh-resource $DRBD 2> /dev/null)
-if [ -z "$DRBD" ]; then
-	echo >&2 "No such DRBD volume $DRBD"
-	exit 1
-fi
+my $drbd_name = shift;
 
-. /etc/redmirror/functions
+usage() && exit 1 unless $drbd_name;
 
-VM=$(grep ":$DRBD:" $DRBD_PCS_CACHE |cut -d : -f3)
-if [ -n "$VM" ]; then
-	echo $VM
-	exit 0
-fi
+my $r = Redmirror->new();
 
-LOCKFILE='/var/lock/drbd-get-vm.lock'
-LOCKFD=98
-_prepare_locking $LOCKFD $LOCKFILE
+my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($drbd_name);
 
-exlock $LOCKFD
+if (!$drbd) {
+	print STDERR "Could not find DRBD named $drbd_name.\n";
+	exit 1;
+}
 
-VM=$(grep ":$DRBD:" $DRBD_PCS_CACHE |cut -d : -f3)
-if [ -z "$VM" ]; then
-	/usr/libexec/map-drbd-to-pcs
-fi
-VM=$(grep ":$DRBD:" $DRBD_PCS_CACHE |cut -d : -f3)
+my @vms = $r->drbd_get_vm($drbd);
 
-unlock $LOCKFD
+if (!@vms) {
+	exit 1;
+}
 
-if [ -z "$VM" ]; then
-	echo >&2 "No virtual machine with the DRBD volume $DRBD attached to it."
-	exit 1
-fi
+print join("\n", map { $_->get_name() } @vms) . "\n";
 
-echo $VM
-exit 0
+exit 0;
+
+sub usage
+{
+	print STDERR "drbd-get-vm <drbd_name>\n";
+	return 1;
+}
