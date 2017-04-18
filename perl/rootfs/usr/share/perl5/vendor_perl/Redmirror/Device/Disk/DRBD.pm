@@ -26,11 +26,6 @@ sub _class_vars_serializable
 	};
 }
 
-sub _api_local
-{
-	return { get_name => 1 };
-}
-
 sub new
 {
 	my ($class, %args) = @_;
@@ -276,20 +271,52 @@ sub init
 
 sub resize
 {
-	my $self = shift;
+	my ($self, $size) = @_;
+
+	my $status = $self->status();
+	if ($status->{disk} ne 'UpToDate' || $status->{pdsk} ne 'UpToDate') {
+		Error("DRBD $self->{name} is not UpToDate/UpToDate, cannot resize.");
+		return 0;
+	}
 
 	my %vars = redvars('^DRBD_AL');
 
-	my $txt = '';
+	if (defined($size)) {
+		if ($size !~ m!^\+?\d+[bskmgtpe]?!) {
+			Error("Incorrect size format ($size), will not resize.");
+			return 0;
+		}
 
+		my @reqs;
+		foreach my $host ($self->get_hosts()) {
+			my $req = Redmirror::API::Request->new(host => $host);
+			$req->add($self)->get_ll_dev()->resize($size);
+			push @reqs, $req;
+		}
+
+		async_send_requests(@reqs);
+	}
+
+	my $secondary = 0;
+	if ($status->{role} eq 'Secondary' && $status->{peer} eq 'Secondary') {
+		$secondary = 1;
+		$self->primary();
+	}
+
+	my $txt = '';
 	popen3([ qw/drbdadm --/,
 			'--al-stripes', $vars{DRBD_AL_STRIPES},
 			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
 			'--assume-clean', 'resize', $self->{name} ],
 		undef, \$txt, \$txt
 	);
+	my $ret = ($? >> 8);
 
-	if (($? >> 8) != 0) {
+	if ($secondary) {
+		$self->secondary();
+	}
+
+	if ($ret != 0) {
 		$self->throw($txt);
 	}
 }
@@ -361,11 +388,9 @@ sub dstate
 sub up_noconnect {
 	my $self = shift;
 
-	my $minor = $self->get_minor();
-
 	my $ret = 1;
 	foreach my $action (qw/new-resource new-minor attach/) {
-		popen('drbdadm', $action, "minor-$minor");
+		popen('drbdadm', $action, $self->{name});
 		$ret = ($? >> 8) == 0;
 		last if !$ret;
 	}
@@ -377,7 +402,7 @@ sub up
 {
 	my $self = shift;
 
-	popen('drbdadm', 'up', 'minor-' . $self->get_minor());
+	popen('drbdadm', 'up', $self->{name});
 	return ($? >> 8) == 0;
 }
 
@@ -385,7 +410,7 @@ sub down
 {
 	my $self = shift;
 
-	popen('drbdadm', 'down', 'minor-' . $self->get_minor());
+	popen('drbdadm', 'down', $self->{name});
 	return ($? >> 8) == 0;
 }
 
@@ -400,7 +425,7 @@ sub connect
 
 	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
-	popen('drbdadm', 'connect', 'minor-' . $self->get_minor(), @opts);
+	popen('drbdadm', 'connect', $self->{name}, @opts);
 	return ($? >> 8) == 0;
 }
 
@@ -408,7 +433,7 @@ sub disconnect
 {
 	my $self = shift;
 
-	popen('drbdadm', 'disconnect', 'minor-' . $self->get_minor());
+	popen('drbdadm', 'disconnect', $self->{name});
 	return ($? >> 8) == 0;
 }
 
@@ -416,15 +441,16 @@ sub primary
 {
 	my ($self, $force) = @_;
 
-	popen('drbdadm', 'primary', $force ? '--force' : (), 'minor-' . $self->get_minor());
+	popen('drbdadm', 'primary', $force ? '--force' : (), $self->{name});
 	return ($? >> 8) == 0;
 }
 
 sub secondary
 {
 	my $self = shift;
-
-	popen('drbdadm', 'secondary', 'minor-' . $self->get_minor());
+	
+	popen('udevadm', 'settle');
+	popen('drbdadm', 'secondary', $self->{name});
 	return ($? >> 8) == 0;
 }
 
@@ -432,7 +458,7 @@ sub adjust
 {
 	my $self = shift;
 
-	popen('drbdadm', 'adjust', 'minor-' . $self->get_minor());
+	popen('drbdadm', 'adjust', $self->{name});
 	return ($? >> 8) == 0;
 }
 
@@ -440,7 +466,7 @@ sub new_current_uuid
 {
 	my $self = shift;
 
-	popen('drbdadm', '--clear-bitmap', 'new-current-uuid', 'minor-' . $self->get_minor());
+	popen('drbdadm', '--clear-bitmap', 'new-current-uuid', $self->{name});
 	return ($? >> 8) == 0;
 }
 
@@ -510,11 +536,12 @@ sub get_drbd_by_name
 	my ($class, $name) = @_;
 
 	my $minor = popen('drbdadm', 'sh-minor', $name);
-	chomp($minor);
 
 	if (($? >> 8) != 0) {
 		return undef;
 	}
+
+	chomp($minor);
 
 	return $class->new(name => $name, minor => $minor);
 }
@@ -589,7 +616,7 @@ sub disk_options
 
 	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
-	popen('drbdadm', 'disk-options', 'minor-' . $self->get_minor(), @opts);
+	popen('drbdadm', 'disk-options', $self->{name}, @opts);
 	return ($? >> 8) == 0;
 }
 
@@ -631,7 +658,7 @@ sub net_options
 
 	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
-	popen('drbdadm', 'net-options', 'minor-' . $self->get_minor(), @opts);
+	popen('drbdadm', 'net-options', $self->{name}, @opts);
 	return ($? >> 8) == 0;
 }
 
