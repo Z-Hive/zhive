@@ -7,7 +7,6 @@ use Redmirror::Common;
 use Redmirror::Exception;
 
 use JSON;
-use Data::Dumper;
 use overload
 	'""' => 'stringify';
 
