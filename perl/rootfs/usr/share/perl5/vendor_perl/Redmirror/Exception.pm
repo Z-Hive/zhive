@@ -6,7 +6,7 @@ use warnings;
 use overload
 	'""' => 'stringify';
 
-use Redmirror::Common;
+use Redmirror::Common qw//;
 
 use Sys::Hostname;
 use Data::Dumper;
@@ -49,7 +49,7 @@ sub new
 	my $class = shift;
 	my %args = @_;
 
-	$args{stack} = [ Backtrace('noprint') ];
+	$args{stack} = [ Redmirror::Common::Backtrace('noprint') ];
 
 	my $self = $class->SUPER::new(hostname => hostname(), %args);
 

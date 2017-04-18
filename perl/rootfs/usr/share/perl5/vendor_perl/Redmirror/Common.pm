@@ -1,7 +1,9 @@
+package Redmirror::Common;
+
 use strict;
 use warnings;
 
-package Redmirror::Common;
+use Redmirror::Exception;
 
 use IO::Handle;
 use IO::Select;
@@ -288,7 +290,10 @@ sub popen
 	else {
 		open STDERR, '>&', STDOUT;
 		close STDIN;
-		POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
+		# NYTProf blows up closing file descriptors, so only do it if NYTProf is not loaded
+		if (!defined(&DB::sub)) {
+			POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
+		}
 		exec @args;
 	}
 
@@ -339,7 +344,10 @@ sub popen3
 
 		$out_to_parent->autoflush(1);
 		$err_to_parent->autoflush(1);
-		POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
+		# NYTProf blows up closing file descriptors, so only do it if NYTProf is not loaded
+		if (!defined(&DB::sub)) {
+			POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
+		}
 		exec(@$cmd);
 		exit 0;
 	}
@@ -445,3 +453,4 @@ sub throw
 }
 
 1;
+__END__
