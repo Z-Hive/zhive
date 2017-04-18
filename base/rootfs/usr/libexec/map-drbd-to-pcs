@@ -1,55 +1,11 @@
 #!/usr/bin/perl
-# This is a slow operation because it does a dumpxml for all local and remove VMs
-# in order to find all disks attached to all VMs to generate a cache.
 
 use strict;
 use warnings;
 
-use Sys::Hostname;
-
 use Redmirror;
-use Redmirror::Common qw/redvars/;
-use Redmirror::API::Request;
 
 my $r = Redmirror->new();
-
-my (%requests, %disks, %vm_reqs);
-foreach my $vm ($r->vm_list('@all')) {
-	my $attr = $vm->crm_attr(type => 'meta', key => 'config_last_updated');
-
-	my ($hv, $update_time) = split (/,/, $attr) if defined $attr;
-	$hv //= $vm->{vm_location};
-	$hv //= hostname();
-
-	$requests{$hv} //= Redmirror::API::Request->new(host => $hv);
-
-	my $vm_name = $vm->get_name();
-	$vm_reqs{$vm_name} = $requests{$hv};
-
-	$vm = $requests{$hv}->add($vm);
-	$disks{$vm_name} = $vm->get_disks();
-}
-
-async_send_requests(values(%requests));
-
-my %vars = redvars(qr/^(REMOTE_HV_IP|DRBD_PCS_CACHE)=/);
-
-open(OUT, '>', $vars{DRBD_PCS_CACHE})
-	or die "Couldn't open file: $!";
-
-print OUT "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
-print OUT "# start_prio:drbd_resource:pacemaker_resource\n\n";
-
-foreach my $vm_name (keys %disks) {
-	my $req = $vm_reqs{$vm_name};
-	my $disk = $req->result($disks{$vm_name});
-
-	my $drbd_name = $disk->get_name();
-	$drbd_name =~ s/-luks//;
-
-	print OUT "0:$drbd_name:$vm_name\n";
-}
-
-close(OUT);
+$r->_map_drbd_to_pcs();
 
 exit 0;

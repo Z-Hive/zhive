@@ -8,6 +8,7 @@ use Redmirror::HV;
 use Redmirror::VM;
 use Redmirror::API::Client;
 use Redmirror::API::Request;
+use Redmirror::Lock;
 use Redmirror::Common;
 use Redmirror::Exception;
 
@@ -422,6 +423,48 @@ sub drbd_delete
 	}
 }
 
+sub drbd_get_vm
+{
+	my ($self, $drbd) = @_;
+
+	my @vms = $self->_drbd_get_vm_from_cache($drbd);
+
+	return @vms if @vms;
+
+	my $lock = Redmirror::Lock->new(file => '>/var/lock/redmirror_drbd_get_vm.lock');
+	$lock->lock();
+
+	@vms = $self->_drbd_get_vm_from_cache($drbd);
+
+	if (@vms) {
+		$lock->unlock();
+		return @vms;
+	}
+
+	$self->_map_drbd_to_pcs();
+
+	$lock->unlock();
+
+	return $self->_drbd_get_vm_from_cache($drbd);
+}
+
+sub _drbd_get_vm_from_cache
+{
+	my ($self, $drbd) = @_;
+
+	my %vars = redvars(qr/DRBD_PCS_CACHE/);
+
+	open(my $fh, '<', $vars{DRBD_PCS_CACHE})
+		or $self->throw("Cannot open $vars{DRBD_PCS_CACHE}: $!");
+
+	my $drbd_name = $drbd->get_name();
+	my @lines = grep { /:\Q$drbd_name\E:/ } <$fh>;
+
+	close($fh);
+
+	return map { s/.*://; chomp($_); Redmirror::VM->get_vm_by_name($_) } @lines;
+}
+
 =pod
 TODO: Validate filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
 $VAR1 = {
@@ -804,6 +847,54 @@ sub _group_buildlist
 	}
 
 	return @ret;
+}
+
+# This is a slow operation because it does a dumpxml for all local and remove VMs
+# in order to find all disks attached to all VMs to generate a cache.
+sub _map_drbd_to_pcs
+{
+	my $self = shift;
+
+	my (%requests, %disks, %vm_reqs);
+	foreach my $vm ($self->vm_list('@all')) {
+		my $attr = $vm->crm_attr(type => 'meta', key => 'config_last_updated');
+
+		my ($hv, $update_time) = split (/,/, $attr) if defined $attr;
+		$hv //= $vm->{vm_location};
+		$hv //= hostname();
+
+		$requests{$hv} //= Redmirror::API::Request->new(host => $hv);
+
+		my $vm_name = $vm->get_name();
+		$vm_reqs{$vm_name} = $requests{$hv};
+
+		$vm = $requests{$hv}->add($vm);
+		$disks{$vm_name} = $vm->get_disks();
+	}
+
+	async_send_requests(values(%requests));
+
+	my %vars = redvars(qr/^(REMOTE_HV_IP|DRBD_PCS_CACHE)=/);
+
+	open(OUT, '>', $vars{DRBD_PCS_CACHE})
+		or die "Couldn't open file: $!";
+
+	print OUT "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
+	print OUT "# start_prio:drbd_resource:pacemaker_resource\n\n";
+
+	foreach my $vm_name (keys %disks) {
+		my $req = $vm_reqs{$vm_name};
+
+		my @disks = $req->result($disks{$vm_name});
+		foreach my $disk (@disks) {
+			my $drbd_name = $disk->get_name();
+			$drbd_name =~ s/-luks//;
+
+			print OUT "0:$drbd_name:$vm_name\n";
+		}
+	}
+
+	close(OUT);
 }
 
 1;
