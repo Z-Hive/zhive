@@ -16,7 +16,6 @@ sub parse_template
 	$file //= 'default';
 	if ($file =~ m!^/! && ! -f "$file") {
 		throw("No such template file $file");
-		return undef;
 	}
 
 	if (-d $file) {
@@ -25,14 +24,12 @@ sub parse_template
 		}
 		else {
 			throw("$file/default does not exist.");
-			return undef;
 		}
 	}
 
 	my $fh;
 	if (!open($fh, '<', $file)) {
 		throw("Failed to open template file $file: $!");
-		return undef;
 	}
 
 	my $ret;
@@ -61,15 +58,13 @@ sub parse_template
 				$line =~ s!\Q$exp\E!$val!;
 			}
 			else {
-				throw("Missing value in $file for variable $exp");
 				close($fh);
-				return undef;
+				throw("Missing value in $file for variable $exp");
 			}
 		}
 		if ($line =~ /\${?\w+/) {
-			print "Malformed expression in $file at line $num:\n$line";
 			close($fh);
-			return undef;
+			throw("Malformed expression in $file at line $num:\n$line");
 		}
 		$ret .= $line;
 		$num++;
