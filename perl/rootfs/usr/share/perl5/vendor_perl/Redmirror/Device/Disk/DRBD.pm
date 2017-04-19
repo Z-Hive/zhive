@@ -274,17 +274,17 @@ sub resize
 	my ($self, $size) = @_;
 
 	my $status = $self->status();
-	if ($status->{disk} ne 'UpToDate' || $status->{pdsk} ne 'UpToDate') {
-		Error("DRBD $self->{name} is not UpToDate/UpToDate, cannot resize.");
-		return 0;
-	}
 
-	my %vars = redvars('^DRBD_AL');
+	if ($status->{cstate} ne 'Connected') {
+		$self->throw("DRBD $self->{name} is not Connected, cannot resize.");
+	}
+	if ($status->{disk} ne 'UpToDate' || $status->{pdsk} ne 'UpToDate') {
+		$self->throw("DRBD $self->{name} is not UpToDate/UpToDate, cannot resize.");
+	}
 
 	if (defined($size)) {
 		if ($size !~ m!^\+?\d+[bskmgtpe]?!) {
-			Error("Incorrect size format ($size), will not resize.");
-			return 0;
+			$self->throw("Incorrect size format ($size), will not resize.");
 		}
 
 		my @reqs;
@@ -303,6 +303,8 @@ sub resize
 		$self->primary();
 	}
 
+	my %vars = redvars('^DRBD_AL');
+
 	my $txt = '';
 	popen3([ qw/drbdadm --/,
 			'--al-stripes', $vars{DRBD_AL_STRIPES},
@@ -319,6 +321,8 @@ sub resize
 	if ($ret != 0) {
 		$self->throw($txt);
 	}
+
+	return 1;
 }
 
 sub snapshot
