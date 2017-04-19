@@ -79,7 +79,64 @@ __END__
 
 Redmirror::Lock
 
+
 =head1 SYNOPSIS
 
     use Redmirror::Lock;
-	lock(
+    $l = Redmirror::Lock->new(file => '>$lockfile');
+    $l->lock();
+
+
+=head2 Methods
+
+=over 4
+
+=item my $l = Redmirror::Lock->new(file => '>$lockfile');
+
+Returns a Redmirror::Lock with a file descriptor to the provided file.
+
+=over 4
+
+=item file => ">$lockfile"
+
+Lockfile to be used for locking, including mode. Supported modes are '>', '>>', and '<'.
+
+=back
+
+
+=item $l->open();
+
+Open the lockfile provided in new();
+
+
+=item $l->close();
+
+Close the lockfile provided in new();
+
+
+=item $l->lock(MODE);
+
+Obtain a lock on the lockfile given a mode. Default mode is LOCK_EX. Allowed modes:
+
+=over 4
+
+=item LOCK_SH
+
+Shared lock
+
+=item LOCK_EX
+
+Exclusive lock
+
+=item LOCK_NB | (LOCK_SH|LOCK_EX)
+
+If Bitwise-or'd with LOCK_SH or LOCK_EX, returns immediately rather than blocking waiting for the lock. $? >> 8 will have the result of the lock.
+
+=back
+
+
+=item $l->unlock();
+
+Release the lock on the lockfile.
+
+=back
