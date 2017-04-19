@@ -311,6 +311,47 @@ sub drbd_snapshot
 	}
 }
 
+sub drbd_clone
+{
+	my ($self, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	# Disconect during snapshot for a cleaner clone resync.
+	$opts->{disconnect} //= 1;
+
+	my $source = shift(@args);
+	my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($source);
+
+	my @drbds;
+	my %reqs;
+	foreach my $dest (@args) {
+		my $clone = $drbd->clone(%$opts, name => $dest);
+
+		foreach my $host ($clone->get_hosts()) {
+			$reqs{$host} //= Redmirror::API::Request->new(host => $host);
+
+			my $req = $reqs{$host};
+			my $clone_api = $req->add($clone);
+
+			$clone_api->up_noconnect();
+			if (!$opts->{snap_local}) {
+				$clone_api->connect('ping-timeout' => 1);
+				$clone_api->waitfor(cstate => 'Connected');
+				$clone_api->adjust();
+			}
+		}
+		push @drbds, $clone;
+	}
+
+	async_send_requests(values %reqs);
+
+	return @drbds;
+}
+
 sub drbd_revert
 {
 	my ($self, @drbds) = @_;

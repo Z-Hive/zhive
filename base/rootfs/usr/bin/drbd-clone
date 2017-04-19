@@ -1,18 +1,36 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-DRBD_ADD_ARGS=''
+use warnings;
+use strict;
 
-RESOURCE=$1
-NAME=$2
+use Redmirror;
+use Redmirror::Common;
+use Getopt::Long;
 
-if [ -z "$RESOURCE" ] || [ -z "$NAME" ]; then
-	echo "Usage: `basename $0` DRBD_TO_CLONE NEW_RES_NAME"
-	exit 1
-fi
+my %opts;
+my %list_opts;
 
-if drbd-snapshot --disconnect $RESOURCE $NAME &&
-		drbd-add $DRBD_ADD_ARGS -n $NAME; then
-	exit 0
-fi
+GetOptions(
+	"no-disconnect"	=> sub { $opts{disconnect} = 0 },
+	"local|l"		=> \$opts{snap_local},
+) or usage() && exit 1;
 
-exit 1
+if (@ARGV < 2) {
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+$r->drbd_clone(\%opts, @ARGV);
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: drbd-clone [options] source_drbd dest_drbd1 [...]\n";
+	print STDERR "  Clone source_drbd into dest_drbdN.\n";
+	print STDERR "\n";
+	print STDERR "  --no-disconnect  Do not disconnect source_drbd before snapshot.\n";
+	print STDERR "  --local|l        Only clone locally.\n";
+
+	return 1;
+}
