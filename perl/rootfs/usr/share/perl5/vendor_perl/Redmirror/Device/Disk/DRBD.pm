@@ -65,6 +65,10 @@ sub add_res
 {
 	my ($class, %opts) = @_;
 
+	if (ref($class)) {
+		$class->throw("add_res must be called as a class, not as an object.");
+	}
+
 	my (%requests, %hostinfo, %drbds_existing);
 	foreach my $host (keys %{ $opts{hosts} }) {
 		my $req = Redmirror::API::Request->new(host => $host);
@@ -333,13 +337,20 @@ sub snapshot
 	$opts{date} //= Redmirror::Device::Disk::_snapshot_date();
 
 	my $snap_local = $opts{snap_local};
-	delete($opts{snap_local});
-
 	my $snap_remote = $opts{snap_remote};
+	my $disconnect = $opts{disconnect};
+	my $no_reconnect = $opts{no_reconnect};
+
+	delete($opts{snap_local});
 	delete($opts{snap_remote});
+	delete($opts{disconnect});
+	delete($opts{no_reconnect});
+
+	$self->disconnect() if $disconnect;
 
 	my $localhost = hostname();
 
+	my %ll_devs;
 	foreach my $host ($self->get_hosts()) {
 		next if $snap_local && $host ne $localhost;
 		next if $snap_remote && $host eq $localhost;
@@ -347,10 +358,27 @@ sub snapshot
 		eval {
 			my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
 			my $ll_dev_api = $drbd_api->get_ll_dev();
-			$ll_dev_api->snapshot(%opts);
+			$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
 		};
 		Error($@) if $@;
 	}
+
+	$self->connect() if $disconnect && ! $no_reconnect;
+
+	return \%ll_devs;
+}
+
+sub clone
+{
+	my ($self, %opts) = @_;
+
+	# By convention, lower level devices end in -drbd so we add it here during clone.
+	# The "name" that is passed as an option to $self->snapshot() is passed to
+	# $ll_dev->snapshot() directly.
+	my $name = $opts{name};
+	$opts{name} .= '-drbd';
+
+	return __PACKAGE__->add_res(name => $name, hosts => $self->snapshot(%opts));
 }
 
 sub status
@@ -493,7 +521,10 @@ sub get_hosts
 
 	my $xml = $self->_get_xml();
 
-	return keys($xml->{host});
+	# The function write_res will use the hostname _missinghost if only
+	# one host is specified. The underscore makes this intentionally an
+	# invalid hostname, so exclude it when returning the list of hosts.
+	return grep { $_ ne '_missinghost' } keys($xml->{host});
 }
 
 sub get_remote_hosts
