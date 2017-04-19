@@ -9,15 +9,12 @@ Release:
 		pcs-init
 	* drbd-snapshot --within (time to complete)
 	* convert to perl
-		drbd-{clone,resize,watch}
+		drbd-{clone,watch}
 	* drbd-add
 		Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
 	* git grep fixes
 		* API::Client
-		* Data::Dumper
 		* redmirror-api
-		* print STDERR (in perl/rootfs)
-	* Package and sign JSON::XS from epel
 
 locking: 
 	* Per-host locks
