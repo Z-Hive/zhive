@@ -20,8 +20,6 @@ use File::Spec        ();
 use Carp;
 use Scalar::Util      qw/blessed/;
 
-use Data::Dumper;  #to be removed
-
 
 my %known_opts = map +($_ => 1),
   qw(keyattr keeproot forcecontent contentkey noattr searchpath
