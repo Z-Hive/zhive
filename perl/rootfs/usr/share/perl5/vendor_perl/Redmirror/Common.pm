@@ -21,7 +21,7 @@ BEGIN {
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
 	@EXPORT = qw(redvars itoa26 atoi26 gcd lcm randbytes_base64 popen popen3 hashdive Backtrace Debug Error Fatal);
-	@EXPORT_OK = (@EXPORT, 'throw');
+	@EXPORT_OK = (@EXPORT);
 
 	foreach (qw/debug error warning log/) {
 		$logfiles{$_} = *STDERR;
@@ -440,24 +440,6 @@ sub popen3
 	$SIG{CHLD} = $old_sigchld if defined($old_sigchld);
 
 	return $$stdout;
-}
-
-sub throw
-{
-	my $msg = shift;
-
-	# The classless call of throw that is provided by Redmirror::Common should never be passed
-	# an object. If this happens, use the objected oriented classful throw. Really this should
-	# be reworked so that Redmirror::Common::throw cannot get in the way of the ->throw() call
-	# in the parent class of Redmirror::Object.
-	if (ref($msg)) {
-		return Redmirror::Object::throw($msg, @_);
-	}
-
-	my $obj = [@_] if (@_);
-	my $e = Redmirror::Exception->new(message => $msg, tainted_obj => $obj);
-
-	$e->throw();
 }
 
 1;

@@ -9,11 +9,11 @@ use parent 'Redmirror::API::Server';
 use warnings;
 use strict;
 
+use Redmirror::Exception;
+
 use HTTP::Daemon;
 use HTTP::Response;
 use JSON;
-
-use Redmirror::Common; # do not import throw()
 
 sub _class_var_types
 {

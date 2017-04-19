@@ -3,7 +3,7 @@ package Redmirror::API::Client;
 use strict;
 use warnings;
 
-use Redmirror::Common qw/throw/;
+use Redmirror::Exception;
 use Redmirror::API::Client::Socket;
 
 # Maybe short circuit and return the object if host is localhost

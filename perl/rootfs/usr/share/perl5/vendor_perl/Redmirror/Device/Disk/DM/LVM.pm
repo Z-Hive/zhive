@@ -3,7 +3,7 @@ package Redmirror::Device::Disk::DM::LVM;
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen3 popen throw/;
+use Redmirror::Common qw/popen3 popen/;
 use Redmirror::Exception;
 use Redmirror::Device::Disk::DM::LVM::LV;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;

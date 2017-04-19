@@ -18,7 +18,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(try catch);
+	@EXPORT = qw(try catch throw);
 }
 
 sub _class_vars_serializable
@@ -79,7 +79,20 @@ sub catch(&) {
 
 sub throw
 {
-	die shift;
+	# $arg1 should be considered $self if this is called classfully.
+	my ($arg1, @args) = @_;
+
+	if (ref($arg1) eq __PACKAGE__) {
+		die $arg1;
+	}
+
+	if (!ref($arg1)) {
+		my $obj = [@args] if (@args);
+		die Redmirror::Exception->new(message => $arg1, tainted_obj => $obj);
+	}
+
+	my $message = shift @args;
+	die Redmirror::Exception->new(message => $message, tainted_obj => $arg1, @args);
 }
 
 sub print

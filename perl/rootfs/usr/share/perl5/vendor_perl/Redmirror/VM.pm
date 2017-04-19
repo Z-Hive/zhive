@@ -6,6 +6,7 @@ use warnings;
 
 use Redmirror;
 use Redmirror::Common;
+use Redmirror::Exception;
 use Redmirror::Device::Disk;
 
 use Sys::Virt;

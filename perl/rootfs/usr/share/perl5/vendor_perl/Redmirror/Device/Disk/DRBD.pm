@@ -4,7 +4,8 @@ use parent 'Redmirror::Device::Disk';
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen popen3 throw Debug Error randbytes_base64 redvars/;
+use Redmirror::Common qw/popen popen3 Debug Error randbytes_base64 redvars/;
+use Redmirror::Exception;
 use Redmirror::API::Request;
 use Redmirror::Template;
 

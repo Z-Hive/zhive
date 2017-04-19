@@ -3,7 +3,7 @@ package Redmirror::Template;
 use strict;
 use warnings;
 
-use Redmirror::Common qw/throw/;
+use Redmirror::Exception;
 
 sub parse_template
 {

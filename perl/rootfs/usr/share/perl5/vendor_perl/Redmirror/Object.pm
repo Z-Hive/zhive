@@ -10,6 +10,11 @@ use JSON;
 use overload
 	'""' => 'stringify';
 
+# This function is defined by Redmirror::Exception because it exports throw.
+# It is noted here just for reference, and it does support being called classfully
+# from Redmirror::Object derived classes.
+#  sub throw { }
+
 sub _class_var_types
 {
 	return {
@@ -192,16 +197,6 @@ sub stringify
 	my ($self) = @_;
 
 	return to_json($self, { convert_blessed => 1 })
-}
-
-sub throw
-{
-	my $self = shift;
-	my $message = shift;
-
-	my $e = Redmirror::Exception->new(message => $message, tainted_obj => $self, @_);
-
-	$e->throw();
 }
 
 1;

@@ -4,7 +4,7 @@ use warnings;
 package Redmirror::Device::Disk::DM;
 use parent 'Redmirror::Device::Disk';
 
-use Redmirror::Common qw/popen throw/;
+use Redmirror::Common qw/popen/;
 
 sub get_table
 {
