@@ -84,7 +84,19 @@ sub get_name
 sub getsize64
 {
 	my $self = shift;
-	my $size = popen(qw/blockdev --getsize64/, $self->get_path());
+
+	my $path = $self->get_path();
+	if (! -b $path) {
+		$self->throw("$path is not a block device or does not exist.");
+	}
+
+	my $err = '';
+	my $size;
+	popen3([ qw/blockdev --getsize64/, $self->get_path() ], undef, \$size, \$err);
+	if (($? >> 8) != 0) {
+		$self->throw($err);
+	}
+
 	chomp($size);
 	return $size;
 }
