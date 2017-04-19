@@ -423,18 +423,18 @@ sub drbd_delete
 	}
 }
 
-sub drbd_get_vm
+sub drbd_get_vms
 {
 	my ($self, $drbd) = @_;
 
-	my @vms = $self->_drbd_get_vm_from_cache($drbd);
+	my @vms = $self->_drbd_get_vms_from_cache($drbd);
 
 	return @vms if @vms;
 
-	my $lock = Redmirror::Lock->new(file => '>/var/lock/redmirror_drbd_get_vm.lock');
+	my $lock = Redmirror::Lock->new(file => '>/var/lock/redmirror_drbd_get_vms.lock');
 	$lock->lock();
 
-	@vms = $self->_drbd_get_vm_from_cache($drbd);
+	@vms = $self->_drbd_get_vms_from_cache($drbd);
 
 	if (@vms) {
 		$lock->unlock();
@@ -445,10 +445,10 @@ sub drbd_get_vm
 
 	$lock->unlock();
 
-	return $self->_drbd_get_vm_from_cache($drbd);
+	return $self->_drbd_get_vms_from_cache($drbd);
 }
 
-sub _drbd_get_vm_from_cache
+sub _drbd_get_vms_from_cache
 {
 	my ($self, $drbd) = @_;
 
@@ -705,6 +705,8 @@ sub vm_list
 	}
 
 	return () if !@list;
+
+	@list = map { ref($_) ? $_->get_name() : $_ } @list;
 
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_resources};
