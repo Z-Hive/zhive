@@ -1,93 +1,72 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-. /etc/redmirror/functions
+use strict;
+use warnings;
 
-NEWSIZE=$1
-DRBD_RES=$2
+use Redmirror;
+use Redmirror::Exception;
+use Redmirror::API::Request;
+use Redmirror::Device::Disk::DRBD;
+use Redmirror::Common qw/Error/;
 
-if [ "$DRBD_RES" = "" ] ; then
-	echo "Usage: `basename $0` [+]NEWSIZE[bBsSkKmMgGtTpPeE] DRBD_RES"
-	exit 1
-fi 
+use Getopt::Long;
+use Sys::Hostname;
 
-if [ "$(drbdadm cstate $DRBD_RES)" != 'Connected' ]; then
-	echo >&2 "Resource $DRBD_RES not connected, cannot resize."
-	exit 1
-fi
+my %opts;
+GetOptions(
+	"size|s=s" => \$opts{size}
+) or usage() && exit 1;
 
-if [ "$(drbdadm dstate $DRBD_RES)" != 'UpToDate/UpToDate' ]; then
-	echo >&2 "Resource $DRBD_RES not UpToDate/UpToDate, cannot resize."
-	exit 1
-fi
+if (!@ARGV) {
+	usage() && exit 1;
+}
+elsif (@ARGV != 1) {
+	Error("drbd-resize only takes 1 DRBD.");
+	exit 1;
+}
 
-AUTO_PRIMARY=false
-if ! [[ "$(drbdadm role $DRBD_RES)" =~ Primary ]]; then
-	AUTO_PRIMARY=true
-	drbdadm primary $DRBD_RES
-fi
+my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($ARGV[0]);
+if (!$drbd) {
+	Error("No DRBD found of the given name.");
+	exit 1;
+}
 
-if ! redmirror-api lvextend -L "$NEWSIZE" "/dev/$LOCAL_HV_VG/$DRBD_RES-drbd"; then
-	echo "Failed to resize logical volume locally for DRBD resource $DRBD_RES." >&2
-	exit 1
-fi
+try {
+	$drbd->resize($opts{size});
+};
+catch {
+	Error("Failed to resize: " . $@->message());
+	exit 1;
+};
 
-# Apparently this causes a full sync
-#drbdadm check-resize $DRBD_RES
+my $r = Redmirror->new();
 
-if ! redmirror-api --host $REMOTE_HV_IP lvextend -L "$NEWSIZE" "/dev/$REMOTE_HV_VG/$DRBD_RES-drbd"; then
-	echo "Failed to resize logical volume remotely for DRBD resource $DRBD_RES, but resize succeeded locally." >&2
-	exit 1
-fi
-#redmirror-api --host $REMOTE_HV_IP drbdadm check-resize $DRBD_RES
+my @vms = $r->drbd_get_vms($drbd);
+@vms = $r->vm_list({ started => 1 }, @vms);
 
-if ! drbdadm -- --al-stripes $DRBD_AL_STRIPES --al-stripe-size-kB $DRBD_AL_STRIPE_SIZE_KB --assume-clean resize "$DRBD_RES"; then
-	echo "Failed to resize DRBD volume $DRBD_RES." >&2
-	exit 1
-fi
+my %reqs;
+foreach my $vm (@vms) {
+	my $loc = $vm->{vm_location};
 
-# If we set primary above for the purposes of resize, then exit since no VM is running
-if $AUTO_PRIMARY; then
-	drbdadm secondary $DRBD_RES
-	exit 0
-fi
+	if ($loc eq hostname()) {
+		$vm->refresh_disks();
+	}
+	else {	
+		$reqs{$loc} //= Redmirror::API::Request->new(host => $loc);
+		$reqs{$loc}->add($vm)->refresh_disks();
+	}
+}
 
-# Check if a VM is running and resize down the stack
-VMNAME=$(drbd-get-vm $DRBD_RES)
-if [ -z "$VMNAME" ]; then
-	exit 0
-fi
+async_send_requests(values %reqs);
 
-VM_LOCATION=$(vm-locate $VMNAME)
-if [ "$VM_LOCATION" = "$LOCAL_HV_FQDN" ]; then
-	TARGET=""
-elif [ "$VM_LOCATION" = "$REMOTE_HV_FQDN" ]; then
-	TARGET="redmirror-api --host $REMOTE_HV_IP"
-elif [ "$VM_LOCATION" = "Stopped" ]; then
-	exit 0
-else
-	echo >&2 "Warning: Unknown VM location $VM_LOCATION."
-	exit 0
-fi
+exit 0;
 
-# Resize LUKS if applicable
-if [ -e "/etc/redmirror/vm-luks-keys/${DRBD_RES}.gpg" ]; then
-	if ! $TARGET cryptsetup resize "/dev/mapper/$DRBD_RES-luks" &> /dev/null; then
-		echo >&2 "Warning: Failed to resize LUKS volume."
-		exit 0
-	fi
-	DISK="/dev/mapper/$DRBD_RES-luks"
-else
-	DISK="/dev/drbd/by-res/$DRBD_RES"
-fi
+sub usage
+{
+	print STDERR "Usage: drbd-resize [options] <drbd_name>\n";
+	print STDERR "  Resize <drbd_name>. If --size is excluded, issues a resize to <drbd_name>\n";
+	print STDERR "  without resizing the lower level devices.\n";
+	print STDERR "  --size|s <size>  Format is [+]<size>[bskmgtpe], default is m.\n";
 
-# Apply resize to virtual machine
-NEW_SIZE=$($TARGET blockdev --getsize64 $DISK)
-if [ -z "$NEW_SIZE" ] || [ $NEW_SIZE -le 0 ]; then
-	echo >&2 "Warning: Failed to get new size of ${DISK}."
-	exit 0
-fi
-if ! $TARGET virsh blockresize "$VMNAME" "$DISK" "${NEW_SIZE}B"; then
-	echo >&2 "Warning: Failed to pass new volume size of $DRBD_RES to ${VMNAME}."
-fi
-
-exit 0
+	return 1;
+}
