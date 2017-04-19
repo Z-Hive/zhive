@@ -878,11 +878,11 @@ sub _map_drbd_to_pcs
 
 	my %vars = redvars(qr/^(REMOTE_HV_IP|DRBD_PCS_CACHE)=/);
 
-	open(OUT, '>', $vars{DRBD_PCS_CACHE})
+	open(my $out, '>', $vars{DRBD_PCS_CACHE})
 		or die "Couldn't open file: $!";
 
-	print OUT "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
-	print OUT "# start_prio:drbd_resource:pacemaker_resource\n\n";
+	print $out "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
+	print $out "# start_prio:drbd_resource:pacemaker_resource\n\n";
 
 	foreach my $vm_name (keys %disks) {
 		my $req = $vm_reqs{$vm_name};
@@ -892,11 +892,11 @@ sub _map_drbd_to_pcs
 			my $drbd_name = $disk->get_name();
 			$drbd_name =~ s/-luks//;
 
-			print OUT "0:$drbd_name:$vm_name\n";
+			print $out "0:$drbd_name:$vm_name\n";
 		}
 	}
 
-	close(OUT);
+	close($out);
 }
 
 1;
