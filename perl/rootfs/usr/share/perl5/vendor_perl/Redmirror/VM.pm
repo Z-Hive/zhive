@@ -8,6 +8,7 @@ use Redmirror;
 use Redmirror::Common;
 use Redmirror::Device::Disk;
 
+use Sys::Virt;
 use XML::LibXML::Simple;
 
 sub _class_api_methods
@@ -54,6 +55,132 @@ sub _class_vars_required
 {
 	return [ qw/vm_name/ ];
 }
+
+our %_sysvirt_vm_state = (
+	&Sys::Virt::Domain::STATE_NOSTATE => 'STATE_NOSTATE',
+	&Sys::Virt::Domain::STATE_RUNNING => 'STATE_RUNNING',
+	&Sys::Virt::Domain::STATE_BLOCKED => 'STATE_BLOCKED',
+	&Sys::Virt::Domain::STATE_PAUSED => 'STATE_PAUSED',
+	&Sys::Virt::Domain::STATE_SHUTDOWN => 'STATE_SHUTDOWN',
+	&Sys::Virt::Domain::STATE_SHUTOFF => 'STATE_SHUTOFF',
+	&Sys::Virt::Domain::STATE_CRASHED => 'STATE_CRASHED',
+	&Sys::Virt::Domain::STATE_PMSUSPENDED => 'STATE_PMSUSPENDED',
+);
+
+our %_sysvirt_vm_state_reason = (
+	&Sys::Virt::Domain::STATE_CRASHED => {
+		&Sys::Virt::Domain::STATE_CRASHED_UNKNOWN => 'STATE_CRASHED_UNKNOWN',
+		&Sys::Virt::Domain::STATE_CRASHED_PANICKED => 'STATE_CRASHED_PANICKED'
+	},
+	&Sys::Virt::Domain::STATE_NOSTATE => {
+		&Sys::Virt::Domain::STATE_NOSTATE_UNKNOWN => 'STATE_NOSTATE_UNKNOWN'
+	},
+	&Sys::Virt::Domain::STATE_RUNNING => {
+		&Sys::Virt::Domain::STATE_RUNNING_BOOTED => 'STATE_RUNNING_BOOTED',
+		&Sys::Virt::Domain::STATE_RUNNING_FROM_SNAPSHOT => 'STATE_RUNNING_FROM_SNAPSHOT',
+		&Sys::Virt::Domain::STATE_RUNNING_MIGRATED => 'STATE_RUNNING_MIGRATED',
+		&Sys::Virt::Domain::STATE_RUNNING_MIGRATION_CANCELED => 'STATE_RUNNING_MIGRATION_CANCELED',
+		&Sys::Virt::Domain::STATE_RUNNING_RESTORED => 'STATE_RUNNING_RESTORED',
+		&Sys::Virt::Domain::STATE_RUNNING_SAVE_CANCELED => 'STATE_RUNNING_SAVE_CANCELED',
+		&Sys::Virt::Domain::STATE_RUNNING_UNKNOWN => 'STATE_RUNNING_UNKNOWN',
+		&Sys::Virt::Domain::STATE_RUNNING_UNPAUSED => 'STATE_RUNNING_UNPAUSED',
+		&Sys::Virt::Domain::STATE_RUNNING_WAKEUP => 'STATE_RUNNING_WAKEUP',
+		&Sys::Virt::Domain::STATE_RUNNING_CRASHED => 'STATE_RUNNING_CRASHED',
+		&Sys::Virt::Domain::STATE_RUNNING_POSTCOPY => 'STATE_RUNNING_POSTCOPY'
+	},
+	&Sys::Virt::Domain::STATE_BLOCKED => {
+		&Sys::Virt::Domain::STATE_BLOCKED_UNKNOWN => 'STATE_BLOCKED_UNKNOWN'
+	},
+	&Sys::Virt::Domain::STATE_PAUSED => {
+		&Sys::Virt::Domain::STATE_PAUSED_DUMP => 'STATE_PAUSED_DUMP',
+		&Sys::Virt::Domain::STATE_PAUSED_FROM_SNAPSHOT => 'STATE_PAUSED_FROM_SNAPSHOT',
+		&Sys::Virt::Domain::STATE_PAUSED_IOERROR => 'STATE_PAUSED_IOERROR',
+		&Sys::Virt::Domain::STATE_PAUSED_MIGRATION => 'STATE_PAUSED_MIGRATION',
+		&Sys::Virt::Domain::STATE_PAUSED_SAVE => 'STATE_PAUSED_SAVE',
+		&Sys::Virt::Domain::STATE_PAUSED_UNKNOWN => 'STATE_PAUSED_UNKNOWN',
+		&Sys::Virt::Domain::STATE_PAUSED_USER => 'STATE_PAUSED_USER',
+		&Sys::Virt::Domain::STATE_PAUSED_WATCHDOG => 'STATE_PAUSED_WATCHDOG',
+		&Sys::Virt::Domain::STATE_PAUSED_SHUTTING_DOWN => 'STATE_PAUSED_SHUTTING_DOWN',
+		&Sys::Virt::Domain::STATE_PAUSED_SNAPSHOT => 'STATE_PAUSED_SNAPSHOT',
+		&Sys::Virt::Domain::STATE_PAUSED_CRASHED => 'STATE_PAUSED_CRASHED',
+		&Sys::Virt::Domain::STATE_PAUSED_STARTING_UP => 'STATE_PAUSED_STARTING_UP',
+		&Sys::Virt::Domain::STATE_PAUSED_POSTCOPY => 'STATE_PAUSED_POSTCOPY',
+		&Sys::Virt::Domain::STATE_PAUSED_POSTCOPY_FAILED => 'STATE_PAUSED_POSTCOPY_FAILED'
+	},
+	&Sys::Virt::Domain::STATE_SHUTDOWN => {
+		&Sys::Virt::Domain::STATE_SHUTDOWN_UNKNOWN => 'STATE_SHUTDOWN_UNKNOWN',
+		&Sys::Virt::Domain::STATE_SHUTDOWN_USER => 'STATE_SHUTDOWN_USER'
+	},
+	&Sys::Virt::Domain::STATE_SHUTOFF => {
+		&Sys::Virt::Domain::STATE_SHUTOFF_CRASHED => 'STATE_SHUTOFF_CRASHED',
+		&Sys::Virt::Domain::STATE_SHUTOFF_DESTROYED => 'STATE_SHUTOFF_DESTROYED',
+		&Sys::Virt::Domain::STATE_SHUTOFF_FAILED => 'STATE_SHUTOFF_FAILED',
+		&Sys::Virt::Domain::STATE_SHUTOFF_FROM_SNAPSHOT => 'STATE_SHUTOFF_FROM_SNAPSHOT',
+		&Sys::Virt::Domain::STATE_SHUTOFF_MIGRATED => 'STATE_SHUTOFF_MIGRATED',
+		&Sys::Virt::Domain::STATE_SHUTOFF_SAVED => 'STATE_SHUTOFF_SAVED',
+		&Sys::Virt::Domain::STATE_SHUTOFF_SHUTDOWN => 'STATE_SHUTOFF_SHUTDOWN',
+		&Sys::Virt::Domain::STATE_SHUTOFF_UNKNOWN => 'STATE_SHUTOFF_UNKNOWN'
+	},
+	&Sys::Virt::Domain::STATE_PMSUSPENDED => {
+		&Sys::Virt::Domain::STATE_PMSUSPENDED_UNKNOWN => 'STATE_PMSUSPENDED_UNKNOWN',
+		&Sys::Virt::Domain::STATE_PMSUSPENDED_DISK_UNKNOWN => 'STATE_PMSUSPENDED_DISK_UNKNOWN'
+	}
+);
+
+our %_sysvirt_vm_state_text = (
+	STATE_NOSTATE => 'The VM is active, but is not running / blocked (eg idle)',
+	STATE_RUNNING => 'The VM is active and running',
+	STATE_BLOCKED => 'The VM is active, but execution is blocked',
+	STATE_PAUSED => 'The VM is active, but execution has been paused',
+	STATE_SHUTDOWN => 'The VM is active, but in the shutdown phase',
+	STATE_SHUTOFF => 'The VM is inactive, and shut down.',
+	STATE_CRASHED => 'The VM is inactive, and crashed.',
+	STATE_PMSUSPENDED => 'The VM is active, but in power management suspend state'
+);
+
+our %_sysvirt_vm_state_reason_text = (
+	STATE_CRASHED_UNKNOWN => 'It is not known why the VM has crashed',
+	STATE_CRASHED_PANICKED => 'The VM has crashed due to a kernel panic',
+	STATE_NOSTATE_UNKNOWN => 'It is not known why the VM has no state',
+	STATE_PAUSED_DUMP => 'The VM is paused due to a core dump operation',
+	STATE_PAUSED_FROM_SNAPSHOT => 'The VM is paused due to a snapshot',
+	STATE_PAUSED_IOERROR => 'The VM is paused due to an I/O error',
+	STATE_PAUSED_MIGRATION => 'The VM is paused due to migration',
+	STATE_PAUSED_SAVE => 'The VM is paused due to a save operation',
+	STATE_PAUSED_UNKNOWN => 'It is not known why the VM has paused',
+	STATE_PAUSED_USER => 'The VM is paused at admin request',
+	STATE_PAUSED_WATCHDOG => 'The VM is paused due to the watchdog',
+	STATE_PAUSED_SHUTTING_DOWN => 'The VM is paused while VM shutdown takes place',
+	STATE_PAUSED_SNAPSHOT => 'The VM is paused while a snapshot takes place',
+	STATE_PAUSED_CRASHED => 'The VM is paused due to a kernel panic',
+	STATE_PAUSED_STARTING_UP => 'The VM is paused as it is being started up.',
+	STATE_PAUSED_POSTCOPY => 'The VM is paused as post-copy migration is taking place',
+	STATE_PAUSED_POSTCOPY_FAILED => 'The VM is paused as post-copy migration failed',
+	STATE_RUNNING_BOOTED => 'The VM is running after being booted',
+	STATE_RUNNING_FROM_SNAPSHOT => 'The VM is running after restore from snapshot',
+	STATE_RUNNING_MIGRATED => 'The VM is running after migration',
+	STATE_RUNNING_MIGRATION_CANCELED => 'The VM is running after migration abort',
+	STATE_RUNNING_RESTORED => 'The VM is running after restore from file',
+	STATE_RUNNING_SAVE_CANCELED => 'The VM is running after save cancel',
+	STATE_RUNNING_UNKNOWN => 'It is not known why the VM has started',
+	STATE_RUNNING_UNPAUSED => 'The VM is running after a resume',
+	STATE_RUNNING_WAKEUP => 'The VM is running after wakeup from power management suspend',
+	STATE_RUNNING_CRASHED => 'The VM was restarted after crashing',
+	STATE_RUNNING_POSTCOPY => 'The VM is running but post-copy is taking place',
+	STATE_BLOCKED_UNKNOWN => 'The VM is blocked for an unknown reason',
+	STATE_SHUTDOWN_UNKNOWN => 'It is not known why the VM has shutdown',
+	STATE_SHUTDOWN_USER => 'The VM is shutdown due to admin request',
+	STATE_SHUTOFF_CRASHED => 'The VM is shutoff after a crash',
+	STATE_SHUTOFF_DESTROYED => 'The VM is shutoff after being destroyed',
+	STATE_SHUTOFF_FAILED => 'The VM is shutoff due to a virtualization failure',
+	STATE_SHUTOFF_FROM_SNAPSHOT => 'The VM is shutoff after a snapshot',
+	STATE_SHUTOFF_MIGRATED => 'The VM is shutoff after migration',
+	STATE_SHUTOFF_SAVED => 'The VM is shutoff after a save',
+	STATE_SHUTOFF_SHUTDOWN => 'The VM is shutoff due to controlled shutdown',
+	STATE_SHUTOFF_UNKNOWN => 'It is not known why the VM has shutoff',
+	STATE_PMSUSPENDED_UNKNOWN => 'It is not known why the VM was suspended to RAM',
+	STATE_PMSUSPENDED_DISK_UNKNOWN => 'It is not known why the VM was suspended to disk'
+);
 
 sub assign
 {
@@ -108,6 +235,26 @@ sub snapshot
 
 	foreach my $disk ($self->get_disks()) {
 		$disk->snapshot(%args);
+	}
+}
+
+sub refresh_disks
+{
+	my $self = shift;
+
+	my $virt = Redmirror::libvirt();
+	my $dom = $virt->get_domain_by_name($self->{vm_name});
+
+	# Only refresh if the VM is in an active state.
+	return if ($self->state() !~ /RUNNING|BLOCKED|PAUSED|SUSPENDED/);
+
+	foreach my $disk ($self->get_disks()) {
+		$disk->resize();
+
+		my $path = $disk->get_path();
+		my $size = $disk->getsize64();
+
+		$dom->block_resize($path, $size, Sys::Virt::Domain::BLOCK_RESIZE_BYTES);
 	}
 }
 
@@ -204,15 +351,9 @@ sub get_xml
 {
 	my $self = shift;
 
-	my $virt = Redmirror::libvirt();
-
-	my $dom = $self->{_dom} = eval { $virt->get_domain_by_name($self->{vm_name}) };
-	if (!$dom) {
-		$self->throw("Couldn't obtain domain object for $self->{vm_name}: $@");
-	}
-
-
+	my $dom = $self->_sysvirt_dom();
 	my ($xml, $dom_tree);
+
 	eval {
 		$xml = $dom->get_xml_description();
 		$dom_tree = XMLin($xml, ForceArray => [ qw/disk device controller interface serial input video graphics console/ ]);
@@ -226,6 +367,28 @@ sub get_xml
 	return $dom_tree;
 }
 
+sub state
+{
+	my ($self, $text) = @_;
+
+	my $dom = $self->_sysvirt_dom();
+	my ($state, $reason) = $dom->get_state();
+
+	return $_sysvirt_vm_state_text{$_sysvirt_vm_state{$state}} if $text;
+	return $_sysvirt_vm_state{$state};
+}
+
+sub state_reason
+{
+	my ($self, $text) = @_;
+
+	my $dom = $self->_sysvirt_dom();
+	my ($state, $reason) = $dom->get_state();
+
+	return $_sysvirt_vm_state_reason_text{$_sysvirt_vm_state_reason{$state}->{$reason}} if $text;
+	return $_sysvirt_vm_state_reason{$state}->{$reason};
+}
+
 sub _device_tree
 {
 	my $self = shift;
@@ -236,4 +399,116 @@ sub _device_tree
 	return $dev_tree;
 }
 
+sub _sysvirt_dom
+{
+	my $self = shift;
+
+	return $self->{_dom} if defined $self->{_dom};
+
+	my $virt = Redmirror::libvirt();
+	my $dom = $self->{_dom} = eval { $virt->get_domain_by_name($self->{vm_name}) };
+	if (!$dom) {
+		$self->throw("Couldn't obtain domain object for $self->{vm_name}: $@");
+	}
+
+	return $dom;
+}
+
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::VM - Manage virtual machine objects
+
+
+=head1 SYNOPSIS
+
+$vm = Redmirror::VM->get_vm_by_name($vm_name);
+
+
+=head2 Methods
+
+=over 4
+
+=item $vm->assign($hv_name);
+
+Assign $vm to $hv_name. Returns 1 on success and 0 on failure.
+
+
+=item $vm->migrate();
+
+Migrate $vm. Returns 1 on success and 0 on failure.
+
+
+=item $vm->start();
+
+Start $vm. Returns 1 on success and 0 on failure.
+
+
+=item $vm->stop();
+
+Stop $vm. Returns 1 on success and 0 on failure.
+
+
+=item $vm->cleanup();
+
+Issue a cleanup on $vm.
+
+
+=item $vm->snapshot();
+
+Snapshot each attachd disk. Allowed arguments are:
+
+=over 4
+
+=item date
+
+Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-HH-MM-SS>.
+
+=item tag
+
+Tag to use for the snapshots. Default is C<manual>.
+
+=back
+
+
+=item my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+
+Returns a Redmirror::VM object of the name $vm_name if it exists, otherwise it throws.
+
+
+=item my $vm_name = $vm->get_name();
+
+Returns the name of $vm.
+
+
+=item my @disks = $vm->get_disks();
+
+Returns an array of Redmirror::Device::Disk::* objects that are attacked to $vm.
+
+
+=item my $value = $vm->crm_attr(%opts);
+
+Returns the value of a crm attribute of $vm given a type and key. Required arguments:
+
+=over 4
+
+=item type => meta|op|util|instance
+
+Type of attribute to obtain.
+
+=item key => I<value>
+
+The key of the provided type.
+
+=back
+
+I<Example>: my $config = $vm->crm_attr(type => instance, key => config);
+
+
+=item my $xml = $vm->get_xml();
+
+Returns the libvirt XML definition of $vm.
+
+=back
