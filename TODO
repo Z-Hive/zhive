@@ -8,6 +8,7 @@ Release:
 	* delete
 		pcs-init
 	* drbd-snapshot --within (time to complete)
+		* -n can only be used when a single DRBD is passed
 	* convert to perl
 		drbd-{clone,watch}
 	* drbd-add
