@@ -446,6 +446,14 @@ sub throw
 {
 	my $msg = shift;
 
+	# The classless call of throw that is provided by Redmirror::Common should never be passed
+	# an object. If this happens, use the objected oriented classful throw. Really this should
+	# be reworked so that Redmirror::Common::throw cannot get in the way of the ->throw() call
+	# in the parent class of Redmirror::Object.
+	if (ref($msg)) {
+		return Redmirror::Object::throw($msg, @_);
+	}
+
 	my $obj = [@_] if (@_);
 	my $e = Redmirror::Exception->new(message => $msg, tainted_obj => $obj);
 
