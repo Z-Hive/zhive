@@ -8,6 +8,9 @@ use IO::Socket::UNIX;
 use IO::Select;
 use POSIX;
 
+use Data::Dumper;
+$Data::Dumper::Indent = 1;
+
 my $prefork_limit = 3;
 
 sub REAPER {
@@ -22,6 +25,12 @@ $SIG{CHLD} = \&REAPER;
 my %connections;
 my %hv_servers;
 my %api_sock_to_hv_server;
+
+$SIG{USR1} = sub {
+		print STDERR Dumper \%connections;
+		print STDERR Dumper \%hv_servers;
+		print STDERR Dumper \%api_sock_to_hv_server;
+	};
 
 my $r = Redmirror->new();
 my @hvs = $r->hv_list('@all');
@@ -42,7 +51,8 @@ foreach my $hv (@hvs) {
 	$s->add($server);
 	$hv_servers{$server} = {
 		prefork	=> {},
-		hv_name	=> $hv->{hv_name}
+		hv_name	=> $hv->{hv_name},
+		busy => {}
 	};
 }
 
@@ -60,7 +70,8 @@ while (1) {
 			socketpair(my $child, my $parent, AF_UNIX, SOCK_STREAM, PF_UNSPEC)
 				or die $!;
 			
-			if (!fork()) {
+			my $pid = fork();
+			if (!$pid) {
 				close($child);
 				STDIN->fdopen($parent, 'r');
 				STDOUT->fdopen($parent, 'w');
@@ -73,6 +84,7 @@ while (1) {
 			# Map this API instance into the list of hypervisor API connections that are available
 			# for use by incoming client connections.
 			$hv_servers{$hv_sock}->{prefork}->{$child} = $child;
+			$hv_servers{$hv_sock}->{pids}->{$child} = $pid;
 			$api_sock_to_hv_server{$child} = $hv_sock;
 			$s->add($child);
 		}
@@ -104,20 +116,37 @@ while (1) {
 			if (defined($line)) {
 				# Data is available because line is defined.
 				# Get there peer socket:
-				my $out = $connections{$fh};
+				my $peer = $connections{$fh};
 
 				my $fhno = eval { fileno($fh) } // '(undef)';
-				my $outno = eval { fileno($out) } // '(undef)';
+				my $peerno = eval { fileno($peer) } // '(undef)';
 
-				if (ref($out) eq "GLOB") {
-					print STDERR "[$outno>>$fhno] $line";
+				if (ref($peer) eq "GLOB") {
+					print STDERR "[$peerno>>$fhno] $line";
 				}
 				else {
-					print STDERR "[$fhno<<$outno] $line";
+					print STDERR "[$fhno<<$peerno] $line";
+				}
+
+				# Track whether the hv_server is busy. When reclaiming connections, we can
+				# only place the server back into the pool if it is not busy.
+
+				# If $peer is a hv_server socket, then $fh must be a client. Since the
+				# client is writing to the server, the server is now busy.
+				my $hv_sock = $api_sock_to_hv_server{$peer};
+				if (defined($hv_sock)) {
+					$hv_servers{$hv_sock}->{busy}->{$peer} = 1;
+				}
+
+				# If $fh is a hv_server socket, then it is responding to the peer and is
+				# no longer busy.
+				$hv_sock = $api_sock_to_hv_server{$fh};
+				if (defined($hv_sock)) {
+					delete($hv_servers{$hv_sock}->{busy}->{$fh});
 				}
 
 				# Send the incoming line to the peer.
-				print $out "$line" if defined($out);
+				print $peer "$line" if defined($peer);
 			}
 			else {
 				# Disconnect and cleanup if $line is undef.
@@ -131,13 +160,27 @@ while (1) {
 				}
 					
 				# If API connections disconnect early, they will have no peer.
-				# If there is a peer, close and clean up.
+				# If there is a peer, because one side disconnected and the other did not,
+				# then close and clean up.
 				if (defined($peer)) {
 					$hv_sock = $api_sock_to_hv_server{$peer};
 
-					# If the peer is an API connection, then put it back in the prefork pool for reuse.
 					if (defined($hv_sock)) {
-						$hv_servers{$hv_sock}->{prefork}->{$peer} = $peer;
+						# If the peer is an API connection, then put its hv_sock back in the prefork pool for reuse.
+						# Only put it back in the pool if it is not busy. If it is busy, then kill the hv_server
+						# process. TODO: It might be better to timeout in case the server ever responds so that it
+						# can be reused and so that it can complete whatever it was doing.
+						if (!$hv_servers{$hv_sock}->{busy}->{$peer}) {
+							$hv_servers{$hv_sock}->{prefork}->{$peer} = $peer;
+						}
+						else {
+							kill(15, $hv_servers{$hv_sock}->{pids}->{$peer});
+							delete($hv_servers{$hv_sock}->{pids}->{$peer});
+							delete($hv_servers{$hv_sock}->{busy}->{$peer});
+							delete($api_sock_to_hv_server{$peer});
+							$s->remove($peer);
+							close($peer);
+						}
 					}
 					else {
 						$s->remove($peer);
