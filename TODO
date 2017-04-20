@@ -162,6 +162,7 @@ vm-clone:
 		* No cluster resource
 		* No libvirt resource on 1 HV or the other or both
 		* No DRBD disk, but referenced by libvirt on 1 HV or the other or both
+	* for all commandline tools that use API, find out how they behave when the peer is unavailable.
 
 
 ===== Future =====
