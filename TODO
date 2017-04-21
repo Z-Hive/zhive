@@ -17,6 +17,8 @@ Release:
 		* API::Client
 		* redmirror-api
 		* TODO:
+	* parallelization
+		* drbd->{delete,ll_dev_snapshot}
 
 locking: 
 	* Per-host locks
