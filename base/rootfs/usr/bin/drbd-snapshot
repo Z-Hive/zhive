@@ -46,7 +46,7 @@ my $r = Redmirror->new();
 
 @drbds = $r->drbd_list(\%list_opts, @drbds);
 
-$r->drbd_snapshot(\%opts, @drbds);
+$r->drbd_ll_dev_snapshot(\%opts, @drbds);
 
 exit 0;
 

@@ -65,8 +65,7 @@ sub drbd_add
 	return () if !@drbds;
 
 	if (!$opts->{size}) {
-		Error("Missing required argument size");
-		return ();
+		$self->throw("Missing required argument size");
 	}
 
 	my $local_host = hostname();
@@ -80,8 +79,7 @@ sub drbd_add
 			$remote_host = $hvs[0]->get_name();
 		}
 		elsif (@hvs > 1) {
-			Error("You must specify remote => <host> or local-only => 1");
-			return ();
+			$self->throw("You must specify remote => <host> or local-only => 1");
 		}
 	}
 
@@ -94,13 +92,14 @@ sub drbd_add
 		$pool_remote = $req_remote->add($self)->get_pool();
 	}
 
-	my @drbd_reqs;
 	foreach my $name (@drbds) {
 		if (-e "/etc/drbd.d/$name.res") {
-			Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
-			next;
+			$self->throw("$name: Resource file /etc/drbd.d/$name.res already exists.");
 		}
+	}
 
+	my @drbd_reqs;
+	foreach my $name (@drbds) {
 		my $ll_dev_local = $req_local->add($pool_local)->lvcreate(name => "$name-drbd", size => $opts->{size});
 
 		my $ll_dev_remote;
@@ -185,12 +184,10 @@ sub drbd_import
 			$remote_host = $hvs[0]->get_name();
 		}
 		elsif (@hvs > 1) {
-			Error("Missing argument remote.");
-			usage() && exit 1;
+			$self->throw("Missing argument remote.");
 		}
 		else {
-			Error("No remote hypervisor detected!");
-			exit 1;
+			$self->throw("No remote hypervisor detected!");
 		}
 	}
 
@@ -211,17 +208,17 @@ sub drbd_import
 	async_send_requests($req_remote);
 
 	if (!%drbds_remote) {
-		Error("Could not find specified DRBDs on $remote_host.");
-		exit 1;
+		$self->throw("Could not find specified DRBDs on $remote_host.");
+	}
+
+	foreach my $name (keys %drbds_remote) {
+		if (-e "/etc/drbd.d/$name.res") {
+			$self->throw("$name: Resource file /etc/drbd.d/$name.res already exists.");
+		}
 	}
 
 	my @drbd_reqs;
 	foreach my $name (keys %drbds_remote) {
-		if (-e "/etc/drbd.d/$name.res") {
-			Error("$name: Resource file /etc/drbd.d/$name.res already exists, skipping.");
-			next;
-		}
-
 		# Down the old host's DRBD since we are the new peer of $remote_host.
 		# This would need to be refactored to add ourself as a host for DRBD 9.
 		my %req_old_hosts;
@@ -284,7 +281,7 @@ sub drbd_import
 	async_send_requests(@drbd_reqs);
 }
 
-sub drbd_snapshot
+sub drbd_ll_dev_snapshot
 {
 	my ($self, @drbds) = @_;
 
@@ -298,15 +295,15 @@ sub drbd_snapshot
 	my $disconnect = $opts->{disconnect};
 	my $no_reconnect = $opts->{no_reconnect};
 
-	# If no_reconnect, assume disconnect
-	$disconnect = $no_reconnect if $no_reconnect;
-
 	delete($opts->{disconnect});
 	delete($opts->{no_reconnect});
 
+	# If no_reconnect, assume disconnect
+	$disconnect = $no_reconnect if $no_reconnect;
+	
 	foreach my $drbd (@drbds) {
 		$drbd->disconnect() if $disconnect;
-		$drbd->snapshot(%$opts);
+		$drbd->ll_dev_snapshot(%$opts);
 		$drbd->connect() if $disconnect && !$no_reconnect;
 	}
 }
@@ -322,14 +319,20 @@ sub drbd_clone
 
 	# Disconect during snapshot for a cleaner clone resync.
 	$opts->{disconnect} //= 1;
+	$opts->{tag} //= 'clone';
 
 	my $source = shift(@args);
 	my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($source);
 
+	# If no destinations are passed, clone as date_tag_name
+	if (!@args) {
+		push @args, Redmirror::Device::Disk::_snapshot_name(%$opts, name => $source);
+	}
+
 	my @drbds;
 	my %reqs;
 	foreach my $dest (@args) {
-		my $clone = $drbd->clone(%$opts, name => $dest);
+		my $clone = $drbd->snapshot(%$opts, name => $dest);
 
 		foreach my $host ($clone->get_hosts()) {
 			$reqs{$host} //= Redmirror::API::Request->new(host => $host);
@@ -371,12 +374,11 @@ sub drbd_revert
 	delete($opts->{snap_date});
 
 	if (!defined($lv_list_opts{snap_date})) {
-		Error("Missing required argument snap_date");
-		return 0;
+		$self->throw("Missing required argument snap_date");
 	}
 
 	if (!defined($lv_list_opts{snap_tag})) {
-		Error("Missing required argument snap_tag");
+		$self->throw("Missing required argument snap_tag");
 		return 0;
 	}
 
@@ -390,13 +392,11 @@ sub drbd_revert
 		my $status = $drbd->status();
 
 		if (! $opts->{local_only} && $status->{cstate} !~ /Connected|Sync[ST]|Verify[ST]/) {
-			Error("Cannot revert $name because it is not connected.");
-			next;
+			$self->throw("Cannot revert $name because it is not connected.");
 		}
 
 		if ($status->{role} eq 'Primary' || (! $opts->{local_only} && $status->{peer} eq 'Primary')) {
-			Error("Cannot revert $name because it is primary.");
-			next;
+			$self->throw("Cannot revert $name because it is primary.");
 		}
 
 		# Somehow assert that $lv_local is defined before issuing the rename.
@@ -437,10 +437,10 @@ sub drbd_revert
 		};
 		catch {
 			if (!$req_local->has_result($lv_local) || !defined($req_local->result($lv_local))) {
-				Error("Unable to find a logical volume on $local_host matching the options that you provided.");
+				$self->throw("Unable to find a logical volume on $local_host matching the options that you provided.");
 			}
 			if (!$req_local->has_result($ll_dev_local) || !defined($req_local->result($ll_dev_local))) {
-				Error("Unable to find lower level device for $name");
+				$self->throw("Unable to find lower level device for $name");
 			}
 		};
 	}
@@ -718,8 +718,7 @@ sub vm_revert
 	my @vms = $self->vm_list(@vm_names);
 
 	if (!@vms) {
-		Error("No VMs found for the given names");
-		return 0;
+		$self->throw("No VMs found for the given names");
 	}
 
 	foreach my $vm (@vms) {
@@ -881,7 +880,7 @@ sub _group_buildlist
 				close($in);
 			}
 			else {
-				Error("Warning: Group \@$group doesn't exist.");
+				$self->throw("Warning: Group \@$group doesn't exist.");
 			}
 		}
 		else {

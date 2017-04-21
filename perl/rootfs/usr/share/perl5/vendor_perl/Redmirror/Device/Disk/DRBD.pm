@@ -4,7 +4,7 @@ use parent 'Redmirror::Device::Disk';
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen popen3 Debug Error randbytes_base64 redvars/;
+use Redmirror::Common qw/popen popen3 randbytes_base64 redvars/;
 use Redmirror::Exception;
 use Redmirror::API::Request;
 use Redmirror::Template;
@@ -223,19 +223,12 @@ sub delete
 
 		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
 
-		eval {
-			my $ll_dev_api = $drbd_api->get_ll_dev();
+		my $ll_dev_api = $drbd_api->get_ll_dev();
 
-			$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host: $!");
+		$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host: $!");
 
-			$ll_dev_api->rename(tag => 'deleted');
-		};
-		if ($@) {
-			Error($@);
-		}
-		else {
-			$drbd_api->delete_res();
-		}
+		$ll_dev_api->rename(tag => 'deleted');
+		$drbd_api->delete_res();
 	}
 
 	return 1;
@@ -330,7 +323,7 @@ sub resize
 	return 1;
 }
 
-sub snapshot
+sub ll_dev_snapshot
 {
 	my ($self, %opts) = @_;
 
@@ -355,12 +348,9 @@ sub snapshot
 		next if $snap_local && $host ne $localhost;
 		next if $snap_remote && $host eq $localhost;
 
-		eval {
-			my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
-			my $ll_dev_api = $drbd_api->get_ll_dev();
-			$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
-		};
-		Error($@) if $@;
+		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
+		my $ll_dev_api = $drbd_api->get_ll_dev();
+		$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
 	}
 
 	$self->connect() if $disconnect && ! $no_reconnect;
@@ -368,17 +358,25 @@ sub snapshot
 	return \%ll_devs;
 }
 
-sub clone
+sub snapshot
 {
 	my ($self, %opts) = @_;
 
-	# By convention, lower level devices end in -drbd so we add it here during clone.
-	# The "name" that is passed as an option to $self->snapshot() is passed to
-	# $ll_dev->snapshot() directly.
-	my $name = $opts{name};
-	$opts{name} .= '-drbd';
+	my $name;
+	if (defined($opts{name})) {
+		# By convention, lower level devices end in -drbd so we add it here during clone.
+		# The "name" that is passed as an option to $self->ll_dev_snapshot() is passed to
+		# $ll_dev->snapshot() directly.
+		$name = $opts{name};
+		$opts{name} .= '-drbd';
+	}
+	else {
+		# If no name is defined, create a resource with a date.
+		$opts{date} //= Redmirror::Device::Disk::_snapshot_date();
+		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->get_name());
+	}
 
-	return __PACKAGE__->add_res(name => $name, hosts => $self->snapshot(%opts));
+	return __PACKAGE__->add_res(name => $name, hosts => $self->ll_dev_snapshot(%opts));
 }
 
 sub status
@@ -919,9 +917,11 @@ Initialize the DRBD
 
 Send a resize request to $drbd
 
-=item $drbd->snapshot(%opts);
+=item $ll_dev_hashref = $drbd->ll_dev_snapshot(%opts);
 
-Snapshot $drbd. Allowed arguments are:
+Snapshot the ll_devs of $drbd. Returns a hash of lower level devices as { I<hostname> => $ll_dev, ... }.
+
+Allowed arguments are:
 
 =over 4
 
@@ -945,11 +945,14 @@ The tag of the snapshot. Defaults to C<manual>
 
 The name to give the snapshot. This option is mutually exclusive with date and name.
 
-=item setactivationskip I<y>|I<n>
-
-Flag LVM to skip activation of the snapshot
-
 =back
+
+All non-drbd options are passed to $ll_dev->snapshot. For example, see L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
+
+=item my $snapshot = $drbd->snapshot(%opts);
+
+Snapshot $drbd as a new drbd object. See ll_dev_snapshot for options.
+
 
 =item my $status = $drbd->status();
 
