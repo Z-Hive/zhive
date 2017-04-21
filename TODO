@@ -10,7 +10,7 @@ Release:
 	* drbd-snapshot --within (time to complete)
 		* -n can only be used when a single DRBD is passed
 	* convert to perl
-		drbd-{clone,watch}
+		drbd-watch
 	* drbd-add
 		Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
 	* git grep fixes
@@ -19,6 +19,9 @@ Release:
 		* TODO:
 	* parallelization
 		* drbd->{delete,ll_dev_snapshot}
+	* Commandline tools
+		* use try/catch around the calls that do the work
+		* If no -d (debug), just print the message. If -d, print entire $@
 
 locking: 
 	* Per-host locks
