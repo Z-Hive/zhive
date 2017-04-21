@@ -7,9 +7,11 @@ use warnings;
 use Redmirror;
 use Redmirror::Common;
 use Redmirror::Exception;
+use Redmirror::Template;
 use Redmirror::Device::Disk;
 
 use Sys::Virt;
+use Sys::Hostname;
 use XML::LibXML::Simple;
 
 sub _class_api_methods
@@ -219,6 +221,13 @@ sub stop
 	return !($? >> 8);
 }
 
+sub locate
+{
+	my $self = shift;
+
+	return popen('vm-locate', $self->{vm_name}) // hostname();
+}
+
 sub cleanup
 {
 	my ($self, @args) = @_;
@@ -226,6 +235,135 @@ sub cleanup
 	popen('vm-cleanup', $self->{vm_name});
 
 	return !($? >> 8);
+}
+
+sub attach_device
+{
+	my ($self, %device) = @_;
+
+	my $template = $device{template};
+	delete($device{template});
+
+	my $xml = Redmirror::Template::parse_template('devices', $template, %device);
+	if (!defined($xml)) {
+		$self->throw("Failed to parse XML $template.");
+	}
+
+	my $dom = $self->_sysvirt_dom();
+	try {
+		$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+	};
+	catch {
+		$self->throw("Failed to attach device to $self->{vm_name}: " . $@->message());
+	};
+
+	if ($self->is_active()) {
+		try {
+			$dom->attach_device($xml);
+		};
+		catch {
+			my $e = $@;
+			eval { $dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG); };
+			$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
+		};
+	}
+
+	my $location = $self->locate();
+
+	my $err = '';
+	popen3([ qw/pcs resource update/, $self->{vm_name}, 'meta', "config_last_updated=$location," . time() ],
+		undef, \$err, \$err);
+	if ($? >> 8) {
+		$self->throw($err);
+	}
+
+	return 1
+}
+
+sub detach_device
+{
+	my ($self, $devtype, @match_list) = @_;
+
+	my $dev_tree = $self->_device_tree();
+
+	my $dom = $self->_sysvirt_dom();
+	my $xml = $dom->get_xml_description();
+	my ($devices) = $xml =~ m!<devices>(.*?)</devices>!s;
+	my @lines = split(/[\r\n]+/, $devices);
+
+	# The array @devices will contain the device XML for every device. XMLin/XMLout
+	# are not very good at reconstructing the same XML as they receive, so we parse
+	# this manually with regular expressions. If you know a more elegant way to fix
+	# this, please do!
+	my @devices;
+	my $device;
+	my $dev_end;
+	foreach my $line (@lines) {
+		$line =~ s/^\s+|\s+$//g;
+		next if ! length($line);
+
+		if (!defined($device)) {
+			# Match single device lines like "<memballoon model='none'/>"
+			if ($line =~ m!^<[^>]+/>$!) {
+				push @devices, $line;
+				next;
+			}
+
+			# Get the name of the opening tag so that we can use it to find the
+			# closing tag.
+			$device = "$line";
+			if ($device =~ /<(\w+)/) {
+				$dev_end = "</$1>";
+			}
+		}
+		else {
+			$device .= "$line";
+		}
+
+		# If the device contains the end tag, then push it onto the list and
+		# continue.
+		if ($device =~ /\Q$dev_end\E/) {
+			push @devices, $device;
+			undef($device);
+		}
+	}
+
+	my @to_remove;
+	foreach $xml (@devices) {
+		my $h = XMLin($xml, KeepRoot => 1);
+		my @dots = _hash_to_dots($h);
+		next if (@dots && $dots[0] !~ /^\Q$devtype\E\./);
+
+		# Make sure each match filter that was passed matches at least one part
+		# of this device. This has the convenient side effect of matching the
+		# device if no matches were passed in case there is only one device of
+		# that type.
+		my $matches = @match_list;
+		foreach my $match (@match_list) {
+			# Decrement the count if we find a match.
+			foreach my $dot (@dots) {
+				if ($dot =~ /\Q$match\E$/) {
+					$matches--;
+					last;
+				}
+			}
+		}
+
+		# If we decrement the count down to 0, we matched every match filter.
+		if ($matches == 0) {
+			push @to_remove, $xml;
+		}
+	}
+	if (@to_remove > 1) {
+		$self->throw("More than one device matched your removal specification, be more specific.");
+	}
+
+	if (@to_remove) {
+		$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+		return 1;
+	}
+
+	return 0;
 }
 
 sub snapshot
@@ -239,15 +377,21 @@ sub snapshot
 	}
 }
 
+sub is_active
+{
+	my $self = shift;
+
+	return ($self->state() =~ /RUNNING|BLOCKED|PAUSED|SUSPENDED/);
+}
+
 sub refresh_disks
 {
 	my $self = shift;
 
-	my $virt = Redmirror::libvirt();
-	my $dom = $virt->get_domain_by_name($self->{vm_name});
+	my $dom = $self->_sysvirt_dom();
 
 	# Only refresh if the VM is in an active state.
-	return if ($self->state() !~ /RUNNING|BLOCKED|PAUSED|SUSPENDED/);
+	return if !$self->is_active();
 
 	foreach my $disk ($self->get_disks()) {
 		$disk->resize();
@@ -390,6 +534,38 @@ sub state_reason
 	return $_sysvirt_vm_state_reason{$state}->{$reason};
 }
 
+# Convert data structures like: 
+# { foo => { bar => [ "baz", { zot => "boom" } ] } }
+# into:
+# foo.bar.0=baz
+# foo.bar.1.zot=boom
+sub _hash_to_dots
+{
+	my $h = shift;
+
+	if (!ref($h)) {
+		return "=$h";
+	}
+
+	my @ret;
+	if (ref($h) eq 'HASH') {
+		foreach my $key (keys %$h) {
+			push @ret, "$key.$_" foreach (_hash_to_dots($h->{$key}));
+		}
+	}
+	if (ref($h) eq 'ARRAY') {
+		my $key = 0;
+		foreach (@$h) {
+			push @ret, $key . ".$_" foreach (_hash_to_dots($h->[$key]));
+			$key++;
+		}
+	}
+
+	s/\.=/=/ foreach @ret;
+
+	return @ret;
+}
+
 sub _device_tree
 {
 	my $self = shift;
@@ -452,9 +628,48 @@ Start $vm. Returns 1 on success and 0 on failure.
 Stop $vm. Returns 1 on success and 0 on failure.
 
 
+=item my $location = $vm->locate();
+
+Returns the currenty location of $vm.
+
+
 =item $vm->cleanup();
 
 Issue a cleanup on $vm.
+
+
+=item $vm->attach_device(%device);
+
+Attach %device to $vm. Required argument:
+
+=over 4
+
+=item template => I<path>
+
+Path to the device template to use. Format is [/etc/redmirror/templates/devices/]I<type>[/template].
+
+Allowed I<types> are:
+
+=over 4
+
+=item disk
+
+=item interface
+
+=back
+
+=back
+
+See the template you wish to use for additional required and optional arguments.
+
+
+=item $vm->detach_device($type, @match_list);
+
+Detach the device of I<type> $type that matches each I<match> in @match_list.
+
+Example I<match> format with I<type> disk: source.dev=/dev/vg/volume
+
+Note that I<type> matches from right to left and must match a single entry. For example, I<type> in the above example could be C</dev/vg/volume>, but if C</dev/vg/volume> was attached twice, it would fail since it did not match uniquely. In that case you will also want to specify the target dev or some other unique property, e.g. @match_list would be  [ C<disk.target.dev=sdb>, C</dev/vg/volume> ].
 
 
 =item $vm->snapshot();
@@ -472,6 +687,16 @@ Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-H
 Tag to use for the snapshots. Default is C<manual>.
 
 =back
+
+
+=item $vm->is_active();
+
+Query the machine's running state. Returns 1 if it is running, 0 if not.
+
+
+=item $vm->refresh_disks();
+
+Send a resize request to the attached disks and send a size update to $vm.
 
 
 =item my $vm = Redmirror::VM->get_vm_by_name($vm_name);
