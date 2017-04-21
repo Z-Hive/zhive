@@ -311,8 +311,8 @@ sub popen3
 	}
 
 	throw('$stdin must be a scalar ref') if defined $stdin and ref($stdin) ne 'SCALAR';
-	throw('$stdout must be a scalar ref') if defined $stdout and ref($stdout) ne 'SCALAR';
-	throw('$stderr must be a scalar ref') if defined $stderr and ref($stderr) ne 'SCALAR';
+	throw('$stdout must be a scalar or glob ref') if defined $stdout and ref($stdout) ne 'SCALAR' and ref($stdout) ne 'GLOB';
+	throw('$stderr must be a scalar or glob ref') if defined $stderr and ref($stderr) ne 'SCALAR' and ref($stderr) ne 'GLOB';
 
 	# Avoid being interrupted by some other SIGCHLD handler.
 	my $old_sigchld;
@@ -329,7 +329,8 @@ sub popen3
 	}
 
 	# We don't care what may or may not have been passed to stderr or stdout
-	$$stdout = $$stderr = undef;
+	$$stdout = undef if ref($stdout) eq 'SCALAR';
+	$$stderr = undef if ref($stderr) eq 'SCALAR';
 
 	pipe(my $out_from_child, my $out_to_parent);
 	pipe(my $err_from_child, my $err_to_parent);
@@ -375,8 +376,13 @@ sub popen3
 
 				my $len = sysread($out_from_child, $data, 65536);
 				if ($len) {
-					$$stdout = '' if ! defined $$stdout;
-					$$stdout .= $data;
+					if (ref($stdout) eq 'SCALAR') {
+						$$stdout = '' if ! defined $$stdout;
+						$$stdout .= $data;
+					}
+					elsif (ref($stdout) eq 'GLOB') {
+						print $stdout $data;
+					}
 				}
 				else {
 					$s->remove($out_from_child);
@@ -388,8 +394,13 @@ sub popen3
 
 				my $len = sysread($err_from_child, $data, 65536);
 				if ($len) {
-					$$stderr = '' if ! defined $$stderr;
-					$$stderr .= $data;
+					if (ref($stderr) eq 'SCALAR') {
+						$$stderr = '' if ! defined $$stderr;
+						$$stderr .= $data;
+					}
+					elsif (ref($stderr) eq 'GLOB') {
+						print $stderr $data;
+					}
 				}
 				else {
 					$s->remove($err_from_child);
