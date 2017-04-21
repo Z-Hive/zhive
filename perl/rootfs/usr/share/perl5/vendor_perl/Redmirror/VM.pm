@@ -12,6 +12,7 @@ use Redmirror::Device::Disk;
 
 use Sys::Virt;
 use Sys::Hostname;
+use File::Temp qw/tempfile/;
 use XML::LibXML::Simple;
 
 sub _class_api_methods
@@ -241,12 +242,12 @@ sub attach_device
 {
 	my ($self, %device) = @_;
 
-	my $template = $device{template};
-	delete($device{template});
+	my $type = $device{type};
+	delete($device{type});
 
-	my $xml = Redmirror::Template::parse_template('devices', $template, %device);
+	my $xml = Redmirror::Template::parse_template('devices', $type, %device);
 	if (!defined($xml)) {
-		$self->throw("Failed to parse XML $template.");
+		$self->throw("Failed to parse XML $type.");
 	}
 
 	my $dom = $self->_sysvirt_dom();
@@ -366,6 +367,83 @@ sub detach_device
 	return 0;
 }
 
+sub import_xml
+{
+	my ($class, $xml) = @_;
+
+	my $h = _parse_xml($xml);
+	my $name = $h->{name};
+
+	if ($class->get_vm_by_name($name)) {
+		throw("$name already exists.");
+	}
+
+	my $virt = Redmirror::libvirt();
+	$virt->define_domain($xml);
+
+	my $localhost = hostname();
+	my ($fh, $filename) = tempfile();
+
+	my $err;
+
+	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
+	# cibadmin is faster. If this diverges, replace cibadmin with:
+	# pcs cluster cib/cib-push
+	popen3([ qw/cibadmin --local --query/ ], undef, $fh, \$err);
+	close($fh);
+
+	if (($? >> 8) != 0) {
+		throw("Unable to query local cib: $err");
+	}
+
+	popen3([ qw/pcs -f/, $filename,
+			qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
+			"config=/etc/libvirt/qemu/$name.xml",
+			'hypervisor=qemu:///system',
+			'migration_transport=ssh',
+			'meta',
+				'allow-migrate=true',
+				'start_prio=50',
+				'target-role=Stopped',
+				"config_last_updated=$localhost," . time()
+		],
+		undef, \$err, \$err);
+
+	if (($? >> 8) != 0) {
+		unlink($filename);
+		throw("Failed to stage resource creation for $name: $err");
+	}
+
+	popen3([ qw/pcs -f/, $filename,
+			qw/constraint location add/,
+			"migrate-$name", $name,
+			$localhost, 100
+		],
+		undef, \$err, \$err);
+
+	if (($? >> 8) != 0) {
+		unlink($filename);
+		throw("Failed to stage resource creation for $name: $err");
+	}
+
+	popen3([ qw/cibadmin --replace --xml-file/, $filename ], undef, \$err, \$err);
+
+	if (($? >> 8) != 0) {
+		unlink($filename);
+		throw("Failed to push resource creation for $name: $err");
+	}
+
+	unlink($filename);
+
+	my $vm = $class->get_vm_by_name($name);
+
+	if (!defined($vm)) {
+		throw("Succesfully imported the resource, but could not obtain VM object. This should never happen.");
+	}
+
+	return $vm;
+}
+
 sub snapshot
 {
 	my ($self, %args) = @_;
@@ -409,10 +487,12 @@ sub get_vm_by_name
 
 	my $vm = $class->new(vm_name => $name);
 
-	if (! -e $vm->crm_attr(type => 'instance', key => 'config')) {
-		throw("$name does not have a libvirt configuration on this host!");
-	}
+	my $file;
+	try {
+		$file = $vm->crm_attr(type => 'instance', key => 'config');
+	};
 
+	return undef if ! defined($file) || ! -e $file;
 	return $vm;
 }
 
@@ -443,8 +523,10 @@ sub crm_attr
 
 	my $xml_err = '';
 	my $xml;
-	popen3([ qw/crm_resource -q -r/, $self->{vm_name} ], undef, \$xml, \$xml_err);
+	popen3([ qw/crm_resource -query-xml -r/, $self->{vm_name} ], undef, \$xml, \$xml_err);
 	if (($? >> 8) != 0) {
+		$xml //= '';
+		$xml_err //= '';
 		$self->throw("$xml_err: $xml");
 	}
 
@@ -501,7 +583,7 @@ sub get_xml
 
 	eval {
 		$xml = $dom->get_xml_description();
-		$dom_tree = XMLin($xml, ForceArray => [ qw/disk device controller interface serial input video graphics console/ ]);
+		$dom_tree = _parse_xml($xml);
 	};
 
 	if ($@) {
@@ -574,6 +656,13 @@ sub _device_tree
 	my $dev_tree = $xml->{devices};
 
 	return $dev_tree;
+}
+
+sub _parse_xml
+{
+	my $xml = shift;
+
+	return XMLin($xml, ForceArray => [ qw/disk device controller interface serial input video graphics console/ ]);
 }
 
 sub _sysvirt_dom
