@@ -117,10 +117,8 @@ sub new
 	if ($self->_sanitize_data()) {
 		return $self;
 	}
-	else {
-#		Error("Failed sanatization", $self);
-		return undef;
-	}
+
+	$self->throw("Failed sanatization");
 }
 
 sub _sanitize_data

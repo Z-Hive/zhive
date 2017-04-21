@@ -278,7 +278,7 @@ sub popen
 	my $child_pid = open(my $o, '-|');
 
 	if (!defined $child_pid) {
-		Error("Could not fork: $!(" . join(' ', @args) . ')');
+		throw("Could not fork: $!(" . join(' ', @args) . ')');
 	}
 	elsif ($child_pid) {
 		$output = '';

@@ -4,7 +4,7 @@ use warnings;
 package Redmirror::Device::Disk;
 use parent 'Redmirror::Object';
 
-use Redmirror::Common qw/popen popen3 Error Fatal Debug/;
+use Redmirror::Common qw/popen popen3 Fatal Debug/;
 use Redmirror::Exception;
 use Redmirror::Device::Disk::File;
 use Redmirror::Device::Disk::DRBD;
