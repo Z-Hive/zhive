@@ -1,6 +1,7 @@
 [Unit]
 Description=Redmirror Virtual Environment
 
+Wants=redmirror-apid.service
 Before=redmirror-apid.service
 
 After=pacemaker.service
@@ -9,7 +10,6 @@ After=sshd.service
 
 Requires=pacemaker.service
 Requires=libvirt-guests.service
-Requires=redmirror-apid.service
 
 [Install]
 WantedBy=multi-user.target
