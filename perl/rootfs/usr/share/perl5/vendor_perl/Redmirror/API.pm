@@ -27,7 +27,7 @@ sub _class_vars
 	};
 }
 
-# Returns true if $_[0] is can (may) deserialize.
+# Returns true if $_[0] can (may) deserialize.
 sub _can_deserialize
 {
 	my $self = shift;
@@ -196,3 +196,4 @@ sub AUTOLOAD {
 sub DESTROY { }
 
 1;
+__END__
