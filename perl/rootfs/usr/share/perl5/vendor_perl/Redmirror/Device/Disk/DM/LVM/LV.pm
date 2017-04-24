@@ -1,8 +1,8 @@
-use strict;
-use warnings;
-
 package Redmirror::Device::Disk::DM::LVM::LV;
 use parent 'Redmirror::Device::Disk::DM';
+
+use strict;
+use warnings;
 
 use Redmirror::Common;
 use Redmirror::Device::Disk::DM::LVM::VG;
@@ -192,34 +192,38 @@ Rename $lv. Allowed arguments are:
 
 =over 4
 
-=item date
+=item I<date>
 
 Override the date. Format is C<YY-mm-dd-HH-MM-SS>
 
-=item tag
+=item I<tag>
 
 The tag of the snapshot. Defaults to C<manual>
 
-=item name
+=item I<name>
 
 New name for $lv. Mutually exclusive with C<date> and C<tag>
 
 =back
 
+
 =item $lv->resize($size);
 
 Resize the $lv. $size format is I<size>[BKMGTPE]. Default is M.
 
-=item $lv->get_path();
+
+=item my $path = $lv->get_path();
 
 Return the path of the $lv.
 
-=item $lv->get_name();
+
+=item my $name = $lv->get_name();
 
 Return the name of $lv.
 
+
 =item my $vg = $lv->get_vg();
 
-Return the volume group of $lv. $vg is a Redmirror::Device::Disk::DM::LVM::VG object.
+Return the volume group of $lv. $vg is a L<Redmirror::Device::Disk::DM::LVM::VG> object.
 
 =back

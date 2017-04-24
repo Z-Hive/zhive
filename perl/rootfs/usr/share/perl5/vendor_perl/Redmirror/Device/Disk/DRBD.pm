@@ -148,7 +148,7 @@ sub add_res
 
 		$requests{$host} = $req;
 
-		$drbd_class->write_res(%opts, hosts => \%hostinfo, secret => $secret);
+		$drbd_class->_write_res(%opts, hosts => \%hostinfo, secret => $secret);
 	}
 
 	async_send_requests(values %requests);
@@ -156,8 +156,8 @@ sub add_res
 	return $class->new(name => $opts{name});
 }
 
-# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->write_res();)
-sub write_res
+# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->_write_res();)
+sub _write_res
 {
 	my ($class, %opts) = @_;
 
@@ -228,13 +228,13 @@ sub delete
 		$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host: $!");
 
 		$ll_dev_api->rename(tag => 'deleted');
-		$drbd_api->delete_res();
+		$drbd_api->_delete_res();
 	}
 
 	return 1;
 }
 
-sub delete_res
+sub _delete_res
 {
 	my $self = shift;
 
@@ -519,7 +519,7 @@ sub get_hosts
 
 	my $xml = $self->_get_xml();
 
-	# The function write_res will use the hostname _missinghost if only
+	# The function _write_res will use the hostname _missinghost if only
 	# one host is specified. The underscore makes this intentionally an
 	# invalid hostname, so exclude it when returning the list of hosts.
 	return grep { $_ ne '_missinghost' } keys($xml->{host});
@@ -897,6 +897,7 @@ Hash of hosts to be configured. Requires one host, optionally taking a second in
 
 =back
 
+
 =item $drbd->delete(%opts);
 
 Delete a DRBD. Allowed arguments are:
@@ -909,13 +910,16 @@ Delete locally only
 
 =back
 
+
 =item $drbd->init();
 
 Initialize the DRBD
 
-=item $drbd->resize();
 
-Send a resize request to $drbd
+=item $drbd->resize($size);
+
+Resize $drbd's lower level devices and then itself. Only send resize request to $drbd if $size is not passed.
+
 
 =item $ll_dev_hashref = $drbd->ll_dev_snapshot(%opts);
 
@@ -949,6 +953,7 @@ The name to give the snapshot. This option is mutually exclusive with date and n
 
 All non-drbd options are passed to $ll_dev->snapshot. For example, see L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
 
+
 =item my $snapshot = $drbd->snapshot(%opts);
 
 Snapshot $drbd as a new drbd object. See ll_dev_snapshot for options.
@@ -958,65 +963,96 @@ Snapshot $drbd as a new drbd object. See ll_dev_snapshot for options.
 
 Returns the status of $drbd as a I<HASHREF>. Fields include flags_susp, pdsk, disk, volume, res_name, minor, flags_aftr_isp, resynced_percent, flags_peer_isp, sh_status_process, cstate, peer, known, role, and flags_user_isp
 
+
 =item my $cstate = $drbd->cstate();
 
 Returns the cstate of $drbd
+
 
 =item my $dstate = $drbd->dstate();
 
 Returns the dstate of $drbd
 
+
 =item $drbd->up_noconnect();
 
 Up $drbd without connecting it
 
+
 =item $drbd->up();
 
+Up $drbd
+
+
 =item $drbd->down();
+
+Down $drbd
+
 
 =item $drbd->connect(%opts);
 
 See drbdadm connect --help for possible options.
 
+
 =item $drbd->disconnect();
+
+Disconnect $drbd
+
 
 =item $drbd->primary();
 
+Primary $drbd
+
+
 =item $drbd->secondary();
 
+Secondary $drbd
+
+
 =item $drbd->adjust();
+
+Adjust $drbd
+
 
 =item $drbd->new_current_uuid();
 
 Clear the bitmap and generate a new UUID for $drbd
 
+
 =item my $ll_dev = $drbd->get_ll_dev();
 
 Get the lower level device of $drbd
+
 
 =item my @hosts = $drbd->get_hosts();
 
 Return the hostnames of hosts configured for $drbd
 
+
 =item my $remote_host = $drbd->get_remote_hosts();
 
 Returns an array of remote hosts if wantarray, otherwise returns the first detected remote host.
+
 
 =item my $port = $drbd->get_port();
 
 Return the port of $drbd
 
+
 =item my $minor = $drbd->get_minor();
 
 Return the minor of $drbd
+
 
 =item my $secret = $drbd->get_secret();
 
 Return the secret of $drbd
 
+
 =item my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($name);
 
 Returns a DRBD of the name $name
+
 
 =item $drbd->waitfor();
 
@@ -1046,12 +1082,19 @@ Valid values are the same as for role
 
 =back
 
+
 =item $drbd->disk_options(%opts);
 
 Change the disk options of $drbd. Format is I<option> => I<value>. See man drbd.conf.
 
+
 =item $drbd->net_options(%opts);
 
 Change the net options of $drbd. Format is I<option> => I<value>. See man drbd.conf.
+
+
+=item my $drbds = Redmirror::Device::Disk::DRBD::sh_status();
+
+Returns a hashref of the status of all DRBDs in the format $drbds->{I<res>}->{I<var>} = I<val>
 
 =back

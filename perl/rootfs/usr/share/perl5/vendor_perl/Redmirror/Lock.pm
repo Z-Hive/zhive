@@ -77,7 +77,7 @@ __END__
 
 =head1 NAME
 
-Redmirror::Lock
+Redmirror::Lock - Manage lockfiles for the purpose of synchronizing processes and exclusive file use.
 
 
 =head1 SYNOPSIS

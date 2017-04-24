@@ -44,3 +44,26 @@ sub get_name
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::HV - Manage Redmirror hypervisor objects
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::HV;
+
+    $hv = Redmirror::HV->new(hv_name => $name);
+
+
+=head2 Methods
+
+=over 4
+
+=item my $name = $hv->get_name();
+
+Returns the name of $hv
+
+=back

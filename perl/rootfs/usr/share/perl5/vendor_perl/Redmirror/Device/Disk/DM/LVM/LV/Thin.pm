@@ -67,16 +67,6 @@ Redmirror::Device::Disk::DM::LVM::LV::Thin - Manage LVM Thin volumes
 
     $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
 
-    $snapshot = $lv->snapshot(tag => 'hourly');
-
-
-=head1 DESCRIPTION
-
-Given a name and a volume group, a Thin object can be instantiated and actions
-can be done on them. This package has methods specific to LVM Thin volumes in
-it. Please see Redmirror::Device::Disk::DM::LVM::LV for more methods that can
-be used with a Redmirror::Device::Disk::DM::LVM::LV::Thin object.
-
 
 =head2 Methods
 
@@ -88,21 +78,21 @@ Create a snapshot of $lvthin. Allowed arguments are:
 
 =over 4
 
-=item date
+=item I<date>
 
 Override the date. Format is C<YY-mm-dd-HH-MM-SS>
 
-=item tag
+=item I<tag>
 
 The tag of the snapshot. Defaults to C<manual>
 
-=item name
+=item I<name>
 
 The name to give the snapshot. This option is mutually exclusive with date and name.
 
-=item setactivationskip y|n
+=item setactivationskip I<y>|I<n>
 
-Flag LVM to skip activation of the snapshot
+Flag LVM to skip activation of the snapshot. Defaults to C<n>
 
 =back
 

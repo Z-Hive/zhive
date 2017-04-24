@@ -60,6 +60,10 @@ sub _class_vars_required
 	return [ qw/vm_name/ ];
 }
 
+############################################################################################
+###### Sys::Virt constants maps ############################################################
+############################################################################################
+
 our %_sysvirt_vm_state = (
 	&Sys::Virt::Domain::STATE_NOSTATE => 'STATE_NOSTATE',
 	&Sys::Virt::Domain::STATE_RUNNING => 'STATE_RUNNING',
@@ -185,6 +189,10 @@ our %_sysvirt_vm_state_reason_text = (
 	STATE_PMSUSPENDED_UNKNOWN => 'It is not known why the VM was suspended to RAM',
 	STATE_PMSUSPENDED_DISK_UNKNOWN => 'It is not known why the VM was suspended to disk'
 );
+
+############################################################################################
+###### Redmirror::VM Methods ###############################################################
+############################################################################################
 
 sub assign
 {
@@ -514,6 +522,26 @@ sub get_disks {
 				grep { defined($_->{source}) } @{ $dev_tree->{disk} };
 }
 
+sub get_xml
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+	my ($xml, $dom_tree);
+
+	eval {
+		$xml = $dom->get_xml_description();
+		$dom_tree = _parse_xml($xml);
+	};
+
+	if ($@) {
+		$self->throw("Unable to parse XML for $self->{vm_name}: $@: $xml");
+		return undef;
+	}
+
+	return $dom_tree;
+}
+
 sub crm_attr
 {
 	my ($self, %opts) = @_;
@@ -572,26 +600,6 @@ sub crm_attr
 	}
 
 	return $value;
-}
-
-sub get_xml
-{
-	my $self = shift;
-
-	my $dom = $self->_sysvirt_dom();
-	my ($xml, $dom_tree);
-
-	eval {
-		$xml = $dom->get_xml_description();
-		$dom_tree = _parse_xml($xml);
-	};
-
-	if ($@) {
-		$self->throw("Unable to parse XML for $self->{vm_name}: $@: $xml");
-		return undef;
-	}
-
-	return $dom_tree;
 }
 
 sub state
@@ -690,7 +698,9 @@ Redmirror::VM - Manage virtual machine objects
 
 =head1 SYNOPSIS
 
-$vm = Redmirror::VM->get_vm_by_name($vm_name);
+    use Redmirror::VM;
+
+    $vm = Redmirror::VM->get_vm_by_name($vm_name);
 
 
 =head2 Methods
@@ -752,6 +762,11 @@ Allowed I<types> are:
 See the template you wish to use for additional required and optional arguments.
 
 
+=item my $vm = Redmirror::VM->import_xml($xml);
+
+Define and import new Redmirror::VM object given XML definition.
+
+
 =item $vm->detach_device($type, @match_list);
 
 Detach the device of I<type> $type that matches each I<match> in @match_list.
@@ -803,27 +818,27 @@ Returns the name of $vm.
 Returns an array of Redmirror::Device::Disk::* objects that are attacked to $vm.
 
 
+=item my $xml = $vm->get_xml();
+
+Returns the libvirt XML definition of $vm.
+
+
 =item my $value = $vm->crm_attr(%opts);
 
 Returns the value of a crm attribute of $vm given a type and key. Required arguments:
 
 =over 4
 
-=item type => meta|op|util|instance
+=item type => I<meta>|I<op>|I<util>|I<instance>
 
 Type of attribute to obtain.
 
 =item key => I<value>
 
-The key of the provided type.
+The key of the provided type. The value of key depends on the type you choose.
 
 =back
 
 I<Example>: my $config = $vm->crm_attr(type => instance, key => config);
-
-
-=item my $xml = $vm->get_xml();
-
-Returns the libvirt XML definition of $vm.
 
 =back
