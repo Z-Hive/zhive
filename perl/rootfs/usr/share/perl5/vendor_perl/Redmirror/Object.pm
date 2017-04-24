@@ -40,7 +40,6 @@ sub _class_var_types
 			'Redmirror',
 			'Redmirror::API::Request',
 			'Redmirror::API::Request::Part',
-			'Redmirror::Corosync::Member',
 			'Redmirror::Device::Disk::DM::LVM::VG'
 		),
 	 };
