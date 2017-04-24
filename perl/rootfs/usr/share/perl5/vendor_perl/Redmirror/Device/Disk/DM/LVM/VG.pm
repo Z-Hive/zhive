@@ -5,6 +5,8 @@ use strict;
 use warnings;
 
 use Redmirror::Common;
+use Redmirror::Device::Disk::DM::LVM::LV;
+use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
 sub _class_vars_serializable
 {
@@ -56,10 +58,6 @@ sub get_lv_by_name
 
 	return undef if ($? >> 8);
 
-	my $size = popen(qw|lvs --units m -o lv_size --noheadings|, $self->{name} . '/' . $lv_name);
-	chomp($size);
-	$size =~ s/ //g;
-
 	my $lv_class;
 	if ($attr =~ m/^\s*V/) {
 		$lv_class = 'Redmirror::Device::Disk::DM::LVM::LV::Thin';
@@ -68,7 +66,7 @@ sub get_lv_by_name
 		$lv_class = 'Redmirror::Device::Disk::DM::LVM::LV';
 	}
 
-	my $lv = $lv_class->new(name => $lv_name, size => $size, vg => $self);
+	my $lv = $lv_class->new(name => $lv_name, vg => $self);
 
 	return $lv;
 }
@@ -118,16 +116,20 @@ Redmirror::Device::Disk::DM::LVM::VG - manage LVM volume group
 
 Returns the name of $vg
 
+
 =item my $path = $vg->get_path();
 
 Returns the path of $vg
+
 
 =item my $lv = $vg->get_lv_by_name($name);
 
 Returns an LV object of the name $name
 
+
 =item my $ext_size = $vg->get_extent_size_kb();
 
 Returns the extend size in kb
+
 
 =back
