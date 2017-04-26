@@ -60,6 +60,7 @@ sub _class_vars_required
 	return [ qw/vm_name/ ];
 }
 
+
 ############################################################################################
 ###### Sys::Virt constants maps ############################################################
 ############################################################################################
@@ -225,7 +226,7 @@ sub stop
 {
 	my ($self, @args) = @_;
 
-	popen('vm-stop', $self->{vm_name});
+	popen('vm-stop', @args, $self->{vm_name});
 
 	return !($? >> 8);
 }
@@ -234,7 +235,10 @@ sub locate
 {
 	my $self = shift;
 
-	return popen('vm-locate', $self->{vm_name}) // hostname();
+	my $hostname = popen('vm-locate', $self->{vm_name}) // hostname();
+	chomp($hostname);
+
+	return $hostname;
 }
 
 sub cleanup
@@ -458,9 +462,13 @@ sub snapshot
 
 	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
 
+	my $ret = 1;
 	foreach my $disk ($self->get_disks()) {
-		$disk->snapshot(%args);
+		my $snap = $disk->snapshot(%args);
+		$ret = 0 if ! defined($snap);
 	}
+
+	return $ret;
 }
 
 sub is_active
@@ -477,7 +485,7 @@ sub refresh_disks
 	my $dom = $self->_sysvirt_dom();
 
 	# Only refresh if the VM is in an active state.
-	return if !$self->is_active();
+	return 1 if !$self->is_active();
 
 	foreach my $disk ($self->get_disks()) {
 		$disk->resize();
@@ -487,6 +495,8 @@ sub refresh_disks
 
 		$dom->block_resize($path, $size, Sys::Virt::Domain::BLOCK_RESIZE_BYTES);
 	}
+
+	return 1;
 }
 
 sub get_vm_by_name
