@@ -416,7 +416,8 @@ sub dstate
 	return $dstate;
 }
 
-sub up_noconnect {
+sub up_noconnect
+{
 	my $self = shift;
 
 	my $ret = 1;
@@ -450,8 +451,9 @@ sub connect
 	my ($self, %opts) = @_;
 
 	my $valid_opts = {
-		'ping-timeout'	=> 1,
-		'ping-int'		=> 1
+		'ping-timeout'		=> 1,
+		'ping-int'			=> 1,
+		'discard-my-data'	=> 1
 	};
 
 	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
