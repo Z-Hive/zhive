@@ -160,6 +160,8 @@ sub drbd_add
 	}
 
 	async_send_requests(@drbd_reqs);
+
+	return 1;
 }
 
 sub drbd_import
@@ -192,9 +194,8 @@ sub drbd_import
 	}
 
 	my $pool_local = $self->get_pool();
-
 	my $req_remote = Redmirror::API::Request->new(host => $remote_host);
-	my $drbd_list = $req_remote->add($self)->drbd_list(@ARGV);
+	my $drbd_list = $req_remote->add($self)->drbd_list(@drbds);
 
 	async_send_requests($req_remote);
 
@@ -279,6 +280,8 @@ sub drbd_import
 	}
 
 	async_send_requests(@drbd_reqs);
+
+	return 1;
 }
 
 sub drbd_ll_dev_snapshot
@@ -462,6 +465,8 @@ sub drbd_delete
 	foreach my $drbd (@drbds) {
 		$drbd->delete(%$opts);
 	}
+
+	return 1;
 }
 
 sub drbd_get_vms
