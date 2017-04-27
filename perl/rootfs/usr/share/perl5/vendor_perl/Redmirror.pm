@@ -313,28 +313,28 @@ sub drbd_ll_dev_snapshot
 
 sub drbd_clone
 {
-	my ($self, @args) = @_;
+	my ($self, @drbd_names) = @_;
 
 	my $opts = {};
-	if (ref($args[0]) eq 'HASH') {
-		$opts = shift(@args);
+	if (ref($drbd_names[0]) eq 'HASH') {
+		$opts = shift(@drbd_names);
 	}
 
 	# Disconect during snapshot for a cleaner clone resync.
 	$opts->{disconnect} //= 1;
 	$opts->{tag} //= 'clone';
 
-	my $source = shift(@args);
+	my $source = shift(@drbd_names);
 	my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($source);
 
 	# If no destinations are passed, clone as date_tag_name
-	if (!@args) {
-		push @args, Redmirror::Device::Disk::_snapshot_name(%$opts, name => $source);
+	if (!@drbd_names) {
+		push @drbd_names, Redmirror::Device::Disk::_snapshot_name(%$opts, name => $source);
 	}
 
 	my @drbds;
 	my %reqs;
-	foreach my $dest (@args) {
+	foreach my $dest (@drbd_names) {
 		my $clone = $drbd->snapshot(%$opts, name => $dest);
 
 		foreach my $host ($clone->get_hosts()) {
