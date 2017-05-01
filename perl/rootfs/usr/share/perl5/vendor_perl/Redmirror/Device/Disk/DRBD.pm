@@ -447,7 +447,10 @@ sub down
 	my $self = shift;
 
 	popen('drbdadm', 'down', $self->{name});
-	return ($? >> 8) == 0;
+	my $ret = ($? >> 8);
+	popen('udevadm', 'settle');
+
+	return $ret == 0;
 }
 
 sub connect

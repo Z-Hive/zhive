@@ -14,18 +14,15 @@ my %snap_opts = (
 GetOptions(
 	"quiet|q"				=> \$opts{quiet},
 
-	"setactivationskip|k"	=> sub{ $snap_opts{setactivationskip} = 'y' },
-	"name|n=s"				=> \$snap_opts{name},
-	"tag=s"					=> \$snap_opts{tag},
-	"date=s"				=> \$snap_opts{date}
+	"setactivationskip|k"	=> sub { $snap_opts{setactivationskip} = 'y' },
+	"noudevsync"			=> sub { $snap_opts{noudevsync} = undef },
+	"name|n=s"				=> sub { $snap_opts{name} = $_[1] },
+	"tag=s"					=> sub { $snap_opts{tag} = $_[1] },
+	"date=s"				=> sub { $snap_opts{date} = $_[1] }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
 	usage() && exit 1;
-}
-
-foreach my $key (keys %snap_opts) {
-	delete $snap_opts{$key} unless defined $snap_opts{$key};
 }
 
 if (defined($snap_opts{name}) && (defined($snap_opts{tag}) || defined($snap_opts{date}))) {

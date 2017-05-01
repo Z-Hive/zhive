@@ -33,10 +33,17 @@ sub snapshot
 
 	my %flags = %default_flags;
 	foreach my $key (keys %args) {
-		$flags{$key} = $args{$key} if defined($args{$key});
+		$flags{$key} = $args{$key} if exists($args{$key});
 	}
 
-	my @flags = map { ( "--$_", $flags{$_} ) } keys %flags;
+	my @flags = map {
+			if (defined($flags{$_})) {
+				( "--$_", $flags{$_} )
+			}
+			else {
+				( "--$_" )
+			}
+		} keys %flags;
 
 	my $txt;
 	popen3([ 'lvcreate', @flags, '--snapshot', $self->{vg}->get_name() . '/' . $self->{name} ],
