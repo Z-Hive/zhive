@@ -12,7 +12,7 @@ my $timeout = 30;
 
 my $r = Redmirror->new();
 
-my %drbds = map { $_->{name} => $_ } $r->drbd_list({ cstate => 'standalone'  }, '@all');
+my %drbds = map { $_->{name} => $_ } $r->drbd_list('@all');
 
 my @drbds;
 my %tries;
@@ -31,8 +31,18 @@ do {
 
 	foreach my $drbd (@drbds) {
 		my $name = $drbd->{name};
+		my $status = $drbd->status();
 
-		if ($drbd->cstate() eq 'StandAlone') {
+		$start_time{$name} //= time;
+
+		# If the DRBD is down, only attempt to bring it up once:
+		if (! defined($tries{$name}) && $status->{cstate} eq 'Unconfigured') {
+			$drbd->up_noconnect();
+			$tries{$name} = 0;
+			next;
+		}
+
+		if ($status->{cstate} eq 'StandAlone') {
 			if (defined($tries{$name}) && $tries{$name} >= $max_tries) {
 				warn("Attempted to connect $name $max_tries times without success.");
 				delete $tries{$name};
@@ -44,11 +54,11 @@ do {
 				$start_time{$name} = time;
 			}
 		}
-		elsif ($drbd->cstate() eq 'Connected' && $drbd->dstate() eq 'UpToDate/UpToDate') {
+		elsif ($status->{cstate} eq 'Connected' && "$status->{disk}/$status->{pdsk}" eq 'UpToDate/UpToDate') {
 			delete $tries{$name};
 			delete $drbds{$name};
 		}
-		elsif ($drbd->cstate() eq 'WFConnection' && (time - $start_time{$name}) > $timeout) {
+		elsif ($status->{cstate} eq 'WFConnection' && (time - $start_time{$name}) > $timeout) {
 			warn("$name timed out after $timeout seconds.");
 			delete $tries{$name};
 			delete $drbds{$name};
