@@ -57,6 +57,7 @@ my $cmds = {
 	},
 
 	true => sub { exit 0 },
+	'drbd-list' => sub { exec(@ARGV) },
 	cat => {
 		'/proc/meminfo' => sub { exec(@{ $_[0] }) }, # Only execute the traversal order
 		'/proc/drbd' => sub { exec(@{ $_[0] }) },

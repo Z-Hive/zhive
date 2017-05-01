@@ -35,18 +35,12 @@ pre_start()
 		echo "Success."
 
 		if [ "$(coro-query --host "$REMOTE_HV_FQDN" --status)" = 'joined' ]; then
-			# Wait for all DRBDs to be up
-			while drbd-list -q --cstate unconfigured @all && ! [ -e '/var/run/redmirror/continue' ]; do
-				sleep 1
-			done
-
 			# Outdate local volumes for each remote that is primary
-			for i in $(redmirror-api --host "$REMOTE_HV_IP" cat /proc/drbd |grep ':Primary/' |cut -d ':' -f1); do
-				drbdadm outdate minor-$i
+			for i in $(redmirror-api --host "$REMOTE_HV_IP" drbd-list --role Primary @all); do
+				drbdadm outdate $i
 			done
 
-			# If any DRBD is not StandAlone, it will not be connected. They should be
-			# StandAlone because we waited for all DRBDs to be up above.
+			# Attempt to connect DRBDs in parallel
 			drbd-connect-all-slowly &
 		fi
 	fi
