@@ -1,16 +1,11 @@
 Notes from the week:
-	* vm->is_active()
-		* Only checks HV the method is called on. If call on hvtest1 and active on hvtest2, will fail.
-	* vm->delete()
-		API to each HV and undefine? (I know we're avoiding that for VM, but other solutions?)
 	* pacemaker won't start if a DRBD is in a broken state (i.e. a resource definition exists but no ll_dev)
 	* after-resync-target snapshot trigger is hanging and creating an issue with LVM locking when running testing/drbd.pl (after waitfor, during delete)
-	* Should drbd methods trust its minor? If you delete locally after having created a snapshot, and then run an import, the minor will change so any future method working with the minor will not work correctly (e.g. waitfor).
+	* vm->delete()
+		API to each HV and undefine? (I know we're avoiding that for VM, but other solutions?)
 	* test:
 		* drbd-delete while VM is running
 		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
-	* prune?:
-		* /usr/share/perl5/vendor_perl/Redmirror/Libvirt.pm
 
 Release:
 	* unify groups
@@ -26,11 +21,13 @@ Release:
 	* convert to perl
 		drbd-watch
 	* drbd-add
-		Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
+		* Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
+		* Enable adding tag + date to add from snapshot of existing volumes
 	* git grep fixes
 		* API::Client
 		* redmirror-api
 		* TODO:
+		* /proc/drbd
 	* parallelization
 		* drbd->{delete,ll_dev_snapshot}
 	* Commandline tools
