@@ -805,7 +805,9 @@ Tag to use for the snapshots. Default is C<manual>.
 
 =item $vm->is_active();
 
-Query the machine's running state. Returns 1 if it is running, 0 if not.
+Query the machine's running state on the local hypervisor. Returns 1 if it is running, 0 if not.
+
+In this sense, running means that it is loaded in libvirt sufficient to manipulate devices.
 
 
 =item $vm->refresh_disks();
