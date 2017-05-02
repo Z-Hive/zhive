@@ -148,6 +148,12 @@ sub _snapshot_date
 	return strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
 }
 
+sub _snapshot_date_ok
+{
+	my $date = shift;
+	return $date =~ m/^\d{4}(-\d{2}){5}$/;
+}
+
 sub _snapshot_name
 {
 	my %args = @_;
