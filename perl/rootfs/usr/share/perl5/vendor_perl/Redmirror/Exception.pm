@@ -27,7 +27,8 @@ sub _class_vars_serializable
 		tainted_obj	=> 'any_t', # The object with information about what was thrown, could be undef.
 		message		=> 'freetext_t',
 		stack		=> 'ARRAY',
-		hostname	=> 'hostname_t'
+		hostname	=> 'hostname_t',
+		exception	=> 'Redmirror::Exception'
 	};
 }
 
@@ -92,7 +93,12 @@ sub throw
 	}
 
 	my $message = shift @args;
-	die Redmirror::Exception->new(message => $message, tainted_obj => $arg1, @args);
+	die Redmirror::Exception->new(
+			message => $message,
+			tainted_obj => $arg1,
+			$@ ? (exception => $@) : (),
+			@args
+		);
 }
 
 sub print
