@@ -21,7 +21,7 @@ GetOptions(
 	"remote|r"		=> \$opts{snap_remote},
 
 	# $lv->snapshot() options
-	"setactivationskip|k"	=> sub{ $opts{setactivationskip} = 'y' },
+	"setactivationskip|k=s"	=> sub{ $opts{setactivationskip} = $_[1] },
 	"name|n=s"				=> \$opts{name},
 	"tag|t=s"				=> \$opts{tag},
 	"date|d=s"				=> \$opts{date},
@@ -66,8 +66,8 @@ sub usage
 	print STDERR "  --tag|t  <tag>                Snapshot tag (default is 'manual').\n";
 	print STDERR "  --date|d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
 	print STDERR "\n";
-	print STDERR "  --setactivationskip|k         Do not activate snapshot\n";
-	print STDERR "  --name|n <name>               Snapshot name\n";
+	print STDERR "  --setactivationskip|k <y|n>   Do (not) activate snapshot\n";
+	print STDERR "  --name|n <name>               Snapshot name (implies -k y)\n";
 	print STDERR "\n";
 	print STDERR "  You may also use filter options available in drbd-list.\n";
 
