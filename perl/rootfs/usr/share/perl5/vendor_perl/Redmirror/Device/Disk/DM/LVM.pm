@@ -15,16 +15,16 @@ sub lv_list
 {
 	my ($class, %args) = @_;
 
-	my $snap_name = $args{snap_name};
-	my $snap_date = $args{snap_date};
-	my $snap_tag = $args{snap_tag};
+	my $snap_name = $args{name};
+	my $snap_date = $args{date};
+	my $snap_tag = $args{tag};
 
 	my $path = $args{path};
 	$path = $path->get_path() if (ref($path));
 
-	delete($args{snap_name});
-	delete($args{snap_date});
-	delete($args{snap_tag});
+	delete($args{name});
+	delete($args{date});
+	delete($args{tag});
 	delete($args{path});
 
 	my $lv_name_regex;
@@ -156,15 +156,15 @@ Returns a list of LV objects given search parameters. Allowed arguments are:
 
 Path of a logical volume
 
-=item snap_date => I<date>
+=item date => I<date>
 
 Date of a snapshot in the format C<YY-mm-dd-HH-MM-SS>
 
-=item snap_tag => I<tag>
+=item tag => I<tag>
 
 Tag of a snapshot
 
-=item snap_name => I<name>
+=item name => I<name>
 
 Name of a snapshot
 

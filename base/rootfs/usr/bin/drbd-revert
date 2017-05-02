@@ -11,8 +11,8 @@ GetOptions(
 	"local-only|l"	=> \$opts{local_only},
 	"resync-peer|r"	=> \$opts{resync_peer},
 
-	"tag|t=s"		=> \$opts{snap_tag},
-	"date|d=s"		=> \$opts{snap_date}
+	"tag|t=s"		=> \$opts{tag},
+	"date|d=s"		=> \$opts{date}
 ) or usage() && exit 1;
 
 if (!@ARGV) {

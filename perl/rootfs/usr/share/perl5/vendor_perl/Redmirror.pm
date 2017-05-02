@@ -370,18 +370,18 @@ sub drbd_revert
 	return 0 if !@drbds;
 
 	my %lv_list_opts = (
-		snap_tag	=> $opts->{snap_tag},
-		snap_date	=> $opts->{snap_date}
+		tag		=> $opts->{tag},
+		date	=> $opts->{date}
 	);
-	delete($opts->{snap_tag});
-	delete($opts->{snap_date});
+	delete($opts->{tag});
+	delete($opts->{date});
 
-	if (!defined($lv_list_opts{snap_date})) {
-		$self->throw("Missing required argument snap_date");
+	if (!defined($lv_list_opts{date})) {
+		$self->throw("Missing required argument date");
 	}
 
-	if (!defined($lv_list_opts{snap_tag})) {
-		$self->throw("Missing required argument snap_tag");
+	if (!defined($lv_list_opts{tag})) {
+		$self->throw("Missing required argument tag");
 	}
 
 	my $local_host = hostname();
@@ -402,7 +402,7 @@ sub drbd_revert
 		}
 
 		# Somehow assert that $lv_local is defined before issuing the rename.
-		my $lv_local = $req_local->add('Redmirror::Device::Disk::DM::LVM')->lv_list(snap_name => "$name-drbd", %lv_list_opts);
+		my $lv_local = $req_local->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => "$name-drbd", %lv_list_opts);
 
 		my $drbd_local = $req_local->add($drbd);
 		my $ll_dev_local = $drbd_local->get_ll_dev();
@@ -427,7 +427,7 @@ sub drbd_revert
 			my $ll_dev_remote = $drbd_remote->get_ll_dev();
 			$ll_dev_remote->rename(tag => 'reverted', date => $date);
 
-			my $lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(snap_name => "$name-drbd", %lv_list_opts);
+			my $lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => "$name-drbd", %lv_list_opts);
 			$lv_remote->snapshot(setactivationskip => 'n', name => "$name-drbd");
 
 			$drbd_remote->up_noconnect();
@@ -726,15 +726,18 @@ sub vm_revert
 	}
 
 	foreach my $vm (@vms) {
+		if ($vm->{vm_running}) {
+			$vm->stop('--force', '--destroy');
+		}
+
+		my $xml = $vm->get_snapshot_xml($opts->{date}, $opts->{tag});
+		$vm->redefine($xml);
+
 		my @disks = $vm->get_disks();
 		foreach my $disk (@disks) {
 			if (ref($disk) ne 'Redmirror::Device::Disk::DRBD') {
 				$self->throw("vm_revert: Non-DRBD disks are not currently supported");
 			}
-		}
-
-		if ($vm->{vm_running}) {
-			$vm->stop('--force', '--destroy');
 		}
 
 		$self->drbd_revert($opts, @disks);
