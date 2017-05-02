@@ -19,7 +19,7 @@ if (!$drbd) {
 	exit 1;
 }
 
-my @vms = $r->drbd_get_vm($drbd);
+my @vms = $r->drbd_get_vms($drbd);
 
 if (!@vms) {
 	exit 1;
