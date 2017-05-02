@@ -226,6 +226,7 @@ sub stop
 {
 	my ($self, @args) = @_;
 
+	# TODO: When this is refactored, check for uses of vm->stop that pass cmdline options (e.g. vm_revert)
 	popen('vm-stop', @args, $self->{vm_name});
 
 	return !($? >> 8);
@@ -528,8 +529,17 @@ sub get_disks {
 	
 	return () unless defined $dev_tree;
 
-	return map { Redmirror::Device::Disk->detect(dev => $_->{source}->{dev}) }
-				grep { defined($_->{source}) } @{ $dev_tree->{disk} };
+	my @ret;
+	foreach my $source (grep { defined($_->{source}) } @{ $dev_tree->{disk} }) {
+		try {
+			push @ret, Redmirror::Device::Disk->detect(dev => $source->{source}->{dev});
+		};
+		catch {
+			$self->throw("Cannot find device $source->{source}->{dev} attached to $self->{vm_name}");
+		};
+	}
+
+	return @ret;
 }
 
 sub get_xml
