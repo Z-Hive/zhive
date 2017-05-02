@@ -14,12 +14,8 @@ Release:
 	* vm-snapshot
 	* bash autocomplete
 	* vm-rename
-	* delete
-		pcs-init
 	* drbd-snapshot --within (time to complete)
 		* -n can only be used when a single DRBD is passed
-	* convert to perl
-		drbd-watch
 	* drbd-add
 		* Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
 		* Enable adding tag + date to add from snapshot of existing volumes
@@ -33,6 +29,9 @@ Release:
 	* Commandline tools
 		* use try/catch around the calls that do the work
 		* If no -d (debug), just print the message. If -d, print entire $@
+
+convert to perl
+	drbd-watch
 
 locking: 
 	* Per-host locks
