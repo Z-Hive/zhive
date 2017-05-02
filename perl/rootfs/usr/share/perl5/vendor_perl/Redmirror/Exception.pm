@@ -28,7 +28,8 @@ sub _class_vars_serializable
 		message		=> 'freetext_t',
 		stack		=> 'ARRAY',
 		hostname	=> 'hostname_t',
-		exception	=> 'Redmirror::Exception'
+		exception	=> 'Redmirror::Exception',
+		errno		=> 'int_t'
 	};
 }
 
@@ -89,13 +90,19 @@ sub throw
 
 	if (!ref($arg1)) {
 		my $obj = [@args] if (@args);
-		die Redmirror::Exception->new(message => $arg1, tainted_obj => $obj);
+		die Redmirror::Exception->new(
+				message => $arg1,
+				tainted_obj => $obj,
+				errno => int($!),
+				$@ ? (exception => $@) : ()
+			);
 	}
 
 	my $message = shift @args;
 	die Redmirror::Exception->new(
 			message => $message,
 			tainted_obj => $arg1,
+			errno => int($!),
 			$@ ? (exception => $@) : (),
 			@args
 		);
