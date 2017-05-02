@@ -255,6 +255,10 @@ sub attach_device
 {
 	my ($self, %device) = @_;
 
+	if ($self->locate() ne hostname()) {
+		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
+	}
+
 	my $type = $device{type};
 	delete($device{type});
 
@@ -282,14 +286,7 @@ sub attach_device
 		};
 	}
 
-	my $location = $self->locate();
-
-	my $err = '';
-	popen3([ qw/pcs resource update/, $self->{vm_name}, 'meta', "config_last_updated=$location," . time() ],
-		undef, \$err, \$err);
-	if ($? >> 8) {
-		$self->throw($err);
-	}
+	$self->_update_config_date();
 
 	return 1
 }
@@ -298,10 +295,14 @@ sub detach_device
 {
 	my ($self, $devtype, @match_list) = @_;
 
+	if ($self->locate() ne hostname()) {
+		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
+	}
+
 	my $dev_tree = $self->_device_tree();
 
 	my $dom = $self->_sysvirt_dom();
-	my $xml = $dom->get_xml_description();
+	my $xml = $self->get_xml();
 	my ($devices) = $xml =~ m!<devices>(.*?)</devices>!s;
 	my @lines = split(/[\r\n]+/, $devices);
 
@@ -374,10 +375,32 @@ sub detach_device
 
 	if (@to_remove) {
 		$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+		$self->_update_config_date();
 		return 1;
 	}
 
 	return 0;
+}
+
+sub redefine
+{
+	my ($self, $xml) = @_;
+
+	if ($self->locate() ne hostname()) {
+		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
+	}
+	
+	my $virt = Redmirror::libvirt();
+	try {
+		$virt->define_domain($xml);
+	};
+	catch {
+		$self->throw("Unable to redefine $self->{vm_name}.");
+	};
+
+	$self->_update_config_date();
+
+	return 1;
 }
 
 sub import_xml
@@ -461,7 +484,21 @@ sub snapshot
 {
 	my ($self, %args) = @_;
 
+	my $xml = $self->get_xml();
+
 	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
+	$args{tag} //= 'manual';
+	if (! Redmirror::Device::Disk::_snapshot_date_ok($args{date})) {
+		$self->throw("$args{date} is an invalid date.");
+	}
+
+	my $path = "/var/lib/redmirror/snapshots/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
+	open(my $out, '>', $path) ||  $self->throw("Cannot save VM XML to $path: $!");
+
+	if (defined($out)) {
+		print $out $xml;
+		close($out);
+	}
 
 	my $ret = 1;
 	foreach my $disk ($self->get_disks()) {
@@ -547,19 +584,42 @@ sub get_xml
 	my $self = shift;
 
 	my $dom = $self->_sysvirt_dom();
-	my ($xml, $dom_tree);
 
-	eval {
+	my $xml;
+	try {
 		$xml = $dom->get_xml_description();
-		$dom_tree = _parse_xml($xml);
+	};
+	catch {
+		$self->throw("Unable to get XML description for $self->{vm_name}");
 	};
 
-	if ($@) {
-		$self->throw("Unable to parse XML for $self->{vm_name}: $@: $xml");
-		return undef;
+	return $xml;
+}
+
+sub get_snapshot_xml {
+	my ($self, $date, $tag) = @_;
+
+	my $dir = '/var/lib/redmirror/snapshots/xml';
+	opendir(my $dh, $dir) || $self->throw("Could not open $dir: $!");
+
+	my @files = grep { /^$date.*\Q${tag}_$self->{vm_name}.xml\E$/ } readdir($dh);
+	closedir($dh);
+
+	if (!@files) {
+		$self->throw("Could not find snapshot with date $date for $self->{vm_name}.");
+	}
+	elsif (@files > 1) {
+		$self->throw("Your date specification of $date is too broad and returns " . @files . " results for $self->{vm_name}.");
 	}
 
-	return $dom_tree;
+	if (open(my $in, '<', "$dir/$files[0]")) {
+		local $/;
+		my $xml = <$in>;
+		close($in);
+		return $xml;
+	}
+
+	$self->throw("Could not open $files[0]: $!");
 }
 
 sub crm_attr
@@ -676,14 +736,44 @@ sub _hash_to_dots
 	return @ret;
 }
 
+sub _update_config_date
+{
+	my ($self, $location) = @_;
+	$location //= hostname();
+
+	my $err = '';
+	popen3([ qw/pcs resource update/, $self->{vm_name}, 'meta', "config_last_updated=$location," . time() ],
+		undef, \$err, \$err);
+	if ($? >> 8) {
+		$self->throw($err);
+	}
+}
+
 sub _device_tree
 {
 	my $self = shift;
 
-	my $xml = $self->get_xml();
-	my $dev_tree = $xml->{devices};
+	my $dom_tree = $self->_get_dom_tree();
+	my $dev_tree = $dom_tree->{devices};
 
 	return $dev_tree;
+}
+
+sub _get_dom_tree
+{
+	my $self = shift;
+
+	my $xml = $self->get_xml();
+
+	my $parsed_xml;
+	try {
+		$parsed_xml = _parse_xml($xml);
+	};
+	catch {
+		$self->throw("Unable to parse XML for $self->{vm_name}: $xml");
+	};
+
+	return $parsed_xml;
 }
 
 sub _parse_xml
@@ -702,7 +792,7 @@ sub _sysvirt_dom
 	my $virt = Redmirror::libvirt();
 	my $dom = $self->{_dom} = eval { $virt->get_domain_by_name($self->{vm_name}) };
 	if (!$dom) {
-		$self->throw("Couldn't obtain domain object for $self->{vm_name}: $@");
+		$self->throw("Couldn't obtain domain object for $self->{vm_name}");
 	}
 
 	return $dom;
