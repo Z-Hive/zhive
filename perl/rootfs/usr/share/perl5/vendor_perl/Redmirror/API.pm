@@ -5,8 +5,9 @@ package Redmirror::API;
 use parent 'Redmirror::Object';
 
 # You must use any package that is instantiated by the API.
-use Redmirror::Common;
 use Redmirror::VM;
+use Redmirror::Common;
+use Redmirror::Exception;
 use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 
@@ -82,10 +83,13 @@ sub _deserialize
 
 	my $h;
 	undef $@;
-	eval {
+
+	try {
 		$h = from_json($json);
 	};
-	$self->throw("Client: " . $@) if ($@);
+	catch {
+		$self->throw("API client-side exception deserializing JSON: $json");
+	};
 
 	# Throw the server-side exception, if any:
 	$self->throw("Server: " . Dumper($h->{exception})) if ($h->{exception});
