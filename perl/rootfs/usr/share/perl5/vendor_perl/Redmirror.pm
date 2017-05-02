@@ -335,7 +335,7 @@ sub drbd_clone
 	my @drbds;
 	my %reqs;
 	foreach my $dest (@drbd_names) {
-		my $clone = $drbd->snapshot(%$opts, name => $dest);
+		my $clone = $drbd->clone(%$opts, name => $dest);
 
 		foreach my $host ($clone->get_hosts()) {
 			$reqs{$host} //= Redmirror::API::Request->new(host => $host);
@@ -382,7 +382,6 @@ sub drbd_revert
 
 	if (!defined($lv_list_opts{snap_tag})) {
 		$self->throw("Missing required argument snap_tag");
-		return 0;
 	}
 
 	my $local_host = hostname();
@@ -734,10 +733,18 @@ sub vm_revert
 			}
 		}
 
-		$vm->stop();
+		if ($vm->{vm_running}) {
+			$vm->stop('--force', '--destroy');
+		}
+
 		$self->drbd_revert($opts, @disks);
-		$vm->start();
+
+		if ($vm->{vm_running}) {
+			$vm->start();
+		}
 	}
+
+	return 1;
 }
 
 sub vm_list

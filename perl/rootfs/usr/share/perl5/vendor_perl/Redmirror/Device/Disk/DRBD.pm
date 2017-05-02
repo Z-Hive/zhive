@@ -380,7 +380,13 @@ sub snapshot
 		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->get_name());
 	}
 
-	return __PACKAGE__->add_res(name => $name, hosts => $self->ll_dev_snapshot(%opts));
+	my $host_devices = $self->ll_dev_snapshot(%opts);
+
+	if ($opts{clone}) {
+		return __PACKAGE__->add_res(name => $name, hosts => $host_devices);
+	}
+
+	return $host_devices ? 1 : 0;
 }
 
 sub status
@@ -965,7 +971,19 @@ All non-drbd options are passed to $ll_dev->snapshot. For example, see L<Redmirr
 
 =item my $snapshot = $drbd->snapshot(%opts);
 
-Snapshot $drbd as a new drbd object. See ll_dev_snapshot for options.
+Snapshot $drbd, and optionally return a new DRBD object.
+
+Available options:
+
+=over 4
+
+=item clone => 1
+
+Return a cloned DRBD object. If this option is not passed or set to 0, only snapshot the lower level devices and return true on success.
+
+=back
+
+See ll_dev_snapshot for additional options.
 
 
 =item my $status = $drbd->status();

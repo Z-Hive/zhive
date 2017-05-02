@@ -117,6 +117,32 @@ sub get_minor
 	return $self->{minor};
 }
 
+# The default case tries to get the ll_dev of whatever device is $self and calls its ll_dev_snapshot.
+sub ll_dev_snapshot
+{
+	my ($self, @args) = @_;
+
+	my @ll_dev = $self->get_ll_dev();
+
+	if (@ll_dev > 1) {
+		$self->throw("Snappshotting devices with multiple lower level devices is not implemented.");
+	}
+
+	my $ll_dev = shift(@ll_dev);
+
+	if (!defined($ll_dev)) {
+		return undef;
+	}
+
+	return $ll_dev->ll_dev_snapshot(@args);
+}
+
+sub clone {
+	my ($self, @args) = @_;
+
+	return $self->snapshot(@args, clone => 1);
+}
+
 sub _snapshot_date
 {
 	return strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());

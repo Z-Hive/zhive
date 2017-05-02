@@ -22,14 +22,17 @@ sub snapshot
 	my %default_flags = (
 		# $self->getname() is last in the argument list since this is the default name.
 		# Don't let it get overwritten.
-		name				=> Redmirror::Device::Disk::_snapshot_name(%args, name => $self->get_name()),
-		setactivationskip	=> 'n',
+		name				=> Redmirror::Device::Disk::_snapshot_name(%args, name => $self->{name}),
+		# Activating large numbers of snapshots on boot time is slow, so only auto activate if
+		# name or clone are specified.
+		setactivationskip	=> (defined($args{name}) || $args{clone}) ? 'n' : 'y',
 		autobackup			=> 'n',
 	);
 
 	# Remove these since they are not options that can be passed to lvcreate
 	delete $args{date};
 	delete $args{tag};
+	delete $args{clone};
 
 	my %flags = %default_flags;
 	foreach my $key (keys %args) {
