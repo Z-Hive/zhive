@@ -11,6 +11,12 @@ use Redmirror::Common qw//;
 use Sys::Hostname;
 use Data::Dumper;
 
+# 0 - silent
+# 1 - message
+# 2 - stack trace
+# 3 - tained object
+our $DEBUG = 1 if not defined $DEBUG;
+
 BEGIN {
 	use Exporter ();
 
@@ -35,15 +41,21 @@ sub _class_vars_serializable
 
 sub stringify
 {
-	my ($self) = shift;
+	my $self = shift;
 
 	local $Data::Dumper::Indent = 1;
 	local $Data::Dumper::Terse = 1;
 
-	return "Exception: [$self->{hostname}] $self->{message}\n"
-		. (defined($self->{tainted_obj}) ? "tainted_obj: " . Dumper($self->{tainted_obj}) : '')
-		. "Stack trace:\n"
-		. join("\n", reverse @{$self->{stack}}) . "\n";
+	my $ret = '';
+	
+	# Make the message simpler in the $DEBUG = 1 case.
+	$ret = "Error: $self->{message}\n" if $DEBUG >= 1;
+	$ret = "Exception: [$self->{hostname}] $self->{message}\n" if $DEBUG >= 2;
+
+	$ret .= (defined($self->{tainted_obj}) ? "tainted_obj: " . Dumper($self->{tainted_obj}) : '') if $DEBUG >= 3;
+	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
+
+	return $ret;
 }
 
 sub new

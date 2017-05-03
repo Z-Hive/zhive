@@ -4,7 +4,7 @@ use strict;
 use warnings;
 
 use Redmirror;
-use Redmirror::Common qw/Error/;
+use Redmirror::Exception;
 
 use Getopt::Long;
 
@@ -15,7 +15,9 @@ GetOptions(
 	"remote|r=s"		=> \$opts{remote_host},
 	"luks|L"			=> sub { Error("--luks not yet implemented"); exit 1; }, #\$opts{luks},
 
-	"local-only|l"		=> \$opts{local_only}
+	"local-only|l"		=> \$opts{local_only},
+
+	"debug|d"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my @drbds = @ARGV;
