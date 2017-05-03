@@ -790,12 +790,15 @@ sub _sysvirt_dom
 	return $self->{_dom} if defined $self->{_dom};
 
 	my $virt = Redmirror::libvirt();
-	my $dom = $self->{_dom} = eval { $virt->get_domain_by_name($self->{vm_name}) };
-	if (!$dom) {
-		$self->throw("Couldn't obtain domain object for $self->{vm_name}");
-	}
 
-	return $dom;
+	try {
+		$self->{_dom} = $virt->get_domain_by_name($self->{vm_name});
+	};
+	catch {
+		$self->throw("Couldn't obtain domain object for $self->{vm_name}");
+	};
+
+	return $self->{_dom};
 }
 
 1;
