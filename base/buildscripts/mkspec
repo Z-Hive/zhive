@@ -53,7 +53,7 @@ echo '%build'
 echo "cp /usr/src/redmirror-git/base/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%pre'
-echo '/usr/bin/getent passwd redmirror || /usr/sbin/useradd -M -d /var/lib/redmirror -r -g haclient'
+echo '/usr/bin/getent passwd redmirror &> /dev/null || /usr/sbin/useradd -M -d /var/lib/redmirror -r -g haclient'
 echo ''
 echo '%install'
 echo 'mkdir -p $RPM_BUILD_ROOT/'
