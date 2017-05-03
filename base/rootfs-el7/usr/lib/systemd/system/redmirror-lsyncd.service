@@ -1,0 +1,13 @@
+[Unit]
+Description=Live Syncing (Mirror) Daemon
+After=network.target
+After=pacemaker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/lsyncd -nodaemon /etc/redmirror/lsyncd.conf
+User=redmirror
+Group=redmirror
+
+[Install]
+WantedBy=multi-user.target

@@ -15,6 +15,7 @@ pre_start()
 
 	mkdir -p /var/run/redmirror/
 	chmod 700 /var/run/redmirror/
+	chown redmirror /var/run/redmirror/
 
 	# pre-starts might activate the thin volume group required by Redmirror, so don't
 	# dot functions until after running the pre-start scripts or it will error.
