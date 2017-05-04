@@ -767,6 +767,14 @@ sub vm_list
 	my $xml = $self->{_crm_mon_xml_resources};
 
 	my $rsc_location = popen(qw|cibadmin -Q -A //rsc_location|);
+	if (($? >> 8) != 0) {
+		if ($rsc_location =~ /No such device or address/) {
+			return ();
+		}
+		chomp($rsc_location);
+		$self->throw("No virtual machines found ('cibadmin -Q -A //rsc_location' returned '$rsc_location')");
+	}
+
 	if ($rsc_location !~ /^<xpath-query>/) {
 		$rsc_location = '<xpath-query>' . $rsc_location . '</xpath-query>';
 	}
