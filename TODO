@@ -24,6 +24,7 @@ Release:
 		* redmirror-api
 		* TODO:
 		* /proc/drbd
+		* die
 	* parallelization
 		* drbd->{delete,ll_dev_snapshot}
 	* Commandline tools
