@@ -858,14 +858,14 @@ sub _crm_mon
 		$self->{_crm_mon_xml_resources} = $xml->{resources}->{resource};
 	}
 	else {
-		die("Unable to find resource tree from crm_mon.");
+		$self->{_crm_mon_xml_resources} = {};
 	}
 
 	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
 		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
 	}
 	else {
-		die("Unable to find node tree from crm_mon.");
+		$self->throw("Unable to find node tree from crm_mon.");
 	}
 
 	return $self->{_crm_mon_xml};
