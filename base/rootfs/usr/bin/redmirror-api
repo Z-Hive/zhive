@@ -121,11 +121,12 @@ my $cmds = {
 				}
 				exit;
 			},
-		get_pubkey	=> \&get_pubkey,
-		drbd		=> {
-			add				=> \&drbd_add,
-			'add-res'		=> sub { exit !drbd_add_res(@_) },
-			delete			=> \&drbd_delete,
+		get_pubkey				=> \&get_pubkey,
+		get_pubkey_redmirror	=> \&get_pubkey_redmirror,
+		drbd => {
+			add			=> \&drbd_add,
+			'add-res'	=> sub { exit !drbd_add_res(@_) },
+			delete		=> \&drbd_delete,
 		},
 	},
 };
@@ -179,6 +180,47 @@ sub get_pubkey {
 		syslog(LOG_ERR, "Failed to open pub keyfile /etc/redmirror/ssh/id_ed25519.pub");
 		exit 1;
 	}
+
+	my $pubkey = <FH>;
+	print $pubkey;
+	close(FH);
+	exit 0;
+}
+
+sub get_pubkey_redmirror {
+	my $uid = getpwnam('redmirror');
+	my $gid = getgrnam('redmirror');
+
+	if (! -f '/var/lib/redmirror/.ssh/id_ed25519') {
+		mkdir('/var/lib/redmirror/.ssh');
+		chown($uid, $gid, '/var/lib/redmirror/.ssh');
+
+		my $child = fork;
+		if (!$child) {
+			$< = $> = $uid;
+			$( = $) = $gid;
+			exec(q!ssh-keygen -f /var/lib/redmirror/.ssh/id_ed25519 -t ed25519 -N '' -q!);
+		}
+		do {
+			$child = waitpid(-1, 0);
+		} while $child > 0;
+	}
+
+	if (!open(FH, '<', '/var/lib/redmirror/.ssh/id_ed25519.pub')) {
+		syslog(LOG_ERR, "Failed to open pub keyfile /var/lib/redmirror/.ssh/id_ed25519.pub");
+		exit 1;
+	}
+
+	if (open(my $fh, '>>', '/var/lib/redmirror/.ssh/known_hosts')) {
+		close($fh);
+		chmod(0660, '/var/lib/redmirror/.ssh/known_hosts');
+		chown(0, $gid, '/var/lib/redmirror/.ssh/known_hosts');
+	}
+
+	chown(0, $gid, '/var/lib/redmirror/.ssh');
+	chown(0, $gid, '/var/lib/redmirror/.ssh/id_ed25519');
+	chmod(0640, '/var/lib/redmirror/.ssh/id_ed25519');
+	chown(0, $gid, '/var/lib/redmirror/.ssh/id_ed25519.pub');
 
 	my $pubkey = <FH>;
 	print $pubkey;
