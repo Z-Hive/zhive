@@ -1,7 +1,9 @@
 [Unit]
 Description=Live Syncing (Mirror) Daemon
 After=network.target
-After=pacemaker.service
+After=redmirror.service
+
+Requires=redmirror.service
 
 [Service]
 Type=simple
