@@ -33,8 +33,12 @@ my $cmds = {
 
 	systemctl	=> {
 		start	=> {
-			redmirror	=> sub { exec(@{ $_[0] }) },
-			pcsd		=> sub { exec(@{ $_[0] }) },
+			redmirror			=> sub { exec(@{ $_[0] }) },
+			pcsd				=> sub { exec(@{ $_[0] }) },
+			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }) },
+		},
+		restart	=> {
+			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }) },
 		},
 		stop	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },
@@ -44,12 +48,16 @@ my $cmds = {
 			redmirror	=> sub { exec(@{ $_[0] }, '--quiet') },
 			pcsd		=> sub { exec(@{ $_[0] }, '--quiet') },
 		},
+		'is-enabled' => {
+			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }, '--quiet') },
+		},
 		status	=> {
 			redmirror	=> sub { exec(@{ $_[0] }, '-l') },
 			pcsd		=> sub { exec(@{ $_[0] }, '-l') },
 		},
 		enable	=> {
-			redmirror	=> sub { exec(@{ $_[0] }) },
+			redmirror			=> sub { exec(@{ $_[0] }) },
+			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }) },
 		},
 		disable => {
 			redmirror	=> sub { exec(@{ $_[0] }) },
@@ -218,6 +226,7 @@ sub get_pubkey_redmirror {
 	}
 
 	chown(0, $gid, '/var/lib/redmirror/.ssh');
+	chmod(0750, '/var/lib/redmirror/.ssh');
 	chown(0, $gid, '/var/lib/redmirror/.ssh/id_ed25519');
 	chmod(0640, '/var/lib/redmirror/.ssh/id_ed25519');
 	chown(0, $gid, '/var/lib/redmirror/.ssh/id_ed25519.pub');
