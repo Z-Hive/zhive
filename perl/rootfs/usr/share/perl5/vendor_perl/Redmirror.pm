@@ -326,6 +326,7 @@ sub drbd_clone
 
 	my $source = shift(@drbd_names);
 	my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($source);
+	$self->throw("No such DRBD volume $source.") if not $drbd;
 
 	# If no destinations are passed, clone as date_tag_name
 	if (!@drbd_names) {
