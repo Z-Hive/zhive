@@ -40,6 +40,7 @@ Release:
 		* TODO:
 		* /proc/drbd
 		* die
+	* Make API backtraces (client and server side) work correctly with -d
 
 convert to perl
 	drbd-watch
