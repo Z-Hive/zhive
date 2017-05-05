@@ -1,0 +1,18 @@
+resource $name
+{
+	net {
+		shared-secret $secret;
+	}
+	on $host1 {
+		device minor $host1_minor;
+		disk $host1_ll_dev;
+		address $host1_address:$host1_port;
+		meta-disk internal;
+	}
+	on $host2 {
+		device minor $host2_minor;
+		disk $host2_ll_dev;
+		address $host2_address:$host2_port;
+		meta-disk internal;
+	}
+}
