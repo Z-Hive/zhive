@@ -1,35 +1,45 @@
 Notes from the week:
-	* pacemaker won't start if a DRBD is in a broken state (i.e. a resource definition exists but no ll_dev)
-	* after-resync-target snapshot trigger is hanging and creating an issue with LVM locking when running testing/drbd.pl (after waitfor, during delete)
-	* vm->delete()
-		API to each HV and undefine? (I know we're avoiding that for VM, but other solutions?)
+	* $r->vm_delete()
+		* for all hvs:
+			* snapshot to _deleted_
+			* undefine
+			* delete drbds (confirm this creates _deleted_ snapshot of ll_dev
 	* test:
 		* drbd-delete while VM is running
 		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
 
 Release:
+	* Commandline tools
+		* use try/catch around the calls that do the work
+		* If no -d (debug), just print the message. If -d, print entire $@
+	* vm-revert
+		* Fix directories (see mkspec)
+		* Allow partial dates as option
+			* need validator for partial dates (_snapshot_date_partial_ok)
+			* vm-revert --list [--tag] [--date] (@all/...) for valid revert options
+	* vm-snapshot
+		* Fix directories (see mkspec)
+		* --within time_to_complete (spread out snapshots over time_to_complete minutes)
+	* vm-clone
+		* Enable adding tag + date to add from snapshot of existing vm (like vm-revert but new name)
+	* vm-rename
+		* implement as clone and delete
+
+	* drbd-add
+		* Add --luks support (using popen for now)
+	* bash autocomplete
+		* support vm-revert date and tag completion
+
 	* unify groups
 	* verify that the method being called exists in the class method list
-	* vm-revert
-	* vm-snapshot
-	* bash autocomplete
-	* vm-rename
-	* drbd-snapshot --within (time to complete)
-		* -n can only be used when a single DRBD is passed
-	* drbd-add
-		* Do not create DRBD if --luks is specified and a luks daemon doesn't exist or is running
-		* Enable adding tag + date to add from snapshot of existing volumes
+	* parallelization
+		* drbd->{delete,ll_dev_snapshot}
 	* git grep fixes
 		* API::Client
 		* redmirror-api
 		* TODO:
 		* /proc/drbd
 		* die
-	* parallelization
-		* drbd->{delete,ll_dev_snapshot}
-	* Commandline tools
-		* use try/catch around the calls that do the work
-		* If no -d (debug), just print the message. If -d, print entire $@
 
 convert to perl
 	drbd-watch
