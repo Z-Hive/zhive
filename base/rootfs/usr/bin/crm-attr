@@ -7,6 +7,7 @@ use Getopt::Long;
 
 use Redmirror::VM;
 use Redmirror::Common qw/Error/;
+use Redmirror::Exception;
 
 my $quiet;
 my %opts;
@@ -14,6 +15,8 @@ GetOptions(
 	"type=s"	=> \$opts{type},
 	"key=s"		=> \$opts{key},
 	"quiet|q"	=> \$quiet,
+
+	"debug|d"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -45,8 +48,9 @@ sub usage
 	print STDERR "  --quiet|-q     Omits output.\n";
 	print STDERR "  --type <type>  Type of query. Valid types are util, meta, op and instance.\n";
 	print STDERR "  --key  <key>   Takes a comma separated list of XML decendants, going from\n";
-	print STDERR "                   parent to child from the output of\n";
-	print STDERR "                   crm_resource -q -r resource_name\n";
+	print STDERR "                 parent to child from the output of\n";
+	print STDERR "                 crm_resource -q -r resource_name\n";
+	print STDERR "  --debug|-d     Add additional debugging information for errors.\n";
 	print STDERR "\n";
 
 	print STDERR "  Exit codes: 0 if the specified key,chain contains a value, otherwise 1.\n";

@@ -37,6 +37,7 @@ sub usage
 	print STDERR "  --remote|-r host  The remote host to add the DRBD(s) to\n";
 	print STDERR "  --luks|-L         Format LUKS on top of DRBD(s)\n";
 	print STDERR "  --local-only|l    Only create the DRBD(s) locally\n";
+	print STDERR "  --debug|-d        Add additional debugging information for errors.\n";
 
 	return 1;
 }
