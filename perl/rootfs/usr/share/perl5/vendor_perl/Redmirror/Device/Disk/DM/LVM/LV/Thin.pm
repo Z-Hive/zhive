@@ -39,6 +39,8 @@ sub snapshot
 		$flags{$key} = $args{$key} if exists($args{$key});
 	}
 
+	$self->throw("Argument 'name' must be defined.") if not defined($flags{name});
+
 	my @flags = map {
 			if (defined($flags{$_})) {
 				( "--$_", $flags{$_} )
@@ -54,11 +56,11 @@ sub snapshot
 		\$txt,
 		\$txt);
 
-	my $newlv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
-
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	my $newlv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
 
 	return $newlv;
 }
