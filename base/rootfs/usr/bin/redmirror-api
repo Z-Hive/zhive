@@ -70,12 +70,6 @@ my $cmds = {
 		'/proc/meminfo' => sub { exec(@{ $_[0] }) }, # Only execute the traversal order
 		'/proc/drbd' => sub { exec(@{ $_[0] }) },
 	},
-	blockdev => {
-		'--getsize64'	=> sub { exec(@ARGV) },
-	},
-	cryptsetup => {
-		resize		=> sub { exec(@ARGV) },
-	},
 	virsh => {
 		'attach-device'	=> sub { exec(@ARGV) },
 		'detach-disk'	=> sub { exec(@ARGV) },
@@ -91,15 +85,8 @@ my $cmds = {
 		start		=> sub { exec(@ARGV) },
 		shutdown	=> sub { exec(@ARGV) },
 	},
-	fsync			=> sub { exec(@ARGV) },
 	lvs				=> sub { exec(@ARGV) },
-	lvcreate		=> sub { log_exec(@ARGV) },
-	lvextend		=> sub { log_exec(@ARGV) },
-	'lv-snapshot'	=> sub { exec(@ARGV) },
 	drbdadm => {
-		'check-resize'	=> sub { exec(@ARGV) },
-		up				=> sub { exec(@ARGV) },
-		down			=> sub { exec(@ARGV) },
 		role			=> sub { exec(@ARGV) },
 		secondary		=> sub { exec(@ARGV) },
 		primary			=> sub { exec(@ARGV) },
@@ -131,11 +118,6 @@ my $cmds = {
 			},
 		get_pubkey				=> \&get_pubkey,
 		get_pubkey_redmirror	=> \&get_pubkey_redmirror,
-		drbd => {
-			add			=> \&drbd_add,
-			'add-res'	=> sub { exit !drbd_add_res(@_) },
-			delete		=> \&drbd_delete,
-		},
 	},
 };
 
@@ -234,224 +216,6 @@ sub get_pubkey_redmirror {
 	my $pubkey = <FH>;
 	print $pubkey;
 	close(FH);
-	exit 0;
-}
-
-# Create the resource file. This assumes the backing file is named $res-drbd.
-sub drbd_add_res {
-	my ($argv, $res, $secret, $port) = @_;
-
-	my $orig_res = $res;
-
-	$res =~ tr/a-zA-Z0-9._-//cd;
-
-	if ($res ne $orig_res) {
-		syslog(LOG_ERR, "Error: $orig_res is an invalid name.");
-		exit 1;
-	}
-
-	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
-
-	if (-e "/etc/drbd.d/$res.res") {
-		syslog(LOG_ERR, "Error: DRBD $res already exists on $vars{LOCAL_HV_FQDN}.");
-		exit 1;
-	}
-
-	my $ll_dev = drbd_ll_dev($res, $vars{LOCAL_HV_VG});
-	open(FH, '>', "/etc/drbd.d/$res.res") or die "/etc/drbd.d/$res.res: $!";
-	print FH qq{
-resource $res
-{
-	net {
-		shared-secret $secret;
-	}
-	on $vars{LOCAL_HV_FQDN} {
-		device minor $port;
-		disk $ll_dev;
-		address $vars{LOCAL_HV_IP}:$port;
-		meta-disk internal;
-	}
-	on $vars{REMOTE_HV_FQDN} {
-		device minor $port;
-		disk /dev/$vars{REMOTE_HV_VG}/$res-drbd;
-		address $vars{REMOTE_HV_IP}:$port;
-		meta-disk internal;
-	}
-}
-};
-	close(FH);
-
-	return 1;
-}
-
-# Calling convention:
-#   arg[0]: Arrayref to the list of the tree traversal
-#   arg[1..N]: List of the remaining unparsed args
-sub drbd_add {
-	my ($argv, $res, $secret, $port, $min_size, $pool) = @_;
-	my ($stdout, $stderr);
-
-	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
-	drbd_add_res($argv, $res, $secret, $port);
-
-	my $ext_size = popen3([ 'vgs', $vars{LOCAL_HV_VG}, qw/-o vg_extent_size --noheading --units k/ ],
-		undef,
-		undef,
-		\$stderr
-	);
-
-	syslog(LOG_ERR, "vgs: $stderr") if defined $stderr;
-
-	if (!defined($ext_size)) {
-		syslog(LOG_ERR, "Error: Failed to get vg_extent_size of $vars{LOCAL_HV_VG}.");
-		exit 1;
-	}
-
-	chomp($ext_size);
-	$ext_size =~ s/\..*$//;
-	my $lcm = lcm($ext_size, $min_size);
-	my $perfect = $min_size % $lcm == 0;
-	my $size = (int($min_size / $lcm) + 1) * $lcm;
-	$size = $min_size if $perfect;
-
-	my $ll_dev = drbd_ll_dev($res, $vars{LOCAL_HV_VG});
-	if (! -e "$ll_dev") {
-		popen3([ 'lvcreate', '-An',
-				'-n', $res . '-drbd',
-				'-T', "$vars{LOCAL_HV_VG}/" . (defined($pool)?$pool:$vars{LOCAL_HV_THINPOOL}),
-				'-V', $size . 'k' ],
-			undef, \$stdout, \$stderr
-		);
-
-		syslog(LOG_INFO, "lvcreate: $stdout") if defined $stdout;
-		syslog(LOG_ERR, "lvcreate: $stderr") if defined $stderr;
-
-		if (!($? >> 8) && drbd_init($res, %vars)) {
-			print "${size}\n";
-			exit 0;
-		}
-		else {
-			exit ($? >> 8);
-		}
-	}
-	else {
-		print STDERR "Volume $ll_dev already exists on $vars{LOCAL_HV_FQDN}.\n";
-		exit 1;
-	}
-}
-
-# This function is used to format the name of the lower level device, not query it since it doesn't exist yet.
-sub drbd_ll_dev
-{
-	my ($res, $vg) = @_;
-
-	return "/dev/$vg/$res-drbd";
-}
-
-sub drbd_init
-{
-	my $res = shift;
-	my %vars = @_;
-	my ($stdout, $stderr);
-
-	popen3([ qw/drbdadm -- --force wipe-md/, $res ],
-		undef, \$stdout, \$stderr
-	);
-
-	syslog(LOG_INFO, "drbdadm wipe-md: $stdout") if defined $stdout;
-	syslog(LOG_ERR, "drbdadm wipe-md: $stderr") if defined $stderr;
-
-	if ($? >> 8) {
-		print STDERR "Unable to wipe metadata for $res on $vars{LOCAL_HV_FQDN}.\n";
-		return 0;
-	}
-	else {
-		popen3([ qw/drbdadm -- --force --peer-max-bio-size 1M/,
-				'--al-stripes', $vars{DRBD_AL_STRIPES},
-				'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
-				'create-md', $res ],
-			undef, \$stdout, \$stderr
-		);
-
-		syslog(LOG_INFO, "drbdadm create-md: $stdout") if defined $stdout;
-		syslog(LOG_ERR, "drbdadm create-md: $stderr") if defined $stderr;
-
-		if ($? >> 8) {
-			print STDERR "Unable to create metadata for $res on $vars{LOCAL_HV_FQDN}.\n";
-			return 0;
-		}
-	}
-
-	return 1;
-}
-
-sub drbd_delete
-{
-	my ($argv, $res) = @_;
-
-	my ($stdout, $stderr);
-
-	my %vars = redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
-
-	$res =~ tr/a-zA-Z0-9._-//cd;
-
-	if (! -e "/etc/drbd.d/$res.res") {
-		print STDERR "Error: /etc/drbd.d/$res.res does not exist on $vars{LOCAL_HV_FQDN}.\n";
-		exit 1;
-	}
-
-	popen(qw/drbdadm sh-resource/, $res);
-	if ($? >> 8) {
-		print STDERR "Unable to query resource $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
-		exit 1;
-	}
-
-	my $ll_dev = popen(qw/drbdadm sh-ll-dev/, $res);
-	if ($? >> 8) {
-		print STDERR "Unable to sh-ll-dev for resource $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
-		exit 1;
-	}
-	chomp($ll_dev);
-
-	system(qw/drbdadm secondary/, $res);
-	system(qw/drbdadm disconnect/, $res) unless ($? >> 8);
-	if ($? >> 8) {
-		print STDERR "Unable to secondary/disconnect $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
-		exit 1;
-	}
-
-	popen3([ qw/lv-snapshot --setactivationskip --tag deleted/, $ll_dev ],
-		undef, \$stdout, \$stderr
-	);
-	syslog(LOG_INFO, "lv-snapshot $ll_dev: $stdout") if defined $stdout;
-	syslog(LOG_ERR, "lv-snapshot $ll_dev: $stderr") if defined $stderr;
-
-	if ($? >> 8) {
-		print STDERR "Unable to snapshot $ll_dev for resource $res, see logs.\n";
-		print STDERR "Manual intervention required on $vars{LOCAL_HV_FQDN}.\n";
-		exit 1;
-	}
-
-	system(qw/drbdadm down/, $res) unless ($? >> 8);
-	if ($? >> 8) {
-		print STDERR "Unable to down $res on $vars{LOCAL_HV_FQDN}, see logs.\n";
-		exit 1;
-	}
-
-	popen3([ qw/lvremove -An -f/, $ll_dev ],
-		undef, \$stdout, \$stderr
-	);
-	syslog(LOG_INFO, "lvremove $ll_dev: $stdout") if defined $stdout;
-	syslog(LOG_ERR, "lvremove $ll_dev: $stderr") if defined $stderr;
-
-	if ($? >> 8) {
-		print STDERR "Unable to remove $ll_dev for resource $res, see logs.\n";
-		print STDERR "Manual intervention required on $vars{LOCAL_HV_FQDN}.\n";
-		exit 1;
-	}
-
-	unlink "/etc/drbd.d/$res.res";
-
 	exit 0;
 }
 
