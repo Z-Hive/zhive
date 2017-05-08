@@ -5,6 +5,7 @@ use warnings;
 
 use Redmirror::Common;
 use Redmirror::Template;
+use Sys::Hostname;
 
 my $vm = shift;
 
@@ -16,13 +17,11 @@ if (!defined($vm) || !@ARGV) {
 my $location = popen('vm-locate', $vm);
 chomp($location);
 
-my %redvars = redvars();
-
 if (!$location) {
-	$location = $redvars{LOCAL_HV_FQDN};
+	$location = hostname();
 }
 
-if ($location ne $redvars{LOCAL_HV_FQDN}) {
+if ($location ne hostname()) {
 	exec(qw/redmirror-api --host/, $location, 'vm-attach', $vm, @ARGV);
 }
 

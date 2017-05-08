@@ -82,7 +82,7 @@ fi
 TEMP=$(mktemp)
 pcs cluster cib $TEMP
 
-if [ "$DEST" != "$(hostname)" ] && [ "$DEST" != "$REMOTE_HV_FQDN" ] && ! $CLEAR && [ -z "$CLEAR_REASON" ]; then
+if [ -n "$DEST" ] && ! hv-list --quiet --host "$DEST" @all && ! $CLEAR && [ -z "$CLEAR_REASON" ]; then
 	echo >&2 "The specified host ($DEST) is not a member of Redmirror. Aborting."
 	exit 1
 fi

@@ -36,7 +36,7 @@ function sb_troubleshoot()
 	echo
 
 	if [ $LOCAL_UPTIME -gt $REMOTE_UPTIME ]; then
-		echo "$VM has been running longer on ${LOCAL_HV_FQDN}."
+		echo "$VM has been running longer on $(hostname)."
 		echo "Recommended action: vm-sb-recover --in-favor-of $(hostname) $VM"
 	elif [ $LOCAL_UPTIME -lt $REMOTE_UPTIME ]; then
 		echo "$VM has been running longer on ${REMOTE_HV_FQDN}."
