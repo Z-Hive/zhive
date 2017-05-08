@@ -435,13 +435,11 @@ VirtualDomain_Start() {
 	if VirtualDomain_Status; then
 		ocf_log info "Virtual domain $DOMAIN_NAME already running."
 		return $OCF_SUCCESS
-	elif [ "$(virsh -c qemu+ssh://$REMOTE_HV_FQDN/system?command=/usr/libexec/redmirror-api.virsh domstate ${DOMAIN_NAME})" = 'running' ]; then
-		ocf_log error "Virtual domain $DOMAIN_NAME already running on $REMOTE_HV_FQDN."
-		ocf_exit_reason "Virtual domain $DOMAIN_NAME already running on $REMOTE_HV_FQDN."
-		return $OCF_ERR_GENERIC
 	fi
 
-	if ! remote_online; then
+	RESOURCES=$(echo $DRBD_RESOURCES |sed 's/,/ /g')
+	DISCONNECTED_RESOURCES=$(drbd-list --cstate WFConnection $RESOURCES)
+	if [ -n "$DISCONNECTED_RESOURCES" ]; then
 		ocf_log warn "Remote is not online, disconnecting."
 		drbd_change_cstate disconnect
 	fi
@@ -497,9 +495,9 @@ VirtualDomain_Start() {
 		sleep 1
 	done
 	
-	if ! remote_online; then
-		drbd_change_cstate connect
-	fi
+	for DRBD in $DISCONNECTED_RESOURCES; do
+		drbdadm connect $DRBD
+	done
 
 	return $OCF_SUCCESS
 }
@@ -690,7 +688,7 @@ VirtualDomain_Migrate_To() {
 		fi
 
 		# Make sure that DRBD is in a state that allows for migration.
-		vm_can_migrate
+		vm_can_migrate $target_node
 		rc=$?
 		if [ $rc -ne $OCF_SUCCESS ]; then
 			return $rc
@@ -777,7 +775,7 @@ VirtualDomain_Monitor() {
 	if [ ${rc} -eq ${OCF_SUCCESS} ]; then
 		if ! drbd-list --dstate UpToDate $DRBD_RESOURCES && ! drbd-list --dstate Consistent $DRBD_RESOURCES; then
 			ocf_log warn "Not all DRBDs are UpToDate locally, migrating VM."
-			vm-assign --reason 'drbd_error' --prio 150 --host $REMOTE_HV_FQDN $DOMAIN_NAME
+			vm-assign --reason 'drbd_error' --prio -INFINITY --host $(hostname) $DOMAIN_NAME
 		fi
 		# OK, the generic status check turned out fine.  Now, if we
 		# have monitor scripts defined, run them one after another.
@@ -854,16 +852,18 @@ vm_can_start()
 
 vm_can_migrate()
 {
+	target_node=$1
+
 	RSS=$(virsh dommemstat $DOMAIN_NAME |grep ^rss |cut -d ' ' -f2)
 	RSS_INFLATE=$(((110 * $RSS) / 100))
 
-	MEMSTATS=$(redmirror-api --host $REMOTE_HV_FQDN cat /proc/meminfo)
+	MEMSTATS=$(redmirror-api --host $target_node cat /proc/meminfo)
 	SWAP_FREE=$(echo "$MEMSTATS" |grep ^SwapFree |awk '{print $2}')
 	MEM_FREE=$(echo "$MEMSTATS" |grep ^MemAvailable |awk '{print $2}')
 	TOTAL_FREE=$(($SWAP_FREE / $FREE_SWAP_DIVISOR + $MEM_FREE))
 
 	if [ $RSS_INFLATE -ge $TOTAL_FREE ]; then
-		ocf_exit_reason "Insufficient memory on $REMOTE_HV_FQDN to migrate: $RSS_INFLATE vs $TOTAL_FREE"
+		ocf_exit_reason "Insufficient memory on $target_node to migrate: $RSS_INFLATE vs $TOTAL_FREE"
 		return $OCF_ERR_GENERIC
 	fi
 
@@ -881,7 +881,7 @@ vm_can_migrate()
 			return $OCF_ERR_GENERIC
 		fi
 		if [[ "$role" =~ Primary$ ]]; then
-			redmirror-api --host $REMOTE_HV_FQDN drbdadm secondary $DRBD_VOL
+			redmirror-api --host $target_node drbdadm secondary $DRBD_VOL
 			role=`$DRBDADM role $DRBD_VOL`
 
 			if [[ "$role" =~ Primary$ ]]; then
@@ -1045,7 +1045,8 @@ luks_close()
 
 remote_online()
 {
-	if hv-list -q --host $REMOTE_HV_FQDN --online @all; then
+	target_node=$1
+	if hv-list -q --host $target_node --online @all; then
 		return 0
 	fi
 
