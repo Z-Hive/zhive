@@ -26,11 +26,11 @@ if [ -z "$VM" ] || [ -z "$HV_TO_RECOVER" ]; then
 fi
 
 if [ "$HV_TO_RECOVER" = "$(hostname)" ]; then
-	DESTROY_LOC="$REMOTE_HV_IP"
-	RECOVER_LOC="$LOCAL_HV_IP"
+	DESTROY_LOC="$REMOTE_HV_FQDN"
+	RECOVER_LOC="$LOCAL_HV_FQDN"
 elif [ "$HV_TO_RECOVER" = "$REMOTE_HV_FQDN" ]; then
-	DESTROY_LOC="$LOCAL_HV_IP"
-	RECOVER_LOC="$REMOTE_HV_IP"
+	DESTROY_LOC="$LOCAL_HV_FQDN"
+	RECOVER_LOC="$REMOTE_HV_FQDN"
 else
 	echo "Hypervisor $HV_TO_RECOVER does not exist in Redmirror." 1>&2
 	exit 1
@@ -41,7 +41,7 @@ if ! virsh list --name |grep -q "$VM"; then
 	exit 0
 fi
 
-if ! ssh $REMOTE_HV_IP virsh list --name |grep -q "$VM"; then
+if ! ssh $REMOTE_HV_FQDN virsh list --name |grep -q "$VM"; then
 	echo "$VM is not running on both nodes." 1>&2
 	exit 0
 fi

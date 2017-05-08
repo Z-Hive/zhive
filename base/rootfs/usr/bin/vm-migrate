@@ -27,7 +27,7 @@ if [ -z "$1" ]; then
 	exit 1
 fi
 
-if ! redmirror-api --host $REMOTE_HV_IP true ; then
+if ! redmirror-api --host $REMOTE_HV_FQDN true ; then
 	echo >&2 "Cannot connect to remote hypervisor ${REMOTE_HV_FQDN}. Aborting."
 	exit 1
 fi

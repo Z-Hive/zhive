@@ -65,7 +65,7 @@ for NEW_VM in $@; do
 			perl -lne "print unless(m!<seclabel!..m!</seclabel>!)" | \
 			virsh define /proc/self/fd/0
 
-		virsh dumpxml $VM_NAME | redmirror-api --host $REMOTE_HV_IP 'virsh define /proc/self/fd/0'
+		virsh dumpxml $VM_NAME | redmirror-api --host $REMOTE_HV_FQDN 'virsh define /proc/self/fd/0'
 
 		IMPORT_LIST="$IMPORT_LIST /etc/libvirt/qemu/${VM_NAME}.xml"
 	done

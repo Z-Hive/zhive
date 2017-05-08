@@ -940,7 +940,7 @@ sub _map_drbd_to_pcs
 
 	async_send_requests(values(%requests));
 
-	my %vars = redvars(qr/^(REMOTE_HV_IP|DRBD_PCS_CACHE)=/);
+	my %vars = redvars(qr/^(DRBD_PCS_CACHE)=/);
 
 	open(my $out, '>', $vars{DRBD_PCS_CACHE})
 		or die "Couldn't open file: $!";

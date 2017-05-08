@@ -18,13 +18,13 @@ function sb_troubleshoot()
 		return 1
 	fi
 
-	if ! ssh $REMOTE_HV_IP virsh list --name |grep -q "$VM"; then
+	if ! ssh $REMOTE_HV_FQDN virsh list --name |grep -q "$VM"; then
 		$QUIET || echo "$VM is not running on both nodes."
 		return 1
 	fi
 
 	LOCAL_UPTIME=$(ps -p `pgrep -f "\-name $VM " -o` -o etimes=)
-	REMOTE_UPTIME=$(ssh $REMOTE_HV_IP "ps -p \`pgrep -f \"\-name $VM \" -o\` -o etimes=")
+	REMOTE_UPTIME=$(ssh $REMOTE_HV_FQDN "ps -p \`pgrep -f \"\-name $VM \" -o\` -o etimes=")
 
 	if [ "$LOCAL_UPTIME" -lt "$REMOTE_UPTIME" ]; then
 		DATE=$(perl -e "use POSIX; print strftime('%F', localtime(time() - $LOCAL_UPTIME))")

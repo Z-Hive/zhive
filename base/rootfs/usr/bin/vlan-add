@@ -57,8 +57,8 @@ EOT
 ifup vlanbr$VLAN
 ifup $VLAN_INTERFACE.$VLAN
 
-scp $CONF_DIR/ifcfg-$VLAN_INTERFACE.$VLAN $CONF_DIR/ifcfg-vlanbr$VLAN $REMOTE_HV_IP:$CONF_DIR
+scp $CONF_DIR/ifcfg-$VLAN_INTERFACE.$VLAN $CONF_DIR/ifcfg-vlanbr$VLAN $REMOTE_HV_FQDN:$CONF_DIR
 
-ssh $REMOTE_HV_IP "ifup vlanbr$VLAN; ifup $VLAN_INTERFACE.$VLAN"
+ssh $REMOTE_HV_FQDN "ifup vlanbr$VLAN; ifup $VLAN_INTERFACE.$VLAN"
 
 exit 0
