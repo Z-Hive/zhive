@@ -24,6 +24,8 @@ Release:
 		* Enable adding tag + date to add from snapshot of existing vm (like vm-revert but new name)
 	* vm-rename
 		* implement as clone and delete
+	* vm-attach/detach
+		* Refactor to use perl calls, get rid of virsh and system, use API (see vm-add)
 
 	* drbd-add
 		* Add --luks support (using popen for now)
