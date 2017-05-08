@@ -27,9 +27,9 @@ fi
 
 if [ "$HV_TO_RECOVER" = "$(hostname)" ]; then
 	DESTROY_LOC="$REMOTE_HV_FQDN"
-	RECOVER_LOC="$LOCAL_HV_FQDN"
+	RECOVER_LOC="$(hostname)"
 elif [ "$HV_TO_RECOVER" = "$REMOTE_HV_FQDN" ]; then
-	DESTROY_LOC="$LOCAL_HV_FQDN"
+	DESTROY_LOC="$(hostname)"
 	RECOVER_LOC="$REMOTE_HV_FQDN"
 else
 	echo "Hypervisor $HV_TO_RECOVER does not exist in Redmirror." 1>&2
