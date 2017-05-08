@@ -25,112 +25,19 @@ powerdown_all()
 	) > $FILE
 	chmod 755 $FILE
 
-	ssh $REMOTE_HV_IP 'shutdown -P now'
+	ssh $REMOTE_HV_FQDN 'shutdown -P now'
 
 	shutdown -P now
-}
-
-import_vm()
-{
-	TEMP=`mktemp`
-	pcs cluster cib $TEMP
-
-	for XML in $@; do
-		if ! [ -e "$XML" ]; then
-			echo "No such file $XML"
-			continue
-		fi
-
-		NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
-
-		if [[ "$NAME" =~ ^[0-9] ]]; then
-			echo "Name of VM cannot start with a number ($NAME)."
-			continue
-		fi
-
-		if ! virsh dominfo $NAME &> /dev/null; then
-			if ! virsh define $XML; then
-				echo "Couldn't define $XML!"
-				continue
-			fi
-
-			cat $XML | redmirror-api --host $REMOTE_HV_IP "virsh define /proc/self/fd/0"
-		fi
-
-		pcs -f $TEMP resource create $NAME ocf:redmirror:vm-drbd \
-			config="/etc/libvirt/qemu/${NAME}.xml" \
-			hypervisor="qemu:///system" \
-			migration_transport="ssh" \
-			meta allow-migrate="true" start_prio="50" target-role="Stopped"
-	done
-
-	pcs cluster cib-push $TEMP
-
-	echo >&2 "No VMs were assigned to hypervisors, you may wish to use vm-assign to do so."
-	rm -f $TEMP
-
-	return 0
-}
-
-delete_vm()
-{
-	VM=$1
-
-	echo "WARNING: You are about to shut down $VM and remove it from the virtual mirror."
-	echo -n "Type CONFIRM if you wish to continue: "
-	read CONF
-
-	if [ "$CONF" != "CONFIRM" ]; then
-		echo "Aborting."
-		exit 1
-	fi
-
-	pcs resource disable $VM
-
-	LOC=`crm_resource --resource $VM --locate --quiet`
-	COUNT=0
-	while ! [ -z "$LOC" ]; do
-		echo -n "."
-		COUNT=$(($COUNT+1))
-		sleep 1
-		LOC=`crm_resource --resource $VM --locate --quiet`
-
-		if [ "$COUNT" -ge 180 ]; then
-			echo
-			echo "$VM did not shut down within 180 seconds. Cannot remove from virtual mirror until $VM is shut down."
-			return 1
-		fi
-	done
-	echo
-
-	pcs resource delete $VM
-	if [ $rc -ne 0 ]; then
-		echo "Could not remove $VM from virtual mirror!"
-		return 1
-	fi
-
-	echo "$VM successfully stopped and removed from the virtual mirror."
-
-	return 0
 }
 
 CMD=$1
 
 case $CMD in
-	import)
-		shift
-		import_vm $@
-	;;
-	delete)
-		delete_vm $2
-	;;
 	powerdown-all)
 		powerdown_all
 	;;
 	*)
-		echo "Usage: `basename $0` (import|delete|powerdown-all) (/path/to/xml [host]|vm-name)"
-		echo "  import takes a path to an XML and delete takes a VM name"
-		echo "  [host] is optionally the host the VM should run on"
+		echo "Usage: `basename $0` powerdown-all"
 		echo "  powerdown-all takes no arguments and powers down all virtual machines and both hypervisor nodes."
 		exit 1
 	;;
