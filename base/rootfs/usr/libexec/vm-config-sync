@@ -1,7 +1,5 @@
 #!/bin/bash
 
-. /etc/redmirror/functions
-
 if [ -z "$1" ]; then
 	echo >&2 "Usage: $(basename $0) (VM|@groupname) [...]"
 	echo >&2 "  This script synchronizes libvirt XML that has been remotely updated."
@@ -40,7 +38,7 @@ for RESOURCE in $RESOURCES; do
 		pcs resource update $RESOURCE meta config_last_updated="$LAST_UPDATED_LOC,$LAST_UPDATED_EPOCH"
 	fi
 
-	if hv-list -q --online $LAST_UPDATED_LOC && [ "$LAST_UPDATED_LOC" != "$LOCAL_HV_FQDN" ]; then
+	if hv-list -q --online $LAST_UPDATED_LOC && [ "$LAST_UPDATED_LOC" != "$(hostname)" ]; then
 		CONFIG=$(crm-attr --type instance --key config $RESOURCE)
 		if [ -z "$CONFIG" ]; then
 			CONFIG="/etc/libvirt/qemu/$RESOURCE.xml"

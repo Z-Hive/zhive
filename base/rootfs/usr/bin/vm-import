@@ -40,9 +40,9 @@ for XML in $@; do
 		hypervisor="qemu:///system" \
 		migration_transport="ssh" \
 		meta allow-migrate="true" start_prio="50" target-role="Stopped" \
-			config_last_updated="$LOCAL_HV_FQDN,$(date +%s)"
+			config_last_updated="$(hostname),$(date +%s)"
 
-	pcs -f $TEMP constraint location add migrate-$NAME $NAME $LOCAL_HV_FQDN 100
+	pcs -f $TEMP constraint location add migrate-$NAME $NAME $(hostname) 100
 done
 
 pcs cluster cib-push $TEMP

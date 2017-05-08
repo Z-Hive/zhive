@@ -1,7 +1,5 @@
 #!/bin/bash
 
-. /etc/redmirror/functions
-
 if [ -z "$1" ]; then
 	echo "Usage: `basename $0` VOL1 [VOL2 ...]"
 	exit 1

@@ -55,7 +55,7 @@ start()
 	sem_init $MIGRATION_SEMAPHORE $CONCURRENT_MIGRATIONS
 
 	echo 'Waiting for Pacemaker.'
-	while ! pcs cluster unstandby $LOCAL_HV_FQDN &> /dev/null; do
+	while ! pcs cluster unstandby $(hostname) &> /dev/null; do
 		sleep 1
 	done
 	echo 'Pacemaker is ready.'
@@ -82,7 +82,7 @@ stop()
 
 	. /etc/redmirror/functions
 
-	pcs cluster standby $LOCAL_HV_FQDN
+	pcs cluster standby $(hostname)
 
 	luks-gpg-close /dev/mapper/*-luks
 

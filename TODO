@@ -108,9 +108,11 @@ Documentation:
 
 luks-gpg-genkey
 	* add redmirror-api luks-gpg getkey VM_NAME
+	* Update to use /var/lib/redmirror/shared/keys/luks
 
 luks-gpg-open
 	* use the host of config_last_updated to fetch the key if you don't have one
+	* Update to use /var/lib/redmirror/shared/keys/luks
 
 organize packages for open source vs commercial
 create copywrite notices at the top of all scripts

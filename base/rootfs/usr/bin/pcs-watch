@@ -24,7 +24,7 @@ pcs_status()
 			cat "$TEMP" |grep "$i" |grep 'FAILED' |awk '{print $1, $3}' |column -t |sort
 			echo
 		fi
-		for j in $LOCAL_HV_FQDN $REMOTE_HV_FQDN 'Stopped'; do
+		for j in $(hostname) $REMOTE_HV_FQDN 'Stopped'; do
 			if [ -z "$(cat "$TEMP" |grep "$i" |grep "$j" |grep -v 'FAILED' |awk '{print $1, $3}')" ]; then
 				continue
 			fi

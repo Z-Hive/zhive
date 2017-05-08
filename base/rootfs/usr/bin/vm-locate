@@ -1,7 +1,5 @@
 #!/bin/bash
 
-. /etc/redmirror/functions
-
 function usage()
 {
 	echo 1>&2 "Usage: $(basename $0) VM"
