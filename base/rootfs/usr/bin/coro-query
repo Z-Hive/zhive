@@ -7,8 +7,9 @@ use Getopt::Long;
 
 my %opts;
 GetOptions(
-	"host=s"	=> \$opts{host},
-	"status"	=> \$opts{status},
+	"host=s"		=> \$opts{host},
+	"status"		=> \$opts{status},
+	"list-hosts"	=> \$opts{list_hosts},
 # TODO: Support querying the IP address per ring
 #	"ip"		=> \$opts{ip},
 #	"ring=i"	=> \$opts{ring},
@@ -47,6 +48,11 @@ while (defined($line = <IN>)) {
 }
 close(IN);
 
+if (! defined($tree{nodelist}{node})) {
+	print STDERR "Cannot find node list. Is Corosync running?\n";
+	exit 1;
+}
+
 my $node_id;
 if ($opts{cfg_node_count}) {
 	print scalar(keys %{ $tree{nodelist}{node} }) . "\n";
@@ -56,7 +62,7 @@ elsif ($opts{joined_node_count}) {
 	my $count = scalar(grep { $_->{status} eq 'joined' } values %$members);
 	print "$count\n";
 }
-elsif ($opts{host} && defined($tree{nodelist}{node})) {
+elsif ($opts{host}) {
 	my $nodes = $tree{nodelist}{node};
 	foreach my $k (keys %{ $nodes }) {
 		if (defined($nodes->{$k}->{ring0_addr}) && $nodes->{$k}->{ring0_addr} eq $opts{host}) {
@@ -85,6 +91,12 @@ elsif ($opts{host} && defined($tree{nodelist}{node})) {
 		exit 1;
 	}
 }
+elsif ($opts{list_hosts}) {
+	my $nodes = $tree{nodelist}{node};
+	foreach my $k (keys %{ $nodes }) {
+		print "$nodes->{$k}->{ring0_addr}\n" if defined($nodes->{$k}->{ring0_addr});
+	}
+}
 else {
 	print STDERR "Unknown query.\n";
 	usage();
@@ -96,6 +108,7 @@ sub usage
 {
 	print STDERR "Usage: coro-query [options]\n";
 	print STDERR "  --host <host> --status  Join status of <host>\n";
+	print STDERR "  --list-hosts            List configured hosts\n";
 	print STDERR "  --joined-node-count     Number of joined nodes\n";
 	print STDERR "  --cfg-node-count        Number of configured nodes\n";
 	exit 1;
