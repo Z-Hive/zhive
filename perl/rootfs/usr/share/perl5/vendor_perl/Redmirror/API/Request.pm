@@ -261,11 +261,11 @@ sub result
 {
 	my ($self, $part) = @_;
 
-	my $ret = $part->{request_ref}->{_result};
-
-	if (!defined($ret)) {
+	if (!exists($part->{request_ref}->{_result})) {
 		$part->throw("Request has no result! Did you call async_send_requests?");
 	}
+
+	my $ret = $part->{request_ref}->{_result};
 
 	return @$ret if wantarray;
 	$part->throw("!wantarray, but result has more than one element.") if @$ret > 1;
