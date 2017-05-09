@@ -99,7 +99,7 @@ echo '/var/lib/redmirror'
 echo '%attr(-, redmirror, redmirror) /var/lib/redmirror/shared'
 echo '/var/log/redmirror'
 for SCRIPT in $SCRIPTS; do
-echo "/usr/bin/$SCRIPT"
+echo "%attr(0755, root, root) /usr/bin/$SCRIPT"
 done
 echo '/var/cache/redmirror'
 echo '%config(noreplace) /usr/lib/sysctl.d/10-redmirror-vmm-adjustments.conf'
