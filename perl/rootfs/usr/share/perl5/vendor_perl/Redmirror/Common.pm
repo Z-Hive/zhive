@@ -465,7 +465,7 @@ sub pid_find
 
 	my @ret;
 	foreach my $pid (@pids) {
-		open(my $fh, '<', "/proc/$pid/cmdline") || throw("Couldn't open cmdline for process $pid");
+		open(my $fh, '<', "/proc/$pid/cmdline") || next;
 
 		local $/ = undef;
 
