@@ -42,6 +42,7 @@ Release:
 		* TODO:
 		* /proc/drbd
 		* die
+		* sub popen
 	* Make API backtraces (client and server side) work correctly with -d
 
 convert to perl
