@@ -47,8 +47,6 @@ else
 	echo "Key $GPG_KEY_DIR/${VOL_NAME}.gpg already exists, adding existing key and not generating a new one."
 fi
 
-scp /$GPG_KEY_DIR/${VOL_NAME}.gpg $REMOTE_HV_FQDN:/$GPG_KEY_DIR/
-
 TEMP_GPG=`mktemp`
 
 gpg -e -u $GPG_USER -r $GPG_USER $TEMP_GPG
