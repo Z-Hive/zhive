@@ -6,112 +6,179 @@ use warnings;
 use Redmirror;
 use Redmirror::VM;
 use Redmirror::Common qw/Error/;
+use Redmirror::Exception;
 use Redmirror::API::Request;
 
 use Getopt::Long;
 
 my %opts;
 GetOptions(
-	'keep-oldest'	=> \$opts{keep_oldest},
-	'fix'			=> \$opts{keep_oldest},
-	'keep-newest'	=> \$opts{keep_newest}
+	'keep-oldest|fix'	=> \$opts{keep_oldest},
+	'keep-newest'		=> \$opts{keep_newest},
+	'in-favor-of=s'		=> \$opts{in_favor_of},
+
+	'debug|d'			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage () && exit 1;
 
-my $vmname = shift;
+my @vmnames = @ARGV;
 
-if (!defined($vmname)) {
+if (! @ARGV) {
 	usage() && exit 1;
 }
 
+my $exit = 0;
+
 my $r = Redmirror->new();
 my @hvs = $r->hv_list('@all');
+my @vms = $r->vm_list(@ARGV);
 
-my @reqs;
-my %vms;
-foreach my $hv (@hvs) {
-	my $hvname = $hv->get_name();
-	my $req = Redmirror::API::Request->new(host => $hvname);
-	push @reqs, $req;
-
-	my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
-
-	$vms{$hvname} = $vm->get_start_time();
-}
-
-async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, @reqs);
-
-$vms{$_} = Redmirror::API::Request->result($vms{$_}) foreach (keys %vms);
-
-my ($newest_time, $oldest_time);
-my ($newest_hv, $oldest_hv);
-my @running_hvs;
-foreach my $hv (keys %vms) {
-	next if ! defined $vms{$hv};
-	push @running_hvs, $hv;
-
-	$newest_time //= $vms{$hv};
-	$newest_hv //= $hv;
-
-	$oldest_time //= $vms{$hv};
-	$oldest_hv //= $hv;
-
-	if ($vms{$hv} > $newest_time) {
-		$newest_time = $vms{$hv};
-		$newest_hv = $hv;
-	}
-	elsif ($vms{$hv} < $oldest_time) {
-		$oldest_time = $vms{$hv};
-		$oldest_hv = $hv;
-	}
-}
-
-if (@running_hvs > 1) {
-	if ($opts{keep_oldest} || $opts{keep_newest}) {
-		my $fix_req;
-		my @req;
-		foreach my $hv (keys %vms) {
-			if (($opts{keep_oldest} && $hv eq $oldest_hv) || ($opts{keep_newest} && $hv eq $newest_hv)) {
-				$fix_req = Redmirror::API::Request->new(host => $hv);
-				next;
-			}
-
-			my $req = Redmirror::API::Request->new(host => $hv);
-			push @reqs, $req;
-
-			my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
-			$vm->suspend();
-			$vm->snapshot(snap_local => 1, tag => 'split-brain');
-			$vm->destroy();
-
-			foreach my $disk ($vm->get_disks()) {
-				$disk->secondary();
-				$disk->connect('discard-my-data' => 1);
-			}
-		}
-
-		async_send_requests(@reqs);
-
-		my $vm = $fix_req->add('Redmirror::VM')->get_vm_by_name($vmname);
-
-		foreach my $disk ($vm->get_disks()) {
-			$disk->connect();
-		}
-		async_send_requests($fix_req);
-
-		exit 0;
-	}
-
-	Error("$vmname is running the following hypervisors:", @running_hvs);
-	print "Recommended action: vm-sb-troubleshoot --fix $vmname\n";
+if (! @vms) {
+	Error("No VMs found.");
 	exit 1;
 }
 
-exit 0;
+my %vm_hv_favor;
+my %vm_status;
+foreach my $vm (@vms) {
+	my $vmname = $vm->get_name();
+	my $status = check($vmname, @hvs);
+	if ($status->{oldest} eq $status->{newest}) {
+		next;
+	}
+
+	if ($opts{keep_oldest}) {
+		$vm_hv_favor{$vmname} = $status->{oldest};
+	}
+	elsif ($opts{keep_newest}) {
+		$vm_hv_favor{$vmname} = $status->{newest};
+	}
+	elsif ($opts{in_favor_of}) {
+		if ($opts{in_favor_of} eq $status->{oldest} || $opts{in_favor_of} eq $status->{newest}) {
+			$vm_hv_favor{$vmname} = $opts{in_favor_of};
+		}
+		else {
+			Error("$vmname is running on multiple hosts but is not running on $opts{in_favor_of}, skipping.");
+			next;
+		}
+	}
+
+	$vm_status{$vmname} = $status;
+}
+
+foreach my $vm (@vms) {
+	my $vmname = $vm->get_name();
+	my $status = $vm_status{$vmname};
+	next if (! $status);
+	if (! $vm_hv_favor{$vmname}) {
+		Error("$vmname is running the following hypervisors:",
+				map {
+					my $t = time - $status->{running}->{$_};
+					sprintf('%s[%.2fh]', $_, ($t / 3600));
+				} keys (%{ $status->{running} })
+			);
+		$exit = 1;
+	}
+	else {
+		fix($vmname, $vm_hv_favor{$vmname}, keys (%{ $status->{running} }));
+	}
+
+}
+
+exit $exit;
+
+########################################################################
 
 sub usage
 {
-	print STDERR "Usage: $0 [options] vmname\n";
-	print STDERR "  --destroy-on hvname  Destroy vmname on hvname\n";
+	print STDERR "Usage: $0 [options] vmname1|\@group1 [...]\n";
+	print STDERR "  --keep-oldest|fix       Keep oldest running VM, force-stop the rest.\n";
+	print STDERR "  --keep-newest           Keep newest running VM, force-stop the rest.\n";
+	print STDERR "  --in-favor-of <hvname>  Keep VM running on <hvname>, force-stop the rest.\n";
+	print STDERR "  The above options are applied per VM.\n";
 
 	return 1;
+}
+
+sub check
+{
+	my ($vmname, @hvs) = @_;
+
+	my @reqs;
+	my %vms;
+	foreach my $hv (@hvs) {
+		my $hvname = $hv->get_name();
+		my $req = Redmirror::API::Request->new(host => $hvname);
+		push @reqs, $req;
+
+		my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
+
+		$vms{$hvname} = $vm->get_start_time();
+	}
+
+	async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, @reqs);
+
+	$vms{$_} = Redmirror::API::Request->result($vms{$_}) foreach (keys %vms);
+
+	my ($newest_time, $oldest_time);
+	my ($newest_hv, $oldest_hv);
+	foreach my $hv (keys %vms) {
+		if (! defined($vms{$hv})) {
+			delete($vms{$hv});
+			next;
+		}
+
+		$newest_time //= $vms{$hv};
+		$newest_hv //= $hv;
+
+		$oldest_time //= $vms{$hv};
+		$oldest_hv //= $hv;
+
+		if ($vms{$hv} >= $newest_time) {
+			$newest_time = $vms{$hv};
+			$newest_hv = $hv;
+		}
+		elsif ($vms{$hv} < $oldest_time) {
+			$oldest_time = $vms{$hv};
+			$oldest_hv = $hv;
+		}
+	}
+
+	return {
+		oldest => $oldest_hv,
+		newest => $newest_hv,
+		running => \%vms
+	}
+}
+
+sub fix {
+	my ($vmname, $in_favor_of, @hvs) = @_;
+
+	my $fix_req = Redmirror::API::Request->new(host => $in_favor_of);
+	my @reqs;
+
+	foreach my $hv (@hvs) {
+		next if ($hv eq $in_favor_of);
+
+		my $req = Redmirror::API::Request->new(host => $hv);
+		push @reqs, $req;
+
+		my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
+		$vm->suspend();
+		$vm->snapshot(snap_local => 1, tag => 'split-brain-reject');
+		$vm->destroy();
+
+		foreach my $disk ($vm->get_disks()) {
+			$disk->secondary();
+			$disk->connect('discard-my-data' => 1);
+		}
+	}
+
+	async_send_requests(@reqs);
+
+	my $vm = $fix_req->add('Redmirror::VM')->get_vm_by_name($vmname);
+
+	foreach my $disk ($vm->get_disks()) {
+		$disk->connect();
+	}
+	async_send_requests($fix_req);
 }
