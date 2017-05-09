@@ -465,11 +465,16 @@ sub connect
 
 	my $valid_opts = {
 		'ping-timeout'		=> 1,
-		'ping-int'			=> 1,
+		'ping-int'			=> 1
+	};
+
+	my $valid_flags = {
 		'discard-my-data'	=> 1
 	};
 
-	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
+	my @opts;
+	push @opts, map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
+	push @opts, map { "--$_" } grep { defined($valid_flags->{$_}) } keys %opts;
 
 	popen('drbdadm', 'connect', $self->{name}, @opts);
 	return ($? >> 8) == 0;
