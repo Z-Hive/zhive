@@ -20,7 +20,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(redvars itoa26 atoi26 gcd lcm randbytes_base64 popen popen3 hashdive Backtrace Debug Error Fatal);
+	@EXPORT = qw(redvars itoa26 atoi26 gcd lcm randbytes_base64 popen popen3 pid_find hashdive Backtrace Debug Error Fatal);
 	@EXPORT_OK = (@EXPORT);
 
 	foreach (qw/debug error warning log/) {
@@ -451,6 +451,35 @@ sub popen3
 	$SIG{CHLD} = $old_sigchld if defined($old_sigchld);
 
 	return $$stdout;
+}
+
+sub pid_find
+{
+	my $regex = shift;
+
+	opendir(my $procs, '/proc') || throw("Could not open /proc");
+
+	my @pids = grep { /^\d+$/ } readdir($procs);
+
+	closedir($procs);
+
+	my @ret;
+	foreach my $pid (@pids) {
+		open(my $fh, '<', "/proc/$pid/cmdline") || throw("Couldn't open cmdline for process $pid");
+
+		local $/ = undef;
+
+		my $cmdline = <$fh>;
+		$cmdline =~ s/\0/ /gs;
+
+		close($fh);
+
+		if ($cmdline =~ m!$regex!) {
+			push @ret, $pid;
+		}
+	}
+
+	return @ret;
 }
 
 1;
