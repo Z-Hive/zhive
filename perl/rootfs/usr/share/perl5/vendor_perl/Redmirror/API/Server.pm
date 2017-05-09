@@ -87,7 +87,9 @@ sub _do_api_call
 			[ $object->$function(@$args) ];
 		};
 
+		my $ignored_exception;
 		if ($@ && $request_options->{ignore_exceptions}) {
+			$ignored_exception = $@;
 			undef $@;
 			$return = [];
 		}
@@ -97,7 +99,8 @@ sub _do_api_call
 		### Build and return response
 		my $resp = {
 				$@ ? (exception => $@) : (),
-				defined($return) ? (retval => $return) : ()
+				defined($return) ? (retval => $return) : (),
+				defined($ignored_exception) ? (ignored_exception => $ignored_exception) : ()
 			};
 
 		push @resp, $resp;
