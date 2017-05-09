@@ -86,6 +86,12 @@ sub _do_api_call
 			}
 			[ $object->$function(@$args) ];
 		};
+
+		if ($@ && $request_options->{ignore_exceptions}) {
+			undef $@;
+			$return = [];
+		}
+
 		print STDERR "==DONE=== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 
 		### Build and return response
