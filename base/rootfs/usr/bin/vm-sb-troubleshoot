@@ -1,62 +1,117 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-. /etc/redmirror/functions
+use strict;
+use warnings;
 
-function sb_troubleshoot()
-{
-	QUIET=false
+use Redmirror;
+use Redmirror::VM;
+use Redmirror::Common qw/Error/;
+use Redmirror::API::Request;
 
-	if [ "$1" = '--quiet' ]; then
-		QUIET=true
-		shift
-	fi
+use Getopt::Long;
 
-	VM=$1
+my %opts;
+GetOptions(
+	'keep-oldest'	=> \$opts{keep_oldest},
+	'fix'			=> \$opts{keep_oldest},
+	'keep-newest'	=> \$opts{keep_newest}
+) or usage () && exit 1;
 
-	if ! virsh list --name |grep -q "$VM"; then
-		$QUIET || echo "$VM is not running on both nodes."
-		return 1
-	fi
+my $vmname = shift;
 
-	if ! ssh $REMOTE_HV_FQDN virsh list --name |grep -q "$VM"; then
-		$QUIET || echo "$VM is not running on both nodes."
-		return 1
-	fi
-
-	LOCAL_UPTIME=$(ps -p `pgrep -f "\-name $VM " -o` -o etimes=)
-	REMOTE_UPTIME=$(ssh $REMOTE_HV_FQDN "ps -p \`pgrep -f \"\-name $VM \" -o\` -o etimes=")
-
-	if [ "$LOCAL_UPTIME" -lt "$REMOTE_UPTIME" ]; then
-		DATE=$(perl -e "use POSIX; print strftime('%F', localtime(time() - $LOCAL_UPTIME))")
-	else
-		DATE=$(perl -e "use POSIX; print strftime('%F', localtime(time() - $REMOTE_UPTIME))")
-	fi
-
-	echo "$VM is running on both $(hostname) and ${REMOTE_HV_FQDN}."
-	echo
-
-	if [ $LOCAL_UPTIME -gt $REMOTE_UPTIME ]; then
-		echo "$VM has been running longer on $(hostname)."
-		echo "Recommended action: vm-sb-recover --in-favor-of $(hostname) $VM"
-	elif [ $LOCAL_UPTIME -lt $REMOTE_UPTIME ]; then
-		echo "$VM has been running longer on ${REMOTE_HV_FQDN}."
-		echo "Recommended action: vm-sb-recover --in-favor-of $REMOTE_HV_FQDN $VM"
-	fi
-
-	return 1
+if (!defined($vmname)) {
+	usage() && exit 1;
 }
 
-VM=$1
+my $r = Redmirror->new();
+my @hvs = $r->hv_list('@all');
 
-if [ -n "$VM" ]; then
-	sb_troubleshoot $VM
-	exit 0
-fi
+my @reqs;
+my %vms;
+foreach my $hv (@hvs) {
+	my $hvname = $hv->get_name();
+	my $req = Redmirror::API::Request->new(host => $hvname);
+	push @reqs, $req;
 
-VMS=$(virsh list --name)
+	my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
 
-for i in $VMS; do
-	sb_troubleshoot --quiet "$i"
-done
+	$vms{$hvname} = $vm->get_start_time();
+}
 
-exit 1
+async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, @reqs);
+
+$vms{$_} = Redmirror::API::Request->result($vms{$_}) foreach (keys %vms);
+
+my ($newest_time, $oldest_time);
+my ($newest_hv, $oldest_hv);
+my @running_hvs;
+foreach my $hv (keys %vms) {
+	next if ! defined $vms{$hv};
+	push @running_hvs, $hv;
+
+	$newest_time //= $vms{$hv};
+	$newest_hv //= $hv;
+
+	$oldest_time //= $vms{$hv};
+	$oldest_hv //= $hv;
+
+	if ($vms{$hv} > $newest_time) {
+		$newest_time = $vms{$hv};
+		$newest_hv = $hv;
+	}
+	elsif ($vms{$hv} < $oldest_time) {
+		$oldest_time = $vms{$hv};
+		$oldest_hv = $hv;
+	}
+}
+
+if (@running_hvs > 1) {
+	if ($opts{keep_oldest} || $opts{keep_newest}) {
+		my $fix_req;
+		my @req;
+		foreach my $hv (keys %vms) {
+			if (($opts{keep_oldest} && $hv eq $oldest_hv) || ($opts{keep_newest} && $hv eq $newest_hv)) {
+				$fix_req = Redmirror::API::Request->new(host => $hv);
+				next;
+			}
+
+			my $req = Redmirror::API::Request->new(host => $hv);
+			push @reqs, $req;
+
+			my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
+			$vm->suspend();
+			$vm->snapshot(snap_local => 1, tag => 'split-brain');
+			$vm->destroy();
+
+			foreach my $disk ($vm->get_disks()) {
+				$disk->secondary();
+				$disk->connect('discard-my-data' => 1);
+			}
+		}
+
+		async_send_requests(@reqs);
+
+		my $vm = $fix_req->add('Redmirror::VM')->get_vm_by_name($vmname);
+
+		foreach my $disk ($vm->get_disks()) {
+			$disk->connect();
+		}
+		async_send_requests($fix_req);
+
+		exit 0;
+	}
+
+	Error("$vmname is running the following hypervisors:", @running_hvs);
+	print "Recommended action: vm-sb-troubleshoot --fix $vmname\n";
+	exit 1;
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: $0 [options] vmname\n";
+	print STDERR "  --destroy-on hvname  Destroy vmname on hvname\n";
+
+	return 1;
+}
