@@ -232,6 +232,54 @@ sub stop
 	return !($? >> 8);
 }
 
+sub destroy
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->destroy();
+	};
+	catch {
+		$self->throw("Failed to destroy $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
+sub suspend
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->suspend();
+	};
+	catch {
+		$self->throw("Failed to suspend $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
+sub resume
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->resume();
+	};
+	catch {
+		$self->throw("Failed to resume $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
 sub locate
 {
 	my $self = shift;
@@ -249,6 +297,43 @@ sub cleanup
 	popen('vm-cleanup', $self->{vm_name});
 
 	return !($? >> 8);
+}
+
+sub get_uuid
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+	my $uuid;
+	try {
+		$uuid = $dom->get_uuid_string();
+	};
+	catch {
+		$self->throw("Unable to obtain UUID for $self->{vm_name}");
+	};
+
+	return $uuid;
+}
+
+sub get_start_time
+{
+	my $self = shift;
+
+	my $uuid = $self->get_uuid();
+
+	my @pid = pid_find("qemu-kvm.*-uuid $uuid");
+
+	if (@pid > 1) {
+		$self->throw("More than one process running with UUID $uuid.");
+	}
+	elsif (!@pid) {
+		$self->throw("Cannot find PID of UUID $uuid.");
+	}
+
+	my $filename = "/proc/$pid[0]/.";
+	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($filename);
+
+	return $mtime;
 }
 
 sub attach_device
@@ -840,6 +925,21 @@ Start $vm. Returns 1 on success and 0 on failure.
 Stop $vm. Returns 1 on success and 0 on failure.
 
 
+=item $vm->destroy();
+
+Destroy $vm. Returns 1 on success, otherwise throws.
+
+
+=item $vm->suspend();
+
+Suspend execution of $vm. Returns 1 on success, otherwise throws.
+
+
+=item $vm->resume();
+
+Resume execution of $vm. Returns 1 on success, otherwise throws.
+
+
 =item my $location = $vm->locate();
 
 Returns the currenty location of $vm.
@@ -848,6 +948,17 @@ Returns the currenty location of $vm.
 =item $vm->cleanup();
 
 Issue a cleanup on $vm.
+
+
+=item $vm->get_uuid();
+
+Get the UUID of $vm from Libvirt.
+
+
+=item $vm->get_start_time();
+
+Returns the Unix time that the QEMU process launched by Libvirt was
+started. Note that this resets on migration since it is a new process.
 
 
 =item $vm->attach_device(%device);
