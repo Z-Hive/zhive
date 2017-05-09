@@ -11,14 +11,6 @@ fi
 
 case $PACKAGE in
 	redmirror)
-		if [ -z "$DIST" ]; then
-			echo "Distribution is required for package redmirror!"
-			exit 1
-		elif [ "$DIST" != 'el6' ] && [ "$DIST" != 'el7' ]; then
-			echo "$DIST is not a supported distribution."
-			exit 1
-		fi
-
 		REDMIRROR_PATH='/usr/src/redmirror-git/base'
 	;;
 	redmirror-luks)

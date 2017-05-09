@@ -71,19 +71,10 @@ echo '/usr/bin/semodule_package -o /usr/share/doc/redmirror/redmirror.pp -m /usr
 echo '/usr/sbin/semodule -s targeted -i /usr/share/doc/redmirror/redmirror.pp > /dev/null'
 echo 'systemctl daemon-reload'
 echo ''
+cd $TAR_PATH
 echo '%files'
 echo '%defattr (-, root, root)'
-echo '%config(noreplace) /usr/lib/sysctl.d/10-redmirror-vmm-adjustments.conf'
-echo '/etc/redmirror'
-
-echo "%attr(-, redmirror, redmirror) /etc/redmirror/templates"
-echo "%attr(-, redmirror, redmirror) /etc/redmirror/groups"
-cd $TAR_PATH
-for i in `find etc/redmirror/templates ! -type d`; do
-echo "%config(noreplace) /$i"
-done
-
-echo '%config(noreplace) /etc/redmirror/ssh/ssh_config'
+echo '/etc/bash_completion.d/redmirror'
 echo '/etc/cron.d/redmirror'
 echo '/etc/drbd.d/handlers/before-resync-target.d/01-disable-flush-before-resync-target'
 echo '/etc/drbd.d/handlers/after-resync-target.d/90-enable-flush-after-resync-target'
@@ -93,18 +84,31 @@ echo '/etc/drbd.d/handlers/after-resync-target.d/cleanup-pacemaker-resource'
 echo '/etc/drbd.d/handlers/on-primary.d/10-ioprio'
 echo '/etc/drbd.d/handlers/on-secondary.d/10-ioprio'
 echo '/etc/drbd.d/handlers/on-up.d/10-ioprio'
-echo '/etc/systemd/system/pacemaker.service.d/redmirror-override.conf'
 echo '/etc/modprobe.d/kvm.conf'
 echo '/etc/modules-load.d/redmirror-drbd.conf'
-echo '/etc/bash_completion.d/redmirror'
+echo '/etc/redmirror'
+echo "%attr(-, redmirror, redmirror) /etc/redmirror/groups"
+echo "%attr(-, redmirror, redmirror) /etc/redmirror/templates"
+for i in `find etc/redmirror/templates ! -type d`; do
+echo "%config(noreplace) /$i"
+done
+echo '%config(noreplace) /etc/redmirror/ssh/ssh_config'
+echo '/etc/systemd/system/pacemaker.service.d/redmirror-override.conf'
 echo '/usr/lib/ocf/resource.d/redmirror'
-echo '/usr/lib/udev/rules.d/drbd-lvm.rules'
-echo '/usr/lib/udev/udev-drbd-lvm'
-echo '/usr/share/doc/redmirror'
-echo '/var/cache/redmirror'
 echo '/var/lib/redmirror'
 echo '%attr(-, redmirror, redmirror) /var/lib/redmirror/shared'
 echo '/var/log/redmirror'
+for SCRIPT in $SCRIPTS; do
+echo "/usr/bin/$SCRIPT"
+done
+echo '/var/cache/redmirror'
+echo '%config(noreplace) /usr/lib/sysctl.d/10-redmirror-vmm-adjustments.conf'
+echo '/usr/lib/systemd/system/redmirror.service'
+echo '/usr/lib/systemd/system/redmirror-apid.service'
+echo '/usr/lib/systemd/system/redmirror-lsyncd.service'
+echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
+echo '/usr/lib/udev/rules.d/drbd-lvm.rules'
+echo '/usr/lib/udev/udev-drbd-lvm'
 echo '/usr/libexec/map-drbd-to-pcs'
 echo '/usr/libexec/redmirror'
 echo '/usr/libexec/redmirror-apid'
@@ -112,14 +116,4 @@ echo '/usr/libexec/redmirror-api.virsh'
 echo '/usr/libexec/redmirror-lsyncd-rsync'
 echo '/usr/libexec/redvars'
 echo '/usr/libexec/vm-config-sync'
-for SCRIPT in $SCRIPTS; do
-echo "/usr/bin/$SCRIPT"
-done
-if [ "$DIST" = 'el7' ]; then
-echo '/usr/lib/systemd/system/redmirror.service'
-echo '/usr/lib/systemd/system/redmirror-apid.service'
-echo '/usr/lib/systemd/system/redmirror-lsyncd.service'
-echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
-elif [ "$DIST" = 'el6' ]; then
-echo '/etc/init.d/redmirror'
-fi
+echo '/usr/share/doc/redmirror'
