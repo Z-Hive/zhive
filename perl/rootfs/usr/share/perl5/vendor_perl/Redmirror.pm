@@ -6,6 +6,8 @@ use warnings;
 
 use Redmirror::HV;
 use Redmirror::VM;
+use Redmirror::Pacemaker;
+use Redmirror::Pacemaker::CIB;
 use Redmirror::API::Client;
 use Redmirror::API::Request;
 use Redmirror::Lock;
@@ -708,6 +710,34 @@ sub _hv_list_match
 ###############################################################################
 ############## VM Functions ###################################################
 ###############################################################################
+
+sub vm_assign
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list(@vm_names);
+
+	if (!@vms) {
+		$self->throw("No VMs found for the given names");
+	}
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	foreach my $vm (@vms) {
+		$vm->assign(%$opts, cib => $cib);
+	}
+
+	$cib->commit();
+
+	return 1;
+}
 
 sub vm_revert
 {

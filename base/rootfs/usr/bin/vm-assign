@@ -1,104 +1,45 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-. /etc/redmirror/functions
+use strict;
+use warnings;
 
-REASON='migrate'
-PRIORITY=100
-CLEAR=false
+use Redmirror;
+use Redmirror::Exception;
 
-function usage()
-{
-	echo >&2 "Usage: vm-assign (--host <hypervisor>|--clear) [options] (vm|@group) [...]"
-	echo >&2 "  Assigns listed VMs to run on the hypervisor specified by <host>."
-	echo >&2 "  --host|-h         <hv>  Hypervisor to assign VMs to"
-	echo >&2 "  --clear|-c              Remove hypervisor assignments and allow Pacemaker to"
-	echo >&2 "                          put it where it would like."
-	echo >&2 "  --clear-reason|-C  <r>  Remove assignment reason <r>."
-	echo >&2 "  --reason|-r   <reason>  Reason for assignment (defaults to migrate)"
-	echo >&2 "  --prio|-p   <priority>  Assignment priority (defaults to 100)"
-	echo >&2 ""
-	echo >&2 "  If @group is specified, vm-assign will check /etc/redmirror/groups/vm/<group>"
-	echo >&2 "    for a flat file with a list of PCS resources in it and assign each one to"
-	echo >&2 "    location."
+use Getopt::Long;
+
+my %opts;
+GetOptions(
+	"host|h=s"		=> \$opts{host},
+	"clear|c"		=> \$opts{clear},
+	"reason|r=s"	=> \$opts{reason},
+	"prio|p=s"		=> \$opts{prio},
+
+	"debug|d"		=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+if (!@ARGV) {
+	usage() && exit 1;
 }
 
-while [[ "$1" =~ ^- ]]; do
-	case "$1" in
-		--host|-h)
-			shift
-			DEST=$1
-			if [ -z "$DEST" ]; then
-				echo >&2 "--host cannot be passed an empty argument."
-				exit 1;
-			fi
-		;;
-		--reason|-r)
-			shift
-			REASON=$1
-			if [ -z "$REASON" ]; then
-				echo >&2 "--reason cannot be passed an empty argument."
-				exit 1;
-			fi
-		;;
-		--prio|-p)
-			shift
-			PRIORITY=$1
-			if [ -z "$PRIORITY" ]; then
-				echo >&2 "--prio cannot be passed an empty argument."
-				exit 1;
-			fi
-		;;
-		--clear|-c)
-			CLEAR=true
-		;;
-		--clear-reason|-C)
-			shift
-			CLEAR_REASON=$1
-			if [ -z "$CLEAR_REASON" ]; then
-				echo >&2 "--clear-reason cannot be passed an empty argument."
-				exit 1;
-			fi
-		;;
-		*)
-			echo >&2 "Unknown option $1"
-			usage
-			exit 1;
-		;;
-	esac
-	shift
-done
+my $r = Redmirror->new();
 
-if [ -z "$DEST" ] && ! $CLEAR && [ -z "$CLEAR_REASON" ]; then
-	usage
-	exit 1
-fi
+$r->vm_assign(\%opts, @ARGV);
 
-RESOURCES=$(vm-list "$@")
-if [ -z "$RESOURCES" ]; then
-	echo >&2 "None of the specified resources are managed by Redmirror."
-	exit 1
-fi
+exit 0;
 
-TEMP=$(mktemp)
-pcs cluster cib $TEMP
+sub usage
+{
+	print STDERR "Usage: vm-assign (--host <hypervisor>|--clear) [options] (vm|\@group) [...]\n";
+	print STDERR "  Assigns listed VMs to run on the hypervisor specified by <host>.\n";
+	print STDERR "  --host|-h         <hv>  Hypervisor to assign VMs to\n";
+	print STDERR "  --clear|-c              Remove hypervisor assignments and allow Pacemaker to\n";
+	print STDERR "                          put it where it would like.\n";
+	print STDERR "  --reason|-r        <r>  Assignment reason to set or clear. Default: 'migrate'\n";
+	print STDERR "  --prio|-p   <priority>  Assignment priority. Default: 100\n";
+	print STDERR "  If \@group is specified, vm-assign will check /etc/redmirror/groups/vm/<group>\n";
+	print STDERR "    for a flat file with a list of PCS resources in it and assign each one to\n";
+	print STDERR "    location.\n";
 
-if [ -n "$DEST" ] && ! hv-list --quiet --host "$DEST" @all && ! $CLEAR && [ -z "$CLEAR_REASON" ]; then
-	echo >&2 "The specified host ($DEST) is not a member of Redmirror. Aborting."
-	exit 1
-fi
-
-for RESOURCE in $RESOURCES; do
-	if $CLEAR; then
-		pcs -f $TEMP resource clear $RESOURCE
-		pcs -f $TEMP constraint remove "migrate-$RESOURCE"
-	elif [ -n "$CLEAR_REASON" ]; then
-		pcs -f $TEMP constraint remove "$CLEAR_REASON-$RESOURCE"
-	else
-		pcs -f $TEMP constraint location add $REASON-$RESOURCE $RESOURCE $DEST $PRIORITY
-	fi
-done
-
-pcs cluster cib-push $TEMP > /dev/null
-rm $TEMP
-
-exit 0
+	return 1;
+}
