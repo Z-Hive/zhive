@@ -1,0 +1,138 @@
+package Redmirror::Pacemaker::CIB;
+use parent 'Redmirror::Object';
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Common;
+use Redmirror::Exception;
+
+use File::Temp qw/tempfile/;
+
+sub _class_api_methods
+{
+	return [
+		qw(
+			add
+			commit
+		)
+	];
+}
+
+sub add
+{
+	my ($self, @action) = @_;
+
+	if (!$self->{_tmpfile}) {
+		$self->_init_tmpfile();
+	}
+
+	if ($action[0] eq 'pcs') {
+		shift(@action);
+	}
+
+	my $err;
+	popen3([ qw/pcs -f/, $self->{_tmpfile}, @action ], undef, \$err, \$err);
+	if (($? >> 8) != 0) {
+		$self->throw("Unable to stage action '" . join(' ', @action) . "': $err");
+	}
+
+	return 1;
+}
+
+sub pcs
+{
+	my ($self, @action) = @_;
+
+	return $self->add(@action);
+}
+
+sub commit
+{
+	my $self = shift;
+
+	if (!defined($self->{_tmpfile}) || ! -e $self->{_tmpfile}) {
+		$self->throw("You must add an action before committing.");
+	}
+
+	# If Pacemaker ever changes its format, you might need to use `pcs cib-push $filename` instead,
+	# but currently this is faster:
+	my $err;
+	popen3([ qw/cibadmin --replace --xml-file/, $self->{_tmpfile} ], undef, \$err, \$err);
+	my $ret = ($? >> 8);
+
+	unlink($self->{_tmpfile});
+	delete($self->{_tmpfile});
+
+	if ($ret != 0) {
+		$self->throw("Failed to commit cib file: $err");
+	}
+
+	return 1;
+}
+
+sub _init_tmpfile
+{
+	my $self = shift;
+
+	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
+	# cibadmin is faster. If this diverges, replace cibadmin with `pcs cluster cib`:
+	my ($fh, $filename) = tempfile();
+	my $err;
+	popen3([ qw/cibadmin --local --query/ ], undef, $fh, \$err);
+	close($fh);
+
+	if (($? >> 8) != 0) {
+		$self->throw("Unable to query local cib: $err");
+	}
+
+	return $self->{_tmpfile} = $filename;
+}
+
+sub DESTROY
+{
+	my $self = shift;
+
+	return unless (defined($self->{_tmpfile}) && -e $self->{_tmpfile});
+
+	unlink($self->{_tmpfile});
+	delete($self->{_tmpfile});
+}
+
+1;
+__END__
+
+=head1 NAME
+
+Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
+
+=head1 SYNOPSIS
+
+    use Redmirror::Pacemaker::CIB;
+
+    $cib = Redmirror::Pacemaker::CIB->new();
+    $cib->add(qw/resource enable foo/);
+    $cib->add(qw/resource enable bar/);
+    $cib->commit();
+
+=head2 Methods
+
+=over 4
+
+=item $cib->add(@action);
+
+Stage @action to be commited
+
+
+=item $cib->pcs(@action);
+
+Alias for $cib->add(@action) to make call conventions the same between
+classful Redmirror::Pacemaker::CIB and classless Redmirror::Pacemaker
+
+
+=item $cib->commit();
+
+Commit all actions staged with $cib->add(@action)
+
+=back
