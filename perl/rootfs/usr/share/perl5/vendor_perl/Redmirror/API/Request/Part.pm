@@ -22,6 +22,17 @@ sub _class_vars
 	};
 }
 
+sub new
+{
+	my ($class, %args) = @_;
+
+	if (ref($class)) {
+		$class->throw("You may not call new using an API request.");
+	}
+
+	return $class->SUPER::new(%args);
+}
+
 sub AUTOLOAD {
 	our $depth;	BEGIN { $depth = 0; }
 
