@@ -9,6 +9,21 @@ Notes from the week:
 		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
 
 Release:
+	* Redmirror::Pacemaker
+		* get_cib
+		* commit_cib
+		* Redmirror::Pacemaker::CIB
+			* _tmpfile
+	* Redmirror::VM
+		* vm->assign(%args);
+			* cib => Redmirror::Pacemaker::CIB
+			* host => hvname
+			* reason => tag
+			* clear => reason
+	* Redmirror
+		* vm_assign({ opts }, @names)
+			* calls vm->assign(cib => Redmirror::Pacemaker::CIB, ...)
+
 	* Commandline tools
 		* use try/catch around the calls that do the work
 		* If no -d (debug), just print the message. If -d, print entire $@
@@ -32,7 +47,7 @@ Release:
 	* bash autocomplete
 		* support vm-revert date and tag completion
 
-	* unify groups
+	* throttle after-resync-target snapshots
 	* verify that the method being called exists in the class method list
 	* parallelization
 		* drbd->{delete,ll_dev_snapshot}
