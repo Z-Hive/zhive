@@ -1,13 +1,15 @@
-use strict;
-use warnings;
-
 package Redmirror::API;
 use parent 'Redmirror::Object';
+
+use strict;
+use warnings;
 
 # You must use any package that is instantiated by the API.
 use Redmirror::VM;
 use Redmirror::Common;
 use Redmirror::Exception;
+use Redmirror::Pacemaker;
+use Redmirror::Pacemaker::CIB;
 use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 
@@ -36,6 +38,7 @@ sub _can_deserialize
 
 	my $ok = [
 		qr/^Redmirror::Device::[a-zA-Z:]*$/,
+		qr/^Redmirror::Pacemaker(::CIB)?$/,
 		qr/^Redmirror::VM$/,
 		qr/^Redmirror$/
 	];
