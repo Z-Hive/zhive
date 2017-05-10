@@ -9,10 +9,11 @@ use Redmirror::Common;
 use Redmirror::Exception;
 use Redmirror::Template;
 use Redmirror::Device::Disk;
+use Redmirror::Pacemaker;
+use Redmirror::Pacemaker::CIB;
 
 use Sys::Virt;
 use Sys::Hostname;
-use File::Temp qw/tempfile/;
 use XML::LibXML::Simple;
 
 sub _class_api_methods
@@ -197,11 +198,24 @@ our %_sysvirt_vm_state_reason_text = (
 
 sub assign
 {
-	my ($self, $hv) = @_;
+	my ($self, %args) = @_;
 
-	popen('vm-assign', '--host', $hv, $self->{vm_name});
+	$args{cib} //= 'Redmirror::Pacemaker';
+	$args{prio} //= 100;
+	$args{reason} //= 'migrate';
 
-	return !($? >> 8);
+	if ($args{host}) {
+		$args{cib}->pcs(qw/constraint location add/,
+			"$args{reason}-$self->{vm_name}", $self->{vm_name}, $args{host}, $args{prio});
+	}
+	elsif ($args{clear}) {
+		$args{cib}->pcs(qw/constraint remove/, "$args{reason}-$self->{vm_name}");
+	}
+	else {
+		$self->throw("Must specify argument 'host' or 'clear'");
+	}
+
+	return 1;
 }
 
 sub migrate
@@ -503,22 +517,9 @@ sub import_xml
 	$virt->define_domain($xml);
 
 	my $localhost = hostname();
-	my ($fh, $filename) = tempfile();
 
-	my $err;
-
-	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
-	# cibadmin is faster. If this diverges, replace cibadmin with:
-	# pcs cluster cib/cib-push
-	popen3([ qw/cibadmin --local --query/ ], undef, $fh, \$err);
-	close($fh);
-
-	if (($? >> 8) != 0) {
-		throw("Unable to query local cib: $err");
-	}
-
-	popen3([ qw/pcs -f/, $filename,
-			qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
+	my $cib = Redmirror::Pacemaker::CIB->new();
+	$cib->add(qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
 			"config=/etc/libvirt/qemu/$name.xml",
 			'hypervisor=qemu:///system',
 			'migration_transport=ssh',
@@ -527,34 +528,11 @@ sub import_xml
 				'start_prio=50',
 				'target-role=Stopped',
 				"config_last_updated=$localhost," . time()
-		],
-		undef, \$err, \$err);
+		);
 
-	if (($? >> 8) != 0) {
-		unlink($filename);
-		throw("Failed to stage resource creation for $name: $err");
-	}
+	$cib->add(qw/constraint location add/, "migrate-$name", $name, $localhost, 100);
 
-	popen3([ qw/pcs -f/, $filename,
-			qw/constraint location add/,
-			"migrate-$name", $name,
-			$localhost, 100
-		],
-		undef, \$err, \$err);
-
-	if (($? >> 8) != 0) {
-		unlink($filename);
-		throw("Failed to stage resource creation for $name: $err");
-	}
-
-	popen3([ qw/cibadmin --replace --xml-file/, $filename ], undef, \$err, \$err);
-
-	if (($? >> 8) != 0) {
-		unlink($filename);
-		throw("Failed to push resource creation for $name: $err");
-	}
-
-	unlink($filename);
+	$cib->commit();
 
 	my $vm = $class->get_vm_by_name($name);
 
@@ -826,12 +804,8 @@ sub _update_config_date
 	my ($self, $location) = @_;
 	$location //= hostname();
 
-	my $err = '';
-	popen3([ qw/pcs resource update/, $self->{vm_name}, 'meta', "config_last_updated=$location," . time() ],
-		undef, \$err, \$err);
-	if ($? >> 8) {
-		$self->throw($err);
-	}
+	Redmirror::Pacemaker->pcs(qw/resource update/, $self->{vm_name},
+		'meta', "config_last_updated=$location," . time());
 }
 
 sub _device_tree
