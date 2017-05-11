@@ -6,6 +6,8 @@ use warnings;
 use Redmirror::Common;
 use Redmirror::Exception;
 
+use XML::LibXML::Simple;
+
 sub pcs
 {
 	my ($class, @action) = @_;
@@ -24,6 +26,39 @@ sub pcs
 	}
 
 	return $out;
+}
+
+sub location_info
+{
+	my $class = shift;
+
+	my ($xml, $err);
+	popen3([ qw(cibadmin --query --local --xpath //rsc_location) ], undef, \$xml, \$err);
+	if (($? >> 8) != 0) {
+		$class->throw("Unable to query CIB: $err");
+	}
+
+	$xml = XMLin($xml, ForceArray => [ 'rsc_location' ]);
+
+	return _rsc_location_to_vm_host($xml->{rsc_location});
+}
+
+# Convert the per-id keyed hash coming from cibadmin to a $h->{vm}->{host}->{*} hashref
+sub _rsc_location_to_vm_host
+{
+	my $rsc_locations = shift;
+
+	my %ret;
+	foreach my $c (keys %{ $rsc_locations }) {
+		my $constraint = $rsc_locations->{$c};
+		$ret{$constraint->{rsc}}->{$constraint->{node}} = {
+			id		=> $c,
+			score	=> $rsc_locations->{$c}->{score},
+			node	=> $constraint->{node}
+		};
+	}
+
+	return \%ret;
 }
 
 1;
@@ -46,5 +81,13 @@ Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
 =item Redmirror::Pacemaker->pcs(@action);
 
 Execute pcs @action and return its stdout
+
+=item $h = Redmirror::Pacemaker->location_info();
+
+Returns the following hash:
+
+$h->{vmname}->{nodename}->{ node => nodename, score => 100, id => constraint_id }
+
+The above hash is populated for each location constraint.
 
 =back

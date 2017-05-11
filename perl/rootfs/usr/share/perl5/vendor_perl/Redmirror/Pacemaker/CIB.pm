@@ -5,10 +5,12 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Pacemaker;
 use Redmirror::Common;
 use Redmirror::Exception;
 
 use File::Temp qw/tempfile/;
+use XML::LibXML::Simple;
 
 sub _class_api_methods
 {
@@ -72,9 +74,24 @@ sub commit
 	return 1;
 }
 
+sub location_info
+{
+	my $self = shift;
+
+	$self->_init_tmpfile();
+	my $xml = XMLin($self->{_tmpfile}, ForceArray => [ 'rsc_location' ]);
+	my $rsc_locations = $xml->{configuration}->{constraints}->{rsc_location};
+
+	return Redmirror::Pacemaker::_rsc_location_to_vm_host($rsc_locations);
+}
+
 sub _init_tmpfile
 {
 	my $self = shift;
+
+	if (defined($self->{_tmpfile}) && -e $self->{_tmpfile}) {
+		return $self->{_tmpfile};
+	}
 
 	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
 	# cibadmin is faster. If this diverges, replace cibadmin with `pcs cluster cib`:
@@ -134,5 +151,16 @@ classful Redmirror::Pacemaker::CIB and classless Redmirror::Pacemaker
 =item $cib->commit();
 
 Commit all actions staged with $cib->add(@action)
+
+
+=item $h = $cib->location_info();
+
+Returns the hash $h->{vmname}->{nodename}->{ node => nodename, score => 100, id => constraint_id }
+
+The above hash is populated for each location constraint.
+
+Note: Unlike the call of Redmirror::Pacemaker->location_info(), this
+call gives the location info from the file that was created. That data
+may be stale.
 
 =back

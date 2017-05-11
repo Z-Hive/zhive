@@ -794,29 +794,25 @@ sub vm_list
 
 	@list = map { ref($_) ? $_->get_name() : $_ } @list;
 
+	# Calculate assignments by score
+	my $rsc_location = Redmirror::Pacemaker->location_info();
+	my $vm_assignments;
+	foreach my $vmname (keys %{ $rsc_location }) {
+		foreach my $c (values %{ $rsc_location->{$vmname} }) {
+			# Convert INFINITY to an arbitrarily large number, since it must be a integer.
+			$c->{score} =~ s/INFINITY/99999999999999/;
+			$c->{score} = int($c->{score});
+			# Pacemaker will only start a resource on a node with a positive score, so skip
+			# negative scores:
+			next if ($c->{score} < 0);
+			if (!defined($vm_assignments->{$vmname}) || $vm_assignments->{$vmname}->{score} < $c->{score}) {
+				$vm_assignments->{$vmname} = $c;
+			}
+		}
+	}
+
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_resources};
-
-	my $rsc_location = popen(qw|cibadmin -Q -A //rsc_location|);
-	if (($? >> 8) != 0) {
-		if ($rsc_location =~ /No such device or address/) {
-			return ();
-		}
-		chomp($rsc_location);
-		$self->throw("No virtual machines found ('cibadmin -Q -A //rsc_location' returned '$rsc_location')");
-	}
-
-	if ($rsc_location !~ /^<xpath-query>/) {
-		$rsc_location = '<xpath-query>' . $rsc_location . '</xpath-query>';
-	}
-	$rsc_location = XMLin($rsc_location, ForceArray => [ 'rsc_location' ]);
-
-	my $vm_assignments;
-	foreach my $c (values %{ $rsc_location->{rsc_location} }) {
-		if (!defined($vm_assignments->{$c->{rsc}}) || $vm_assignments->{$c->{rsc}}->{score} < $c->{score}) {
-			$vm_assignments->{$c->{rsc}} = $c;
-		}
-	}
 
 	# Filter the resources to process
 	my @resources = $self->get_vms(@list);
