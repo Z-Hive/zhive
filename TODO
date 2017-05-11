@@ -58,7 +58,12 @@ Release:
 		* /proc/drbd
 		* die
 		* sub popen
+		* crm_*, cibadmin and crmadmin
+		* $class->throw # Must use throw directly
 	* Make API backtraces (client and server side) work correctly with -d
+
+	* backward incompatibilities:
+		* Assignment reasons are not delimited by '_' instead of '-'
 
 convert to perl
 	drbd-watch
