@@ -30,7 +30,7 @@ if (!defined($vm)) {
 	exit 1;
 }
 
-my $value = $vm->crm_attr(%opts);
+my $value = $vm->get_attr(%opts);
 
 print "$value\n" if defined($value) && !$quiet;
 
@@ -44,7 +44,7 @@ exit 1;
 
 sub usage
 {
-	print STDERR "Usage: crm-attr [--quiet|-q] --type <type> --key <key>\n";
+	print STDERR "Usage: vm-attr [--quiet|-q] --type <type> --key <key>\n";
 	print STDERR "  --quiet|-q     Omits output.\n";
 	print STDERR "  --type <type>  Type of query. Valid types are util, meta, op and instance.\n";
 	print STDERR "  --key  <key>   Takes a comma separated list of XML decendants, going from\n";

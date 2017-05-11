@@ -43,6 +43,66 @@ sub location_info
 	return _rsc_location_to_vm_host($xml->{rsc_location});
 }
 
+sub resource_attr
+{
+	my %opts = @_;
+
+	my $res = $opts{resource};
+	my $type = $opts{type};
+	my $key = $opts{key};
+
+	my ($xml, $err);
+	popen3([ qw/crm_resource --query-xml -r/, $res ], undef, \$xml, \$err);
+	if (($? >> 8) != 0) {
+		$xml //= '';
+		$err //= '';
+		throw("$err: $xml");
+	}
+
+	$xml =~ s/^\s*[^<]+//s;
+	$xml = XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
+
+	if ($type eq 'meta') {
+		$xml = $xml->{meta_attributes}->{nvpair};
+	}
+	elsif ($type eq 'op') {
+		$xml = $xml->{operations}->{op};
+	}
+	elsif ($type eq 'util') {
+		$xml = $xml->{utilization}->{nvpair};
+	}
+	elsif ($type eq 'instance') {
+		$xml = $xml->{instance_attributes}->{nvpair};
+	}
+	else {
+		throw("Unsupported type $type.");
+	}
+
+	if (!defined($key)) {
+		throw("Option 'key' is required.");
+	}
+
+	my @key = split(/,/, $key);
+
+	do {
+		my $k = shift @key;
+
+		if (defined($xml->{$k})) {
+			$xml = $xml->{$k};
+		}
+	} while (@key);
+
+	my $value;
+	if (ref($xml) eq 'HASH') {
+		$value = $xml->{value};
+	}
+	else {
+		$value = $xml;
+	}
+
+	return $value;
+}
+
 # Convert the per-id keyed hash coming from cibadmin to a $h->{vm}->{host}->{*} hashref
 sub _rsc_location_to_vm_host
 {

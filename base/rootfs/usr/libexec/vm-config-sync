@@ -9,7 +9,7 @@ fi
 RESOURCES=$(vm-list "$@")
 
 for RESOURCE in $RESOURCES; do 
-	LAST_UPDATED=$(crm-attr --type meta --key config_last_updated $RESOURCE)
+	LAST_UPDATED=$(vm-attr --type meta --key config_last_updated $RESOURCE)
 	LAST_UPDATED_LOC=$(echo $LAST_UPDATED |cut -d , -f 1)
 	LAST_UPDATED_EPOCH=$(echo $LAST_UPDATED |cut -d , -f 2)
 	FORCE_UPDATE=false
@@ -39,7 +39,7 @@ for RESOURCE in $RESOURCES; do
 	fi
 
 	if hv-list -q --online $LAST_UPDATED_LOC && [ "$LAST_UPDATED_LOC" != "$(hostname)" ]; then
-		CONFIG=$(crm-attr --type instance --key config $RESOURCE)
+		CONFIG=$(vm-attr --type instance --key config $RESOURCE)
 		if [ -z "$CONFIG" ]; then
 			CONFIG="/etc/libvirt/qemu/$RESOURCE.xml"
 		fi

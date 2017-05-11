@@ -557,7 +557,7 @@ VirtualDomain_Stop() {
 			shutdown_timeout=$(( $NOW + ($OCF_RESKEY_CRM_meta_timeout/1000) -5 ))
 			# Loop on status until we reach $shutdown_timeout
 			while [ $NOW -lt $shutdown_timeout ]; do
-				if ocf_is_true $(crm-attr $DOMAIN_NAME --type meta --key force_stop_once); then
+				if ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key force_stop_once); then
 					pcs resource meta $DOMAIN_NAME force_stop_once=
 					break;
 				fi

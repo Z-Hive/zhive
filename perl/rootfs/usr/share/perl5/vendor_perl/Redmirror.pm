@@ -949,7 +949,7 @@ sub _map_drbd_to_pcs
 
 	my (%requests, %disks, %vm_reqs);
 	foreach my $vm ($self->vm_list('@all')) {
-		my $attr = $vm->crm_attr(type => 'meta', key => 'config_last_updated');
+		my $attr = $vm->get_attr(type => 'meta', key => 'config_last_updated');
 
 		my ($hv, $update_time) = split (/,/, $attr) if defined $attr;
 		$hv //= $vm->{vm_location};

@@ -204,6 +204,11 @@ sub assign
 	$args{prio} //= 100;
 	$args{reason} //= 'migrate';
 
+#	my $res_constraints = $args{cib}->location_info();
+#	my $res_constraints = $res_constraints->{$self->{vm_name}}->{hostname()};
+#	my %old = {
+#		reas
+
 	if ($args{host}) {
 		$args{cib}->pcs(qw/constraint location add/,
 			"$args{reason}-$self->{vm_name}", $self->{vm_name}, $args{host}, $args{prio});
@@ -608,7 +613,7 @@ sub get_vm_by_name
 
 	my $file;
 	try {
-		$file = $vm->crm_attr(type => 'instance', key => 'config');
+		$file = $vm->get_attr(type => 'instance', key => 'config');
 	};
 
 	return undef if ! defined($file) || ! -e $file;
@@ -685,64 +690,11 @@ sub get_snapshot_xml {
 	$self->throw("Could not open $files[0]: $!");
 }
 
-sub crm_attr
+sub get_attr
 {
 	my ($self, %opts) = @_;
-
-	my $type = $opts{type};
-	my $key = $opts{key};
-
-	my $xml_err = '';
-	my $xml;
-	popen3([ qw/crm_resource -query-xml -r/, $self->{vm_name} ], undef, \$xml, \$xml_err);
-	if (($? >> 8) != 0) {
-		$xml //= '';
-		$xml_err //= '';
-		$self->throw("$xml_err: $xml");
-	}
-
-	$xml =~ s/^\s*[^<]+//s;
-	$xml = XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
-
-	if ($type eq 'meta') {
-		$xml = $xml->{meta_attributes}->{nvpair};
-	}
-	elsif ($type eq 'op') {
-		$xml = $xml->{operations}->{op};
-	}
-	elsif ($type eq 'util') {
-		$xml = $xml->{utilization}->{nvpair};
-	}
-	elsif ($type eq 'instance') {
-		$xml = $xml->{instance_attributes}->{nvpair};
-	}
-	else {
-		$self->throw("Unsupported type $type.");
-	}
-
-	if (!defined($key)) {
-		$self->throw("Option 'key' is required.");
-	}
-
-	my @key = split(/,/, $key);
-
-	do {
-		my $k = shift @key;
-
-		if (defined($xml->{$k})) {
-			$xml = $xml->{$k};
-		}
-	} while (@key);
-
-	my $value;
-	if (ref($xml) eq 'HASH') {
-		$value = $xml->{value};
-	}
-	else {
-		$value = $xml;
-	}
-
-	return $value;
+	
+	return Redmirror::Pacemaker::resource_attr(%opts, resource => $self->{vm_name});
 }
 
 sub state
@@ -1023,7 +975,7 @@ Returns an array of Redmirror::Device::Disk::* objects that are attacked to $vm.
 Returns the libvirt XML definition of $vm.
 
 
-=item my $value = $vm->crm_attr(%opts);
+=item my $value = $vm->get_attr(%opts);
 
 Returns the value of a crm attribute of $vm given a type and key. Required arguments:
 
@@ -1039,6 +991,6 @@ The key of the provided type. The value of key depends on the type you choose.
 
 =back
 
-I<Example>: my $config = $vm->crm_attr(type => instance, key => config);
+I<Example>: my $config = $vm->get_attr(type => instance, key => config);
 
 =back
