@@ -78,11 +78,30 @@ sub location_info
 {
 	my $self = shift;
 
-	$self->_init_tmpfile();
-	my $xml = XMLin($self->{_tmpfile}, ForceArray => [ 'rsc_location' ]);
+	my $xml = $self->_parse_xml();
 	my $rsc_locations = $xml->{configuration}->{constraints}->{rsc_location};
 
 	return Redmirror::Pacemaker::_rsc_location_to_vm_host($rsc_locations);
+}
+
+sub resource_attr
+{
+	my ($self, %opts) = @_;
+
+	my $res = $opts{resource};
+
+	my $xml = $self->_parse_xml();
+	my $attrs = $xml->{configuration}->{resources}->{primitive}->{$res};
+
+	return Redmirror::Pacemaker->resource_attr(%opts, _attr_hash => $attrs);
+}
+
+sub _parse_xml
+{
+	my $self = shift;
+
+	$self->_init_tmpfile();
+	return XMLin($self->{_tmpfile}, ForceArray => [ 'rsc_location', 'nvpair', 'op' ]);
 }
 
 sub _init_tmpfile

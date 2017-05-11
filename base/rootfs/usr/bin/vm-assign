@@ -12,8 +12,9 @@ my %opts;
 GetOptions(
 	"host|h=s"		=> \$opts{host},
 	"clear|c"		=> \$opts{clear},
+	"clear-all|C"	=> \$opts{'clear-all'},
 	"reason|r=s"	=> \$opts{reason},
-	"prio|p=s"		=> \$opts{prio},
+	"score|s=s"		=> \$opts{score},
 
 	"debug|d"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
@@ -32,11 +33,12 @@ sub usage
 {
 	print STDERR "Usage: vm-assign (--host <hypervisor>|--clear) [options] (vm|\@group) [...]\n";
 	print STDERR "  Assigns listed VMs to run on the hypervisor specified by <host>.\n";
-	print STDERR "  --host|-h         <hv>  Hypervisor to assign VMs to\n";
-	print STDERR "  --clear|-c              Remove hypervisor assignments and allow Pacemaker to\n";
-	print STDERR "                          put it where it would like.\n";
-	print STDERR "  --reason|-r        <r>  Assignment reason to set or clear. Default: 'migrate'\n";
-	print STDERR "  --prio|-p   <priority>  Assignment priority. Default: 100\n";
+	print STDERR "  --host|-h      <hv>  Hypervisor to assign VMs to\n";
+	print STDERR "  --clear|-c           Remove assignments for given reason.\n";
+	print STDERR "  --clear-all|-C       Remove hypervisor assignments and allow Pacemaker to\n";
+	print STDERR "                       put it where it would like.\n";
+	print STDERR "  --reason|-r     <r>  Assignment reason to set or clear. Default: 'migrate'\n";
+	print STDERR "  --score|-s  <score>  Assignment score. Default: 100\n";
 	print STDERR "  If \@group is specified, vm-assign will check /etc/redmirror/groups/vm/<group>\n";
 	print STDERR "    for a flat file with a list of PCS resources in it and assign each one to\n";
 	print STDERR "    location.\n";

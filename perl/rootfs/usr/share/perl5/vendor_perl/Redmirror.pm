@@ -799,9 +799,6 @@ sub vm_list
 	my $vm_assignments;
 	foreach my $vmname (keys %{ $rsc_location }) {
 		foreach my $c (values %{ $rsc_location->{$vmname} }) {
-			# Convert INFINITY to an arbitrarily large number, since it must be a integer.
-			$c->{score} =~ s/INFINITY/99999999999999/;
-			$c->{score} = int($c->{score});
 			# Pacemaker will only start a resource on a node with a positive score, so skip
 			# negative scores:
 			next if ($c->{score} < 0);

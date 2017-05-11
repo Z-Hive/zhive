@@ -35,7 +35,11 @@ sub location_info
 	my ($xml, $err);
 	popen3([ qw(cibadmin --query --local --xpath //rsc_location) ], undef, \$xml, \$err);
 	if (($? >> 8) != 0) {
-		$class->throw("Unable to query CIB: $err");
+		# This error means that there are no location constraints:
+		if ($err =~ /No such device or address/) {
+			return {};
+		}
+		throw("Unable to query CIB: $err");
 	}
 
 	$xml = XMLin($xml, ForceArray => [ 'rsc_location' ]);
@@ -45,22 +49,28 @@ sub location_info
 
 sub resource_attr
 {
-	my %opts = @_;
+	my ($class, %opts) = @_;
 
 	my $res = $opts{resource};
 	my $type = $opts{type};
 	my $key = $opts{key};
 
-	my ($xml, $err);
-	popen3([ qw/crm_resource --query-xml -r/, $res ], undef, \$xml, \$err);
-	if (($? >> 8) != 0) {
-		$xml //= '';
-		$err //= '';
-		throw("$err: $xml");
+	my $xml;
+	if (defined($opts{_attr_hash})) {
+		$xml = $opts{_attr_hash};
 	}
+	else {
+		my $err;
+		popen3([ qw/crm_resource --query-xml -r/, $res ], undef, \$xml, \$err);
+		if (($? >> 8) != 0) {
+			$xml //= '';
+			$err //= '';
+			throw("$err: $xml");
+		}
 
-	$xml =~ s/^\s*[^<]+//s;
-	$xml = XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
+		$xml =~ s/^\s*[^<]+//s;
+		$xml = XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
+	}
 
 	if ($type eq 'meta') {
 		$xml = $xml->{meta_attributes}->{nvpair};
@@ -116,6 +126,10 @@ sub _rsc_location_to_vm_host
 			score	=> $rsc_locations->{$c}->{score},
 			node	=> $constraint->{node}
 		};
+
+		# Convert INFINITY to an arbitrarily large number, since it must be a integer.
+		$ret{$constraint->{rsc}}->{$constraint->{node}}->{score} =~ s/INFINITY/99999999999999/;
+		$ret{$constraint->{rsc}}->{$constraint->{node}}->{score} = int($ret{$constraint->{rsc}}->{$constraint->{node}}->{score});
 	}
 
 	return \%ret;

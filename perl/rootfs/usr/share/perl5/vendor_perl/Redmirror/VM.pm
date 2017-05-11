@@ -12,6 +12,7 @@ use Redmirror::Device::Disk;
 use Redmirror::Pacemaker;
 use Redmirror::Pacemaker::CIB;
 
+use JSON;
 use Sys::Virt;
 use Sys::Hostname;
 use XML::LibXML::Simple;
@@ -200,27 +201,113 @@ sub assign
 {
 	my ($self, %args) = @_;
 
-	$args{cib} //= 'Redmirror::Pacemaker';
-	$args{prio} //= 100;
+	if (! $args{host} && ! $args{clear} && ! $args{'clear-all'}) {
+		$self->throw("Must specify argument 'host', 'clear' or 'clear-all'");
+	}
+
+	my $cib = $args{cib};
+	$cib //= Redmirror::Pacemaker::CIB->new();
+
+	$args{score} //= 100;
 	$args{reason} //= 'migrate';
 
-#	my $res_constraints = $args{cib}->location_info();
-#	my $res_constraints = $res_constraints->{$self->{vm_name}}->{hostname()};
-#	my %old = {
-#		reas
+	if ($args{reason} !~ /^[a-zA-Z0-9-]+$/) {
+		$self->throw("Reason is invalid, may only contain [a-zA-Z0-9-]");
+	}
+
+	my $assignments = $cib->resource_attr(type => 'meta', key => 'assignments', resource => $self->{vm_name});
+	if (defined($assignments)) {
+		$assignments = from_json($assignments);
+	}
+
+	# Read in the current assignments and merge them into the json assignments,
+	# overriding any json in favor of active assignments.
+	my $res_constraints = $cib->location_info();
+	if (defined($res_constraints->{$self->{vm_name}})) {
+		$res_constraints = $res_constraints->{$self->{vm_name}};
+	}
+	foreach my $h (keys %$res_constraints) {
+		next unless defined $res_constraints->{$h}->{id};
+		my ($reason) = $res_constraints->{$h}->{id}  =~ m!^([^_]+)!;
+		$assignments->{$h}->{$reason} = $res_constraints->{$h}->{score};
+	}
+
+	# Clear the old reason assignment since we will add it below (or not if it is being cleared).
+	$assignments = _assignment_clear_reason($assignments, $args{reason});
 
 	if ($args{host}) {
-		$args{cib}->pcs(qw/constraint location add/,
-			"$args{reason}-$self->{vm_name}", $self->{vm_name}, $args{host}, $args{prio});
+		# add <reason> entry to "assignments" for the specified host
+		$assignments->{$args{host}}->{$args{reason}} = $args{score};
 	}
-	elsif ($args{clear}) {
-		$args{cib}->pcs(qw/constraint remove/, "$args{reason}-$self->{vm_name}");
+	elsif ($args{'clear-all'}) {
+		foreach my $h (keys %$assignments) {
+			$assignments->{$h} = {};
+		}
 	}
-	else {
-		$self->throw("Must specify argument 'host' or 'clear'");
+
+	$self->_assignment_update($assignments, $cib);
+
+	# If cib was not passed, then commit. If cib was passed, it is the caller's responsibility to commit.
+	if (!$args{cib}) {
+		$cib->commit();
 	}
 
 	return 1;
+}
+
+sub _assignment_clear_reason
+{
+	my ($assignments, $reason) = @_;
+
+	# delete all <reason> entries for all hosts
+	foreach my $h (keys %$assignments) {
+		foreach my $r (keys %{ $assignments->{$h} }) {
+			if ($r eq $reason) {
+				delete $assignments->{$h}->{$r};
+			}
+		}
+	}
+
+	return $assignments;
+}
+
+sub _assignment_update
+{
+	my ($self, $assignments, $cib) = @_;
+
+	my %strongest_reason;
+	my %strongest_score;
+	foreach my $h (keys %$assignments) {
+		foreach my $r (keys %{ $assignments->{$h} }) {
+			$strongest_reason{$h} //= $r;
+			$strongest_score{$h} //= $assignments->{$h}->{$r};
+			if (int(abs($strongest_score{$h})) < int(abs($assignments->{$h}->{$r}))) {
+				$strongest_reason{$h} = $r;
+				$strongest_score{$h} = $assignments->{$h}->{$r};
+			}
+		}
+	}
+
+	my $res_constraints = $cib->location_info();
+	if (defined($res_constraints->{$self->{vm_name}})) {
+		$res_constraints = $res_constraints->{$self->{vm_name}};
+	}
+
+	foreach my $h (keys %$assignments) {
+		if (!keys %{ $assignments->{$h} }) {
+			if (defined($res_constraints->{$h}->{id})) {
+				$cib->pcs(qw/constraint location remove/, $res_constraints->{$h}->{id});
+			}
+			delete $assignments->{$h};
+		}
+	}
+
+	foreach my $h (keys %strongest_reason) {
+		$cib->pcs(qw/constraint location add/,
+			"$strongest_reason{$h}_$self->{vm_name}", $self->{vm_name}, $h, $strongest_score{$h});
+	}
+
+	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . to_json($assignments));
 }
 
 sub migrate
@@ -694,7 +781,7 @@ sub get_attr
 {
 	my ($self, %opts) = @_;
 	
-	return Redmirror::Pacemaker::resource_attr(%opts, resource => $self->{vm_name});
+	return Redmirror::Pacemaker->resource_attr(%opts, resource => $self->{vm_name});
 }
 
 sub state
