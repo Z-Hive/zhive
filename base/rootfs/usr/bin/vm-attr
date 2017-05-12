@@ -7,7 +7,6 @@ use Getopt::Long;
 
 use Redmirror::VM;
 use Redmirror::Common qw/Error/;
-use Redmirror::Exception;
 
 my $quiet;
 my %opts;

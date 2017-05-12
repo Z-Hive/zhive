@@ -4,6 +4,7 @@ use strict;
 use warnings;
 
 use Redmirror;
+
 use Getopt::Long;
 use JSON;
 
@@ -23,9 +24,10 @@ GetOptions(
 	"peer-dstate=s"		=> \$filter_opts{pdsk},
 	"cstate=s"			=> \$filter_opts{cstate},
 	"ll-dev=s"			=> \$filter_opts{ll_dev},
-	"primary"			=> sub{ $filter_opts{role} = 'Primary' },
-	"secondary"			=> sub{ $filter_opts{role} = 'Secondary' },
+	"primary"			=> sub { $filter_opts{role} = 'Primary' },
+	"secondary"			=> sub { $filter_opts{role} = 'Secondary' },
 
+	"debug"				=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -84,6 +86,7 @@ sub usage
 	print STDERR "  --order|o               Changes column order\n";
 	print STDERR "  --delimiter|d           Changes column delimiter\n";
 	print STDERR "  --quiet|-q              Omits output\n";
+	print STDERR "  --debug                 Add additional debugging information for errors.\n";
 	print STDERR "\n";
 
 	print STDERR "  Valid roles:   Primary, Secondary, Unknown\n";

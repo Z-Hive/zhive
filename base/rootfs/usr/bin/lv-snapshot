@@ -3,8 +3,9 @@
 use strict;
 use warnings;
 
-use Getopt::Long;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+
+use Getopt::Long;
 
 my %opts;
 my %snap_opts = (
@@ -18,7 +19,9 @@ GetOptions(
 	"noudevsync"			=> sub { $snap_opts{noudevsync} = undef },
 	"name|n=s"				=> sub { $snap_opts{name} = $_[1] },
 	"tag=s"					=> sub { $snap_opts{tag} = $_[1] },
-	"date=s"				=> sub { $snap_opts{date} = $_[1] }
+	"date=s"				=> sub { $snap_opts{date} = $_[1] },
+
+	"debug|d"				=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -75,6 +78,7 @@ sub usage
 	print STDERR "  --tag     <tag>         Tag for the snapshot. Default is 'manual'.\n";
 	print STDERR "  --date    <date>        Date for the snapshot.\n";
 	print STDERR "  --quiet|-q              Suppress output.\n";
+	print STDERR "  --debug|-d              Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  --name can only be used if a single logical volume is passed.\n";
 	print STDERR "  --name is mutally exclusive with --tag and --date.\n";

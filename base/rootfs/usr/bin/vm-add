@@ -23,7 +23,9 @@ GetOptions(
 
 
 	"add-disk|d=s"		=> \@{ $opts{disks} },
-	"type|t=s"			=> \$opts{type}
+	"type|t=s"			=> \$opts{type},
+
+	"debug"				=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($vm_opts{name}) || !defined($vm_opts{mem})) {
@@ -119,6 +121,7 @@ sub usage {
 	print STDERR "                  See /etc/redmirror/templates/devices/disk/.\n";
 	print STDERR "                  Default is 'scsi-unmap'; you can create your own templates.\n";
 	print STDERR "                  For example, you might specify -d 1g,type=ide .\n";
+	print STDERR "  --debug         Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  Example: vm-add -n my_vm -m 1024 -d 10g interface:bridge=br0\n";
 	print STDERR "  See vm-attach documentation for device definitions.\n";

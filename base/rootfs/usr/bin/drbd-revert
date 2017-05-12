@@ -12,7 +12,9 @@ GetOptions(
 	"resync-peer|r"	=> \$opts{resync_peer},
 
 	"tag|t=s"		=> \$opts{tag},
-	"date|d=s"		=> \$opts{date}
+	"date|d=s"		=> \$opts{date},
+
+	"debug|d"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!@ARGV) {
@@ -32,6 +34,7 @@ sub usage
 	print STDERR "  --resync-peer|r   Resync the peer after reverting\n";
 	print STDERR "  --tag|t  <tag>    Tag of the snapshot to revert from\n";
 	print STDERR "  --date|d <date>   Date of the snapshot to revert from\n";
+	print STDERR "  --debug|-d        Add additional debugging information for errors.\n";
 
 	return 1;
 }

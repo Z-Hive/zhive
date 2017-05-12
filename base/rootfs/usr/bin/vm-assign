@@ -4,7 +4,6 @@ use strict;
 use warnings;
 
 use Redmirror;
-use Redmirror::Exception;
 
 use Getopt::Long;
 
@@ -39,6 +38,7 @@ sub usage
 	print STDERR "                       put it where it would like.\n";
 	print STDERR "  --reason|-r     <r>  Assignment reason to set or clear. Default: 'migrate'\n";
 	print STDERR "  --score|-s  <score>  Assignment score. Default: 100\n";
+	print STDERR "  --debug|-d           Add additional debugging information for errors.\n";
 	print STDERR "  If \@group is specified, vm-assign will check /etc/redmirror/groups/vm/<group>\n";
 	print STDERR "    for a flat file with a list of PCS resources in it and assign each one to\n";
 	print STDERR "    location.\n";

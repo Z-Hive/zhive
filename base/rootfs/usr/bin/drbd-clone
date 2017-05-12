@@ -5,7 +5,6 @@ use strict;
 
 use Redmirror;
 use Redmirror::Common;
-use Redmirror::Exception;
 
 use Getopt::Long;
 
@@ -17,7 +16,7 @@ GetOptions(
 	"tag|t=s"		=> \$opts{tag},
 	"date|d=s"		=> \$opts{date},
 
-	"debug|d"		=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (@ARGV < 1) {
@@ -41,6 +40,6 @@ sub usage
 	print STDERR "  name as <date>_<tag>_<src>\n";
 	print STDERR "  --tag|t  <tag>                Snapshot tag (default is 'clone').\n";
 	print STDERR "  --date|d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
-	print STDERR "  --debug|-d                    Add additional debugging information.\n";
+	print STDERR "  --debug                       Add additional debugging information.\n";
 	return 1;
 }

@@ -4,6 +4,7 @@ use strict;
 use warnings;
 
 use Redmirror;
+
 use Getopt::Long;
 use JSON;
 
@@ -25,7 +26,9 @@ GetOptions(
 	"notfailed"	=> \$filter_opts{notfailed},
 	"failed"	=> \$filter_opts{failed},
 	"managed"	=> \$filter_opts{managed},
-	"unmanaged"	=> \$filter_opts{unmanaged}
+	"unmanaged"	=> \$filter_opts{unmanaged},
+
+	"debug"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -92,6 +95,7 @@ sub usage
 	print STDERR "  --delimiter|d  Changes column delimiter\n";
 	print STDERR "  --json         Outputs as JSON\n";
 	print STDERR "  --quiet|-q     Omits output\n";
+	print STDERR "  --debug        Add additional debugging information for errors.\n";
 	print STDERR "\n";
 
 	print STDERR "  If calling this in a script and you need to pass the empty set without\n";

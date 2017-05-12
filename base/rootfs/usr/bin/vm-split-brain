@@ -6,7 +6,6 @@ use warnings;
 use Redmirror;
 use Redmirror::VM;
 use Redmirror::Common qw/Error/;
-use Redmirror::Exception;
 use Redmirror::API::Request;
 
 use Getopt::Long;
@@ -94,7 +93,8 @@ sub usage
 	print STDERR "  --keep-oldest|fix       Keep oldest running VM, force-stop the rest.\n";
 	print STDERR "  --keep-newest           Keep newest running VM, force-stop the rest.\n";
 	print STDERR "  --in-favor-of <hvname>  Keep VM running on <hvname>, force-stop the rest.\n";
-	print STDERR "  The above options are applied per VM.\n";
+	print STDERR "The above options are applied per VM.\n";
+	print STDERR "  --debug|-d              Add additional debugging information for errors.\n";
 
 	return 1;
 }
