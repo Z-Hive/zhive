@@ -4,7 +4,6 @@ use strict;
 use warnings;
 
 use Redmirror;
-use Redmirror::Exception;
 use Redmirror::API::Request;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Common qw/Error/;
@@ -33,13 +32,7 @@ if (!$drbd) {
 	exit 1;
 }
 
-try {
-	$drbd->resize($opts{size});
-};
-catch {
-	Error("Failed to resize: " . $@->message());
-	exit 1;
-};
+$drbd->resize($opts{size});
 
 my $r = Redmirror->new();
 
