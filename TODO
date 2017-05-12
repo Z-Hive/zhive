@@ -24,9 +24,6 @@ Release:
 		* vm_assign({ opts }, @names)
 			* calls vm->assign(cib => Redmirror::Pacemaker::CIB, ...)
 
-	* Commandline tools
-		* use try/catch around the calls that do the work
-		* If no -d (debug), just print the message. If -d, print entire $@
 	* vm-revert
 		* Fix directories (see mkspec)
 		* Allow partial dates as option
@@ -60,6 +57,7 @@ Release:
 		* sub popen
 		* crm_*, cibadmin and crmadmin
 		* $class->throw # Must use throw directly
+		* get_disks (need to support get_drbds)
 	* Make API backtraces (client and server side) work correctly with -d
 
 	* backward incompatibilities:

@@ -3,6 +3,7 @@ Description=Redmirror Virtual Environment
 
 Wants=redmirror-apid.service
 Before=redmirror-apid.service
+Wants=redmirror-pcs-alertd.service
 
 After=pacemaker.service
 After=libvirt-guests.service

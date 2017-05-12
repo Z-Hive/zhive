@@ -1,0 +1,21 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use IO::Socket::UNIX;
+use JSON;
+
+my %hash = map { my $var = $_; $var =~ s/^CRM_//; $var => $ENV{$_} } grep { $_ =~ /^CRM_/ } keys ( %ENV );
+
+my $socket = '/var/run/redmirror/pcs-alertd/alerts.sock';
+my $sock = IO::Socket::UNIX->new(
+	Type => SOCK_STREAM(),
+	Peer => $socket
+) or die "Could not connect to socket $socket.";
+
+my $json = to_json(\%hash);
+
+print $sock "$json\n";
+close($sock);
+exit 0;

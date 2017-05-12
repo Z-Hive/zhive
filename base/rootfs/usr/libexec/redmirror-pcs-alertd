@@ -1,0 +1,73 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use IO::Socket::UNIX;
+use IO::Select;
+use POSIX;
+
+mkdir "/var/run/redmirror/pcs-alertd";
+umask(007);
+unlink "/var/run/redmirror/pcs-alertd/server.sock";
+my $server = IO::Socket::UNIX->new(
+	Type => SOCK_STREAM(),
+	Local => "/var/run/redmirror/pcs-alertd/server.sock",
+	Listen => 10,
+) or die $!;
+
+unlink "/var/run/redmirror/pcs-alertd/alerts.sock";
+my $alerts = IO::Socket::UNIX->new(
+	Type => SOCK_STREAM(),
+	Local => "/var/run/redmirror/pcs-alertd/alerts.sock",
+	Listen => 10,
+) or die $!;
+
+my $s = IO::Select->new();
+$s->add($server);
+$s->add($alerts);
+
+my (%clients, %alert_clients);
+
+while (1) {
+	IO::Select->select($s, undef, undef, undef);
+	my @readers = $s->can_read(0);
+	foreach my $fh (@readers) {
+		if ($fh eq $server) {
+			# If the selected file handle is a server, accept the new connection.
+			my $c = $fh->accept();
+			$s->add($c);
+			$c->autoflush(1);
+			$clients{$c} = $c;
+		}
+		elsif ($fh eq $alerts) {
+			# If the selected file handle is a server, accept the new connection.
+			my $c = $fh->accept();
+			$s->add($c);
+			$c->autoflush(1);
+			$alert_clients{$c} = $c;
+		}
+		elsif (defined($alert_clients{$fh})) {
+			my $line = <$fh>;
+			if (!defined($line)) {
+				delete($alert_clients{$fh});
+				$s->remove($fh);
+				close($fh);
+				next;
+			}
+			chomp($line);
+			foreach my $c (values %clients) {
+				print $c "$line\n";
+			}
+		}
+		elsif (defined($clients{$fh})) {
+			$s->remove($fh);
+			delete($clients{$fh});
+			close($fh);
+		}
+		else {
+			print STDERR "$fh: Unknown socket.\n";
+			exit 1;
+		}
+	}
+}

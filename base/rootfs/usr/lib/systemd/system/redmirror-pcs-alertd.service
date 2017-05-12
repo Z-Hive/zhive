@@ -1,0 +1,16 @@
+[Unit]
+Description=Redmirror Broadcast Service for Pacemaker Alerts
+
+Before=pacemaker.service
+
+[Install]
+WantedBy=multi-user.target
+
+[Service]
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+User=redmirror
+Group=haclient
+
+ExecStart=/usr/libexec/redmirror-pcs-alertd
