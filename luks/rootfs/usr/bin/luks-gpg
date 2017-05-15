@@ -56,7 +56,7 @@ case $1 in
 		# Successful, no cleanup
 		trap - EXIT
 
-		rm "$TEMP_GPG" "${TEMP_GPG}.gpg"
+		rm -f "$TEMP_GPG $TEMP_GPG.gpg"
 
 		if $FORCE; then
 			exit 0
@@ -73,28 +73,29 @@ case $1 in
 		done
 	;;
 	add-pass)
-		VM_NAME=$2
+		DISK=$2
 
 		. $GPG_DAEMON_FILE
 
-		if [ -z "$VM_NAME" ]; then
-			echo "Usage: $0 $1 <VM_NAME>"
+		if [ -z "$DISK" ]; then
+			echo "Usage: $0 $1 <DISK>"
 			exit 1
 		fi
 
-		for i in `cat $VM_LUKS_VOL_DIR/$VM_NAME`; do
-			if ! blockdev --getsz /dev/drbd/by-res/$i 1> /dev/null; then
-				echo "Unable to get size of /dev/drbd/by-res/$i"
-				exit 1
-			fi
-		done
+		if ! [ -e "$GPG_KEY_DIR/${DISK}.gpg" ]; then
+			echo >&2 "Could not find GPG key for ${DISK}."
+			exit 1
+		fi
 
-		for i in `cat $VM_LUKS_VOL_DIR/$VM_NAME`; do
-			echo "-------------------------------------------------------------------"
-			echo "Enter new password for $i"
-			echo "-------------------------------------------------------------------"
-			cryptsetup luksAddKey /dev/drbd/by-res/$i --key-file <(gpg -d /$GPG_KEY_DIR/$VM_NAME.gpg)
-		done
+		if ! blockdev --getsz /dev/drbd/by-res/$DISK 1> /dev/null; then
+			echo "DRBD volume must be primary to add a key."
+			exit 1
+		fi
+
+		echo "-------------------------------------------------------------------"
+		echo "Enter new password for $DISK"
+		echo "-------------------------------------------------------------------"
+		cryptsetup luksAddKey /dev/drbd/by-res/$DISK --key-file <(gpg -d /$GPG_KEY_DIR/${DISK}.gpg)
 	;;
 	*)
 		echo "Usage: `basename $0` <lock|unlock [--force]|add-pass>"
