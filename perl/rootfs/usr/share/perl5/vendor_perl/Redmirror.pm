@@ -48,7 +48,7 @@ sub libvirt
 ############## DRBD Functions #################################################
 ###############################################################################
 
-sub get_drbds
+sub _get_drbds
 {
 	my ($self, @drbds) = @_;
 
@@ -582,7 +582,7 @@ sub drbd_list
 		}
 	}
 	
-	my @drbd_list = $self->get_drbds(@list, @vm_drbds);
+	my @drbd_list = $self->_get_drbds(@list, @vm_drbds);
 
 	# Combine information from `drbdadm dump-xml` with `drbdadm sh-status` so that
 	# _drbd_list_match can filter using data from either.
@@ -653,7 +653,7 @@ sub _drbd_xml
 ############## HV Functions ###################################################
 ###############################################################################
 
-sub get_hvs
+sub _get_hvs
 {
 	my ($self, @hvs) = @_;
 
@@ -688,7 +688,7 @@ sub hv_list
 		$obj->{hv_resources_running} = int $hv->{resources_running} || undef;
 	}
 
-	my @hvs = grep { _hv_list_match($opts, $xml->{$_}) } $self->get_hvs(@list);
+	my @hvs = grep { _hv_list_match($opts, $xml->{$_}) } $self->_get_hvs(@list);
 
 	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
 }
@@ -711,6 +711,79 @@ sub _hv_list_match
 ############## VM Functions ###################################################
 ###############################################################################
 
+sub vm_migrate
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list({ started => 1 }, @vm_names);
+
+	if (!@vms) {
+		$self->throw("No running VMs found for the given names.");
+	}
+
+	my @hvs;
+	if (defined($opts->{host})) {
+		@hvs = $self->hv_list({ online => 'true' }, $opts->{host});
+
+		if (!@hvs) {
+			$self->throw("Host '$opts->{host}' is not online or does not exist.");
+		}
+	}
+	else {
+		@hvs = $self->hv_list({ online => 'true' }, '@all');
+	}
+
+	my @remote_hvs = grep { $_->get_name() ne hostname() } @hvs;
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	my %vm_assignments;
+	foreach my $vm (@vms) {
+		my $vmname = $vm->get_name();
+		my @disks = $vm->get_disks();
+
+		foreach my $disk (@disks) {
+			my $diskname = $disk->get_name();
+
+			my $remote = $disk->get_remote_hosts();
+			if (defined($opts->{host}) && $opts->{host} ne $remote) {
+				$self->throw("Cannot assign $vmname to $opts->{host}: $remote is not a peer of $diskname");
+			}
+
+			if (! defined($vm_assignments{$vmname})) {
+				$vm_assignments{$vmname} = $remote;
+			}
+			elsif ($vm_assignments{$vmname} ne $remote) {
+				$self->throw("DRBD $diskname attached to $vmname has a peer of $remote which is different from $vm_assignments{$vmname} as configured by other attached DRBDs!");
+			}
+		}
+
+		$vm_assignments{$vmname} //= $opts->{host};
+
+		if (!defined($vm_assignments{$vmname})) {
+			if (@remote_hvs > 1) {
+				$self->throw("Cannot detect migrate destination for $vmname, you must specify host.");
+			}
+			else {
+				$vm_assignments{$vmname} = $remote_hvs[0];
+			}
+		}
+
+		$vm->assign(host => $vm_assignments{$vmname}, cib => $cib);
+	}
+
+	$cib->commit();
+
+
+}
+
 sub vm_assign
 {
 	my ($self, @vm_names) = @_;
@@ -725,7 +798,7 @@ sub vm_assign
 	my @vms = $self->vm_list(@vm_names);
 
 	if (!@vms) {
-		$self->throw("No VMs found for the given names");
+		$self->throw("No VMs found for the given names.");
 	}
 
 	my $cib = Redmirror::Pacemaker::CIB->new();
@@ -812,7 +885,7 @@ sub vm_list
 	my $xml = $self->{_crm_mon_xml_resources};
 
 	# Filter the resources to process
-	my @resources = $self->get_vms(@list);
+	my @resources = $self->_get_vms(@list);
 	@resources = grep { _vm_list_match($opts, $xml->{$_}) } @resources;
 
 	my @ret;
@@ -842,7 +915,7 @@ sub vm_list
 	return @ret;
 }
 
-sub get_vms
+sub _get_vms
 {
 	my ($self, @res) = @_;
 
