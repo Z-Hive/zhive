@@ -7,19 +7,21 @@ use IO::Socket::UNIX;
 use IO::Select;
 use POSIX;
 
-mkdir "/var/run/redmirror/pcs-alertd";
+my $sockdir = '/var/run/redmirror/pcs-alertd';
+
+mkdir $sockdir;
 umask(007);
-unlink "/var/run/redmirror/pcs-alertd/server.sock";
+unlink "$sockdir/server.sock";
 my $server = IO::Socket::UNIX->new(
 	Type => SOCK_STREAM(),
-	Local => "/var/run/redmirror/pcs-alertd/server.sock",
+	Local => "$sockdir/server.sock",
 	Listen => 10,
 ) or die $!;
 
-unlink "/var/run/redmirror/pcs-alertd/alerts.sock";
+unlink "$sockdir/alerts.sock";
 my $alerts = IO::Socket::UNIX->new(
 	Type => SOCK_STREAM(),
-	Local => "/var/run/redmirror/pcs-alertd/alerts.sock",
+	Local => "$sockdir/alerts.sock",
 	Listen => 10,
 ) or die $!;
 
