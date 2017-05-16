@@ -2,6 +2,7 @@
 Description=Redmirror Broadcast Service for Pacemaker Alerts
 
 Before=pacemaker.service
+After=redmirror-pre-pacemaker.service
 
 [Install]
 WantedBy=multi-user.target

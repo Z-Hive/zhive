@@ -3,8 +3,6 @@ Description=Live Syncing (Mirror) Daemon
 After=network.target
 After=redmirror.service
 
-Requires=redmirror.service
-
 [Service]
 Type=simple
 ExecStart=/usr/bin/lsyncd -nodaemon /etc/redmirror/lsyncd.conf
