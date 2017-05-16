@@ -1,5 +1,5 @@
 [Unit]
-Description=Live Syncing (Mirror) Daemon
+Description=Redmirror Lsyncd Replication Service
 After=network.target
 After=redmirror.service
 
