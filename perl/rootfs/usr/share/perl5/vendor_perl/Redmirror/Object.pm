@@ -3,7 +3,6 @@ package Redmirror::Object;
 use strict;
 use warnings;
 
-use Redmirror::Common;
 use Redmirror::Exception;
 
 use JSON;

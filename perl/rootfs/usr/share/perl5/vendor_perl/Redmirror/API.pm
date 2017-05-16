@@ -5,13 +5,7 @@ use strict;
 use warnings;
 
 # You must use any package that is instantiated by the API.
-use Redmirror::VM;
-use Redmirror::Common;
 use Redmirror::Exception;
-use Redmirror::Pacemaker;
-use Redmirror::Pacemaker::CIB;
-use Redmirror::Device::Disk::DM::LVM;
-use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 
 use JSON;
 use Data::Dumper;
@@ -47,7 +41,7 @@ sub _can_deserialize
 		return 1 if $class =~ $regex;
 	}
 
-	Error("$class cannot deserialize");
+	print STDERR "$class cannot deserialize\n";
 
 	return 1;
 	return 0;

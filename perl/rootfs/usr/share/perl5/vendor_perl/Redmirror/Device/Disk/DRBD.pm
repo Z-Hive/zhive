@@ -396,10 +396,16 @@ sub status
 	my $status = popen('drbdsetup', 'sh-status', $self->get_minor());
 
 	my %status;
-	foreach my $x (split(/\s+/s, $status)) {
+	foreach my $x (split(/[\r\n]+/s, $status)) {
 		my ($var, $val) = split(/=/, $x);
 		$var =~ s/^_//;
 		$status{$var} = $val;
+	}
+
+	# This is a special case where it is locally diskless and up but not connected.
+	# In this case, ($status{disk} eq ''), so we set it to diskless:
+	if ($status{disk} eq '' && $status{cstate} eq 'Unconfigured' && $status{known} eq 'Unconfigured') {
+		$status{disk} = 'Diskless';
 	}
 
 	return \%status;

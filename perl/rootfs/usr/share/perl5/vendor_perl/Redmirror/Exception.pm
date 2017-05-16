@@ -6,8 +6,6 @@ use warnings;
 use overload
 	'""' => 'stringify';
 
-use Redmirror::Common qw//;
-
 use Sys::Hostname;
 use Data::Dumper;
 

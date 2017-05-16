@@ -4,15 +4,17 @@ use parent 'Redmirror::Object';
 use strict;
 use warnings;
 
-use Redmirror::HV;
-use Redmirror::VM;
-use Redmirror::Pacemaker;
-use Redmirror::Pacemaker::CIB;
 use Redmirror::API::Client;
 use Redmirror::API::Request;
-use Redmirror::Lock;
 use Redmirror::Common;
+use Redmirror::Device::Disk::DM::LVM;
+use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 use Redmirror::Exception;
+use Redmirror::HV;
+use Redmirror::Lock;
+use Redmirror::Pacemaker;
+use Redmirror::Pacemaker::CIB;
+use Redmirror::VM;
 
 use Sys::Virt;
 use Sys::Hostname;

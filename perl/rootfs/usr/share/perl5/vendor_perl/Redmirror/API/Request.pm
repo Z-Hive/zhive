@@ -1,7 +1,7 @@
 package Redmirror::API::Request;
 use parent 'Redmirror::Object';
 
-use Redmirror::Common qw/Debug/;
+use Redmirror::API::Client;
 use Redmirror::API::Request::Part;
 
 use Scalar::Util 'refaddr';
