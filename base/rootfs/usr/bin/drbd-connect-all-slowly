@@ -16,14 +16,16 @@ my %drbds = map { $_->{name} => $_ } $r->drbd_list('@all');
 
 my @drbds;
 my %tries;
+my %upped;
 my %start_time;
 
 open(my $event, "drbdsetup events |");
 my $s = IO::Select->new();
 $s->add($event);
 
-do {
+while (1) {
 	@drbds = values(%drbds);
+	last if (!@drbds);
 
 	while ($s->can_read(0)) {
 		<$event>;
@@ -33,14 +35,18 @@ do {
 		my $name = $drbd->{name};
 		my $status = $drbd->status();
 
-		$start_time{$name} //= time;
-
 		# If the DRBD is down, only attempt to bring it up once:
-		if (! defined($tries{$name}) && $status->{cstate} eq 'Unconfigured') {
+		if (! defined($upped{$name}) && $status->{cstate} eq 'Unconfigured') {
 			$drbd->up_noconnect();
-			$tries{$name} = 0;
+			$upped{$name} = 1;
 			next;
 		}
+
+		if ($status->{disk} eq 'Diskless') {
+			$drbd->attach();
+		}
+
+		$start_time{$name} //= time;
 
 		if ($status->{cstate} eq 'StandAlone') {
 			if (defined($tries{$name}) && $tries{$name} >= $max_tries) {
@@ -59,7 +65,12 @@ do {
 			delete $drbds{$name};
 		}
 		elsif ($status->{cstate} eq 'WFConnection' && (time - $start_time{$name}) > $timeout) {
-			warn("$name timed out after $timeout seconds.");
+			warn("$name timed out after $timeout seconds (no peer connection)");
+			delete $tries{$name};
+			delete $drbds{$name};
+		}
+		elsif ($status->{disk} eq 'Diskless' && (time - $start_time{$name}) > $timeout) {
+			warn("$name timed out after $timeout seconds (diskless)");
 			delete $tries{$name};
 			delete $drbds{$name};
 		}
@@ -68,7 +79,7 @@ do {
 	if (keys(%tries)) {
 		IO::Select::select($s, undef, undef, 1);
 	}
-} while (@drbds);
+}
 
 $s->remove($event);
 close($event);

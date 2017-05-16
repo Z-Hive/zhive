@@ -8,6 +8,7 @@ use Redmirror::Common qw/popen popen3 randbytes_base64 redvars/;
 use Redmirror::Exception;
 use Redmirror::API::Request;
 use Redmirror::Template;
+use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
 use XML::LibXML::Simple;
 use Sys::Hostname;
@@ -508,6 +509,22 @@ sub secondary
 	
 	popen('udevadm', 'settle');
 	popen('drbdadm', 'secondary', $self->{name});
+	return ($? >> 8) == 0;
+}
+
+sub attach
+{
+	my $self = shift;
+
+	popen('drbdadm', 'attach', $self->{name});
+	return ($? >> 8) == 0;
+}
+
+sub detach
+{
+	my $self = shift;
+
+	popen('drbdadm', 'detach', $self->{name});
 	return ($? >> 8) == 0;
 }
 
