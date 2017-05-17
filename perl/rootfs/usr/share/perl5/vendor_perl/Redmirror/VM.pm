@@ -23,8 +23,8 @@ sub _class_api_methods
 		qw(
 			migrate
 			assign
-			start
-			stop
+			enable
+			disable
 			cleanup
 			get_name
 		)
@@ -264,7 +264,7 @@ sub migrate
 	return !($? >> 8);
 }
 
-sub start
+sub enable
 {
 	my ($self, %args) = @_;
 
@@ -280,7 +280,7 @@ sub start
 	return 1;
 }
 
-sub stop
+sub disable
 {
 	my ($self, %args) = @_;
 
@@ -306,7 +306,7 @@ sub destroy
 
 	$args{destroy} = 1;
 
-	return $self->stop(%args);
+	return $self->disable(%args);
 }
 
 sub libvirt_destroy
@@ -357,6 +357,22 @@ sub libvirt_resume
 	return 1;
 }
 
+sub libvirt_get_uuid
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+	my $uuid;
+	try {
+		$uuid = $dom->get_uuid_string();
+	};
+	catch {
+		$self->throw("Unable to obtain UUID for $self->{vm_name}");
+	};
+
+	return $uuid;
+}
+
 sub locate
 {
 	my $self = shift;
@@ -383,27 +399,11 @@ sub cleanup
 	return 1;
 }
 
-sub get_uuid
-{
-	my $self = shift;
-
-	my $dom = $self->_sysvirt_dom();
-	my $uuid;
-	try {
-		$uuid = $dom->get_uuid_string();
-	};
-	catch {
-		$self->throw("Unable to obtain UUID for $self->{vm_name}");
-	};
-
-	return $uuid;
-}
-
 sub get_start_time
 {
 	my $self = shift;
 
-	my $uuid = $self->get_uuid();
+	my $uuid = $self->libvirt_get_uuid();
 
 	my @pid = pid_find("qemu-kvm.*-uuid $uuid");
 
@@ -962,7 +962,7 @@ Assign $vm to $hv_name. Returns 1 on success and throws on failure.
 Migrate $vm. Returns 1 on success and 0 on failure.
 
 
-=item $vm->start();
+=item $vm->enable();
 
 Start $vm. Options include:
 
@@ -970,13 +970,13 @@ Start $vm. Options include:
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to start
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
 $vm as part of a transaction.
 
 =back
 
 
-=item $vm->stop(%opts);
+=item $vm->disable(%opts);
 
 Stop $vm. Options include:
 
@@ -988,7 +988,7 @@ Destroy the VM instead of gracefully shutting it down.
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to stop
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to disable
 $vm as part of a transaction.
 
 =back
@@ -1036,7 +1036,7 @@ Returns the currenty location of $vm.
 Issue a cleanup on $vm.
 
 
-=item my $uuid = $vm->get_uuid();
+=item my $uuid = $vm->libvirt_get_uuid();
 
 Get the UUID of $vm from Libvirt.
 
