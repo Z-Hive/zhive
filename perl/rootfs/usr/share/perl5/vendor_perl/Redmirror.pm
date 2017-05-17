@@ -777,6 +777,7 @@ sub vm_start
 	return 1;
 }
 
+# TODO: allow passing of destroy option to vm->disable()
 sub vm_stop
 {
 	my ($self, @vm_names) = @_;
