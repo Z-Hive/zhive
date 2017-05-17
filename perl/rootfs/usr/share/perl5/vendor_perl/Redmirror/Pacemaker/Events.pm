@@ -1,0 +1,107 @@
+package Redmirror::Pacemaker::Events;
+use parent 'Redmirror::Object';
+
+use strict;
+use warnings;
+
+use Redmirror::Exception;
+
+use IO::Socket::UNIX;
+use IO::Select;
+use JSON;
+
+# This functions takes a list of filters that match the keys coming in from the alert socket.
+# If any key matches any filter, it will return the event.
+# TODO: Refactor this to support conjunctive so it only returns if all filters match any
+# key in the filter list for each filter key:
+# Example: alert_rsc => { demo1 => 1, test1 => 1 }
+# This will return an event if alert_rsc matches either of demo1 or test1
+sub waitfor
+{
+	my ($self, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+	my %filter = @args;
+
+	my $fd = $self->_get_event_fd();
+	my $s = IO::Select->new();
+	$s->add($fd);
+
+	my $start_time = time();
+	my $ret;
+	while (1) {
+		if ($opts->{timeout} && (time() - $start_time) >= $opts->{timeout}) {
+			last;
+		}
+
+		if ($s->can_read(0)) {
+			my $event = <$fd>;
+			$event = from_json($event);
+
+			my $to_match = scalar(keys(%filter));
+			foreach my $k (keys(%filter)) {
+				if (!defined($event->{$k})) {
+					next;
+				}
+
+				if (ref($filter{$k}) eq 'HASH') {
+					if ($filter{$k}->{$event->{$k}}) {
+						$to_match--;
+					}
+				}
+				elsif (!ref($filter{$k})) {
+					if ($event->{$k} =~ m/^$filter{$k}$/) {
+						$to_match--;
+					}
+				}
+			}
+
+			if ($to_match == 0) {
+				$ret = $event;
+				last;
+			}
+		}
+		IO::Select::select($s, undef, undef, 1);
+	}
+
+	$s->remove($fd);
+	close($fd);
+	delete($self->{_sock});
+
+	return $ret;
+}
+
+sub _get_event_fd
+{
+	my $self = shift;
+
+	if (defined($self->{_sock})) {
+		return $self->{_sock};
+	}
+
+	my $socket = "/var/run/redmirror/pcs-alertd/server.sock";
+	if (! -S $socket) {
+		$self->throw("$socket does not exist.");
+	}
+
+	my $sock = IO::Socket::UNIX->new(
+		Type => SOCK_STREAM(),
+		Peer => $socket
+	) or $self->throw("Couldn't establish connection to $socket: $!");
+	$sock->autoflush(1);
+
+	$self->{_sock} = $sock;
+
+	return $sock;
+}
+
+sub DESTROY
+{
+	my $self = shift;
+	close($self->{_sock}) if (defined($self->{_sock}));
+}
+
+1;

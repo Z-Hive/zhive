@@ -14,6 +14,7 @@ use Redmirror::HV;
 use Redmirror::Lock;
 use Redmirror::Pacemaker;
 use Redmirror::Pacemaker::CIB;
+use Redmirror::Pacemaker::Events;
 use Redmirror::VM;
 
 use Sys::Virt;
@@ -798,19 +799,49 @@ sub vm_migrate
 		$vm->assign(host => $vm_assignments{$vmname}, cib => $cib);
 	}
 
-	$cib->commit();
+	eval { $cib->commit() };
 
 	my %vms = map { $_->get_name() => 1 } @vms;
-	do {
-		@vms = $self->vm_list({ started => 1 }, @vm_names);
+	my $events = Redmirror::Pacemaker::Events->new();
+	my @failed_vms;
 
+	return 1 if ($opts->{nowait});
+
+	do {
+		@vms = $self->vm_list({ started => 1 }, keys(%vms));
 		foreach my $vm (@vms) {
+			my $vmname = $vm->get_name();
 			if ($vm->{vm_location} eq $vm->{vm_assignment}) {
-				delete($vms{$vm->get_name()});
+				delete($vms{$vmname});
+			}
+			elsif ($vm->{vm_failed} == 1) {
+				push(@failed_vms, $vm);
+				delete($vms{$vmname});
 			}
 		}
-		sleep .1;
+
+		my %waitfor_vms = %vms;
+		while (keys(%waitfor_vms)) {
+			my $event = $events->waitfor(alert_rsc => \%waitfor_vms, alert_task => '(migrate_(to|from)|stop)');
+			my $rsc = $event->{alert_rsc};
+			if ($rsc) {
+				delete($waitfor_vms{$rsc});
+			}
+		}
 	} while (keys(%vms));
+
+	# If any VMs failed, reassign them to wear they are running and clean up:
+	foreach my $vm (@failed_vms) {
+		$vm->assign(host => $vm->{vm_location}, cib => $cib);
+		$vm->cleanup(cib => $cib);
+	}
+	eval { $cib->commit() };
+
+	if (@failed_vms) {
+		$self->throw("The following VM(s) failed to migrate: " . join(' ', map { $_->get_name() } @failed_vms));
+	}
+
+	return 1;
 }
 
 sub vm_assign
@@ -860,7 +891,7 @@ sub vm_revert
 
 	foreach my $vm (@vms) {
 		if ($vm->{vm_running}) {
-			$vm->stop('--force', '--destroy');
+			$vm->stop(destroy => 1);
 		}
 
 		my $xml = $vm->get_snapshot_xml($opts->{date}, $opts->{tag});
