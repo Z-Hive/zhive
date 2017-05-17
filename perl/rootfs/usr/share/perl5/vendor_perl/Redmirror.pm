@@ -727,7 +727,15 @@ sub vm_migrate
 	my @vms = $self->vm_list({ started => 1 }, @vm_names);
 
 	if (!@vms) {
-		$self->throw("No running VMs found for the given names.");
+		$self->throw("No running VMs found for the given names. Did you mean vm-assign?");
+	}
+
+	if (defined($opts->{host})) {
+		@vms = grep { $_->{vm_location} ne $opts->{host} } @vms;
+	}
+
+	if (!@vms) {
+		$self->throw("All specified VMs are already assigned to $opts->{host}.");
 	}
 
 	my @hvs;
@@ -742,8 +750,6 @@ sub vm_migrate
 		@hvs = $self->hv_list({ online => 'true' }, '@all');
 	}
 
-	my @remote_hvs = grep { $_->get_name() ne hostname() } @hvs;
-
 	my $cib = Redmirror::Pacemaker::CIB->new();
 
 	my %vm_assignments;
@@ -754,22 +760,33 @@ sub vm_migrate
 		foreach my $disk (@disks) {
 			my $diskname = $disk->get_name();
 
-			my $remote = $disk->get_remote_hosts();
-			if (defined($opts->{host}) && $opts->{host} ne $remote) {
-				$self->throw("Cannot assign $vmname to $opts->{host}: $remote is not a peer of $diskname");
+			my $drbd_remote;
+			my @drbd_remotes = grep { $_ ne $vm->{vm_location} } $disk->get_hosts();
+			if (! defined($opts->{host}) && @drbd_remotes > 1) {
+				$self->throw("$diskname has multiple peers, you must specify host.");
+			}
+			elsif (!@drbd_remotes) {
+				$self->throw("Cannot determine DRBD peer for $diskname.");
+			}
+			else {
+				$drbd_remote = $drbd_remotes[0];
+			}
+
+			if (defined($opts->{host}) && ! (grep { $_ eq $opts->{host} } @drbd_remotes)) {
+				$self->throw("Cannot assign $vmname to $opts->{host}: $opts->{host} is not a peer of $diskname");
 			}
 
 			if (! defined($vm_assignments{$vmname})) {
-				$vm_assignments{$vmname} = $remote;
+				$vm_assignments{$vmname} = $drbd_remote;
 			}
-			elsif ($vm_assignments{$vmname} ne $remote) {
-				$self->throw("DRBD $diskname attached to $vmname has a peer of $remote which is different from $vm_assignments{$vmname} as configured by other attached DRBDs!");
+			elsif ($vm_assignments{$vmname} ne $drbd_remote) {
+				$self->throw("DRBD $diskname attached to $vmname has a peer of $drbd_remote which is different from $vm_assignments{$vmname} as configured by other attached DRBDs!");
 			}
 		}
 
 		$vm_assignments{$vmname} //= $opts->{host};
-
 		if (!defined($vm_assignments{$vmname})) {
+			my @remote_hvs = map { $_->get_name() } grep { $_->get_name() ne $vm->{vm_location} } @hvs;
 			if (@remote_hvs > 1) {
 				$self->throw("Cannot detect migrate destination for $vmname, you must specify host.");
 			}
@@ -783,7 +800,17 @@ sub vm_migrate
 
 	$cib->commit();
 
+	my %vms = map { $_->get_name() => 1 } @vms;
+	do {
+		@vms = $self->vm_list({ started => 1 }, @vm_names);
 
+		foreach my $vm (@vms) {
+			if ($vm->{vm_location} eq $vm->{vm_assignment}) {
+				delete($vms{$vm->get_name()});
+			}
+		}
+		sleep .1;
+	} while (keys(%vms));
 }
 
 sub vm_assign
