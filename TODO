@@ -50,6 +50,7 @@ Release:
 		* $class->throw # Must use throw directly
 		* get_disks (need to support get_drbds)
 		* redvars
+		* in the scripts, change debug(|d)? to debug|D
 	* Make API backtraces (client and server side) work correctly with -d
 
 	* backward incompatibilities:
