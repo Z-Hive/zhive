@@ -55,6 +55,12 @@ Release:
 	* backward incompatibilities:
 		* Assignment reasons are not delimited by '_' instead of '-'
 
+	* Lsyncd:
+		* Disable delete option for the keys directory
+
+	* Config:
+		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
+
 convert to perl
 	drbd-watch
 
