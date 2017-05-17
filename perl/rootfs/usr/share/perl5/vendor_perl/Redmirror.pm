@@ -714,6 +714,125 @@ sub _hv_list_match
 ############## VM Functions ###################################################
 ###############################################################################
 
+sub vm_start
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list({ stopped => 1, notfailed => 1, managed => 1 }, @vm_names);
+
+	if (!@vms) {
+		$self->throw("No stopped VMs found for the given names. Perhaps they are already running?");
+	}
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	foreach my $vm (@vms) {
+		$vm->enable(cib => $cib);
+	}
+
+	eval { $cib->commit() };
+
+	return 1 if ($opts->{nowait});
+
+	my %vms = map { $_->get_name() => 1 } @vms;
+	my $events = Redmirror::Pacemaker::Events->new();
+	my @failed_vms;
+
+	do {
+		@vms = $self->vm_list(keys(%vms));
+		foreach my $vm (@vms) {
+			my $vmname = $vm->get_name();
+			if ($vm->{vm_running} == 1) {
+				delete($vms{$vmname});
+			}
+			elsif ($vm->{vm_failed} == 1) {
+				push(@failed_vms, $vm);
+				delete($vms{$vmname});
+			}
+		}
+
+		# TODO: Refactor this to use events. The issue right now is that if a VM
+		# is being started on a different node, its events will not show up here.
+		sleep 1;
+	} while (keys(%vms));
+
+	# If any VMs failed, disable them to where they are running and clean up:
+	foreach my $vm (@failed_vms) {
+		$vm->disable(cib => $cib);
+		$vm->cleanup(cib => $cib);
+	}
+	eval { $cib->commit() };
+
+	if (@failed_vms) {
+		$self->throw("The following VM(s) failed to start: " . join(' ', map { $_->get_name() } @failed_vms));
+	}
+
+	return 1;
+}
+
+sub vm_stop
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list({ started => 1, notfailed => 1, managed => 1 }, @vm_names);
+
+	if (!@vms) {
+		$self->throw("No started VMs found for the given names. Perhaps they are not running?");
+	}
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	foreach my $vm (@vms) {
+		$vm->disable(cib => $cib);
+	}
+
+	eval { $cib->commit() };
+
+	return 1 if ($opts->{nowait});
+
+	my %vms = map { $_->get_name() => 1 } @vms;
+	my $events = Redmirror::Pacemaker::Events->new();
+	my @failed_vms;
+	
+	do {
+		@vms = $self->vm_list(keys(%vms));
+		foreach my $vm (@vms) {
+			my $vmname = $vm->get_name();
+			if ($vm->{vm_running} == 0) {
+				delete($vms{$vmname});
+			}
+			elsif ($vm->{vm_failed} == 1) {
+				push(@failed_vms, $vm);
+				delete($vms{$vmname});
+			}
+		}
+
+		# TODO: Refactor this to use events. The issue right now is that if a VM
+		# is being started on a different node, its events will not show up here.
+		sleep 1;
+	} while (keys(%vms));
+
+	if (@failed_vms) {
+		$self->throw("The following VM(s) failed to stop: " . join(' ', map { $_->get_name() } @failed_vms));
+	}
+
+	return 1;
+}
+
 sub vm_migrate
 {
 	my ($self, @vm_names) = @_;
@@ -801,11 +920,11 @@ sub vm_migrate
 
 	eval { $cib->commit() };
 
+	return 1 if ($opts->{nowait});
+
 	my %vms = map { $_->get_name() => 1 } @vms;
 	my $events = Redmirror::Pacemaker::Events->new();
 	my @failed_vms;
-
-	return 1 if ($opts->{nowait});
 
 	do {
 		@vms = $self->vm_list({ started => 1 }, keys(%vms));
@@ -830,7 +949,7 @@ sub vm_migrate
 		}
 	} while (keys(%vms));
 
-	# If any VMs failed, reassign them to wear they are running and clean up:
+	# If any VMs failed, reassign them to where they are running and clean up:
 	foreach my $vm (@failed_vms) {
 		$vm->assign(host => $vm->{vm_location}, cib => $cib);
 		$vm->cleanup(cib => $cib);
@@ -891,7 +1010,7 @@ sub vm_revert
 
 	foreach my $vm (@vms) {
 		if ($vm->{vm_running}) {
-			$vm->stop(destroy => 1);
+			$vm->disable(destroy => 1);
 		}
 
 		my $xml = $vm->get_snapshot_xml($opts->{date}, $opts->{tag});
@@ -907,7 +1026,7 @@ sub vm_revert
 		$self->drbd_revert($opts, @disks);
 
 		if ($vm->{vm_running}) {
-			$vm->start();
+			$vm->enable();
 		}
 	}
 
