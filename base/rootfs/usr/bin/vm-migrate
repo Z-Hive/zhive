@@ -1,82 +1,35 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-. /etc/redmirror/functions
+use strict;
+use warnings;
 
-WAIT=true
-EXIT=0
+use Redmirror;
 
-while [[ "$1" =~ ^-- ]]; do
-	case "$1" in
-		--host)
-			shift
-			HOST=$1
-		;;
-		--nowait)
-			WAIT=false
-		;;
-	esac
-	shift
-done
+use Getopt::Long;
 
-if [ -z "$1" ]; then
-	echo >&2 "Usage: $(basename $0) [options] (vm|@group) [...]"
-	echo >&2 "  Migrates the given VM(s) to the hypervisor they are not running on."
-	echo >&2 "  --host <hv>  Specify to migrate VMs to hypervisor."
-	echo >&2 "  --nowait     Return without waiting for migration to complete."
-	echo >&2 "  Exit 0 if successful, 1 if general error and 2 if any VMs failed to migrate."
-	exit 1
-fi
+my %opts;
+GetOptions(
+	"host|h=s"	=> \$opts{host},
+	"nowait|n"	=> \$opts{nowait},
 
-if ! redmirror-api --host $REMOTE_HV_FQDN true ; then
-	echo >&2 "Cannot connect to remote hypervisor ${REMOTE_HV_FQDN}. Aborting."
-	exit 1
-fi
+	"debug|d"	=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
 
-if [ -n "$HOST" ] && [ "$HOST" != "$(hostname)" ] && [ "$HOST" != "$REMOTE_HV_FQDN" ]; then
-   echo >&2 "The specified host ($HOST) is not a member of Redmirror. Aborting."
-   exit 1
-fi
+my @vm_names = @ARGV;
+if (!@vm_names) {
+	usage() && exit 1;
+}
 
-VMS=$(vm-list --started "$@")
-if [ -z "$VMS" ]; then
-	echo >&2 "No VMs found."
-	exit 1
-fi
+my $r = Redmirror->new();
+$r->vm_migrate(\%opts, @vm_names);
 
-if [ -z "$HOST" ]; then
-	VMS_LOCAL=$(vm-list --started --host $(hostname) $VMS)
-	VMS_REMOTE=$(vm-list --started --host $REMOTE_HV_FQDN $VMS)
+exit 0;
 
-	[ -n "$VMS_REMOTE" ] && vm-assign --host $(hostname) $VMS_REMOTE
-	[ -n "$VMS_LOCAL" ]  && vm-assign --host $REMOTE_HV_FQDN $VMS_LOCAL
-
-	while $WAIT && ([ -n "$VMS_LOCAL" ] && vm-list -q --started --notfailed --managed --host $(hostname) $VMS_LOCAL) ||
-			([ -n "$VMS_REMOTE" ]  && vm-list -q --started --notfailed --managed --host $REMOTE_HV_FQDN $VMS_REMOTE); do
-		sleep .1
-	done
-else
-	vm-assign --host $HOST $VMS
-	while $WAIT && vm-list -q --stopped --notfailed --managed --host $HOST $VMS; do
-		sleep .1
-	done
-fi
-
-if ! $WAIT; then
-	exit $EXIT
-fi
-
-FAILED=$(vm-list --failed $VMS)
-if [ -n "$FAILED" ]; then
-	echo >&2 "Warnings: The following VM(s) failed to migrate:"
-	echo >&2 "$FAILED"
-	EXIT=2
-fi
-
-UNMANAGED=$(vm-list --unmanaged --notfailed $@)
-if [ -n "$UNMANAGED" ]; then
-	echo >&2 "Warnings: The following VM(s) are unmanaged and did not migrate:"
-	echo >&2 "$UNMANAGED"
-	EXIT=2
-fi
-
-exit $EXIT
+sub usage
+{
+	print STDERR "Usage: vm-migrate [options] (vm|\@group) [...]\n";
+	print STDERR "  --host <hostname>  Migrate VM(s) to <hostname>\n";
+	print STDERR "  --nowait           Do not wait for VMs to migrate before exiting\n";
+	print STDERR "  --debug|-d         Add additional debugging information for errors.\n";
+	return 1;
+}
