@@ -163,9 +163,9 @@ sub fix {
 		push @reqs, $req;
 
 		my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
-		$vm->suspend();
+		$vm->libvirt_suspend();
 		$vm->snapshot(snap_local => 1, tag => 'split-brain-reject');
-		$vm->destroy();
+		$vm->libvirt_destroy();
 
 		foreach my $disk ($vm->get_disks()) {
 			$disk->secondary();
