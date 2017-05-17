@@ -255,61 +255,6 @@ sub assign
 	return 1;
 }
 
-sub _assignment_clear_reason
-{
-	my ($assignments, $reason) = @_;
-
-	# delete all <reason> entries for all hosts
-	foreach my $h (keys %$assignments) {
-		foreach my $r (keys %{ $assignments->{$h} }) {
-			if ($r eq $reason) {
-				delete $assignments->{$h}->{$r};
-			}
-		}
-	}
-
-	return $assignments;
-}
-
-sub _assignment_update
-{
-	my ($self, $assignments, $cib) = @_;
-
-	my %strongest_reason;
-	my %strongest_score;
-	foreach my $h (keys %$assignments) {
-		foreach my $r (keys %{ $assignments->{$h} }) {
-			$strongest_reason{$h} //= $r;
-			$strongest_score{$h} //= $assignments->{$h}->{$r};
-			if (int(abs($strongest_score{$h})) < int(abs($assignments->{$h}->{$r}))) {
-				$strongest_reason{$h} = $r;
-				$strongest_score{$h} = $assignments->{$h}->{$r};
-			}
-		}
-	}
-
-	my $res_constraints = $cib->location_info();
-	if (defined($res_constraints->{$self->{vm_name}})) {
-		$res_constraints = $res_constraints->{$self->{vm_name}};
-	}
-
-	foreach my $h (keys %$assignments) {
-		if (!keys %{ $assignments->{$h} }) {
-			if (defined($res_constraints->{$h}->{id})) {
-				$cib->pcs(qw/constraint location remove/, $res_constraints->{$h}->{id});
-			}
-			delete $assignments->{$h};
-		}
-	}
-
-	foreach my $h (keys %strongest_reason) {
-		$cib->pcs(qw/constraint location add/,
-			"$strongest_reason{$h}_$self->{vm_name}", $self->{vm_name}, $h, $strongest_score{$h});
-	}
-
-	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . to_json($assignments));
-}
-
 sub migrate
 {
 	my ($self, @args) = @_;
@@ -321,24 +266,50 @@ sub migrate
 
 sub start
 {
-	my ($self, @args) = @_;
+	my ($self, %args) = @_;
 
-	popen('vm-start', $self->{vm_name});
+	my $cib = $args{cib};
+	$cib //= Redmirror::Pacemaker::CIB->new();
 
-	return !($? >> 8);
+	$cib->pcs(qw/resource enable/, $self->{vm_name});
+
+	if (!$args{cib}) {
+		$cib->commit();
+	}
+
+	return 1;
 }
 
 sub stop
 {
-	my ($self, @args) = @_;
+	my ($self, %args) = @_;
 
-	# TODO: When this is refactored, check for uses of vm->stop that pass cmdline options (e.g. vm_revert)
-	popen('vm-stop', @args, $self->{vm_name});
+	my $cib = $args{cib};
+	$cib //= Redmirror::Pacemaker::CIB->new();
 
-	return !($? >> 8);
+	if ($args{destroy}) {
+		$cib->pcs(qw/resource meta/, $self->{vm_name}, 'force_stop_once=true');
+	}
+
+	$cib->pcs(qw/resource disable/, $self->{vm_name});
+
+	if (!$args{cib}) {
+		$cib->commit();
+	}
+
+	return 1;
 }
 
 sub destroy
+{
+	my ($self, %args) = @_;
+
+	$args{destroy} = 1;
+
+	return $self->stop(%args);
+}
+
+sub libvirt_destroy
 {
 	my $self = shift;
 
@@ -354,7 +325,7 @@ sub destroy
 	return 1;
 }
 
-sub suspend
+sub libvirt_suspend
 {
 	my $self = shift;
 
@@ -370,7 +341,7 @@ sub suspend
 	return 1;
 }
 
-sub resume
+sub libvirt_resume
 {
 	my $self = shift;
 
@@ -398,11 +369,18 @@ sub locate
 
 sub cleanup
 {
-	my ($self, @args) = @_;
+	my ($self, %args) = @_;
 
-	popen('vm-cleanup', $self->{vm_name});
+	my $cib = $args{cib};
+	$cib //= Redmirror::Pacemaker::CIB->new();
 
-	return !($? >> 8);
+	$cib->pcs(qw/resource cleanup/, $self->{vm_name});
+
+	if (!$args{cib}) {
+		$cib->commit();
+	}
+
+	return 1;
 }
 
 sub get_uuid
@@ -714,7 +692,8 @@ sub get_name
 	return $self->{vm_name};
 }
 
-sub get_disks {
+sub get_disks
+{
 	my $self = shift;
 
 	my $dev_tree = $self->_device_tree();
@@ -804,6 +783,61 @@ sub state_reason
 
 	return $_sysvirt_vm_state_reason_text{$_sysvirt_vm_state_reason{$state}->{$reason}} if $text;
 	return $_sysvirt_vm_state_reason{$state}->{$reason};
+}
+
+sub _assignment_clear_reason
+{
+	my ($assignments, $reason) = @_;
+
+	# delete all <reason> entries for all hosts
+	foreach my $h (keys %$assignments) {
+		foreach my $r (keys %{ $assignments->{$h} }) {
+			if ($r eq $reason) {
+				delete $assignments->{$h}->{$r};
+			}
+		}
+	}
+
+	return $assignments;
+}
+
+sub _assignment_update
+{
+	my ($self, $assignments, $cib) = @_;
+
+	my %strongest_reason;
+	my %strongest_score;
+	foreach my $h (keys %$assignments) {
+		foreach my $r (keys %{ $assignments->{$h} }) {
+			$strongest_reason{$h} //= $r;
+			$strongest_score{$h} //= $assignments->{$h}->{$r};
+			if (int(abs($strongest_score{$h})) < int(abs($assignments->{$h}->{$r}))) {
+				$strongest_reason{$h} = $r;
+				$strongest_score{$h} = $assignments->{$h}->{$r};
+			}
+		}
+	}
+
+	my $res_constraints = $cib->location_info();
+	if (defined($res_constraints->{$self->{vm_name}})) {
+		$res_constraints = $res_constraints->{$self->{vm_name}};
+	}
+
+	foreach my $h (keys %$assignments) {
+		if (!keys %{ $assignments->{$h} }) {
+			if (defined($res_constraints->{$h}->{id})) {
+				$cib->pcs(qw/constraint location remove/, $res_constraints->{$h}->{id});
+			}
+			delete $assignments->{$h};
+		}
+	}
+
+	foreach my $h (keys %strongest_reason) {
+		$cib->pcs(qw/constraint location add/,
+			"$strongest_reason{$h}_$self->{vm_name}", $self->{vm_name}, $h, $strongest_score{$h});
+	}
+
+	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . to_json($assignments));
 }
 
 # Convert data structures like: 
@@ -920,7 +954,7 @@ Redmirror::VM - Manage virtual machine objects
 
 =item $vm->assign($hv_name);
 
-Assign $vm to $hv_name. Returns 1 on success and 0 on failure.
+Assign $vm to $hv_name. Returns 1 on success and throws on failure.
 
 
 =item $vm->migrate();
@@ -930,27 +964,66 @@ Migrate $vm. Returns 1 on success and 0 on failure.
 
 =item $vm->start();
 
-Start $vm. Returns 1 on success and 0 on failure.
+Start $vm. Options include:
+
+=over 4
+
+=item cib => $cib
+
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to start
+$vm as part of a transaction.
+
+=back
 
 
-=item $vm->stop();
+=item $vm->stop(%opts);
 
-Stop $vm. Returns 1 on success and 0 on failure.
+Stop $vm. Options include:
+
+=over 4
+
+=item destroy => 1
+
+Destroy the VM instead of gracefully shutting it down.
+
+=item cib => $cib
+
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to stop
+$vm as part of a transaction.
+
+=back
 
 
-=item $vm->destroy();
+=item $vm->destroy(%opts);
 
-Destroy $vm. Returns 1 on success, otherwise throws.
+Destroy $vm. Options include:
+
+=over 4
+
+=item cib => $cib
+
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to destroy
+$vm as part of a transaction.
+
+=back
 
 
-=item $vm->suspend();
+=item $vm->libvirt_destroy();
 
-Suspend execution of $vm. Returns 1 on success, otherwise throws.
+Destroy $vm. Connects to libvirt directly. Returns 1 on success,
+otherwise throws.
 
 
-=item $vm->resume();
+=item $vm->libvirt_suspend();
 
-Resume execution of $vm. Returns 1 on success, otherwise throws.
+Suspend execution of $vm. Connects to libvirt directly. Returns 1 on
+success, otherwise throws.
+
+
+=item $vm->libvirt_resume();
+
+Resume execution of $vm. Connects to libvirt directly. Returns 1 on
+success, otherwise throws.
 
 
 =item my $location = $vm->locate();
@@ -963,12 +1036,12 @@ Returns the currenty location of $vm.
 Issue a cleanup on $vm.
 
 
-=item $vm->get_uuid();
+=item my $uuid = $vm->get_uuid();
 
 Get the UUID of $vm from Libvirt.
 
 
-=item $vm->get_start_time();
+=item my $start_time = $vm->get_start_time();
 
 Returns the Unix time that the QEMU process launched by Libvirt was
 started. Note that this resets on migration since it is a new process.
@@ -1010,7 +1083,12 @@ Detach the device of I<type> $type that matches each I<match> in @match_list.
 
 Example I<match> format with I<type> disk: source.dev=/dev/vg/volume
 
-Note that I<type> matches from right to left and must match a single entry. For example, I<type> in the above example could be C</dev/vg/volume>, but if C</dev/vg/volume> was attached twice, it would fail since it did not match uniquely. In that case you will also want to specify the target dev or some other unique property, e.g. @match_list would be  [ C<disk.target.dev=sdb>, C</dev/vg/volume> ].
+Note that I<type> matches from right to left and must match a
+single entry. For example, I<type> in the above example could be
+C</dev/vg/volume>, but if C</dev/vg/volume> was attached twice, it would
+fail since it did not match uniquely. In that case you will also want to
+specify the target dev or some other unique property, e.g. @match_list
+would be  [ C<disk.target.dev=sdb>, C</dev/vg/volume> ].
 
 
 =item $vm->snapshot();
