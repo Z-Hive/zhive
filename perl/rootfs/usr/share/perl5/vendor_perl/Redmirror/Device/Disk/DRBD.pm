@@ -217,6 +217,8 @@ sub delete
 {
 	my ($self, %opts) = @_;
 
+	$opts{tag} //= 'deleted';
+
 	my $localhost = hostname();
 
 	foreach my $host ($self->get_hosts()) {
@@ -228,7 +230,7 @@ sub delete
 
 		$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host: $!");
 
-		$ll_dev_api->rename(tag => 'deleted');
+		$ll_dev_api->rename(%opts);
 		$drbd_api->_delete_res();
 	}
 
