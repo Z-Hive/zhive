@@ -1034,6 +1034,90 @@ sub vm_revert
 	return 1;
 }
 
+sub vm_manage
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list({ unmanaged => 1 }, @vm_names);
+
+	if (!@vms) {
+		$self->throw("No unmanaged VMs found for the given names.");
+	}
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	foreach my $vm (@vms) {
+		$vm->manage(cib => $cib);
+	}
+
+	eval { $cib->commit() };
+
+	return 1;
+}
+
+sub vm_unmanage
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list({ managed => 1 }, @vm_names);
+
+	if (!@vms) {
+		$self->throw("No managed VMs found for the given names.");
+	}
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	foreach my $vm (@vms) {
+		$vm->unmanage(cib => $cib);
+	}
+
+	eval { $cib->commit() };
+
+	return 1;
+}
+
+sub vm_cleanup
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list({ failed => 1 }, @vm_names);
+
+	if (!@vms) {
+		$self->throw("No failed VMs found for the given names.");
+	}
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	foreach my $vm (@vms) {
+		$vm->cleanup(cib => $cib);
+	}
+
+	eval { $cib->commit() };
+
+	return 1;
+}
+
 sub vm_list
 {
 	my ($self, @list) = @_;

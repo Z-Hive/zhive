@@ -255,29 +255,11 @@ sub assign
 	return 1;
 }
 
-sub migrate
-{
-	my ($self, @args) = @_;
-
-	popen('vm-migrate', $self->{vm_name});
-
-	return !($? >> 8);
-}
-
 sub enable
 {
 	my ($self, %args) = @_;
 
-	my $cib = $args{cib};
-	$cib //= Redmirror::Pacemaker::CIB->new();
-
-	$cib->pcs(qw/resource enable/, $self->{vm_name});
-
-	if (!$args{cib}) {
-		$cib->commit();
-	}
-
-	return 1;
+	return _pcs_resource($args{cib}, 'enable', $self->{vm_name});
 }
 
 sub disable
@@ -300,6 +282,27 @@ sub disable
 	return 1;
 }
 
+sub manage
+{
+	my ($self, %args) = @_;
+
+	return _pcs_resource($args{cib}, 'manage', $self->{vm_name});
+}
+
+sub unmanage
+{
+	my ($self, %args) = @_;
+
+	return _pcs_resource($args{cib}, 'unmanage', $self->{vm_name});
+}
+
+sub cleanup
+{
+	my ($self, %args) = @_;
+
+	return _pcs_resource($args{cib}, 'cleanup', $self->{vm_name});
+}
+
 sub destroy
 {
 	my ($self, %args) = @_;
@@ -307,6 +310,21 @@ sub destroy
 	$args{destroy} = 1;
 
 	return $self->disable(%args);
+}
+
+sub locate
+{
+	my $self = shift;
+
+	my ($loc, $err);
+	popen3([ qw/crm_resource --locate --quiet --resource/, $self->{vm_name} ], undef, \$loc, \$err);
+	if (($? >> 8) != 0) {
+		$self->throw("Failed to query location for $self->{vm_name}: $err");
+	}
+	
+	chomp($loc) if defined($loc);
+
+	return $loc;
 }
 
 sub libvirt_destroy
@@ -371,32 +389,6 @@ sub libvirt_get_uuid
 	};
 
 	return $uuid;
-}
-
-sub locate
-{
-	my $self = shift;
-
-	my $hostname = popen('vm-locate', $self->{vm_name}) // hostname();
-	chomp($hostname);
-
-	return $hostname;
-}
-
-sub cleanup
-{
-	my ($self, %args) = @_;
-
-	my $cib = $args{cib};
-	$cib //= Redmirror::Pacemaker::CIB->new();
-
-	$cib->pcs(qw/resource cleanup/, $self->{vm_name});
-
-	if (!$args{cib}) {
-		$cib->commit();
-	}
-
-	return 1;
 }
 
 sub get_start_time
@@ -625,7 +617,7 @@ sub snapshot
 		$self->throw("$args{date} is an invalid date.");
 	}
 
-	my $path = "/var/lib/redmirror/snapshots/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
+	my $path = "/var/lib/redmirror/shared/snapshots/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
 	open(my $out, '>', $path) ||  $self->throw("Cannot save VM XML to $path: $!");
 
 	if (defined($out)) {
@@ -733,7 +725,7 @@ sub get_xml
 sub get_snapshot_xml {
 	my ($self, $date, $tag) = @_;
 
-	my $dir = '/var/lib/redmirror/snapshots/xml';
+	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
 	opendir(my $dh, $dir) || $self->throw("Could not open $dir: $!");
 
 	my @files = grep { /^$date.*\Q${tag}_$self->{vm_name}.xml\E$/ } readdir($dh);
@@ -783,6 +775,17 @@ sub state_reason
 
 	return $_sysvirt_vm_state_reason_text{$_sysvirt_vm_state_reason{$state}->{$reason}} if $text;
 	return $_sysvirt_vm_state_reason{$state}->{$reason};
+}
+
+sub _pcs_resource
+{
+	my ($cib, @args) = @_;
+
+	$cib //= 'Redmirror::Pacemaker';
+
+	$cib->pcs('resource', @args);
+
+	return 1;
 }
 
 sub _assignment_clear_reason
