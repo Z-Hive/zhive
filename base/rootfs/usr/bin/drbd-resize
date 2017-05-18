@@ -15,7 +15,7 @@ my %opts;
 GetOptions(
 	"size|s=s"	=> \$opts{size},
 
-	"debug|d"	=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!@ARGV) {
@@ -61,8 +61,8 @@ sub usage
 	print STDERR "Usage: drbd-resize [options] <drbd_name>\n";
 	print STDERR "  Resize <drbd_name>. If --size is excluded, issues a resize to <drbd_name>\n";
 	print STDERR "  without resizing the lower level devices.\n";
-	print STDERR "  --size|s <size>  Format is [+]<size>[bskmgtpe], default is m.\n";
-	print STDERR "  --debug|-d       Add additional debugging information for errors.\n";
+	print STDERR "  --size|-s <size>  Format is [+]<size>[bskmgtpe], default is m.\n";
+	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
 
 	return 1;
 }

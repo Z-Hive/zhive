@@ -12,7 +12,7 @@ GetOptions(
 	"host|h=s"	=> \$opts{host},
 	"nowait|n"	=> \$opts{nowait},
 
-	"debug|d"	=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my @vm_names = @ARGV;
@@ -30,6 +30,6 @@ sub usage
 	print STDERR "Usage: vm-migrate [options] (vm|\@group) [...]\n";
 	print STDERR "  --host <hostname>  Migrate VM(s) to <hostname>\n";
 	print STDERR "  --nowait           Do not wait for VMs to migrate before exiting\n";
-	print STDERR "  --debug|-d         Add additional debugging information for errors.\n";
+	print STDERR "  --debug|-D         Add additional debugging information for errors.\n";
 	return 1;
 }

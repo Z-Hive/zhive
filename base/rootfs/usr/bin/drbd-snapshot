@@ -36,7 +36,7 @@ GetOptions(
 	"primary"			=> sub { $list_opts{role} = 'Primary' },
 	"secondary"			=> sub { $list_opts{role} = 'Secondary' },
 
-	"debug"				=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my @drbds = @ARGV;
@@ -61,16 +61,16 @@ sub usage
 	print STDERR "    /etc/redmirror/groups/drbd/\n";
 	print STDERR "  If no name is passed, the snapshot will be 'date_tag_drbd-ll-dev\n";
 	print STDERR "\n";
-	print STDERR "  --disconnect                  Disconnect before snapshot.\n";
-	print STDERR "  --no-reconnect                Do not reconnect (Assumes --disconnect).\n";
-	print STDERR "  --local|l                     Snapshot local only.\n";
-	print STDERR "  --remote|r                    Snapshot remote only.\n";
-	print STDERR "  --tag|t  <tag>                Snapshot tag (default is 'manual').\n";
-	print STDERR "  --date|d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
+	print STDERR "  --disconnect                   Disconnect before snapshot.\n";
+	print STDERR "  --no-reconnect                 Do not reconnect (Assumes --disconnect).\n";
+	print STDERR "  --local|-l                     Snapshot local only.\n";
+	print STDERR "  --remote|-r                    Snapshot remote only.\n";
+	print STDERR "  --tag|-t  <tag>                Snapshot tag (default is 'manual').\n";
+	print STDERR "  --date|-d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
 	print STDERR "\n";
-	print STDERR "  --setactivationskip|k <y|n>   Do (not) activate snapshot\n";
-	print STDERR "  --name|n <name>               Snapshot name (implies -k y)\n";
-	print STDERR "  --debug                       Add additional debugging information for errors.\n";
+	print STDERR "  --setactivationskip|-k <y|n>   Do (not) activate snapshot\n";
+	print STDERR "  --name|-n <name>               Snapshot name (implies -k y)\n";
+	print STDERR "  --debug|-D                     Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  You may also use filter options available in drbd-list.\n";
 

@@ -16,7 +16,7 @@ GetOptions(
 	"tag|t=s"		=> \$opts{tag},
 	"date|d=s"		=> \$opts{date},
 
-	"debug"			=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (@ARGV < 1) {
@@ -33,13 +33,13 @@ sub usage
 	print STDERR "Usage: drbd-clone [options] source_drbd [dest_drbd1] [...]\n";
 	print STDERR "  Clone source_drbd into dest_drbdN.\n";
 	print STDERR "\n";
-	print STDERR "  --no-disconnect               Do not disconnect source_drbd before snapshot.\n";
-	print STDERR "  --local|l                     Only clone locally.\n";
+	print STDERR "  --no-disconnect                Do not disconnect source_drbd before snapshot.\n";
+	print STDERR "  --local|-l                     Only clone locally.\n";
 	print STDERR "\n";
 	print STDERR "  If no destination is specified, you may use these options to automatically\n";
 	print STDERR "  name as <date>_<tag>_<src>\n";
-	print STDERR "  --tag|t  <tag>                Snapshot tag (default is 'clone').\n";
-	print STDERR "  --date|d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
-	print STDERR "  --debug                       Add additional debugging information.\n";
+	print STDERR "  --tag|-t  <tag>                Snapshot tag (default is 'clone').\n";
+	print STDERR "  --date|-d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
+	print STDERR "  --debug|-D                     Add additional debugging information.\n";
 	return 1;
 }

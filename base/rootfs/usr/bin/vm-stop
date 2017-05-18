@@ -10,9 +10,9 @@ use Getopt::Long;
 my %opts;
 GetOptions(
 	"destroy|d"	=> \$opts{destroy},
-	"force|d"	=> \$opts{force},
+	"force"		=> \$opts{force},
 
-	"debug"		=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my @vm_names = @ARGV;
@@ -45,8 +45,8 @@ exit 0;
 sub usage
 {
 	print STDERR "Usage: vm-stop [options] (vm|\@group) [...]\n";
-	print STDERR "  --destroy          Destroy the VM(s) instead of shutting them down.\n";
-	print STDERR "  --force            Used in conjunction with --destroy to skip prompt.\n";
-	print STDERR "  --debug|-d         Add additional debugging information for errors.\n";
+	print STDERR "  --destroy|-d  Destroy the VM(s) instead of shutting them down.\n";
+	print STDERR "  --force       Used in conjunction with --destroy to skip prompt.\n";
+	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
 	return 1;
 }

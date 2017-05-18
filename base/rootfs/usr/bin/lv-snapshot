@@ -18,10 +18,10 @@ GetOptions(
 	"setactivationskip|k"	=> sub { $snap_opts{setactivationskip} = 'y' },
 	"noudevsync"			=> sub { $snap_opts{noudevsync} = undef },
 	"name|n=s"				=> sub { $snap_opts{name} = $_[1] },
-	"tag=s"					=> sub { $snap_opts{tag} = $_[1] },
-	"date=s"				=> sub { $snap_opts{date} = $_[1] },
+	"tag|t=s"				=> sub { $snap_opts{tag} = $_[1] },
+	"date|d=s"				=> sub { $snap_opts{date} = $_[1] },
 
-	"debug|d"				=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"				=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -75,10 +75,10 @@ sub usage
 	print STDERR "Usage: $0 [options] [/dev]/<vg>/<volume> [[/dev]/<vg>/<volume> ...]\n";
 	print STDERR "  --setactivationskip|-k  Skip volume activation.\n";
 	print STDERR "  --name|-n <name>        Name of the snapshot.\n";
-	print STDERR "  --tag     <tag>         Tag for the snapshot. Default is 'manual'.\n";
-	print STDERR "  --date    <date>        Date for the snapshot.\n";
+	print STDERR "  --tag|-t  <tag>         Tag for the snapshot. Default is 'manual'.\n";
+	print STDERR "  --date|-d <date>        Date for the snapshot.\n";
 	print STDERR "  --quiet|-q              Suppress output.\n";
-	print STDERR "  --debug|-d              Add additional debugging information for errors.\n";
+	print STDERR "  --debug|-D              Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  --name can only be used if a single logical volume is passed.\n";
 	print STDERR "  --name is mutally exclusive with --tag and --date.\n";

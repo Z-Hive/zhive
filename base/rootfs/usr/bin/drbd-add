@@ -16,7 +16,7 @@ GetOptions(
 
 	"local-only|l"		=> \$opts{local_only},
 
-	"debug|d"			=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my @drbds = @ARGV;
@@ -35,8 +35,8 @@ sub usage
 	print STDERR "  --size|-s   size  The size of the DRBD(s). Default is M.\n";
 	print STDERR "  --remote|-r host  The remote host to add the DRBD(s) to\n";
 	print STDERR "  --luks|-L         Format LUKS on top of DRBD(s)\n";
-	print STDERR "  --local-only|l    Only create the DRBD(s) locally\n";
-	print STDERR "  --debug|-d        Add additional debugging information for errors.\n";
+	print STDERR "  --local-only|-l   Only create the DRBD(s) locally\n";
+	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
 
 	return 1;
 }

@@ -14,7 +14,7 @@ GetOptions(
 	"connect"			=> \$opts{connect},
 	"no-peer-connect"	=> \$opts{no_peer_connect},
 
-	"debug|d"			=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!@ARGV) {
@@ -32,7 +32,7 @@ sub usage
 	print STDERR "  --remote|-r host   The remote host to import from\n";
 	print STDERR "  --connect          Connect DRBD(s) locally after import\n";
 	print STDERR "  --no-peer-connect  Do not connect DRBD(s) on peer after import\n";
-	print STDERR "  --debug|-d         Add additional debugging information for errors.\n";
+	print STDERR "  --debug|-D         Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  By default drbd-import leaves the peer in a connected state, but locally\n";
 	print STDERR "  in a disconnected state unless --connect is specified. The most common use\n";

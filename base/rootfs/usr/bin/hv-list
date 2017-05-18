@@ -28,7 +28,7 @@ GetOptions(
 
 	"id=i"				=> \$filter_opts{id},
 
-	"debug"				=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -79,13 +79,13 @@ sub usage
 	print STDERR "  --is_dc        List the domain controller\n";
 	print STDERR "\n";
 
-	print STDERR "  --host <hv>    List specified hypervisor\n";
-	print STDERR "  --id N         List hypervisor with id N\n";
-	print STDERR "  --order|o      Changes column order\n";
-	print STDERR "  --delimiter|d  Changes column delimiter\n";
-	print STDERR "  --json         Outputs as JSON\n";
-	print STDERR "  --quiet|-q     Omits output\n";
-	print STDERR "  --debug        Add additional debugging information for errors.\n";
+	print STDERR "  --host <hv>     List specified hypervisor\n";
+	print STDERR "  --id N          List hypervisor with id N\n";
+	print STDERR "  --order|-o      Changes column order\n";
+	print STDERR "  --delimiter|-d  Changes column delimiter\n";
+	print STDERR "  --json          Outputs as JSON\n";
+	print STDERR "  --quiet|-q      Omits output\n";
+	print STDERR "  --debug|-D      Add additional debugging information for errors.\n";
 	print STDERR "\n";
 
 	print STDERR "  online/offline and active/standby are mutually exclusive options. Specifying\n";

@@ -28,7 +28,7 @@ GetOptions(
 	"managed"	=> \$filter_opts{managed},
 	"unmanaged"	=> \$filter_opts{unmanaged},
 
-	"debug"		=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -81,21 +81,21 @@ sub usage
 	print STDERR "    VMs managed by Redmirror. You can list as many groups and VMs as you wish.\n";
 	print STDERR "\n";
 
-	print STDERR "  --started      Display only started VMs\n";
-	print STDERR "  --stopped      Display only stopped VMs\n";
-	print STDERR "  --managed      Display only managed VMs\n";
-	print STDERR "  --unmanaged    Display only unmanaged VMs\n";
-	print STDERR "  --failed       Display only failed VMs\n";
-	print STDERR "  --notfailed    Display only VMs that are not failed\n";
+	print STDERR "  --started       Display only started VMs\n";
+	print STDERR "  --stopped       Display only stopped VMs\n";
+	print STDERR "  --managed       Display only managed VMs\n";
+	print STDERR "  --unmanaged     Display only unmanaged VMs\n";
+	print STDERR "  --failed        Display only failed VMs\n";
+	print STDERR "  --notfailed     Display only VMs that are not failed\n";
 	print STDERR "\n";
 
-	print STDERR "  --host <hv>    Display only VMs assigned to <hv>\n";
-	print STDERR "  --locate       Same as -o vm_name,vm_location\n";
-	print STDERR "  --order|o      Changes column order\n";
-	print STDERR "  --delimiter|d  Changes column delimiter\n";
-	print STDERR "  --json         Outputs as JSON\n";
-	print STDERR "  --quiet|-q     Omits output\n";
-	print STDERR "  --debug        Add additional debugging information for errors.\n";
+	print STDERR "  --host <hv>     Display only VMs assigned to <hv>\n";
+	print STDERR "  --locate        Same as -o vm_name,vm_location\n";
+	print STDERR "  --order|-o      Changes column order\n";
+	print STDERR "  --delimiter|-d  Changes column delimiter\n";
+	print STDERR "  --json          Outputs as JSON\n";
+	print STDERR "  --quiet|-q      Omits output\n";
+	print STDERR "  --debug|-D      Add additional debugging information for errors.\n";
 	print STDERR "\n";
 
 	print STDERR "  If calling this in a script and you need to pass the empty set without\n";

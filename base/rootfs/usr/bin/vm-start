@@ -9,7 +9,7 @@ use Getopt::Long;
 
 my %opts;
 GetOptions(
-	"debug|d" => sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my @vm_names = @ARGV;
@@ -25,6 +25,6 @@ exit 0;
 sub usage;
 {
 	print STDERR "Usage: vm-start [options] (vm|\@group) [...]\n";
-	print STDERR "  --debug|-d  Add additional debugging information for errors.\n";
+	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";
 	return 1;
 }

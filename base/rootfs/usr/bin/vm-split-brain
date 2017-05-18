@@ -16,7 +16,7 @@ GetOptions(
 	'keep-newest'		=> \$opts{keep_newest},
 	'in-favor-of=s'		=> \$opts{in_favor_of},
 
-	'debug|d'			=> sub { $Redmirror::Exception::DEBUG++ }
+	'debug|D'			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage () && exit 1;
 
 my @vmnames = @ARGV;
@@ -94,7 +94,7 @@ sub usage
 	print STDERR "  --keep-newest           Keep newest running VM, force-stop the rest.\n";
 	print STDERR "  --in-favor-of <hvname>  Keep VM running on <hvname>, force-stop the rest.\n";
 	print STDERR "The above options are applied per VM.\n";
-	print STDERR "  --debug|-d              Add additional debugging information for errors.\n";
+	print STDERR "  --debug|-D              Add additional debugging information for errors.\n";
 
 	return 1;
 }

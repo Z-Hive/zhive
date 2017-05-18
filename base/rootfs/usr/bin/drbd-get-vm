@@ -9,7 +9,7 @@ use Redmirror::Device::Disk::DRBD;
 use Getopt::Long;
 
 GetOptions(
-	"debug|d" => sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my $drbd_name = shift;
@@ -37,6 +37,6 @@ exit 0;
 
 sub usage
 {
-	print STDERR "drbd-get-vm [--debug|d] <drbd_name>\n";
+	print STDERR "drbd-get-vm [--debug|-D] <drbd_name>\n";
 	return 1;
 }

@@ -27,7 +27,7 @@ GetOptions(
 	"primary"			=> sub { $filter_opts{role} = 'Primary' },
 	"secondary"			=> sub { $filter_opts{role} = 'Secondary' },
 
-	"debug"				=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -83,10 +83,10 @@ sub usage
 	print STDERR "\n";
 
 	print STDERR "  --json                  Outputs as JSON\n";
-	print STDERR "  --order|o               Changes column order\n";
-	print STDERR "  --delimiter|d           Changes column delimiter\n";
+	print STDERR "  --order|-o              Changes column order\n";
+	print STDERR "  --delimiter|-d          Changes column delimiter\n";
 	print STDERR "  --quiet|-q              Omits output\n";
-	print STDERR "  --debug                 Add additional debugging information for errors.\n";
+	print STDERR "  --debug|-D              Add additional debugging information for errors.\n";
 	print STDERR "\n";
 
 	print STDERR "  Valid roles:   Primary, Secondary, Unknown\n";

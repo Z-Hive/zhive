@@ -11,7 +11,7 @@ my %opts;
 GetOptions(
 	"local|l" => \$opts{local},
 
-	"debug|d" => sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
@@ -40,8 +40,8 @@ sub usage
 	print STDERR "  You may also specifiy \@groups defined here:\n";
 	print STDERR "    /etc/redmirror/groups/drbd/\n";
 	print STDERR "\n";
-	print STDERR "  --local|l   Delete local only.\n";
-	print STDERR "  --debug|-d  Add additional debugging information for errors.\n";
+	print STDERR "  --local|-l  Delete local only.\n";
+	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  Logical volumes will be renamed to <date>_deleted_<name>-drbd.\n";
 
