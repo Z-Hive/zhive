@@ -29,6 +29,11 @@ if ($opts{force}) {
 }
 elsif ($opts{destroy}) {
 	my @vms = $r->vm_list({ started => 1 }, @vm_names);
+	if (!@vms) {
+		print STDERR "None of the VMs you passed are started.\n";
+		exit 1;
+	}
+
 	@vm_names = map { $_->get_name() } @vms;
 
 	print "You are about to destroy the following VM(s): " . join(' ', @vm_names) . "\n";
@@ -41,7 +46,6 @@ elsif ($opts{destroy}) {
 	}
 }
 
-my $r = Redmirror->new();
 $r->vm_stop(\%opts, @vm_names);
 
 exit 0;
