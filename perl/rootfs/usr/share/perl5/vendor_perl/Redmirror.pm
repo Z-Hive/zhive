@@ -798,7 +798,7 @@ sub vm_stop
 	my $cib = Redmirror::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
-		$vm->disable(cib => $cib);
+		$vm->disable(destroy => $opts->{destroy}, cib => $cib);
 	}
 
 	eval { $cib->commit() };
