@@ -5,6 +5,7 @@ use warnings;
 
 use Sys::Hostname;
 use Sys::Syslog qw(:standard :macros);
+use Redmirror;
 use Redmirror::Common;
 use Redmirror::API::Server;
 use JSON;
