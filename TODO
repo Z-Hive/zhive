@@ -9,19 +9,11 @@ Notes from the week:
 		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
 
 Release:
-	* Redmirror::Pacemaker
-		* get_cib
-		* commit_cib
-		* Redmirror::Pacemaker::CIB
-			* _tmpfile
-
 	* vm-revert
-		* Fix directories (see mkspec)
 		* Allow partial dates as option
 			* need validator for partial dates (_snapshot_date_partial_ok)
 			* vm-revert --list [--tag] [--date] (@all/...) for valid revert options
 	* vm-snapshot
-		* Fix directories (see mkspec)
 		* --within time_to_complete (spread out snapshots over time_to_complete minutes)
 	* vm-clone
 		* Enable adding tag + date to add from snapshot of existing vm (like vm-revert but new name)
@@ -50,7 +42,7 @@ Release:
 		* $class->throw # Must use throw directly
 		* get_disks (need to support get_drbds)
 		* redvars
-		* in the scripts, change debug(|d)? to debug|D
+		* in the scripts, check usage for possible short versions of options
 	* Make API backtraces (client and server side) work correctly with -d
 
 	* backward incompatibilities:
