@@ -20,6 +20,7 @@ if (!@vm_names) {
 	usage() && exit 1;
 }
 
+my $r = Redmirror->new();
 if ($opts{force}) {
 	if (!$opts{destroy}) {
 		print STDERR "--force is meaningless without --destroy.\n";
@@ -27,6 +28,9 @@ if ($opts{force}) {
 	}
 }
 elsif ($opts{destroy}) {
+	my @vms = $r->vm_list({ started => 1 }, @vm_names);
+	@vm_names = map { $_->get_name() } @vms;
+
 	print "You are about to destroy the following VM(s): " . join(' ', @vm_names) . "\n";
 	print "Are you sure? [y/N]: ";
 	my $ok = 'n';
@@ -45,7 +49,7 @@ exit 0;
 sub usage
 {
 	print STDERR "Usage: vm-stop [options] (vm|\@group) [...]\n";
-	print STDERR "  --destroy|-d  Destroy the VM(s) instead of shutting them down.\n";
+	print STDERR "  --destroy|-d  Force-stop the VM(s) instead of shutting them down.\n";
 	print STDERR "  --force       Used in conjunction with --destroy to skip prompt.\n";
 	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
 	return 1;
