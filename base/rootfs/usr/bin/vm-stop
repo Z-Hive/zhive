@@ -42,7 +42,7 @@ $r->vm_stop(\%opts, @vm_names);
 
 exit 0;
 
-sub usage;
+sub usage
 {
 	print STDERR "Usage: vm-stop [options] (vm|\@group) [...]\n";
 	print STDERR "  --destroy          Destroy the VM(s) instead of shutting them down.\n";
