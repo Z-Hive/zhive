@@ -7,6 +7,7 @@ use warnings;
 use Redmirror::API::Client;
 use Redmirror::API::Request;
 use Redmirror::Common;
+use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 use Redmirror::Exception;
@@ -1015,7 +1016,7 @@ sub vm_revert
 		}
 
 		my $xml = $vm->get_snapshot_xml($opts->{date}, $opts->{tag});
-		$vm->redefine($xml);
+		$vm->libvirt_define($xml);
 
 		my @disks = $vm->get_disks();
 		foreach my $disk (@disks) {
@@ -1029,6 +1030,55 @@ sub vm_revert
 		if ($vm->{vm_running}) {
 			$vm->enable();
 		}
+	}
+
+	return 1;
+}
+
+sub vm_delete
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list({ stopped => 1 }, @vm_names);
+
+	if (!@vms) {
+		$self->throw("No stopped VMs found for the given names.");
+	}
+
+	my @hvs = $self->hv_list({ online => 'true' }, '@all');
+
+	my $cib = Redmirror::Pacemaker::CIB->new();
+
+	my %req;
+	foreach my $vm (@vms) {
+		my $vmname = $vm->get_name();
+		my @disks = $vm->get_disks();
+
+		my $date = Redmirror::Device::Disk::_snapshot_date();
+		foreach my $disk (@disks) {
+			$disk->delete(date => $date);
+		}
+
+		$vm->snapshot_xml(date => $date, tag => 'deleted');
+
+		foreach my $hv (@hvs) {
+			my $hv_name = $hv->get_name();
+			$req{$hv_name} //= Redmirror::API::Request->new(host => $hv_name);
+			$req{$hv_name}->add($vm)->libvirt_undefine();
+		}
+	}
+
+	async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, values(%req));
+
+	foreach my $vm (@vms) {
+		$vm->delete();
 	}
 
 	return 1;

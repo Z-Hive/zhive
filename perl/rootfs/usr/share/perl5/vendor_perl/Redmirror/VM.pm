@@ -303,6 +303,19 @@ sub cleanup
 	return _pcs_resource($args{cib}, 'cleanup', $self->{vm_name});
 }
 
+sub delete
+{
+	my ($self, %args) = @_;
+
+	my $ret = _pcs_resource($args{cib}, 'delete', $self->{vm_name});
+
+	# Do our best to invalidate this object since it was deleted:
+	delete($self->{$_}) foreach keys %$self;
+	bless($self, 'VM_DELETED_OBJECT');
+
+	return $ret;
+}
+
 sub destroy
 {
 	my ($self, %args) = @_;
@@ -389,6 +402,38 @@ sub libvirt_get_uuid
 	};
 
 	return $uuid;
+}
+
+sub libvirt_undefine
+{
+	my $self = shift;
+	
+	my $dom = $self->_sysvirt_dom();
+	try {
+		$dom->undefine();
+	};
+	catch {
+		$self->throw("Unable to undefine $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
+sub libvirt_define
+{
+	my ($self, $xml) = @_;
+	
+	my $virt = Redmirror::libvirt();
+	try {
+		$virt->define_domain($xml);
+	};
+	catch {
+		$self->throw("Unable to define $self->{vm_name}.");
+	};
+
+	$self->_update_config_date();
+
+	return 1;
 }
 
 sub get_start_time
@@ -543,27 +588,6 @@ sub detach_device
 	return 0;
 }
 
-sub redefine
-{
-	my ($self, $xml) = @_;
-
-	if ($self->locate() ne hostname()) {
-		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
-	}
-	
-	my $virt = Redmirror::libvirt();
-	try {
-		$virt->define_domain($xml);
-	};
-	catch {
-		$self->throw("Unable to redefine $self->{vm_name}.");
-	};
-
-	$self->_update_config_date();
-
-	return 1;
-}
-
 sub import_xml
 {
 	my ($class, $xml) = @_;
@@ -617,13 +641,7 @@ sub snapshot
 		$self->throw("$args{date} is an invalid date.");
 	}
 
-	my $path = "/var/lib/redmirror/shared/snapshots/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
-	open(my $out, '>', $path) ||  $self->throw("Cannot save VM XML to $path: $!");
-
-	if (defined($out)) {
-		print $out $xml;
-		close($out);
-	}
+	$self->snapshot_xml(%args);
 
 	my $ret = 1;
 	foreach my $disk ($self->get_disks()) {
@@ -632,6 +650,29 @@ sub snapshot
 	}
 
 	return $ret;
+}
+
+sub snapshot_xml
+{
+	my ($self, %args) = @_;
+
+	my $xml = $self->get_xml();
+
+	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
+	$args{tag} //= 'manual';
+	if (! Redmirror::Device::Disk::_snapshot_date_ok($args{date})) {
+		$self->throw("$args{date} is an invalid date.");
+	}
+
+	my $path = "/var/lib/redmirror/shared/snapshots/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
+	open(my $out, '>', $path) ||  $self->throw("Cannot save VM XML to $path: $!");
+
+	if (defined($out)) {
+		print $out $xml;
+		close($out);
+	}
+
+	return 1;
 }
 
 sub is_active
