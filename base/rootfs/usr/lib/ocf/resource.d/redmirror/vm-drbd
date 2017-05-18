@@ -559,7 +559,6 @@ VirtualDomain_Stop() {
 			# Loop on status until we reach $shutdown_timeout
 			while [ $NOW -lt $shutdown_timeout ]; do
 				if ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key force_stop_once); then
-					pcs resource meta $DOMAIN_NAME force_stop_once=
 					break;
 				fi
 
@@ -603,11 +602,16 @@ VirtualDomain_Stop() {
 			return $OCF_SUCCESS
 	esac
 
-	if ! ocf_is_true $OCF_RESKEY_force_stop; then
+	# If we break from the loop and we aren't force stopping the VM, then error appropriately.
+	if ! $(vm-attr $DOMAIN_NAME --type meta --key force_stop_once) && ! ocf_is_true $OCF_RESKEY_force_stop; then 
 		ocf_log info "Graceful shutdown for domain ${DOMAIN_NAME} failed after $meta_timeout seconds."
 		ocf_exit_reason "Graceful shutdown for domain ${DOMAIN_NAME} failed after $meta_timeout seconds."
 		return $OCF_ERR_GENERIC
 	fi
+
+	# If we got this far, make sure that force_stop_once gets cleared.
+	pcs resource meta $DOMAIN_NAME force_stop_once=
+
 	# OK. Now if the above graceful shutdown hasn't worked, kill
 	# off the domain with destroy. If that too does not work,
 	# have the LRM time us out.
