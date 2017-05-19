@@ -1,13 +1,3 @@
-Notes from the week:
-	* $r->vm_delete()
-		* for all hvs:
-			* snapshot to _deleted_
-			* undefine
-			* delete drbds (confirm this creates _deleted_ snapshot of ll_dev
-	* test:
-		* drbd-delete while VM is running
-		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
-
 Release:
 	* vm-revert
 		* Allow partial dates as option
@@ -53,6 +43,9 @@ Release:
 
 	* Config:
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
+
+	* test:
+		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
 
 convert to perl
 	drbd-watch
