@@ -42,6 +42,10 @@ sub location_info
 		throw("Unable to query CIB: $err");
 	}
 
+	if ($xml !~ m!^<xpath-query!) {
+		$xml = "<xpath-query>$xml</xpath-query>";
+	}
+
 	$xml = XMLin($xml, ForceArray => [ 'rsc_location' ]);
 
 	return _rsc_location_to_vm_host($xml->{rsc_location});
