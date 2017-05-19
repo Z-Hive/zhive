@@ -282,6 +282,15 @@ sub disable
 	return 1;
 }
 
+sub destroy
+{
+	my ($self, %args) = @_;
+
+	$args{destroy} = 1;
+
+	return $self->disable(%args);
+}
+
 sub manage
 {
 	my ($self, %args) = @_;
@@ -314,15 +323,6 @@ sub delete
 	bless($self, 'VM_DELETED_OBJECT');
 
 	return $ret;
-}
-
-sub destroy
-{
-	my ($self, %args) = @_;
-
-	$args{destroy} = 1;
-
-	return $self->disable(%args);
 }
 
 sub locate
@@ -388,22 +388,6 @@ sub libvirt_resume
 	return 1;
 }
 
-sub libvirt_get_uuid
-{
-	my $self = shift;
-
-	my $dom = $self->_sysvirt_dom();
-	my $uuid;
-	try {
-		$uuid = $dom->get_uuid_string();
-	};
-	catch {
-		$self->throw("Unable to obtain UUID for $self->{vm_name}");
-	};
-
-	return $uuid;
-}
-
 sub libvirt_undefine
 {
 	my $self = shift;
@@ -434,6 +418,22 @@ sub libvirt_define
 	$self->_update_config_date();
 
 	return 1;
+}
+
+sub libvirt_get_uuid
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+	my $uuid;
+	try {
+		$uuid = $dom->get_uuid_string();
+	};
+	catch {
+		$self->throw("Unable to obtain UUID for $self->{vm_name}");
+	};
+
+	return $uuid;
 }
 
 sub get_start_time
@@ -998,17 +998,41 @@ Redmirror::VM - Manage virtual machine objects
 
 =item $vm->assign($hv_name);
 
-Assign $vm to $hv_name. Returns 1 on success and throws on failure.
+Assign $vm to $hv_name. Allowed arguments are:
 
+=over 4
 
-=item $vm->migrate();
+=item host => I<host>
 
-Migrate $vm. Returns 1 on success and 0 on failure.
+Host to assign $vm to.
+
+=item reason => I<reason>
+
+Reason for the assignment. Defaults to C<migrate>
+
+=item score => I<score>
+
+Set the integer score for the reason. The higher the absolute value
+of the score, the more weight it carries. Negative valuesindicate that
+you do not wish the VM to run on I<host>. C<INFINITY> and C<-INFINITY>
+can also be used. Default is 100.
+
+=item clear => 1
+
+Clear the assignments for I<reason>.
+
+=item 'clear-all' => 1
+
+Clear all assignments for $vm.
+
+=back
+
+Returns 1 on success and throws on failure.
 
 
 =item $vm->enable();
 
-Start $vm. Options include:
+Enable $vm, allowing it to start. Options include:
 
 =over 4
 
@@ -1022,13 +1046,13 @@ $vm as part of a transaction.
 
 =item $vm->disable(%opts);
 
-Stop $vm. Options include:
+Disable $vm, causing Redmirror to issue a shutdown. Options include:
 
 =over 4
 
 =item destroy => 1
 
-Destroy the VM instead of gracefully shutting it down.
+Disable and force-stop the VM instead of gracefully shutting it down.
 
 =item cib => $cib
 
@@ -1040,16 +1064,70 @@ $vm as part of a transaction.
 
 =item $vm->destroy(%opts);
 
-Destroy $vm. Options include:
+Disable and force-stop $vm. Same as running $vm->disable(destroy => 1).
+
+
+=item $vm->manage(%opts);
+
+Set $vm to be managed by Redmirror. Options include:
 
 =over 4
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to destroy
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
 $vm as part of a transaction.
 
 =back
+
+
+=item $vm->unmanage(%opts);
+
+Set $vm to not be managed by Redmirror. Options include:
+
+=over 4
+
+=item cib => $cib
+
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$vm as part of a transaction.
+
+=back
+
+
+=item $vm->cleanup(%opts);
+
+Cleans up $vm, clearing all failed states. Options include:
+
+=over 4
+
+=item cib => $cib
+
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$vm as part of a transaction.
+
+=back
+
+
+=item $vm->delete(%opts);
+
+Delete $vm. When a VM is deleted, its XML is back up to
+/var/lib/redmirror/shared/snapshots/xml/<date>_deleted_vmname.xml and
+each attached DRBD is renamed to <date>_deleted_name-drbd. Options include:
+
+=over 4
+
+=item cib => $cib
+
+$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$vm as part of a transaction.
+
+=back
+
+
+=item my $location = $vm->locate();
+
+Returns the running location of $vm. If $vm is not running, returns undef.
 
 
 =item $vm->libvirt_destroy();
@@ -1070,19 +1148,20 @@ Resume execution of $vm. Connects to libvirt directly. Returns 1 on
 success, otherwise throws.
 
 
-=item my $location = $vm->locate();
+=item $vm->libvirt_undefine();
 
-Returns the currenty location of $vm.
+Undefine $vm from libvirt. Returns 1 on success, otherwise throws.
 
 
-=item $vm->cleanup();
+=item $vm->libvirt_define($xml);
 
-Issue a cleanup on $vm.
+Define $vm with $xml. Returns 1 on success, otherwise throws.
 
 
 =item my $uuid = $vm->libvirt_get_uuid();
 
-Get the UUID of $vm from Libvirt.
+Get the UUID of $vm from Libvirt. Returns the UUID on success, otherwise
+throws.
 
 
 =item my $start_time = $vm->get_start_time();
@@ -1101,7 +1180,7 @@ Attach %device to $vm. Required argument:
 
 Path to the device template to use. Format is [/etc/redmirror/templates/devices/]I<type>[/template].
 
-Allowed I<types> are:
+Allowed I<type>s are:
 
 =over 4
 
@@ -1114,11 +1193,6 @@ Allowed I<types> are:
 =back
 
 See the template you wish to use for additional required and optional arguments.
-
-
-=item my $vm = Redmirror::VM->import_xml($xml);
-
-Define and import new Redmirror::VM object given XML definition.
 
 
 =item $vm->detach_device($type, @match_list);
@@ -1135,9 +1209,31 @@ specify the target dev or some other unique property, e.g. @match_list
 would be  [ C<disk.target.dev=sdb>, C</dev/vg/volume> ].
 
 
-=item $vm->snapshot();
+=item my $vm = Redmirror::VM->import_xml($xml);
 
-Snapshot each attachd disk. Allowed arguments are:
+Define and import new Redmirror::VM object using $xml.
+
+
+=item $vm->snapshot(%opts);
+
+Snapshot each disk attached to $vm. Allowed options are:
+
+=over 4
+
+=item date
+
+Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-HH-MM-SS>.
+
+=item tag
+
+Tag to use for the snapshots. Default is C<manual>.
+
+=back
+
+
+=item $vm->snapshot_xml(%opts);
+
+Snapshot the XML definition of $vm. Allowed options are:
 
 =over 4
 
@@ -1184,9 +1280,28 @@ Returns an array of Redmirror::Device::Disk::* objects that are attacked to $vm.
 Returns the libvirt XML definition of $vm.
 
 
+=item my $xml = $vm->get_snapshot_xml($date, $tag);
+
+Returns the libvirt XML definition of a snapshot of $vm. Required options are:
+
+=over 4
+
+=item $date
+
+The date of the snapshot. This can be a substring of the stanard date
+format I<YYYY-mm-dd-HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
+
+=item $tag
+
+The tag of the snapshot.
+
+=back
+
+
 =item my $value = $vm->get_attr(%opts);
 
-Returns the value of a crm attribute of $vm given a type and key. Required arguments:
+Returns the value of a crm attribute of $vm given a type and key. Required
+arguments:
 
 =over 4
 
@@ -1201,5 +1316,18 @@ The key of the provided type. The value of key depends on the type you choose.
 =back
 
 I<Example>: my $config = $vm->get_attr(type => instance, key => config);
+
+
+=item my $state = $vm->state($text);
+
+Returns the state of $vm. If $text is set to 1, returns a more detailed
+description.
+
+
+=item my $state_reason = $vm->state_reason($text);
+
+Returns the reason for the state of $vm. If $text is set to 1, returns
+a more detailed description.
+
 
 =back
