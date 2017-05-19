@@ -1,0 +1,72 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+
+use Getopt::Long;
+
+my %opts;
+GetOptions(
+	"destroy|d"	=> \$opts{destroy},
+	"force|f"	=> \$opts{force},
+
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my @vm_names = @ARGV;
+if (!@vm_names) {
+	usage() && exit 1;
+}
+
+my %vmlist_opts;
+my $prompt = "You are about to delete the following VM(s): ";
+if (! $opts{destroy}) {
+	$vmlist_opts{stopped} = 1;
+	$prompt = "You are about to delete the following stopped VM(s): ";
+}
+
+my $r = Redmirror->new();
+if (! $opts{force}) {
+	my @vms = $r->vm_list(\%vmlist_opts, @vm_names);
+	if (! @vms) {
+		if ($opts{destroy}) {
+			print STDERR "None of the VMs you passed were found.\n";
+		}
+		else {
+			print STDERR "None of the VMs you passed are started.\n";
+		}
+		exit 1;
+	}
+
+	@vm_names = map { $_->get_name() } @vms;
+
+	print "$prompt" . join(' ', @vm_names) . "\n";
+	print "Are you sure? [y/N]: ";
+	my $ok = 'n';
+	read(STDIN, $ok, 1);
+
+	if (lc($ok) ne 'y') {
+		exit 1;
+	}
+}
+
+if ($opts{destroy}) {
+	$r->vm_stop({ destroy => 1 }, @vm_names);
+}
+$r->vm_delete(\%opts, @vm_names);
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: vm-delete [options] (vm|\@group) [...]\n";
+	print STDERR "  --force|-f    Skip prompt prior to deletion.\n";
+	print STDERR "  --destroy|-d  Force-stop the VM(s) prior to deleting them.\n";
+	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
+	print STDERR "  DRBD disks are renamed to \"<date>_deleted_vmname-drbd\".\n";
+	print STDERR "  The libvirt XML definitions are backed up here:\n";
+	print STDERR "    /var/lib/redmirror/shared/snapshots/xml/<date>_deleted_vmname.xml\n";
+	return 1;
+}
