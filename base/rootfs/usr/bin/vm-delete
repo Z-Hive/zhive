@@ -31,7 +31,7 @@ my $r = Redmirror->new();
 if (! $opts{force}) {
 	my @vms = $r->vm_list(\%vmlist_opts, @vm_names);
 	if (! @vms) {
-		if ($opts{destroy}) {
+		if (! $opts{destroy}) {
 			print STDERR "None of the VMs you passed were found.\n";
 		}
 		else {
@@ -65,7 +65,7 @@ sub usage
 	print STDERR "  --force|-f    Skip prompt prior to deletion.\n";
 	print STDERR "  --destroy|-d  Force-stop the VM(s) prior to deleting them.\n";
 	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
-	print STDERR "  DRBD disks are renamed to \"<date>_deleted_vmname-drbd\".\n";
+	print STDERR "  DRBD disks are renamed to \"<date>_deleted_name-drbd\".\n";
 	print STDERR "  The libvirt XML definitions are backed up here:\n";
 	print STDERR "    /var/lib/redmirror/shared/snapshots/xml/<date>_deleted_vmname.xml\n";
 	return 1;
