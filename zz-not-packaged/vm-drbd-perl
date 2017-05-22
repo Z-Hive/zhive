@@ -129,11 +129,17 @@ my $ocf = OCF->new(meta => {
 		},
 		force_stop => {
 			desc => '
-				Always forcefully shut down ("destroy") the domain on stop. The default
-				behavior is to resort to a forceful shutdown only after a graceful
-				shutdown attempt has failed. You should only set this to true if
-				your virtual domain (or your virtualization backend) does not support
-				graceful shutdown.
+				Always forcefully shut down ("destroy") the domain on stop.
+				You should only set this to true if your virtual domain
+				(or your virtualization backend) does not support graceful shutdown.
+			',
+			type => 'boolean',
+			default => 0
+		},
+		force_stop_on_timeout => {
+			desc => '
+				On shutdown timeout, forcefully shut down ("destroy") the domain on stop.
+				The default behavior is to error on timeout.
 			',
 			type => 'boolean',
 			default => 0
