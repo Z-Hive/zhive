@@ -157,62 +157,6 @@ sub add_res
 	return $class->new(name => $opts{name});
 }
 
-# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->_write_res();)
-sub _write_res
-{
-	my ($class, %opts) = @_;
-
-	my ($res_file, $template);
-
-	if (!defined($opts{name})) {
-		throw("Resource name is required to add a resource.");
-	}
-
-	if ($opts{name} !~ m/^[a-zA-Z0-9_-]+$/) {
-		throw("Resource name contains illegal characters.");
-	}
-
-	$res_file = "/etc/drbd.d/$opts{name}.res";
-
-	if (!$opts{overwrite} && -e $res_file) {
-		throw("Resource file $res_file already exists.");
-	}
-
-	my $num = 0;
-	foreach my $host (keys %{ $opts{hosts} }) {
-		next unless defined $opts{hosts}->{$host};
-
-		$num++;
-		$opts{"host$num"} = $host;
-		$opts{"host${num}_port"} = $opts{hosts}->{$host}->{port};
-		$opts{"host${num}_minor"} = $opts{hosts}->{$host}->{minor};
-		$opts{"host${num}_address"} = $opts{hosts}->{$host}->{address};
-		$opts{"host${num}_ll_dev"} = $opts{hosts}->{$host}->{ll_dev};
-	}
-
-	# If only one host is specified, create a fake one so that DRBD is happy.
-	if ($num == 1) {
-		my ($host) = values(%{ $opts{hosts} });
-		$num++;
-		$opts{"host$num"} = "_missinghost";
-		$opts{"host${num}_port"} = $host->{port};
-		$opts{"host${num}_minor"} = $host->{minor};
-		$opts{"host${num}_address"} = "127.0.1.1";
-		$opts{"host${num}_ll_dev"} = "missing";
-	}
-
-	delete $opts{hosts};
-
-	$template = Redmirror::Template::parse_template('drbd', undef, %opts);
-
-	open(my $fh, '>', $res_file)
-		or throw("Couldn't write resource file for $opts{name}.");
-	
-	print $fh $template;
-
-	close($fh);
-}
-
 sub delete
 {
 	my ($self, %opts) = @_;
@@ -239,13 +183,6 @@ sub delete
 	bless($self, 'DRBD_DELETED_OBJECT');
 
 	return 1;
-}
-
-sub _delete_res
-{
-	my $self = shift;
-
-	return unlink('/etc/drbd.d/' . $self->{name} . '.res');
 }
 
 sub init
@@ -741,19 +678,6 @@ sub net_options
 	return ($? >> 8) == 0;
 }
 
-sub _sh_status_validate
-{
-	my ($opt, $sh_status) = @_;
-
-	return 0 unless defined($sh_status);
-
-	foreach my $key (keys %{ $opt }) {
-		if (defined($opt->{$key}) && !defined($sh_status->{$key})) {
-			throw("$key is not defined as provided by drbdsetup sh-status");
-		}
-	}
-}
-
 sub sh_status
 {
 	open(my $drbd_status, "drbdadm sh-status |")
@@ -807,33 +731,6 @@ sub dump_xml_all
 	return $resources->{resource};
 }
 
-sub _get_xml
-{
-	my $self = shift;
-
-	my $err;
-	my $xml_raw = popen3([ qw/drbdadm dump-xml/, $self->{name} ],
-		undef, undef, \$err);
-
-	if (($? >> 8) != 0) {
-		$self->throw("Could not run drbdadm dump-xml $self->{name}: $!: $err");
-	}
-
-	my $xml = XMLin($xml_raw,
-		ForceArray => 'section',
-		KeyAttr => {
-			section => 'name',
-			option => 'name',
-			host => 'name',
-			volume => 'disk',
-			resource => 'name'
-		},
-		ContentKey => '-value'
-	);
-
-	return $xml;
-}
-
 sub get_next_minor
 {
 	my ($class, $hostname) = @_;
@@ -864,6 +761,109 @@ sub get_next_port
 	}
 
 	return $next_port + 1;
+}
+
+# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->_write_res();)
+sub _write_res
+{
+	my ($class, %opts) = @_;
+
+	my ($res_file, $template);
+
+	if (!defined($opts{name})) {
+		throw("Resource name is required to add a resource.");
+	}
+
+	if ($opts{name} !~ m/^[a-zA-Z0-9_-]+$/) {
+		throw("Resource name contains illegal characters.");
+	}
+
+	$res_file = "/etc/drbd.d/$opts{name}.res";
+
+	if (!$opts{overwrite} && -e $res_file) {
+		throw("Resource file $res_file already exists.");
+	}
+
+	my $num = 0;
+	foreach my $host (keys %{ $opts{hosts} }) {
+		next unless defined $opts{hosts}->{$host};
+
+		$num++;
+		$opts{"host$num"} = $host;
+		$opts{"host${num}_port"} = $opts{hosts}->{$host}->{port};
+		$opts{"host${num}_minor"} = $opts{hosts}->{$host}->{minor};
+		$opts{"host${num}_address"} = $opts{hosts}->{$host}->{address};
+		$opts{"host${num}_ll_dev"} = $opts{hosts}->{$host}->{ll_dev};
+	}
+
+	# If only one host is specified, create a fake one so that DRBD is happy.
+	if ($num == 1) {
+		my ($host) = values(%{ $opts{hosts} });
+		$num++;
+		$opts{"host$num"} = "_missinghost";
+		$opts{"host${num}_port"} = $host->{port};
+		$opts{"host${num}_minor"} = $host->{minor};
+		$opts{"host${num}_address"} = "127.0.1.1";
+		$opts{"host${num}_ll_dev"} = "missing";
+	}
+
+	delete $opts{hosts};
+
+	$template = Redmirror::Template::parse_template('drbd', undef, %opts);
+
+	open(my $fh, '>', $res_file)
+		or throw("Couldn't write resource file for $opts{name}.");
+	
+	print $fh $template;
+
+	close($fh);
+}
+
+sub _delete_res
+{
+	my $self = shift;
+
+	return unlink('/etc/drbd.d/' . $self->{name} . '.res');
+}
+
+sub _sh_status_validate
+{
+	my ($opt, $sh_status) = @_;
+
+	return 0 unless defined($sh_status);
+
+	foreach my $key (keys %{ $opt }) {
+		if (defined($opt->{$key}) && !defined($sh_status->{$key})) {
+			throw("$key is not defined as provided by drbdsetup sh-status");
+		}
+	}
+}
+
+sub _get_xml
+{
+	my $self = shift;
+
+	my $err;
+	my $xml_raw = popen3([ qw/drbdadm dump-xml/, $self->{name} ],
+		undef, undef, \$err);
+
+	if (($? >> 8) != 0) {
+		$self->throw("Could not run drbdadm dump-xml $self->{name}: $!: $err");
+	}
+
+	my $xml = XMLin($xml_raw,
+		ForceArray => 'section',
+		KeyAttr => {
+			section => 'name',
+			option => 'name',
+			host => 'name',
+			volume => 'disk',
+			resource => 'name'
+		},
+		ContentKey => '-value'
+	);
+
+	return $xml;
 }
 
 # The _xml_get_* functions expect XML as presented by $self->_get_xml(),
@@ -938,7 +938,8 @@ Name of the DRBD
 
 =item hosts => { I<host1> => I<ll_dev>, I<host2> => I<ll_dev> }
 
-Hash of hosts to be configured. Requires one host, optionally taking a second in the format $hostname => $ll_dev
+Hash of hosts to be configured. Requires one host, optionally taking a
+second in the format $hostname => $ll_dev
 
 =back
 
@@ -953,6 +954,11 @@ Delete a DRBD. Allowed arguments are:
 
 Delete locally only
 
+=item tag => I<tag>
+
+Tag of the renamed logical volume after $drbd is deleted. Defaults
+to C<deleted>.
+
 =back
 
 
@@ -963,12 +969,14 @@ Initialize the DRBD
 
 =item $drbd->resize($size);
 
-Resize $drbd's lower level devices and then itself. Only send resize request to $drbd if $size is not passed.
+Resize $drbd's lower level devices and then itself. Only send resize
+request to $drbd if $size is not passed.
 
 
 =item $ll_dev_hashref = $drbd->ll_dev_snapshot(%opts);
 
-Snapshot the ll_devs of $drbd. Returns a hash of lower level devices as { I<hostname> => $ll_dev, ... }.
+Snapshot the ll_devs of $drbd. Returns a hash of lower level devices as {
+I<hostname> => $ll_dev, ... }.
 
 Allowed arguments are:
 
@@ -992,11 +1000,13 @@ The tag of the snapshot. Defaults to C<manual>
 
 =item name => I<name>
 
-The name to give the snapshot. This option is mutually exclusive with date and name.
+The name to give the snapshot. This option is mutually exclusive with
+date and name.
 
 =back
 
-All non-drbd options are passed to $ll_dev->snapshot. For example, see L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
+All non-drbd options are passed to $ll_dev->snapshot. For example,
+see L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
 
 
 =item my $snapshot = $drbd->snapshot(%opts);
@@ -1009,7 +1019,8 @@ Available options:
 
 =item clone => 1
 
-Return a cloned DRBD object. If this option is not passed or set to 0, only snapshot the lower level devices and return true on success.
+Return a cloned DRBD object. If this option is not passed or set to 0,
+only snapshot the lower level devices and return true on success.
 
 =back
 
@@ -1018,7 +1029,10 @@ See ll_dev_snapshot for additional options.
 
 =item my $status = $drbd->status();
 
-Returns the status of $drbd as a I<HASHREF>. Fields include flags_susp, pdsk, disk, volume, res_name, minor, flags_aftr_isp, resynced_percent, flags_peer_isp, sh_status_process, cstate, peer, known, role, and flags_user_isp
+Returns the status of $drbd as a I<HASHREF>. Fields include flags_susp,
+pdsk, disk, volume, res_name, minor, flags_aftr_isp, resynced_percent,
+flags_peer_isp, sh_status_process, cstate, peer, known, role, and
+flags_user_isp
 
 
 =item my $cstate = $drbd->cstate();
@@ -1048,7 +1062,26 @@ Down $drbd
 
 =item $drbd->connect(%opts);
 
-See drbdadm connect --help for possible options.
+Allowed options are:
+
+=over
+
+=item 'ping-timeout' => I<timeout>
+
+The time the peer has time to answer to a keep-alive packet. The default
+is defined by the system DRBD configuration.
+
+=item 'ping-int' => I<int>
+
+If the TCP/IP connection linking a DRBD device pair is idle for more
+than time seconds, DRBD will generate a keep-alive packet to check if its
+partner is still alive. The default is defined by the system DRBD configuration.
+
+=item 'discard-my-data' => 1
+
+Discard data on connect, forcing a resync.
+
+=back
 
 
 =item $drbd->disconnect();
@@ -1064,6 +1097,16 @@ Primary $drbd
 =item $drbd->secondary();
 
 Secondary $drbd
+
+
+=item $drbd->attach();
+
+Attach $drbd's ll_dev
+
+
+=item $drbd->detach();
+
+Detach $drbd's ll_dev
 
 
 =item $drbd->adjust();
