@@ -1,22 +1,48 @@
-#!/bin/bash
+#!/usr/bin/perl
 
-function usage()
-{
-	echo 1>&2 "Usage: $(basename $0) VM"
-	exit 1
+use warnings;
+use strict;
+
+use Redmirror::VM;
+
+use Getopt::Long;
+
+my %opts;
+GetOptions(
+	"quiet|q" => \$opts{quiet},
+	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my $vmname = shift;
+
+my $vm = Redmirror::VM->get_vm_by_name($vmname);
+
+if ( !defined($vmname)) {
+	usage() && exit 1;
 }
 
-if [ -z "$1" ] || [[ "$1" =~ ^(--help|-h)$ ]]; then
-	usage
-fi
+if ( !defined($vm)) {
+	print STDERR "No VM found with the name '$vmname'.\n";
+	exit 1;
+}
 
-LOCATION=$(vm-list -o vm_location $1)
+my $location = $vm->locate();
+if (! defined($location)) {
+	print STDERR "$vmname is not running.\n";
+	exit 1;
+}
 
-if [ -z "$LOCATION" ]; then
-	echo 1>&2 "Could not locate $1; non-existant, or not running and unassigned"
-	exit 1
-fi
+if ($opts{quiet}) {
+	print "$location\n";
+}
+else {
+	print "$vmname is running on $location.\n";
+}
 
-echo $LOCATION
-
-exit 0
+sub usage
+{
+	print STDERR "vm-locate [options] <vmname>\n";
+	print STDERR "  --quiet|-q  Only print the location.\n";
+	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";
+	return 1;
+}

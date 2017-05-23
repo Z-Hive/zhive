@@ -28,7 +28,7 @@ for RESOURCE in $RESOURCES; do
 	fi
 
 	if $FORCE_UPDATE; then
-		LAST_UPDATED_LOC=$(vm-locate $RESOURCE)
+		LAST_UPDATED_LOC=$(vm-locate --quiet $RESOURCE)
 		if [ -z $LAST_UPDATED_LOC ]; then
 			echo >&2 "Warning: Cannot find last updated location for $RESOURCE, skipping."
 			continue

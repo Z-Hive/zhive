@@ -14,7 +14,7 @@ if (!defined($vm) || !@ARGV) {
 	exit 1;
 }
 
-my $location = popen('vm-locate', $vm);
+my $location = popen(qw/vm-locate --quiet/, $vm);
 chomp($location);
 
 if (!$location) {
