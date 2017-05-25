@@ -28,6 +28,8 @@ if ( !defined($vm)) {
 
 my $location = $vm->locate();
 if (! defined($location)) {
+	exit 1 if $opts{quiet};
+
 	print STDERR "$vmname is not running.\n";
 	exit 1;
 }
