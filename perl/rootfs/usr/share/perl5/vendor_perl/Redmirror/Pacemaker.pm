@@ -22,7 +22,7 @@ sub pcs
 	if (($? >> 8) != 0) {
 		$out //= '';
 		$err //= '';
-		$class->throw("Unable execute action '" . join(' ', @action) . "': $out: $err");
+		throw("Unable execute action '" . join(' ', @action) . "': $out: $err");
 	}
 
 	return $out;
@@ -49,6 +49,21 @@ sub location_info
 	$xml = XMLin($xml, ForceArray => [ 'rsc_location' ]);
 
 	return _rsc_location_to_vm_host($xml->{rsc_location});
+}
+
+sub locate
+{
+	my ($class, $res) = @_;
+
+	my ($loc, $err);
+	popen3([ qw/crm_resource --locate --quiet --resource/, $res ], undef, \$loc, \$err);
+	if (($? >> 8) != 0) {
+		throw("Failed to query location for $res: $err");
+	}
+	
+	chomp($loc) if defined($loc);
+
+	return $loc;
 }
 
 sub resource_attr

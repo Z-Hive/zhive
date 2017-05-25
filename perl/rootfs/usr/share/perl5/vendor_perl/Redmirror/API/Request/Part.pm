@@ -27,7 +27,7 @@ sub new
 	my ($class, %args) = @_;
 
 	if (ref($class)) {
-		$class->throw("You may not call new using an API request.");
+		throw("You may not call new using an API request.");
 	}
 
 	return $class->SUPER::new(%args);

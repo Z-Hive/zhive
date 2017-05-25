@@ -54,7 +54,7 @@ sub new
 		$args{minor} = popen('drbdadm', 'sh-minor', $name);
 		chomp($args{minor});
 		if (($? >> 8) != 0) {
-			$class->throw("drbdadm sh-minor $name: $args{minor}");
+			throw("drbdadm sh-minor $name: $args{minor}");
 		}
 	}
 	
@@ -67,7 +67,7 @@ sub add_res
 	my ($class, %opts) = @_;
 
 	if (ref($class)) {
-		$class->throw("add_res must be called as a class, not as an object.");
+		throw("add_res must be called as a class, not as an object.");
 	}
 
 	my (%requests, %hostinfo, %drbds_existing);

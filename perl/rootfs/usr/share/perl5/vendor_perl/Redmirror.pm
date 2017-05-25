@@ -245,7 +245,7 @@ sub drbd_import
 			async_send_requests(values %req_old_hosts);
 		};
 		catch {
-			Error("Unable to down $name on tertiary host: " . $@->message());
+			$self->throw("Unable to down $name on tertiary host: " . $@->message());
 		};
 		
 		my $drbd_remote = $req_remote->add($drbds_remote{$name}->{obj});
@@ -1266,7 +1266,7 @@ sub _crm_mon
 
 	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
 	if (($? >> 8) != 0) {
-		Fatal("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
+		$self->throw("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
 	}
 
 	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource' ]);
@@ -1353,7 +1353,7 @@ sub _map_drbd_to_pcs
 	my %vars = redvars(qr/^(DRBD_PCS_CACHE)=/);
 
 	open(my $out, '>', $vars{DRBD_PCS_CACHE})
-		or die "Couldn't open file: $!";
+		or $self->throw("Couldn't open file: $!");
 
 	print $out "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
 	print $out "# start_prio:drbd_resource:pacemaker_resource\n\n";

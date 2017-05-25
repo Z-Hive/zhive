@@ -10,9 +10,6 @@ use IO::Select;
 use MIME::Base64;
 use POSIX;
 
-my %logfiles;
-our $DEBUG = 1;
-
 BEGIN {
 	use Exporter ();
 
@@ -20,110 +17,23 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(redvars itoa26 atoi26 gcd lcm randbytes_base64 popen popen3 pid_find hashdive Backtrace Debug Error Fatal);
+	@EXPORT = qw(redvars itoa26 randbytes_base64 popen popen3 pid_find Error);
 	@EXPORT_OK = (@EXPORT);
-
-	foreach (qw/debug error warning log/) {
-		$logfiles{$_} = *STDERR;
-	}
-	$logfiles{fatal} = *STDERR;
-	$logfiles{debug} = *STDERR;
 }
 
-END {
-	foreach (keys(%logfiles)) {
-		close($logfiles{$_});
-	}
-}
-
-$SIG{__DIE__} =
+$SIG{__DIE__} //=
 	sub
 	{
 		die @_ if ($^S); # If this is called within an eval, die like normal.
 		if (!$^S && ref($@) ne 'Redmirror::Exception')
 		{
-			Debug("SIGDIE: ", \@_) if ();
-			Backtrace() if (!$^S);
+			throw($_[0]);
 		}
 	};
 
-sub Backtrace
-{
-	my $noprint = shift;
-
-	my $fh = $logfiles{debug};
-
-	my $i = 0;
-	my @msg;
-	while (my @c = caller($i++)) {
-		my @c0 = caller($i);
-		my $caller = '';
-		$caller = " ($c0[3])" if (@c0);
-		push @msg, "  $i. $c[1]:$c[2]:$caller while calling $c[3]";
-	}
-	if (tell($fh) > 0 && ! $noprint) {
-		print $fh "$_\n" foreach (reverse @msg);
-	}
-
-	return @msg;
-}
-
-sub Debug
-{
-	return if not $DEBUG;
-
-	my @a = @_;
-
-	@a=('nil') if (!@a);
-	my $dumper = Data::Dumper->new(\@a);
-	$dumper->Terse(1)->Indent(1);
-
-
-	my @c = caller;
-
-	my @c1 = caller(0);
-	my @c2 = caller(1);
-
-	my $calling_sub;
-	if (@c2)
-	{
-		$c2[3] =~ s/^.*:://;
-		$calling_sub = "($c2[3]) ";
-	}
-	else
-	{
-		$calling_sub = '';
-	}
-
-	$c[0] =~ s/::/\//g;
-	my $fh = $logfiles{debug};
-
-	my $pad = "D " . strftime("%F %H:%M:%S", localtime) . " $c[0]:$c[2]: ";
-
-	my $dump = $dumper->Dump;
-	my $count = 0;
-	$count++ while ($dump =~ /\n/g);
-	$dumper->Pad("  ") if ($count > 1);
-
-
-	$dumper->Reset();
-	print $fh $pad . "$calling_sub" . $dumper->Dump;
-}
-
 sub Error
 {
-	my $fh = $logfiles{error};
-	print $fh "Error: " . join(' ', @_) . "\n";
-}
-
-sub Fatal
-{
-	my $fh = $logfiles{fatal};
-	print $fh "Fatal: " . join(' ', @_) . "\n";
-
-	Backtrace();
-
-	exit 1;
+	print STDERR "Error: " . join(' ', @_) . "\n";
 }
 
 sub redvars
@@ -243,13 +153,11 @@ sub hashdive
 			$h = $h->[0];
 		}
 		if (ref($h) ne 'HASH') {
-			Debug("Hashdive: $path is not a hash:", $h);
-			#Backtrace();
+			throw("Hashdive: $path is not a hash:", $h);
 			return undef;
 		}
 		if (!defined($h->{$_})) {
-			Debug("Hashdive: $path" . "{$_} is not defined.");
-			#Backtrace();
+			throw("Hashdive: $path" . "{$_} is not defined.");
 			return undef;
 		}
 

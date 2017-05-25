@@ -329,15 +329,7 @@ sub locate
 {
 	my $self = shift;
 
-	my ($loc, $err);
-	popen3([ qw/crm_resource --locate --quiet --resource/, $self->{vm_name} ], undef, \$loc, \$err);
-	if (($? >> 8) != 0) {
-		$self->throw("Failed to query location for $self->{vm_name}: $err");
-	}
-	
-	chomp($loc) if defined($loc);
-
-	return $loc;
+	return Redmirror::Pacemaker->locate($self->{vm_name});
 }
 
 sub libvirt_destroy

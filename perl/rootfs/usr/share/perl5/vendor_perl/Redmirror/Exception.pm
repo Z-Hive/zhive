@@ -61,7 +61,7 @@ sub new
 	my $class = shift;
 	my %args = @_;
 
-	$args{stack} = [ Redmirror::Common::Backtrace('noprint') ];
+	$args{stack} = _build_stack();
 
 	my $self = $class->SUPER::new(hostname => hostname(), %args);
 
@@ -134,6 +134,20 @@ sub backtrace
 	foreach my $l (reverse @{ $self->{stack} }) {
 		print $fh "$l\n";
 	}
+}
+
+sub _build_stack
+{
+	my $i = 0;
+	my @msg;
+	while (my @c = caller($i++)) {
+		my @c0 = caller($i);
+		my $caller = '';
+		$caller = " ($c0[3])" if (@c0);
+		push @msg, "  $i. $c[1]:$c[2]:$caller while calling $c[3]";
+	}
+
+	return \@msg;
 }
 
 1;
