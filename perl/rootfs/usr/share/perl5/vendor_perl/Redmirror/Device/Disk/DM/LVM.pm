@@ -178,23 +178,39 @@ Returns a list of LV objects given search parameters. Allowed arguments are:
 
 =item path => I<path>
 
-Path of a logical volume
-
-=item date => I<date>
-
-Date of a snapshot in the format C<YY-mm-dd-HH-MM-SS>
-
-=item tag => I<tag>
-
-Tag of a snapshot
+Path of the logical volume. This argument is passed directly to lvs and
+may specify a single volume, or volume group. You may also use vg_name
+to specify volume group.
 
 =item name => I<name>
 
-Name of a snapshot
+Name of snapshots.
+
+=item date => I<date>
+
+Date of snapshots.
+
+=item date_min => I<date>
+
+Minimum date of snapshots to be returned.
+
+=item date_max => I<date>
+
+Maximum date of snapshots to be returned.
+
+All I<date> values are in the format C<YYYY-mm-dd-HH-MM-SS>.
+Substrings reduced from the right-hand side work as well (e.g. YYYY-mm-dd).
+
+=item tag => I<tag>
+
+Tag of snapshots.
+
+=item I<filter> => I<value>
+
+You may also pass I<filter>s that must match the output of a field from
+lvs -o lv_all. For I<filter> options, see `lvs -o help`.
 
 =back
-
-For additional filter options, see `lvs -o help`
 
 =item my $class = Redmirror::Device::Disk::DM::LVM::detect_class($path);
 
