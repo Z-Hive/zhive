@@ -3,7 +3,7 @@ package Redmirror::Device::Disk::DM::LVM;
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen3 popen/;
+use Redmirror::Common qw/popen3/;
 use Redmirror::Exception;
 use Redmirror::Device::Disk::DM::LVM::LV;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
@@ -18,14 +18,20 @@ sub lv_list
 	my $snap_name = $args{name};
 	my $snap_date = $args{date};
 	my $snap_tag = $args{tag};
+	my $date_min = $args{date_min};
+	my $date_max = $args{date_max};
 
 	my $path = $args{path};
-	$path = $path->get_path() if (ref($path));
+	$path = $path->get_path() if ref($path);
 
 	delete($args{name});
 	delete($args{date});
 	delete($args{tag});
+	delete($args{date_min});
+	delete($args{date_max});
 	delete($args{path});
+
+	$path //= $args{vg_name};
 
 	my $lv_name_regex;
 	if (defined($snap_date) || defined($snap_tag) || defined($snap_name)) {
@@ -62,6 +68,24 @@ sub lv_list
 		}
 
 		if ($matched) {
+			my $lv_date = $lv->{lv_name};
+			$lv_date =~ s/(-|_.+)//g;
+
+			if (defined($date_min)) {
+				$date_min =~ s/-//g;
+				my $lv_date = substr($lv_date, 0, length($date_min));
+				if ($lv_date < $date_min) {
+					next;
+				}
+			}
+			if (defined($date_max)) {
+				$date_max =~ s/-//g;
+				my $lv_date = substr($lv_date, 0, length($date_max));
+				if ($lv_date > $date_max) {
+					next;
+				}
+			}
+
 			my $class = detect_class($lv);
 			push @ret, $class->new(name => $lv->{lv_name}, vg => $lv->{vg_name});
 		}
