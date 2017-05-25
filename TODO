@@ -1,38 +1,35 @@
 Release:
 	* vm-revert
+		* write /usr/bin/vm-revert
 		* Allow partial dates as option
 			* need validator for partial dates (_snapshot_date_partial_ok)
-			* vm-revert --list [--tag] [--date] (@all/...) for valid revert options
+			* options: [--tag] [--date] (@all/...) for valid revert options
 	* vm-snapshot
+		* write /usr/bin/vm-snapshot
 		* --within time_to_complete (spread out snapshots over time_to_complete minutes)
+		* --list: support tag and date for filtering and return the list of dates from /var/lib/redmirror/shared/snapshots/xml/.
 	* vm-clone
 		* Enable adding tag + date to add from snapshot of existing vm (like vm-revert but new name)
 	* vm-rename
 		* implement as clone and delete
 	* vm-attach/detach
 		* Refactor to use perl calls, get rid of virsh and system, use API (see vm-add)
+		* Currently this uses popen of vm-locate, which returns nothing if not running. Is this ok?
 
 	* drbd-add
 		* Add --luks support (using popen for now)
 	* bash autocomplete
 		* support vm-revert date and tag completion
 
-	* throttle after-resync-target snapshots
 	* verify that the method being called exists in the class method list
-	* parallelization
-		* drbd->{delete,ll_dev_snapshot}
 	* git grep fixes
-		* API::Client
-		* redmirror-api
-		* TODO:
-		* /proc/drbd
-		* die
-		* sub popen
-		* crm_*, cibadmin and crmadmin
-		* $class->throw # Must use throw directly
-		* get_disks (need to support get_drbds)
 		* redvars
-		* in the scripts, check usage for possible short versions of options
+		* redmirror-api
+		* API::Client
+		* TODO:
+		* Error: convert to STDERR
+		* sub popen
+		* get_disks (need to support get_drbds)
 	* Make API backtraces (client and server side) work correctly with -d
 
 	* backward incompatibilities:
@@ -63,10 +60,7 @@ vm-migrate/vm-list:
 	* issue with --stopped and --host not working together
 
 vm-snapshot:
-	* snapshot all volumes with same date
 	* --pause: pauses VM during snapshot
-	* remaining options pass to drbd-snapshot
-	* when cloning a drbd, clone the luks key (symlink)
 	* Format for cron:
 		 0  *  *  *  * root drbd-snapshot --tag hourly --local --dstate UpToDate --peer-role Primary \%@all
 		 1  *  *  *  * root drbd-snapshot --tag hourly --local --dstate UpToDate --role Primary --cstate !Connected \%@all
@@ -200,9 +194,12 @@ vm-clone:
 		* No libvirt resource on 1 HV or the other or both
 		* No DRBD disk, but referenced by libvirt on 1 HV or the other or both
 	* for all commandline tools that use API, find out how they behave when the peer is unavailable.
+	* hypervisors with differing PV extent sizes
 
 
 ===== Future =====
+	* parallelization
+		* drbd->{delete,ll_dev_snapshot}
 	* reduce DRBD console verbosity
 	* prevent kmod-drbd from removing older versions when installing for new kernel
 		(should be able to boot previous kernels without issue)
@@ -234,5 +231,8 @@ drbd-rename:
 vm-add:
 	* --clone src_vmname,snapdate
 	* --bisect?
+
+drbd-clone:
+	* when cloning a drbd, clone the luks key (symlink)
 
 iso torrent list
