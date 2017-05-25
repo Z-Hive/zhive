@@ -3,52 +3,34 @@
 use strict;
 use warnings;
 
-use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+use Redmirror::Device::Disk;
+use Redmirror::Device::Disk::DM::LVM;
 
 use Getopt::Long;
 
-my %opts;
-my %snap_opts = (
-		setactivationskip => 'n',
-	);
-
+my %list_opts;
+my $quiet;
 GetOptions(
-	"quiet|q"				=> \$opts{quiet},
+	"tag|t=s"		=> \$list_opts{tag},
+	"date|d=s"		=> \$list_opts{date},
+	"date-min|m=s"	=> \$list_opts{date_min},
+	"date-max|M=s"	=> \$list_opts{date_max},
+	"within|w=s"	=> sub { $list_opts{date_min} = Redmirror::Device::Disk::_snapshot_date(time() - $_[1]) },
+	"quiet|q"		=> \$quiet,
 
-	"setactivationskip|k"	=> sub { $snap_opts{setactivationskip} = 'y' },
-	"noudevsync"			=> sub { $snap_opts{noudevsync} = undef },
-	"name|n=s"				=> sub { $snap_opts{name} = $_[1] },
-	"tag|t=s"				=> sub { $snap_opts{tag} = $_[1] },
-	"date|d=s"				=> sub { $snap_opts{date} = $_[1] },
-
-	"debug|D"				=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 if (!defined($ARGV[0])) {
 	usage() && exit 1;
 }
 
-if (defined($snap_opts{name}) && (defined($snap_opts{tag}) || defined($snap_opts{date}))) {
-	print STDERR "--name is mutally exclusive with --tag and --date.\n";
-	exit 1;
-}
-
-if (defined($snap_opts{name}) && @ARGV > 1) {
-	print STDERR "--name can only be used if a single logical volume is passed.\n";
-	exit 1;
-}
-
-if ($snap_opts{tag} && $snap_opts{tag} =~ m/_/) {
+if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
 	print STDERR "Tags are not allowed to contain underscores.\n";
 	exit 1;
 }
 
-if (defined($snap_opts{date}) && $snap_opts{date} !~ m/\d{4}(-\d{2}){5}/) {
-	print STDERR "Date format must be yyyy-mm-dd-HH-MM-SS\n";
-	print STDERR "Use --name if you wish to have a different format.\n";
-	exit 1;
-}
-
+my @lvs;
 foreach my $vol (@ARGV) {
 	my ($vg, $name);
 	if ($vol =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
@@ -60,29 +42,35 @@ foreach my $vol (@ARGV) {
 		exit 1;
 	}
 
-	my $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
-	my $snapshot = $lv->snapshot(%snap_opts);
+	push @lvs, Redmirror::Device::Disk::DM::LVM->lv_list(name => $name, vg_name => $vg, %list_opts);
+}
 
-	if (! $opts{quiet} && $snap_opts{setactivationskip} ne 'y') {
-		print "$snapshot->{dev}\n";
-	}
+if (! @lvs) {
+	exit 1;
+}
+elsif ($quiet) {
+	exit 0;
+}
+
+foreach my $lv (@lvs) {
+	print $lv->get_name() . "\n";
 }
 
 exit 0;
 
 sub usage
 {
-	print STDERR "Usage: $0 [options] [/dev]/<vg>/<volume> [[/dev]/<vg>/<volume> ...]\n";
-	print STDERR "  --setactivationskip|-k  Skip volume activation.\n";
-	print STDERR "  --name|-n <name>        Name of the snapshot.\n";
-	print STDERR "  --tag|-t  <tag>         Tag for the snapshot. Default is 'manual'.\n";
-	print STDERR "  --date|-d <date>        Date for the snapshot.\n";
-	print STDERR "  --quiet|-q              Suppress output.\n";
-	print STDERR "  --debug|-D              Add additional debugging information for errors.\n";
+	print STDERR "Usage: lv-list [options] [/dev/]<vg>/<volume> [[/dev/]<vg>/<volume> ...]\n";
+	print STDERR "  --tag|-t       <tag>   Tag of snapshots to list.\n";
+	print STDERR "  --date|-d      <date>  Date of snapshots to list.\n";
+	print STDERR "  --date-min|-m  <date>  Minimum date of snapshots to list.\n";
+	print STDERR "  --date-max|-M  <date>  Maximum date of snapshots to list.\n";
+	print STDERR "  --within|-w <seconds>  Sets --date-min to <seconds> ago.\n";
+	print STDERR "  --quiet|-q             Supress output on success.\n";
+	print STDERR "  --debug|-D             Add additional debugging information for errors.\n";
+	print STDERR "  Note that the standard date format is yyyy-mm-dd-HH-MM-SS. All date\n";
+	print STDERR "  options can be substrings of this format, e.g. yyyy-mm-dd is acceptable.\n";
+	print STDERR "  If no date or tag option is given, all snapshots for <volume> will be listed.\n";
+	print STDERR "  Exits 1 if no volumes were found.\n";
 	print STDERR "\n";
-	print STDERR "  --name can only be used if a single logical volume is passed.\n";
-	print STDERR "  --name is mutally exclusive with --tag and --date.\n";
-	print STDERR "  Default snapshot format is <date>_<tag>_<volume>\n";
-	print STDERR "  The name of the snapshot will be printed upon success unless --quiet|-q or\n";
-	print STDERR "  --setactivationskip|-k is specified.\n";
 }

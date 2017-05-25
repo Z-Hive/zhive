@@ -145,7 +145,9 @@ sub clone {
 
 sub _snapshot_date
 {
-	return strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime());
+	my $epoch = shift;
+
+	return strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime($epoch // time()));
 }
 
 sub _snapshot_date_ok
