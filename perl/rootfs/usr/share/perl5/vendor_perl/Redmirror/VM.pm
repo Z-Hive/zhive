@@ -635,13 +635,14 @@ sub snapshot
 
 	$self->snapshot_xml(%args);
 
-	my $ret = 1;
 	foreach my $disk ($self->get_disks()) {
 		my $snap = $disk->snapshot(%args);
-		$ret = 0 if ! defined($snap);
+		if (! defined($snap)) {
+			$self->throw("$self->{vm_name}: Failed to snapshot attached disk " . $disk->get_name());
+		}
 	}
 
-	return $ret;
+	return 1;
 }
 
 sub snapshot_xml
@@ -755,7 +756,23 @@ sub get_xml
 	return $xml;
 }
 
-sub get_snapshot_xml {
+sub get_snapshots
+{
+	my ($self, $date, $tag) = @_;
+
+	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
+	opendir(my $dh, $dir) || $self->throw("Could not open $dir: $!");
+
+	my @snapshots = grep { /^$date.*\Q${tag}_$self->{vm_name}.xml\E$/ } readdir($dh);
+	closedir($dh);
+
+	map { s/.xml$// } @snapshots;
+
+	return @snapshots;
+}
+
+sub get_snapshot_xml
+{
 	my ($self, $date, $tag) = @_;
 
 	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
