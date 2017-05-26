@@ -566,6 +566,10 @@ sub waitfor
 {
 	my ($self, %opts) = @_;
 
+	my $timeout = $opts{timeout};
+	$timeout //= 0;
+	delete($opts{timeout});
+
 	my $status = $self->status();
 	_sh_status_validate(\%opts, $status);
 
@@ -582,9 +586,6 @@ sub waitfor
 	$s->add($event);
 
 	my $start_time = time();
-	my $timeout = $opts{timeout};
-	$timeout //= 0;
-	delete($opts{timeout});
 
 	do {
 		while ($s->can_read(0)) {
