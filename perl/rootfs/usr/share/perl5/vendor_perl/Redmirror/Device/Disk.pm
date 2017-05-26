@@ -152,8 +152,43 @@ sub _snapshot_date
 
 sub _snapshot_date_ok
 {
-	my $date = shift;
-	return $date =~ m/^\d{4}(-\d{2}){5}$/;
+	my ($date, $opts) = @_;
+
+	return 0 unless defined($date);
+
+	# If a full snapshot name was passed, discard everything after the date:
+	$date =~ s/_.+//g;
+
+	my $regex;
+	if ($opts->{partial}) {
+		$regex = qr(\d{4}(-\d{2}){0,5});
+	}
+	else {
+		$regex = qr(\d{4}(-\d{2}){5});
+	}
+
+	return unless ($date =~ m/^$regex$/);
+
+	my ($Y, $m, $d, $H, $M, $S) = split(/-/, $date);
+
+	return 0 unless ($Y > 0);
+	if (defined($m)) { 
+		return 0 unless ($m >= 1 && $m <= 12);
+	}
+	if (defined($d)) { 
+		return 0 unless ($d >= 1 && $d <= 31);
+	}
+	if (defined($H)) { 
+		return 0 unless ($H >= 0 && $H <= 23);
+	}
+	if (defined($M)) { 
+		return 0 unless ($M >= 0 && $M <= 59);
+	}
+	if (defined($S)) { 
+		return 0 unless ($S >= 0 && $S <= 59);
+	}
+
+	return 1;
 }
 
 sub _snapshot_name
