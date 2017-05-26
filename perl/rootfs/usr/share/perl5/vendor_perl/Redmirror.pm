@@ -7,6 +7,7 @@ use warnings;
 use Redmirror::API::Client;
 use Redmirror::API::Request;
 use Redmirror::Common;
+use Redmirror::Device::Disk;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
@@ -993,6 +994,37 @@ sub vm_assign
 	return 1;
 }
 
+sub vm_snapshot
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list(@vm_names);
+
+	if (!@vms) {
+		$self->throw("No VMs found for the given names.");
+	}
+	
+	my @snapshots;
+	foreach my $vm (@vms) {
+		if ($opts->{list}) {
+			push @snapshots, $vm->get_snapshots($opts->{date}, $opts->{tag});
+		}
+		else {
+			$vm->snapshot(%$opts);
+		}
+	}
+
+	return @snapshots if ($opts->{list});
+	return 1;
+}
+
 sub vm_revert
 {
 	my ($self, @vm_names) = @_;
@@ -1007,10 +1039,19 @@ sub vm_revert
 	my @vms = $self->vm_list(@vm_names);
 
 	if (!@vms) {
-		$self->throw("No VMs found for the given names");
+		$self->throw("No VMs found for the given names.");
+	}
+
+	if (! defined($opts->{date})) {
+		$self->throw("Date must be specified.");
+	}
+	if (! Redmirror::Device::Disk::_snapshot_date_ok($opts->{date})) {
+		$self->throw("Malformed date $opts->{date}");
 	}
 
 	foreach my $vm (@vms) {
+		$vm->snapshot(tag => 'reverted');
+
 		if ($vm->{vm_running}) {
 			$vm->disable(destroy => 1);
 		}
@@ -1023,6 +1064,7 @@ sub vm_revert
 			if (ref($disk) ne 'Redmirror::Device::Disk::DRBD') {
 				$self->throw("vm_revert: Non-DRBD disks are not currently supported");
 			}
+			$disk->waitfor(role => 'Secondary', peer => 'Secondary', timeout => 10);
 		}
 
 		$self->drbd_revert($opts, @disks);

@@ -1,0 +1,41 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+
+use Getopt::Long;
+
+my %opts;
+GetOptions(
+	"date|d=s"	=> \$opts{date},
+	"tag|t=s"	=> \$opts{tag},
+	"list|l"	=> sub { $opts{list} = $_[0] },
+
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my @vm_names = @ARGV;
+if (!@vm_names) {
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+my @list = $r->vm_snapshot(\%opts, @vm_names);
+
+if ($opts{list}) {
+	print join("\n", @list) . "\n";
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: vm-snapshot [options] (vm|\@group) [...]\n";
+	print STDERR "  --date|-d <date>  Date to use for the snapshot(s).\n";
+	print STDERR "  --tag|-t  <tag>   Tag to use for the snapshot(s).\n";
+	print STDERR "  --list|-l         List snapshots rather than creating them.\n";
+	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
+	return 1;
+}

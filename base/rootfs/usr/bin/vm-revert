@@ -1,0 +1,37 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+
+use Getopt::Long;
+
+my %opts;
+GetOptions(
+	"date|d=s"	=> \$opts{date},
+	"tag|t=s"	=> \$opts{tag},
+
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my @vm_names = @ARGV;
+if (!@vm_names) {
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+if ($r->vm_revert(\%opts, @vm_names)) {
+	exit 0;
+}
+
+exit 1;
+
+sub usage
+{
+	print STDERR "Usage: vm-revert [options] (vm|\@group) [...]\n";
+	print STDERR "  --date|-d   Date of the snapshot to revert to.\n";
+	print STDERR "  --tag|-t    Tag of the snapshot to revert to.\n";
+	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";
+	return 1;
+}
