@@ -381,8 +381,6 @@ sub drbd_revert
 		tag		=> $opts->{tag},
 		date	=> $opts->{date}
 	);
-	delete($opts->{tag});
-	delete($opts->{date});
 
 	if (!defined($lv_list_opts{date})) {
 		$self->throw("Missing required argument date");
@@ -401,6 +399,11 @@ sub drbd_revert
 		my $name = $drbd->get_name();
 		my $status = $drbd->status();
 
+		# Unless the date is passed, we want the date as close to the moment of snapshot
+		# as possible, so do it in the loop.
+		my $backup_date = $opts->{backup_date} // Redmirror::Device::Disk::_snapshot_date();
+		my $backup_tag = $opts->{backup_tag} // 'reverted';
+
 		if (! $opts->{local_only} && $status->{cstate} !~ /Connected|Sync[ST]|Verify[ST]/) {
 			$self->throw("Cannot revert $name because it is not connected.");
 		}
@@ -417,8 +420,7 @@ sub drbd_revert
 
 		$drbd_local->down();
 
-		my $date = Redmirror::Device::Disk::_snapshot_date();
-		$ll_dev_local->rename(tag => 'reverted', date => $date);
+		$ll_dev_local->rename(date => $backup_date, tag => $backup_tag);
 
 		$lv_local->snapshot(setactivationskip => 'n', name => "$name-drbd");
 
@@ -433,7 +435,7 @@ sub drbd_revert
 			$drbd_remote->down();
 
 			my $ll_dev_remote = $drbd_remote->get_ll_dev();
-			$ll_dev_remote->rename(tag => 'reverted', date => $date);
+			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
 
 			my $lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => "$name-drbd", %lv_list_opts);
 			$lv_remote->snapshot(setactivationskip => 'n', name => "$name-drbd");
@@ -1050,7 +1052,10 @@ sub vm_revert
 	}
 
 	foreach my $vm (@vms) {
-		$vm->snapshot(tag => 'reverted');
+		my $backup_date = $opts->{backup_date} // Redmirror::Device::Disk::_snapshot_date();
+		my $backup_tag = $opts->{backup_tag} // 'reverted';
+
+		$vm->snapshot_xml(tag => $backup_tag, date => $backup_date);
 
 		if ($vm->{vm_running}) {
 			$vm->disable(destroy => 1);
@@ -1067,7 +1072,7 @@ sub vm_revert
 			$disk->waitfor(role => 'Secondary', peer => 'Secondary', timeout => 10);
 		}
 
-		$self->drbd_revert($opts, @disks);
+		$self->drbd_revert({ %$opts, backup_tag => $backup_tag, backup_date => $backup_date }, @disks);
 
 		if ($vm->{vm_running}) {
 			$vm->enable();
