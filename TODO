@@ -1,9 +1,10 @@
 Release:
 	* vm_revert
 		* revert logic for disk volumes is currently flawed.
-			* what if a disk exists on the live VM but not the snapshot?
-			* what if a disk exists on the snapshot and not the live VM?
 			* snapshot current, destroy, get new xml, get disks
+		* make destroy an option, fail if running and not specified
+	* vm-snapshot
+		* -l (fix get_snapshots() date/tag parsing. Validate that the incoming values are correctly formatted)
 
 	* vm-snapshot
 		* --within time_to_complete (spread out snapshots over time_to_complete minutes)
