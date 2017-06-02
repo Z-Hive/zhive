@@ -449,8 +449,10 @@ VirtualDomain_Start() {
 	RESOURCES=$(echo $DRBD_RESOURCES |sed 's/,/ /g')
 	DISCONNECTED_RESOURCES=$(drbd-list --cstate WFConnection $RESOURCES)
 	if [ -n "$DISCONNECTED_RESOURCES" ]; then
-		ocf_log warn "Remote is not online, disconnecting."
-		drbd_change_cstate disconnect
+		ocf_log warn "Remote is not online for $DISCONNECTED_RESOURCES, disconnecting."
+		for DRBD in $DISCONNECTED_RESOURCES; do
+			drbdadm connect $DRBD
+		done
 	fi
 
 	vm_can_start
