@@ -401,7 +401,7 @@ sub libvirt_define
 	
 	my $virt = Redmirror::libvirt();
 	try {
-		$virt->define_domain($xml);
+		$self->{_dom} = $virt->define_domain($xml);
 	};
 	catch {
 		$self->throw("Unable to define $self->{vm_name}.");
@@ -489,13 +489,9 @@ sub attach_device
 	return 1
 }
 
-sub detach_device
+sub _device_xml_list
 {
-	my ($self, $devtype, @match_list) = @_;
-
-	if ($self->locate() ne hostname()) {
-		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
-	}
+	my $self = shift;
 
 	my $dev_tree = $self->_device_tree();
 
@@ -541,11 +537,20 @@ sub detach_device
 		}
 	}
 
-	my @to_remove;
-	foreach $xml (@devices) {
+	return @devices;
+}
+
+sub _detach_device_match
+{
+	my ($self, $devtype, @match_list) = @_;
+
+	my @devices = $self->_device_xml_list();
+
+	my @devices_matched;
+	foreach my $xml (@devices) {
 		my $h = XMLin($xml, KeepRoot => 1);
 		my @dots = _hash_to_dots($h);
-		next if (@dots && $dots[0] !~ /^\Q$devtype\E\./);
+		next if (defined($devtype) && @dots && $dots[0] !~ /^\Q$devtype\E\./);
 
 		# Make sure each match filter that was passed matches at least one part
 		# of this device. This has the convenient side effect of matching the
@@ -564,14 +569,65 @@ sub detach_device
 
 		# If we decrement the count down to 0, we matched every match filter.
 		if ($matches == 0) {
-			push @to_remove, $xml;
+			push @devices_matched, $xml;
 		}
 	}
+
+	return @devices_matched;
+}
+
+sub detach_device_list
+{
+	my ($self, $devtype, @match_list) = @_;
+
+	if ($self->locate() ne hostname()) {
+		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot list devices.");
+	}
+
+	my @devices_matched = $self->_detach_device_match($devtype, @match_list);
+
+	my @devices = map { [ _hash_to_dots(XMLin($_, KeepRoot => 1)) ] } @devices_matched;
+
+	return @devices if (@devices == 1);
+
+	my %seen;
+	foreach my $dev (@devices) {
+		foreach my $element (@$dev) {
+			$seen{$element}++;
+		}
+	}
+
+	my @filtered_devs;
+	foreach my $dev (@devices) {
+		my @filtered_elements;
+		foreach my $element (@$dev) {
+			if ($seen{$element} != @devices) {
+				push @filtered_elements, $element;
+			}
+		}
+		push @filtered_devs, \@filtered_elements;
+	}
+
+	return @filtered_devs;
+}
+
+sub detach_device
+{
+	my ($self, $devtype, @match_list) = @_;
+	if ($self->locate() ne hostname()) {
+		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
+	}
+
+	my @to_remove = $self->_detach_device_match($devtype, @match_list);
 	if (@to_remove > 1) {
 		$self->throw("More than one device matched your removal specification, be more specific.");
 	}
 
 	if (@to_remove) {
+		my $dom = $self->_sysvirt_dom();
+		if ($self->is_active()) {
+			$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
+		}
 		$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		$self->_update_config_date();
 		return 1;
@@ -760,10 +816,13 @@ sub get_snapshots
 {
 	my ($self, $date, $tag) = @_;
 
+	$date //= qr/\d{4}(-\d{2}){5}/;
+	$tag //= qr/\w+/;
+
 	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
 	opendir(my $dh, $dir) || $self->throw("Could not open $dir: $!");
 
-	my @snapshots = grep { /^$date.*\Q${tag}_$self->{vm_name}.xml\E$/ } readdir($dh);
+	my @snapshots = grep { /^$date.*_${tag}_\Q$self->{vm_name}.xml\E$/ } readdir($dh);
 	closedir($dh);
 
 	map { s/.xml$// } @snapshots;

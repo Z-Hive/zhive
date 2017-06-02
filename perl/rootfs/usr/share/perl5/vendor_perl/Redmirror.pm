@@ -45,6 +45,12 @@ sub get_pool
 
 sub libvirt
 {
+	my $reset = shift;
+
+	if ($reset) {
+		return $libvirt_connection = Sys::Virt->new(uri => 'qemu:///system');
+	}
+
 	return $libvirt_connection //= Sys::Virt->new(uri => 'qemu:///system');
 }
 
@@ -454,6 +460,7 @@ sub drbd_revert
 			if (!$req_local->has_result($ll_dev_local) || !defined($req_local->result($ll_dev_local))) {
 				$self->throw("Unable to find lower level device for $name");
 			}
+			$@->throw();
 		};
 	}
 
@@ -1038,20 +1045,32 @@ sub vm_revert
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list(@vm_names);
+	my @revert_to_names = grep { /^([^_]+)_/ && Redmirror::Device::Disk::_snapshot_date_ok($1) } @vm_names;
+	my %revert_to_vms = map { my %h; @h{qw/date tag vm_name/} = split('_', $_); ($h{vm_name} => \%h) } @revert_to_names;
+	
+	@vm_names = grep { ! /_/ } @vm_names;
+	my @vms = $self->vm_list(@vm_names, keys(%revert_to_vms));
 
 	if (!@vms) {
 		$self->throw("No VMs found for the given names.");
 	}
 
-	if (! defined($opts->{date})) {
-		$self->throw("Date must be specified.");
-	}
-	if (! Redmirror::Device::Disk::_snapshot_date_ok($opts->{date})) {
-		$self->throw("Malformed date $opts->{date}");
+	if (@vm_names) {
+		if (! defined($opts->{date})) {
+			$self->throw("Date must be specified.");
+		}
+		if (! Redmirror::Device::Disk::_snapshot_date_ok($opts->{date})) {
+			$self->throw("Malformed date $opts->{date}");
+		}
 	}
 
 	foreach my $vm (@vms) {
+		my $vm_name = $vm->get_name();
+
+		if ($vm->{vm_running} && ! $opts->{destroy}) {
+			$self->throw($vm_name . " is running, will not revert without unless destroy is specified.");
+		}
+
 		my $backup_date = $opts->{backup_date} // Redmirror::Device::Disk::_snapshot_date();
 		my $backup_tag = $opts->{backup_tag} // 'reverted';
 
@@ -1059,9 +1078,18 @@ sub vm_revert
 
 		if ($vm->{vm_running}) {
 			$vm->disable(destroy => 1);
+
+			my $events = Redmirror::Pacemaker::Events->new();
+			$events->waitfor(alert_rsc => $vm_name, alert_task => 'stop');
 		}
 
-		my $xml = $vm->get_snapshot_xml($opts->{date}, $opts->{tag});
+		my %revert_opts = %$opts;
+		if (defined($revert_to_vms{$vm_name})) {
+			$revert_opts{date} = $revert_to_vms{$vm_name}->{date};
+			$revert_opts{tag} = $revert_to_vms{$vm_name}->{tag};
+		}
+
+		my $xml = $vm->get_snapshot_xml($revert_opts{date}, $revert_opts{tag});
 		$vm->libvirt_define($xml);
 
 		my @disks = $vm->get_disks();
@@ -1072,7 +1100,7 @@ sub vm_revert
 			$disk->waitfor(role => 'Secondary', peer => 'Secondary', timeout => 10);
 		}
 
-		$self->drbd_revert({ %$opts, backup_tag => $backup_tag, backup_date => $backup_date }, @disks);
+		$self->drbd_revert({ %revert_opts, backup_tag => $backup_tag, backup_date => $backup_date }, @disks);
 
 		if ($vm->{vm_running}) {
 			$vm->enable();
@@ -1316,7 +1344,7 @@ sub _crm_mon
 		$self->throw("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
 	}
 
-	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource' ]);
+	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource', 'failure' ]);
 
 	my $xml = $self->{_crm_mon_xml};
 
@@ -1325,6 +1353,15 @@ sub _crm_mon
 	}
 	else {
 		$self->{_crm_mon_xml_resources} = {};
+	}
+
+	# In some new version of Pacemaker, crm_mon -r -X stopped reporting failed VMs using the "failed" attribute.
+	# Now it reports a failure if there exists any failures in the <failures> structure. If this is the case, then
+	# poke the resource "failed" flag as true.
+	if (exists($xml->{failures}) && exists($xml->{failures}->{failure}) && ref($xml->{failures}->{failure}) eq 'ARRAY') {
+		my @failures = @{ $xml->{failures}->{failure} };
+		my @failed_resources = map { my $op = $_->{op_key}; $op =~ s/_.*//; $op } @failures;
+		$self->{_crm_mon_xml_resources}->{$_}->{failed} = 'true' foreach @failed_resources;
 	}
 
 	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
