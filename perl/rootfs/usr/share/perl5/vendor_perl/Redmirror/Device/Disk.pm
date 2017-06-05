@@ -1,8 +1,8 @@
-use strict;
-use warnings;
-
 package Redmirror::Device::Disk;
 use parent 'Redmirror::Object';
+
+use strict;
+use warnings;
 
 use Redmirror::Common qw/popen popen3/;
 use Redmirror::Exception;
@@ -291,6 +291,11 @@ Redmirror::Device::Disk - Manage disk objects
 
     $disk = Redmirror::Device::Disk->detect($path);
     $disk->getsize64();
+
+
+=head2 Parent
+
+L<Redmirror::Object>
 
 
 =head2 Methods

@@ -1060,6 +1060,11 @@ Redmirror::VM - Manage virtual machine objects
     $vm = Redmirror::VM->get_vm_by_name($vm_name);
 
 
+=head2 Parent
+
+L<Redmirror::Object>
+
+
 =head2 Methods
 
 =over 4
@@ -1106,7 +1111,7 @@ Enable $vm, allowing it to start. Options include:
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1124,7 +1129,7 @@ Disable and force-stop the VM instead of gracefully shutting it down.
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to disable
+$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to disable
 $vm as part of a transaction.
 
 =back
@@ -1143,7 +1148,7 @@ Set $vm to be managed by Pacemaker. Options include:
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1157,7 +1162,7 @@ Set $vm to not be managed by Pacemaker. Options include:
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1171,7 +1176,7 @@ Cleans up $vm, clearing all failed states. Options include:
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1187,7 +1192,7 @@ each attached DRBD lower-level device is renamed to <date>_deleted_<name>-drbd. 
 
 =item cib => $cib
 
-$cib is a Redmirror::Pacemaker::CIB object which can be passed to enable
+$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1345,7 +1350,7 @@ Returns the name of $vm.
 
 =item my @disks = $vm->get_disks();
 
-Returns an array of Redmirror::Device::Disk::* objects that are attacked to $vm.
+Returns an array of L<Redmirror::Device::Disk>::* objects that are attacked to $vm.
 
 
 =item my $xml = $vm->get_xml();

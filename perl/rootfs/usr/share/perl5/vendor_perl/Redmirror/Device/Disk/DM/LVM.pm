@@ -160,11 +160,13 @@ __END__
 
 Redmirror::Device::Disk::DM::LVM - Manage LVM logical volumes
 
+
 =head1 SYNOPSIS
 
     use Redmirror::Device::Disk::DM::LVM;
 
     $lv = Redmirror::Device::Disk::DM::LVM::detect_class($path);
+
 
 =head2 Methods
 
@@ -214,6 +216,9 @@ lvs -o lv_all. For I<filter> options, see `lvs -o help`.
 
 =item my $class = Redmirror::Device::Disk::DM::LVM::detect_class($path);
 
-Returns the class of the logical volume $path. Currently supported classes are Redmirror::Device::Disk::DM::LVM::LV, Redmirror::Device::Disk::DM::LVM::LV::Thin, and Redmirror::Device::Disk::DM::LVM::LV::Thinpool
+Returns the class of the logical volume $path. Currently
+supported classes are L<Redmirror::Device::Disk::DM::LVM::LV>,
+L<Redmirror::Device::Disk::DM::LVM::LV::Thin>, and
+L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool>
 
 =back

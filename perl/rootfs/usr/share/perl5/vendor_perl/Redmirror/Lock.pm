@@ -87,6 +87,11 @@ Redmirror::Lock - Manage lockfiles for the purpose of synchronizing processes an
     $l->lock();
 
 
+=head2 Parent
+
+L<Redmirror::Object>
+
+
 =head2 Methods
 
 =over 4
@@ -99,7 +104,8 @@ Returns a Redmirror::Lock with a file descriptor to the provided file.
 
 =item file => ">$lockfile"
 
-Lockfile to be used for locking, including mode. Supported modes are '>', '>>', and '<'.
+Lockfile to be used for locking, including mode. Supported modes are '>',
+'>>', and '<'.
 
 =back
 
@@ -116,7 +122,8 @@ Close the lockfile provided in new();
 
 =item $l->lock(MODE);
 
-Obtain a lock on the lockfile given a mode. Default mode is LOCK_EX. Allowed modes:
+Obtain a lock on the lockfile given a mode. Default mode is
+LOCK_EX. Allowed modes:
 
 =over 4
 
@@ -130,7 +137,8 @@ Exclusive lock
 
 =item LOCK_NB | (LOCK_SH|LOCK_EX)
 
-If Bitwise-or'd with LOCK_SH or LOCK_EX, returns immediately rather than blocking waiting for the lock. $? >> 8 will have the result of the lock.
+If Bitwise-or'd with LOCK_SH or LOCK_EX, returns immediately rather than
+blocking waiting for the lock. $? >> 8 will have the result of the lock.
 
 =back
 

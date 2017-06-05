@@ -53,13 +53,18 @@ Redmirror::Device::Disk::DM::LVM::LV::Thinpool - Manage an LVM thinpool
     $lvthin = $thinpool->lvcreate(name => $name, size => $size);
 
 
+=head2 Parent
+
+L<Redmirror::Device::Disk::DM::LVM::LV>
+
+
 =head2 Methods
 
 =over 4
 
 =item my $lvthin = $thinpool->lvcreate(%opts);
 
-Creates and returns a Redmirror::Device::Disk::DM::LVM::LV::Thin object. Allowed arguments are:
+Creates and returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object. Allowed arguments are:
 
 =over 4
 

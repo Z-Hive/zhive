@@ -22,3 +22,21 @@ sub new
 }
 
 1;
+__END__
+
+=head1 NAME
+
+Redmirror::API::Client - API client object used to run methods on an alternate host.
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::API::Client;
+
+    my $api_obj = Redmirror::API::Client->new(host => $host, obj => $obj);
+
+
+=head2 Methods
+
+L<Redmirror::API::Client> is a wrapper for objects. See the wrapped
+object's perldoc for available methods.

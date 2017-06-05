@@ -58,6 +58,11 @@ Redmirror::HV - Manage Redmirror hypervisor objects
     $hv = Redmirror::HV->new(hv_name => $name);
 
 
+=head2 Parent
+
+L<Redmirror::Object>
+
+
 =head2 Methods
 
 =over 4

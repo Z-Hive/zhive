@@ -1,8 +1,8 @@
-use strict;
-use warnings;
-
 package Redmirror::Device::Disk::DM;
 use parent 'Redmirror::Device::Disk';
+
+use strict;
+use warnings;
 
 use Redmirror::Common qw/popen/;
 
@@ -23,6 +23,7 @@ __END__
 
 Redmirror::Device::Disk::DM - Manage device mapper objects.
 
+
 =head1 SYNOPSIS
 
     use Redmirror::Device::Disk;
@@ -30,14 +31,20 @@ Redmirror::Device::Disk::DM - Manage device mapper objects.
     $disk = Redmirror::Device::Disk->detect($path);
     $table = $disk->get_table();
 
+
+=head2 Parent
+
+L<Redmirror::Device::Disk>
+
+
 =head2 Methods
 
 =over 4
 
 =item my $table = $disk->get_table();
 
-Returns the dmsetup table of $disk
+Returns the dmsetup table of $disk.
 
 =back
 
-See Redmirror::Device::Disk for more available methods
+See L<Redmirror::Device::Disk> for more available methods

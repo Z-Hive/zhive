@@ -75,3 +75,4 @@ sub parse_template
 }
 
 1;
+__END__

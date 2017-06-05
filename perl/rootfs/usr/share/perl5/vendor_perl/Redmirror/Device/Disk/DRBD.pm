@@ -923,6 +923,11 @@ Redmirror::Device::Disk::DRBD - Manage DRBD volumes
     $drbd->up();
 
 
+=head2 Parent
+
+L<Redmirror::Device::Disk>
+
+
 =head2 Methods
 
 =over 4
@@ -1157,13 +1162,15 @@ Returns a DRBD of the name $name
 
 =item $drbd->waitfor();
 
-Wait for $drbd's statuses to change to the values provided. Allowed arguments are:
+Wait for $drbd's statuses to change to the values provided. Allowed
+arguments are:
 
 =over 4
 
 =item disk => I<value>
 
-Valid values are UpToDate, Outdated, Inconsistent, Diskless, DUnknown and Consistent.
+Valid values are UpToDate, Outdated, Inconsistent, Diskless, DUnknown
+and Consistent.
 
 =item pdsk => I<value>
 
@@ -1171,7 +1178,8 @@ Valid values are the same as for disk
 
 =item cstate => I<value>
 
-Valid values are Connected, StandAlone, WFConnection, SyncSource, SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, and Unconfigured.
+Valid values are Connected, StandAlone, WFConnection, SyncSource,
+SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, and Unconfigured.
 
 =item role => I<value>
 
@@ -1186,12 +1194,12 @@ Valid values are the same as for role
 
 =item $drbd->disk_options(%opts);
 
-Change the disk options of $drbd. Format is I<option> => I<value>. See man drbd.conf.
+Change the disk options of $drbd. Format is I<option> => I<value>. See L<drbd.conf(5)>.
 
 
 =item $drbd->net_options(%opts);
 
-Change the net options of $drbd. Format is I<option> => I<value>. See man drbd.conf.
+Change the net options of $drbd. Format is I<option> => I<value>. See L<drbd.conf(8)>.
 
 
 =item my $drbds = Redmirror::Device::Disk::DRBD::sh_status();

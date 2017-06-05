@@ -182,6 +182,11 @@ Redmirror::Device::Disk::DM::LVM::LV - Manage LVM volumes
     $lv->rename(name => $newname);
 
 
+=head2 Parent
+
+L<Redmirror::Device::Disk::DM>
+
+
 =head2 Methods
 
 =over 4

@@ -161,11 +161,13 @@ __END__
 
 Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
 
+
 =head1 SYNOPSIS
 
     use Redmirror::Pacemaker;
 
     $status = Redmirror::Pacemaker->pcs('status');
+
 
 =head2 Methods
 

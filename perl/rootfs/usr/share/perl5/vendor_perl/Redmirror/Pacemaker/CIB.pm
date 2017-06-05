@@ -143,6 +143,7 @@ __END__
 
 Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
 
+
 =head1 SYNOPSIS
 
     use Redmirror::Pacemaker::CIB;
@@ -151,6 +152,12 @@ Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
     $cib->add(qw/resource enable foo/);
     $cib->add(qw/resource enable bar/);
     $cib->commit();
+
+
+=head2 Parent
+
+L<Redmirror::Object>
+
 
 =head2 Methods
 
@@ -164,7 +171,7 @@ Stage @action to be commited
 =item $cib->pcs(@action);
 
 Alias for $cib->add(@action) to make call conventions the same between
-classful Redmirror::Pacemaker::CIB and classless Redmirror::Pacemaker
+classful L<Redmirror::Pacemaker::CIB> and classless L<Redmirror::Pacemaker>
 
 
 =item $cib->commit();

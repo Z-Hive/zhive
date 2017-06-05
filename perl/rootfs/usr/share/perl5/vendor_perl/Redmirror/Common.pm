@@ -392,3 +392,70 @@ sub pid_find
 
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::Common - Common store of helpful methods used through perl-Redmirror.
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Common;
+
+    Error("This is an error message.");
+
+
+=head2 Methods
+
+=over 4
+
+=item Error(@txt);
+
+Prints an error message in the following format:
+
+print STDERR "Error: " . join(' ', @txt) . "\n";
+
+
+=item my %vars = redvars($regex);
+
+Retrieve a hash of Redmirror variables given an expression. For example,
+redvars('^Local_') will return a hash of all Redmirror variables that
+start with 'LOCAL_'.
+
+
+=item my $alpha = itoa26($int);
+
+Returns a base-26 string given an integer, where 1 = a, .., 26 = z, 27 =
+aa, etc. Returns an empty string if a number less than 1 is passed.
+
+
+=item my $int = atoi26($alpha);
+
+Returns a base-10 number given a base-26 string, where a = 1, ..., z =
+26, aa = 27, etc.
+
+
+=item my $gcd = gcd($int1, $int2);
+
+Returns the greatest common denominator of $int1 and $int2.
+
+
+=item my $lcm = lcm($int1, $int2);
+
+Returns the least common multiple of $int1 and $int2.
+
+
+=item my $rand = randbytes_base64($bytes, $eol);
+
+Returns base64-encoded random bytes given the number of bytes to retrieve and optionally an end of line character. See L<MIME::Base64> for the behavior of $eol.
+
+
+=item my $output = popen(@cmd);
+
+Retrieve the output of a command and comma separated list of arguments.
+
+
+=item
+
+
+=back 

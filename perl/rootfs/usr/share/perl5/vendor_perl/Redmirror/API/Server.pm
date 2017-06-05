@@ -125,4 +125,5 @@ sub _do_api_call
 	}
 }
 
-1
+1;
+__END__

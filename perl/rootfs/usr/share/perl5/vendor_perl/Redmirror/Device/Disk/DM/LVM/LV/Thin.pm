@@ -1,8 +1,8 @@
-use strict;
-use warnings;
-
 package Redmirror::Device::Disk::DM::LVM::LV::Thin;
 use parent 'Redmirror::Device::Disk::DM::LVM::LV';
+
+use strict;
+use warnings;
 
 use Redmirror::Common;
 use Redmirror::Device::Disk;
@@ -80,6 +80,11 @@ Redmirror::Device::Disk::DM::LVM::LV::Thin - Manage LVM Thin volumes
     $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
 
 
+=head2 Parent
+
+L<Redmirror::Device::Disk::DM::LVM::LV>
+
+
 =head2 Methods
 
 =over 4
@@ -108,6 +113,6 @@ Flag LVM to skip activation of the snapshot. Defaults to C<n>
 
 =back
 
-See C<man lvcreate> for more options.
+See L<lvcreate(8)> for more options.
 
 =back

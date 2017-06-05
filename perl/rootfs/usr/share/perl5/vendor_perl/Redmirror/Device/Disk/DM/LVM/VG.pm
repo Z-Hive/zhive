@@ -102,11 +102,18 @@ __END__
 
 Redmirror::Device::Disk::DM::LVM::VG - manage LVM volume group
 
+
 =head1 SYNOPSIS
 
     use Redmirror::Device::Disk::DM::LVM::VG;
 
     $vg = Redmirror::Device::Disk::DM::LVM::VG->new(name => $name);
+
+
+=head2 Parent
+
+L<Redmirror::Object>
+
 
 =head2 Methods
 

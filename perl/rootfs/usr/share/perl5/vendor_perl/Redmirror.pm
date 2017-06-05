@@ -1468,6 +1468,7 @@ __END__
 
 Redmirror - Used to query and manage Redmirror
 
+
 =head1 SYNOPSIS
 
     use Redmirror;
@@ -1476,6 +1477,12 @@ Redmirror - Used to query and manage Redmirror
 
     # get a list of DRBDs
     my @drbds = $r->drbd_list();
+
+
+=head2 Parent
+
+L<Redmirror::Object>
+
 
 =head2 Methods
 
@@ -1528,8 +1535,8 @@ The remote host to import the DRBD(s) from.
 
 =item connect => 1
 
-Connect the DRBD(s) after they are imported. See B<man
-drbd-connect-all-slowly> if you wish to throttle the connections.
+Connect the DRBD(s) after they are imported. See
+L<drbd-connect-all-slowly(8)> if you wish to throttle the connections.
 
 =item no-peer-connect => 1
 
@@ -1565,7 +1572,7 @@ neither being specified.
 
 =item setactivationskip => I<y>|I<n>
 
-Set the activation skip flag. Defaults to I<y>. See L<man lvcreate>
+Set the activation skip flag. Defaults to I<y>. See L<lvcreate(8)>
 for more information.
 
 =item name => I<name>

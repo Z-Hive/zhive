@@ -35,9 +35,16 @@ __END__
 
 Redmirror::Device::Disk::DM::LUKS - Manage a DM LUKS object
 
+
 =head1 SYNOPSIS
 
     use Redmirror::Device::Disk::DM::LUKS;
+
+
+=head2 Parent
+
+L<Redmirror::Device::Disk::DM>
+
 
 =head2 Methods
 
@@ -47,10 +54,11 @@ Redmirror::Device::Disk::DM::LUKS - Manage a DM LUKS object
 
 Resize lower level device and then $luks
 
+
 =item my $ll_dev = $luks->get_ll_dev();
 
 Returns the lower level device of $luks
 
 =back
 
-See Redmirror::Device::Disk::DM for more available methods
+See L<Redmirror::Device::Disk::DM> for more available methods
