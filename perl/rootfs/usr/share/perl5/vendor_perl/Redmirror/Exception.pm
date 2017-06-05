@@ -95,7 +95,17 @@ sub throw
 	my ($arg1, @args) = @_;
 
 	if (ref($arg1) eq __PACKAGE__) {
-		die $arg1;
+		# Exception objects should never be called with an
+		# argument to throw(), since it is simply intended to throw
+		# the exception. However, Redmirror::Object must do this
+		# during sanitization, so include any passed arguments in
+		# the die if they exist.
+		if (@args) {
+			die $arg1 . join ("\n", @args);
+		}
+		else {
+			die $arg1;
+		}
 	}
 
 	if (!ref($arg1)) {

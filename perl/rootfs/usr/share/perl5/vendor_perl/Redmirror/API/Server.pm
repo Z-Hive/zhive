@@ -5,6 +5,7 @@ use warnings;
 use strict;
 
 use JSON;
+use Data::Dumper;
 use Sys::Hostname;
 
 sub _do_api_call
@@ -17,6 +18,7 @@ sub _do_api_call
 
 	my $object_list;
 	my $request_options;
+	my @resp;
 
 	# The original code sends single API requests, however this has been extended
 	# such that multiple API requests can be run on the server if passed as an array.
@@ -39,72 +41,78 @@ sub _do_api_call
 		$_ = $self->_instantiate_from_deserialized_hash($_) foreach @$object_list;
 	}
 	else {
-		$self->throw("Invalid request type: " . ref($request));
+		# Prevent the for loop from processing requests, but return the response exception:
+		$resp[0] = { exception => Redmirror::Exception->new(message => "Invalid request type: " . ref($request)) };
+		$request = [];
 	}
 
-	my @resp;
-	foreach my $h (@{ $request }) {
+	for (my $i = 0; $i < scalar(@$request); $i++) {
+		my $req = $request->[$i];
+		my $resp = $resp[$i] = {};
 		my $object;
 
 		# Use the reference from the $object_list if it exists otherwise instantiate.
-		if (defined($h->{object})) {
+		if (defined($req->{object})) {
 			if ($object_list) {
-				$object = $object_list->[$h->{object}];
+				$object = $object_list->[$req->{object}];
 			}
 			else {
-				$object = $self->_instantiate_from_deserialized_hash($h->{object});
+				$object = $self->_instantiate_from_deserialized_hash($req->{object});
 			}
 		}
-		elsif (defined($h->{ret_obj_idx})) {
-			my $retval = $resp[$h->{ret_obj_idx}]->{retval};	
+		elsif (defined($req->{ret_obj_idx})) {
+			my $retval = $resp[$req->{ret_obj_idx}]->{retval};	
 			if (@$retval == 1) {
 				# If ret_obj_idx is defined, then the object is being called from the
 				# return value from something ealier in the request:
 				$object = $retval->[0];
 			}
 			else {
-				$self->throw("$h->{ret_obj_idx} is an array with more than one value, cannot use it as a referenced object.");
+				my $e = Redmirror::Exception->new(message => "ret_obj_idx=$req->{ret_obj_idx} is an array with more than one value, cannot use it as a referenced object.", tained_obj => [ $req, $retval ]);
+				$resp->{exception} = $e;
+				last;
 			}
 		}
 
-		# IMPORTANT! If you skip an iteration, be sure to push onto @resp.
-		if (!defined($object) && $request_options->{ignore_undef_objects}) {
-			push @resp, { retval => undef };
-			next;
+		if (! defined($object)) {
+			my $e = Redmirror::Exception->new(message => "Object is undefined for request undef->$req->{function}()");
+			if ($request_options->{ignore_undef_objects}) {
+				$resp->{ignored_exception} = $e;
+				next;
+			}
+			else {
+				$resp->{exception} = $e;
+				last;
+			}
 		}
 
-		my $function = $h->{function};
-		my $args = $self->_instantiate_from_deserialized_hash($h->{args});
+		# Set up the variables used in the call and response:
+		my $function = $req->{function};
+		my $args = $self->_instantiate_from_deserialized_hash($req->{args});
+		my $exception;
+		my $ignored_exception;
+		my $retval;
 
 		### Execute the request (RPC call):
-		undef $@;
+		$@ = '';
 
 		print STDERR "==START== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
-		my $return = eval {
-			if (!defined($object)) {
-				$self->throw("Object is undefined for request undef->$function()");
-			}
-			[ $object->$function(@$args) ];
-		};
 
-		my $ignored_exception;
-		if ($@ && $request_options->{ignore_exceptions}) {
-			$ignored_exception = $@;
-			undef $@;
-			$return = [];
+		$retval = eval { [ $object->$function(@$args) ]; };
+		$exception = $@;
+
+		if ($exception && $request_options->{ignore_exceptions}) {
+			$ignored_exception = $exception;
+			undef $exception;
+			$retval = [];
 		}
 
 		print STDERR "==DONE=== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 
 		### Build and return response
-		my $resp = {
-				$@ ? (exception => $@) : (),
-				defined($return) ? (retval => $return) : (),
-				defined($ignored_exception) ? (ignored_exception => $ignored_exception) : ()
-			};
-
-		push @resp, $resp;
-
+		$resp->{retval}            = $retval            if defined($retval);
+		$resp->{exception}         = $exception         if ($exception ne '');
+		$resp->{ignored_exception} = $ignored_exception if defined($ignored_exception);
 		last if exists $resp->{exception};
 	}
 
