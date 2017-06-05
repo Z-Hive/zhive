@@ -3,6 +3,7 @@ Release:
 		* revert logic for disk volumes is currently flawed.
 			* snapshot current, destroy, get new xml, get disks
 		* make destroy an option, fail if running and not specified
+		* TODO: Test reverting from something where the ll_dev no longer exists (but exists in the xml).
 	* vm-snapshot
 		* -l (fix get_snapshots() date/tag parsing. Validate that the incoming values are correctly formatted)
 
@@ -121,6 +122,44 @@ redmirror --init:
 Documentation:
 	* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
 	* hv-start --force will start redmirror even if the peer is not up
+
+	== Above "Methods", add "Parent class: L<Parent::Class>"
+	for all classes with parents
+
+	== Use L<> for referencing other classes, eg: L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
+	Redmirror::Device::Disk::DM::LVM
+	Redmirror::Device::Disk::DM::LUKS
+	Redmirror::Device::Disk::DM::LVM::LV
+	Redmirror::Device::Disk::DM::LVM::LV::Thinpool
+	Redmirror::Device::Disk::DRBD
+	Redmirror::Device::Disk::DM::LUKS
+	Redmirror::Device::Disk::DM
+
+	== Use L<> for referencing man pages, eg: L<lvcreate(8)>
+	Redmirror::Device::Disk::DM::LVM::LV::Thin
+	Redmirror::Device::Disk::DRBD
+
+	== Add missing documentation:
+# for i in  `find /usr/share/perl5/vendor_perl/Redmirror* -type f  | cut -f6- -d/ | grep pm$| sed 's\//::/g' | sed s/.pm$// `; do perldoc $i ; done
+	No documentation found for "Redmirror::API".
+	No documentation found for "Redmirror::Device::Interface".
+	No documentation found for "Redmirror::Device::Disk::File".
+	No documentation found for "Redmirror::Exception".
+	No documentation found for "Redmirror::Template".
+	No documentation found for "Redmirror::Object".
+	No documentation found for "Redmirror::Common".
+	No documentation found for "Redmirror::Pacemaker::Events".
+	No documentation found for "Redmirror::API::Server::HTTPD".
+	No documentation found for "Redmirror::API::Client::Socket".
+	No documentation found for "Redmirror::API::Client".
+	No documentation found for "Redmirror::API::Request::Part".
+	No documentation found for "Redmirror::API::Request".
+	No documentation found for "Redmirror::API::Server".
+
+
+
+
+
 
 luks-gpg-genkey
 	* add redmirror-api luks-gpg getkey VM_NAME
