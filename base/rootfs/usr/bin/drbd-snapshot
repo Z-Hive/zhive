@@ -69,7 +69,8 @@ sub usage
 	print STDERR "  --date|-d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
 	print STDERR "\n";
 	print STDERR "  --setactivationskip|-k <y|n>   Do (not) activate snapshot\n";
-	print STDERR "  --name|-n <name>               Snapshot name (implies -k y)\n";
+	print STDERR "  --name|-n <name>               The name of the snapshot. Cannot use unless a\n";
+	print STDERR "                                 single DRBD is passed. (implies -k y)\n";
 	print STDERR "  --debug|-D                     Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  You may also use filter options available in drbd-list.\n";
