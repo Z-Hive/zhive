@@ -671,13 +671,6 @@ sub _drbd_get_vms_from_cache
 ############## HV Functions ###################################################
 ###############################################################################
 
-sub _get_hvs
-{
-	my ($self, @hvs) = @_;
-
-	return $self->_group_buildlist('/etc/redmirror/groups/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
-}
-
 sub hv_list
 {
 	my ($self, @list) = @_;
@@ -709,6 +702,13 @@ sub hv_list
 	my @hvs = grep { _hv_list_match($opts, $xml->{$_}) } $self->_get_hvs(@list);
 
 	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
+}
+
+sub _get_hvs
+{
+	my ($self, @hvs) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/groups/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
 }
 
 sub _hv_list_match
@@ -1650,6 +1650,87 @@ are renamed to I<date>_deleted_<name>-drbd. Allowed options are:
 Only delete the DRBD(s) locally.
 
 =back
+
+
+=item my $vm = $r->drbd_get_vms($drbd);
+
+Returns a VM object if $drbd is attached to said VM. $drbd is a
+Redmirror::Device::Disk::DRBD object.
+
+
+=item my @drbds = $r->drbd_list(\%opts, @drbd_names);
+
+List all DRBDs given filter options and a list of names or groups
+(e.g. @all) of DRBDs. Allowed options are:
+
+=over 4
+
+=item cache => 1
+
+If specified, use cache from previous calls.
+
+=item ll_dev => I<ll_dev>
+
+Lower level device of the DRBD(s).
+
+=item role => I<role>
+
+Local role of the DRBD(s).
+
+=item peer => I<role>
+
+Peer role of the DRBD(s).
+
+=item disk => I<dstate>
+
+Local disk state of the DRBD(s).
+
+=item pdsk => I<dstate>
+
+Peer disk state of the DRBD(s).
+
+=item cstate => I<cstate>
+
+Local connection state of the DRBD(s).
+
+Valid B<role>s: Primary, Secondary, Unknown
+
+Valid B<dstate>s: UpToDate, Outdated, Inconsistent, Diskless, DUnknown,
+Consistent
+
+Valid B<cstate>s: Connected, StandAlone, WFConnection, SyncSource,
+SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
+
+=back
+
+
+=item my @hvs = $r->hv_list(\%opts, @hv_names);
+
+Returns a list of HV objects given filter options and a list of HV names
+or groups. Allowed options are:
+
+=over 4
+
+=item online => true|false
+
+Return HVs that are online if set to true, otherwise returns HVs that
+are offline.
+
+=item standby => true|false
+
+Returns HVs that are set to standby if set to true, otherwise returns HVs
+that are active.
+
+=item is_dc => true|false
+
+Returns HVs that are domain controllers, otherwise returns HVs that are not.
+
+=item id => I<id>
+
+Returns an HV object with the id I<id>
+
+=back
+
 
 
 =back
