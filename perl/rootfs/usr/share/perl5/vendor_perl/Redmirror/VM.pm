@@ -1064,9 +1064,9 @@ Redmirror::VM - Manage virtual machine objects
 
 =over 4
 
-=item $vm->assign($hv_name);
+=item $vm->assign(%opts);
 
-Assign $vm to $hv_name. Allowed arguments are:
+Assign $vm to a hypervisor. Allowed arguments are:
 
 =over 4
 
@@ -1137,7 +1137,7 @@ Disable and force-stop $vm. Same as running $vm->disable(destroy => 1).
 
 =item $vm->manage(%opts);
 
-Set $vm to be managed by Redmirror. Options include:
+Set $vm to be managed by Pacemaker. Options include:
 
 =over 4
 
@@ -1151,7 +1151,7 @@ $vm as part of a transaction.
 
 =item $vm->unmanage(%opts);
 
-Set $vm to not be managed by Redmirror. Options include:
+Set $vm to not be managed by Pacemaker. Options include:
 
 =over 4
 
@@ -1181,7 +1181,7 @@ $vm as part of a transaction.
 
 Delete $vm. When a VM is deleted, its XML is back up to
 /var/lib/redmirror/shared/snapshots/xml/<date>_deleted_vmname.xml and
-each attached DRBD is renamed to <date>_deleted_name-drbd. Options include:
+each attached DRBD lower-level device is renamed to <date>_deleted_<name>-drbd. Options include:
 
 =over 4
 
@@ -1247,6 +1247,7 @@ Attach %device to $vm. Required argument:
 =item template => I<path>
 
 Path to the device template to use. Format is [/etc/redmirror/templates/devices/]I<type>[/template].
+The default "template" is "default".
 
 Allowed I<type>s are:
 
@@ -1255,6 +1256,10 @@ Allowed I<type>s are:
 =item disk
 
 =item interface
+
+=item controller
+
+=item Others: see directory listing.  You may create custom types and templates if you wish.
 
 =back
 
@@ -1330,7 +1335,7 @@ Send a resize request to the attached disks and send a size update to $vm.
 
 =item my $vm = Redmirror::VM->get_vm_by_name($vm_name);
 
-Returns a Redmirror::VM object of the name $vm_name if it exists, otherwise it throws.
+Returns a Redmirror::VM object of the name $vm_name if it exists, otherwise returns undef.
 
 
 =item my $vm_name = $vm->get_name();
@@ -1394,8 +1399,8 @@ description.
 
 =item my $state_reason = $vm->state_reason($text);
 
-Returns the reason for the state of $vm. If $text is set to 1, returns
-a more detailed description.
+Returns the textual enum reason for the state of $vm. If $text is set to 1, returns
+a detailed textual description.
 
 
 =back
