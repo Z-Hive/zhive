@@ -32,7 +32,7 @@ sub _can_deserialize
 
 	my $ok = [
 		qr/^Redmirror::Device::[a-zA-Z:]*$/,
-		qr/^Redmirror::Pacemaker(::CIB)?$/,
+		qr/^Redmirror::Exception$/,
 		qr/^Redmirror::VM$/,
 		qr/^Redmirror$/
 	];
@@ -89,7 +89,10 @@ sub _deserialize
 	};
 
 	# Throw the server-side exception, if any:
-	$self->throw("Server: " . Dumper($h->{exception})) if ($h->{exception});
+	if ($h->{exception}) {
+		my $e = $self->_instantiate_from_deserialized_hash($h->{exception});
+		$self->throw("Exception from server:", exception => $e);
+	}
 
 	my $ret = $self->_instantiate_from_deserialized_hash($h->{retval});
 
@@ -118,7 +121,7 @@ sub _instantiate_from_deserialized_hash
 
 		# Servers expect fully deserialized objects,
 		# whereas, clients expect objects wrapper as an API:
-		if (ref($self) =~ /^Redmirror::API::Client/) {
+		if (ref($self) =~ /^Redmirror::API::Client/ && ref($obj) ne 'Redmirror::Exception') {
 			# Create the API wrapper object. Note that ref($self) should be a decendant of Redmirror::API.
 			$ret = ref($self)->new(
 				# Copy all public keys from self into the new API object that encapsulates the deserialized object.

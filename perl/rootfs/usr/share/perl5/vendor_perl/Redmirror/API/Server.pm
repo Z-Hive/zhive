@@ -68,7 +68,8 @@ sub _do_api_call
 				$object = $retval->[0];
 			}
 			else {
-				my $e = Redmirror::Exception->new(message => "ret_obj_idx=$req->{ret_obj_idx} is an array with more than one value, cannot use it as a referenced object.", tained_obj => [ $req, $retval ]);
+				my $orig_request = $request->[$req->{ret_obj_idx}];
+				my $e = Redmirror::Exception->new(message => "(ret_obj_idx=$req->{ret_obj_idx}) as returned by $orig_request->{function}() is an array with more than one value, cannot use it as a referenced object.", tainted_obj => [ $orig_request, $retval, $req ]);
 				$resp->{exception} = $e;
 				last;
 			}

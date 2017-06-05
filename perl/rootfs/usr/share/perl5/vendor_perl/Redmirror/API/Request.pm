@@ -288,7 +288,11 @@ sub _process_json
 
 	my $i = 0;
 	foreach my $result (@$results) {
-		$self->throw("Server: " . Dumper($result->{exception})) if ($result->{exception});
+		if ($result->{exception}) {
+			my $e = $client->_instantiate_from_deserialized_hash($result->{exception});
+			$self->throw("Exception from server:", exception => $e);
+		}
+
 		my $ret = $client->_instantiate_from_deserialized_hash($result->{retval});
 		my $req_ref = $self->{_req_list}->[$i];
 		$req_ref->{_result} = $ret;
