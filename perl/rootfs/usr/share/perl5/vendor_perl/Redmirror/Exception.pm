@@ -12,7 +12,7 @@ use Data::Dumper;
 # 0 - silent
 # 1 - message
 # 2 - stack trace
-# 3 - tained object
+# 3 - tainted object
 our $DEBUG = 1 if not defined $DEBUG;
 
 BEGIN {
@@ -52,6 +52,9 @@ sub stringify
 
 	$ret .= (defined($self->{tainted_obj}) ? "tainted_obj: " . Dumper($self->{tainted_obj}) : '') if $DEBUG >= 3;
 	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
+	if (defined($self->{exception}) && ref($self->{exception}) eq __PACKAGE__) {
+		$ret .= $self->{exception}->stringify();
+	}
 
 	return $ret;
 }
@@ -161,3 +164,4 @@ sub _build_stack
 }
 
 1;
+__END__
