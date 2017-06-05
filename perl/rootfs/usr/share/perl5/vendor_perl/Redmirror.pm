@@ -59,13 +59,6 @@ sub libvirt
 ############## DRBD Functions #################################################
 ###############################################################################
 
-sub _get_drbds
-{
-	my ($self, @drbds) = @_;
-
-	return $self->_group_buildlist('/etc/redmirror/groups/drbd', $self->{_drbd_xml}, {}, @drbds);
-}
-
 sub drbd_add
 {
 	my ($self, @drbds) = @_;
@@ -308,6 +301,10 @@ sub drbd_ll_dev_snapshot
 
 	return if !@drbds;
 
+	if ($opts->{name} && @drbds > 1) {
+		$self->throw("You cannot specify name unless you only pass a single DRBD.");
+	}
+
 	my $disconnect = $opts->{disconnect};
 	my $no_reconnect = $opts->{no_reconnect};
 
@@ -510,43 +507,26 @@ sub drbd_get_vms
 	return $self->_drbd_get_vms_from_cache($drbd);
 }
 
-sub _drbd_get_vms_from_cache
-{
-	my ($self, $drbd) = @_;
 
-	my %vars = redvars(qr/DRBD_PCS_CACHE/);
+#TODO: Validate filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
+#$VAR1 = {
+#          'flags_susp' => '',
+#          'pdsk' => 'UpToDate',
+#          'disk' => 'UpToDate',
+#          'volume' => '0',
+#          'res_name' => 'foo',
+#          'minor' => '7740',
+#          'flags_aftr_isp' => '',
+#          'resynced_percent' => '',
+#          'flags_peer_isp' => '',
+#          'sh_status_process' => undef,
+#          'cstate' => 'Connected',
+#          'peer' => 'Secondary',
+#          'known' => 'Configured',
+#          'role' => 'Secondary',
+#          'flags_user_isp' => ''
+#        };
 
-	open(my $fh, '<', $vars{DRBD_PCS_CACHE})
-		or $self->throw("Cannot open $vars{DRBD_PCS_CACHE}: $!");
-
-	my $drbd_name = $drbd->get_name();
-	my @lines = grep { /:\Q$drbd_name\E:/ } <$fh>;
-
-	close($fh);
-
-	return map { s/.*://; chomp($_); Redmirror::VM->get_vm_by_name($_) } @lines;
-}
-
-=pod
-TODO: Validate filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
-$VAR1 = {
-          'flags_susp' => '',
-          'pdsk' => 'UpToDate',
-          'disk' => 'UpToDate',
-          'volume' => '0',
-          'res_name' => 'foo',
-          'minor' => '7740',
-          'flags_aftr_isp' => '',
-          'resynced_percent' => '',
-          'flags_peer_isp' => '',
-          'sh_status_process' => undef,
-          'cstate' => 'Connected',
-          'peer' => 'Secondary',
-          'known' => 'Configured',
-          'role' => 'Secondary',
-          'flags_user_isp' => ''
-        };
-=cut
 
 # drbd_list validates options in args against the XML and state data structures.
 # If you pass something as an arg that does not exist in the state nore xml
@@ -635,6 +615,13 @@ sub _drbd_list_match
 	return 1;
 }
 
+sub _get_drbds
+{
+	my ($self, @drbds) = @_;
+
+	return $self->_group_buildlist('/etc/redmirror/groups/drbd', $self->{_drbd_xml}, {}, @drbds);
+}
+
 sub _drbd_sh_status
 {
 	my $self = shift;
@@ -660,6 +647,23 @@ sub _drbd_xml
 	$self->{_drbd_xml} = Redmirror::Device::Disk::DRBD::dump_xml_all();
 
 	return $self->{_drbd_xml};
+}
+
+sub _drbd_get_vms_from_cache
+{
+	my ($self, $drbd) = @_;
+
+	my %vars = redvars(qr/DRBD_PCS_CACHE/);
+
+	open(my $fh, '<', $vars{DRBD_PCS_CACHE})
+		or $self->throw("Cannot open $vars{DRBD_PCS_CACHE}: $!");
+
+	my $drbd_name = $drbd->get_name();
+	my @lines = grep { /:\Q$drbd_name\E:/ } <$fh>;
+
+	close($fh);
+
+	return map { s/.*://; chomp($_); Redmirror::VM->get_vm_by_name($_) } @lines;
 }
 
 
@@ -1476,5 +1480,176 @@ Redmirror - Used to query and manage Redmirror
 =head2 Methods
 
 =over 4
+
+=item my $pool = $r->get_pool();
+
+Returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object.
+
+
+=item my $libvirt_connection = $r->libvirt($reset);
+
+Returns a L<Sys::Virt> object with a local connection. The connection
+is cached so that subsequent calls does not create a new connection. if
+$reset evaluates true, the cache is ignored and a new connection is
+established.
+
+
+=item $r->drbd_add(\%opts, @drbd_names);
+
+Creates a new DRBD for each DRBD name passed. Allowed options are:
+
+=over 4
+
+=item size => I<size>
+
+Size of the DRBD(s) to be added. This option is required.
+
+=item remote => I<host>
+
+The remote host to be usedfor the DRBD(s) to be added. Required unless
+local_only is specified.
+
+=item local_only => 1
+
+Only added the DRBD(s) locally.
+
+=back
+
+=item $r->drbd_import(\%opts, @drbd_names);
+
+Import DRBD(s) from the specified remote host, updating host information
+on remote host as well. Allowed options are:
+
+=over 4
+
+=item remote_host => I<host>
+
+The remote host to import the DRBD(s) from.
+
+=item connect => 1
+
+Connect the DRBD(s) after they are imported. See B<man
+drbd-connect-all-slowly> if you wish to throttle the connections.
+
+=item no-peer-connect => 1
+
+Do not connect DRBD(s) on the peer after import.
+
+=back
+
+
+=item $r->drbd_ll_dev_snapshot(\%opts, @drbd_names);
+
+Snapshots the lower level of device for all DRBDs passed. Allowed options are:
+
+=over 4
+
+=item disconnect => 1
+
+Disconnect DRBD(s) before snapshotting, ensuring a consistent state.
+
+=item no_reconnect => 1
+
+Do not reconnect DRBD(s) after disconnecting. Assuming { disconnect => 1 }
+
+=item local => 1
+
+Only snapshot locally.
+
+=item remote => 1
+
+Only snapshot remotely.
+
+If the two above options are specified, the effect is the same as
+neither being specified.
+
+=item setactivationskip => I<y>|I<n>
+
+Set the activation skip flag. Defaults to I<y>. See L<man lvcreate>
+for more information.
+
+=item name => I<name>
+
+Set the name of the snapshot. This option can only be used if snapshotting
+a single DRBD's lower level device.
+
+=item date => I<date>
+
+Date of the snapshot(s). Format is B<YY-mm-dd-HH-MM-SS>.
+
+=item tag => I<tag>
+
+Tag of the snapshot(s).
+
+=back
+
+
+=item my @drbds = $r->drbd_clone(\%opts, @drbd_names);
+
+Clones the first DRBD in @drbd_names as each subsequently passed
+DRBD. Allowed options are:
+
+=over 4
+
+=item disconnect => 0|1
+
+Disconnect the DRBD prior to cloning it. Default is 1.
+
+=item snap_local => 1
+
+Only clone locally.
+
+=item date => I<date>
+
+Date of the clone(s). Format is B<YY-mm-dd-HH-MM-SS>.
+
+=item tag => I<tag>
+
+Tag of the clone(s).
+
+=back
+
+
+=item $r->drbd_revert(\%opts, @drbd_names);
+
+Revert the DRBD(s) to the snapshots of the specified date and tag, if
+they exist. You can also specify the snapshots themselves, instead of
+the tag, date, and names. Allowed options are:
+
+=over 4
+
+=item local_only => 1
+
+Only revert the DRBD(s) locally.
+
+=item rsync_peer => 1
+
+Resync the peer after reversion. This is useful when you are only
+reverting locally but need the DRBD(s) to be resynced.
+
+=item date => I<date>
+
+Date of the snapshot(s) to revert from. Format is B<YY-mm-dd-HH-MM-SS>.
+
+=item tag => I<tag>
+
+Tag of the snapshot(s) to revert from.
+
+=back
+
+
+=item $r->drbd_delete(\%opts, @drbd_names)
+
+Delete the specified DRBD(s). The lower level devices for deleted DRBDs
+are renamed to I<date>_deleted_<name>-drbd. Allowed options are:
+
+=over 4
+
+=item local => 1
+
+Only delete the DRBD(s) locally.
+
+=back
+
 
 =back
