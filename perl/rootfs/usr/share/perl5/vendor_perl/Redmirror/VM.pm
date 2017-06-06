@@ -452,9 +452,10 @@ sub get_start_time
 sub attach_device
 {
 	my ($self, %device) = @_;
-
-	if ($self->locate() ne hostname()) {
-		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
+	
+	my $location = $self->locate();
+	if (defined($location) && $location ne hostname()) {
+		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
 	my $type = $device{type};
@@ -653,6 +654,8 @@ sub import_xml
 	my $localhost = hostname();
 
 	my $cib = Redmirror::Pacemaker::CIB->new();
+	my $vm = Redmirror::VM->new(vm_name => $name);
+
 	$cib->add(qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
 			"config=/etc/libvirt/qemu/$name.xml",
 			'hypervisor=qemu:///system',
@@ -664,11 +667,11 @@ sub import_xml
 				"config_last_updated=$localhost," . time()
 		);
 
-	$cib->add(qw/constraint location add/, "migrate-$name", $name, $localhost, 100);
+	$vm->assign(host => $localhost, cib => $cib);
 
 	$cib->commit();
 
-	my $vm = $class->get_vm_by_name($name);
+	$vm = $class->get_vm_by_name($name);
 
 	if (!defined($vm)) {
 		throw("Succesfully imported the resource, but could not obtain VM object. This should never happen.");
