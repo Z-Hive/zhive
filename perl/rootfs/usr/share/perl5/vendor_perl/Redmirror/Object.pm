@@ -28,7 +28,7 @@ sub _class_var_types
 		hostname_t		=> qr(^[a-zA-Z][a-zA-Z0-9.-]*$),
 		ip4_t			=> qr(^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$),
 		mac_t		 	=> qr(([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}),
-		freetext_t		=> qr(^[\n\ta-zA-Z0-9 .,/@#\$%?_=:'"^<>\[\](){}+-]+$),
+		freetext_t		=> qr(^[\n\ta-zA-Z0-9 !.,/@#\$%?_=:;'"^<>\[\](){}+-]+$),
 		any_t			=> qr(.*), # Only use this if absolutely necessary.
 
 		# ref types
