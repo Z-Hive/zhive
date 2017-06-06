@@ -9,7 +9,7 @@ use Redmirror::Template;
 use Redmirror::VM;
 use Redmirror::Device::Disk::DRBD;
 
-use Getopt::Long;
+use Getopt::Long qw(:config bundling);
 
 my (%vm_opts, %opts);
 

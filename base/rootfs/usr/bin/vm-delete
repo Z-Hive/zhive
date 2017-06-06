@@ -5,7 +5,7 @@ use warnings;
 
 use Redmirror;
 
-use Getopt::Long;
+use Getopt::Long qw(:config bundling);
 
 my %opts;
 GetOptions(
@@ -32,7 +32,7 @@ if (! $opts{force}) {
 	my @vms = $r->vm_list(\%vmlist_opts, @vm_names);
 	if (! @vms) {
 		if (! $opts{destroy}) {
-			print STDERR "None of the VMs you passed were found.\n";
+			print STDERR "None of the VMs you passed were stopped (or do not exist).\n";
 		}
 		else {
 			print STDERR "None of the VMs you passed are started.\n";

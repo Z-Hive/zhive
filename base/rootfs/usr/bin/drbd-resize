@@ -8,7 +8,7 @@ use Redmirror::API::Request;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Common qw/Error/;
 
-use Getopt::Long;
+use Getopt::Long qw(:config bundling);
 use Sys::Hostname;
 
 my %opts;

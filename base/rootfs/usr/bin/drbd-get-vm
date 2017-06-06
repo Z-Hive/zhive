@@ -6,7 +6,7 @@ use strict;
 use Redmirror;
 use Redmirror::Device::Disk::DRBD;
 
-use Getopt::Long;
+use Getopt::Long qw(:config bundling);
 
 GetOptions(
 	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
