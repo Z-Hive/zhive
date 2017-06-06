@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use POSIX;
-use Getopt::Long;
+use Getopt::Long qw(:config bundling);
 
 my ($vol_regex, $dir, $vol_grp, $thin_pool);
 

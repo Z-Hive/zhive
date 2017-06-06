@@ -5,7 +5,7 @@ use strict;
 use Fcntl qw/SEEK_CUR SEEK_SET SEEK_END/;
 use IO::Select;
 use IO::Handle;
-use Getopt::Long;
+use Getopt::Long qw(:config bundling);
 
 my ($tdata, $offset_file, $outfile);
 
