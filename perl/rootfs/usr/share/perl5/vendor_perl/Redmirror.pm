@@ -452,7 +452,7 @@ sub drbd_revert
 		};
 		catch {
 			if (!$req_local->has_result($lv_local) || !defined($req_local->result($lv_local))) {
-				$self->throw("Unable to find a logical volume on $local_host matching the options that you provided.");
+				$self->throw("Unable to find a logical volume on $local_host to revert from using name=$name-drbd, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
 			}
 			if (!$req_local->has_result($ll_dev_local) || !defined($req_local->result($ll_dev_local))) {
 				$self->throw("Unable to find lower level device for $name");
@@ -1123,7 +1123,7 @@ sub vm_delete
 		$opts = shift(@vm_names);
 	}
 
-	return 0 if !@vm_names;
+	return 0 if ! @vm_names;
 
 	my @vms = $self->vm_list({ stopped => 1 }, @vm_names);
 
