@@ -172,7 +172,7 @@ sub delete
 
 		my $ll_dev_api = $drbd_api->get_ll_dev();
 
-		$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host: $!");
+		$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host, see logs.");
 
 		$ll_dev_api->rename(%opts);
 		$drbd_api->_delete_res();
