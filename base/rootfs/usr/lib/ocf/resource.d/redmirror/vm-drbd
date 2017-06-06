@@ -989,6 +989,8 @@ drbd_change_role()
 		fi
 	done
 
+	udevadm settle
+
 	return $OCF_SUCCESS
 }
 
