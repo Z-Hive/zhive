@@ -1,18 +1,12 @@
 Release:
-	* vm_revert
-		* revert logic for disk volumes is currently flawed.
-			* snapshot current, destroy, get new xml, get disks
-		* make destroy an option, fail if running and not specified
-		* TODO: Test reverting from something where the ll_dev no longer exists (but exists in the xml).
-	* vm-snapshot
-		* -l (fix get_snapshots() date/tag parsing. Validate that the incoming values are correctly formatted)
+	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
 	* vm-snapshot
-		* --within time_to_complete (spread out snapshots over time_to_complete minutes)
-		* --list: support tag and date for filtering and return the list of dates from
-			/var/lib/redmirror/shared/snapshots/xml/.
+		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
+		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
 		* somehow allow snapshot limits to be set per-vm (maybe per-volume?)
 		* create default groups for snapshot types (hourly/daily/etc) defaulted to @all
+		* -l (fix get_snapshots() date/tag parsing. Validate that the incoming values are correctly formatted)
 
 	* vm-clone
 		* Enable adding tag + date to add from snapshot of existing vm (like vm-revert but new name)
@@ -24,7 +18,12 @@ Release:
 		* Refactor to use perl calls, get rid of virsh and system, use API (see vm-add)
 		* Currently this uses popen of vm-locate, which returns nothing if not running. Is this ok?
 
+	* vm-add
+		* --from-snapshot <full snapshot name>
+
 	* drbd-add
+		* --from-snapshot <full snapshot name>
+			* flag that the list of arguments passed to drbd_add are snapshot-formatted names
 		* Add --luks support (using popen for now)
 
 	* verify that the method being called exists in the class method list
