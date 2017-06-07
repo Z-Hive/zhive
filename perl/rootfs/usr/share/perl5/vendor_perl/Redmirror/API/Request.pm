@@ -252,9 +252,18 @@ sub async_send_requests
 	# We have to process the collected results after finishing the file descriptor work
 	# so we don't leave any remote APIs with incomplete requests. Unfortunately this means
 	# we have to buffer results in RAM, so fix this if it becomes a problem.
+	my @exceptions;
 	foreach my $result (@results) {
-		$result->{req}->_process_json($result->{api}, $result->{json});
+		my $e = $result->{req}->_process_json($result->{api}, $result->{json});
+		push(@exceptions, $e) if $e;
 		delete($result->{json});
+	}
+
+	if (@exceptions) {
+		Redmirror::Exception->new(
+			message => @exceptions . " exception(s) received while processing requests ^",
+			exception_list => \@exceptions
+		)->throw();
 	}
 }
 
@@ -287,14 +296,11 @@ sub _process_json
 
 	my $results = eval { from_json($json) } || [];
 
+	my $e;
 	my $i = 0;
 	foreach my $result (@$results) {
-		try {
-			$client->_check_result_exception($result);
-		};
-		catch {
-			$self->throw("Exception received from server ^");
-		};
+		$e = $client->_get_result_exception($result);
+		last if $e;
 
 		my $ret = $client->_instantiate_from_deserialized_hash($result->{retval});
 		my $req_ref = $self->{_req_list}->[$i];
@@ -312,7 +318,7 @@ sub _process_json
 	$self->{_req_list} = [];
 	$self->{req_serial}++;
 
-	return $i;
+	return $e;
 }
 
 sub _build_json

@@ -28,12 +28,13 @@ BEGIN {
 sub _class_vars_serializable
 {
 	return {
-		tainted_obj	=> 'any_t', # The object with information about what was thrown, could be undef.
-		message		=> 'freetext_t',
-		stack		=> 'ARRAY',
-		hostname	=> 'hostname_t',
-		exception	=> 'Redmirror::Exception',
-		errno		=> 'int_t'
+		tainted_obj		=> 'any_t', # The object with information about what was thrown, could be undef.
+		message			=> 'freetext_t',
+		stack			=> 'ARRAY',
+		hostname		=> 'hostname_t',
+		exception		=> 'Redmirror::Exception',
+		errno			=> 'int_t',
+		exception_list	=> 'ARRAY'
 	};
 }
 
@@ -48,6 +49,12 @@ sub stringify
 	
 	if (defined($self->{exception})) {
 		$ret .= $self->{exception};
+	}
+
+	if (defined($self->{exception_list})) {
+		foreach my $e (@{ $self->{exception_list} }) {
+			$ret .= $e;
+		}
 	}
 
 	# Make the message simpler in the $DEBUG = 1 case.
