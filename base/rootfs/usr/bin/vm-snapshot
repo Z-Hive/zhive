@@ -24,8 +24,11 @@ if (!@vm_names) {
 my $r = Redmirror->new();
 my @list = $r->vm_snapshot(\%opts, @vm_names);
 
-if ($opts{list}) {
+if ($opts{list} && @list) {
 	print join("\n", @list) . "\n";
+}
+else {
+	exit 1;
 }
 
 exit 0;
