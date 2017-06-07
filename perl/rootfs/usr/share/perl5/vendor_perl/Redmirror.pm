@@ -70,8 +70,8 @@ sub drbd_add
 
 	return () if !@drbds;
 
-	if (!$opts->{size}) {
-		$self->throw("Missing required argument size");
+	if (! $opts->{from_snapshot} && ! $opts->{size}) {
+		$self->throw("Missing required argument size (or specify from_snapshot).");
 	}
 
 	my $local_host = hostname();
@@ -105,15 +105,74 @@ sub drbd_add
 	}
 
 	my @drbd_reqs;
-	foreach my $name (@drbds) {
-		my $ll_dev_local = $req_local->add($pool_local)->lvcreate(name => "$name-drbd", size => $opts->{size});
+	foreach my $orig_name (@drbds) {
+		my $name = $orig_name;
 
-		my $ll_dev_remote;
-		if ($remote_host) {
-			$ll_dev_remote = $req_remote->add($pool_remote)->lvcreate(name => "$name-drbd", size => $opts->{size});
+		my ($ll_dev_local, $ll_dev_remote);
+		my ($snapshot_local, $snapshot_remote);
+		if ($opts->{from_snapshot}) {
+			# If processing with from_snapshot, then $name takes the following format: 
+			# 	<date>_<tag>_<name>[:dest_name]
+			# First we split out the snapshot from the
+			# destination name if any. If the destination name
+			# was not specified, then split out the date and
+			# tag and rejoin on any underscores that might be
+			# in the name since name can contain underscores.
+			# For example: 
+			# 	2017-06-07-07-00-03_hourly_test-1_0-drbd -> test-1_0
+			my ($snapshot, $destname) = split(':', $name);
+			if (! defined($destname)) {
+				my ($date, $tag, @lvname) = split ('_', $snapshot);
+				my $lvname = join('_', @lvname);
+				$lvname =~ s/-drbd$//;
+				$name = $lvname;
+			}
+			else {
+				$name = $destname;
+			}
+
+			my $vg_local = $req_local->add($pool_local)->get_vg();
+			$snapshot_local = $vg_local->get_lv_by_name($snapshot);
+			$ll_dev_local = $snapshot_local->snapshot(name => "$name-drbd");
+
+			if ($remote_host) {
+				my $vg_remote = $req_remote->add($pool_remote)->get_vg();
+				$snapshot_remote = $vg_remote->get_lv_by_name($snapshot);
+				$ll_dev_remote = $snapshot_remote->snapshot(name => "$name-drbd");
+			}
+			
+		}
+		else {
+			$ll_dev_local = $req_local->add($pool_local)->lvcreate(name => "$name-drbd", size => $opts->{size});
+
+			if ($remote_host) {
+				$ll_dev_remote = $req_remote->add($pool_remote)->lvcreate(name => "$name-drbd", size => $opts->{size});
+			}
 		}
 
-		async_send_requests($req_local, $req_remote);
+		try {
+			async_send_requests($req_local, $req_remote);
+		};
+		catch {
+			if ($opts->{from_snapshot}) {
+				if (! $req_local->has_result($snapshot_local) || ! defined($req_local->result($snapshot_local))) {
+					$self->throw("Unable to find a logical volume on $local_host as snapshot origin $orig_name.");
+				}
+				if (! $req_local->has_result($ll_dev_local) || ! defined($req_local->result($ll_dev_local))) {
+					$self->throw("Unable to snapshot $orig_name into $name-drbd");
+				}
+
+				if ($remote_host) {
+					if (! $req_remote->has_result($snapshot_remote) || ! defined($req_remote->result($snapshot_remote))) {
+						$self->throw("Unable to find a logical volume on $remote_host as snapshot origin $orig_name.");
+					}
+					if (! $req_remote->has_result($ll_dev_remote) || ! defined($req_remote->result($ll_dev_remote))) {
+						$self->throw("Unable to snapshot $orig_name into $name-drbd");
+					}
+				}
+			}
+			$@->throw();
+		};
 
 		$ll_dev_local = $req_local->result($ll_dev_local);
 		$ll_dev_remote = $req_remote->result($ll_dev_remote) if $remote_host;
@@ -430,33 +489,52 @@ sub drbd_revert
 		$drbd_local->up_noconnect();
 		$drbd_local->connect();
 
+		my ($remote_host, $ll_dev_remote, $lv_remote);
 		if (! $opts->{local_only}) {
-			my $remote_host = $drbd->get_remote_hosts();
+			$remote_host = $drbd->get_remote_hosts();
 			$req_remote{$remote_host} //= Redmirror::API::Request->new(host => $remote_host);
 
 			my $drbd_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
 			$drbd_remote->down();
 
-			my $ll_dev_remote = $drbd_remote->get_ll_dev();
+			$ll_dev_remote = $drbd_remote->get_ll_dev();
 			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
 
-			my $lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => "$name-drbd", %lv_list_opts);
+			$lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => "$name-drbd", %lv_list_opts);
 			$lv_remote->snapshot(setactivationskip => 'n', name => "$name-drbd");
 
 			$drbd_remote->up_noconnect();
 			$drbd_remote->connect();
 		}
 
+		# In theory, these could be collected and
+		# fired off all at once. If this were to happen,
+		# then error checking would require all of the
+		# lv_local/lv_remote/ll_dev_local/ll_dev_remote variables
+		# to be tracked per request in order to throw in a sane
+		# way. For now this is more bookkeeping than we want to
+		# do even though it might be faster.
 		try {
 			async_send_requests($req_local, values %req_remote);
 		};
 		catch {
-			if (!$req_local->has_result($lv_local) || !defined($req_local->result($lv_local))) {
-				$self->throw("Unable to find a logical volume on $local_host to revert from using name=$name-drbd, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
+			if (! $req_local->has_result($lv_local) || ! defined($req_local->result($lv_local))) {
+				$self->throw("Unable to find a logical volume on $local_host to revert using name=$name-drbd, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
 			}
-			if (!$req_local->has_result($ll_dev_local) || !defined($req_local->result($ll_dev_local))) {
+			if (! $req_local->has_result($ll_dev_local) || ! defined($req_local->result($ll_dev_local))) {
 				$self->throw("Unable to find lower level device for $name");
 			}
+
+			if (! $opts->{local_only}) {
+				my $req_remote = $req_remote{$remote_host};
+				if (! $req_remote->has_result($lv_remote) || ! defined($req_remote->result($lv_remote))) {
+					$self->throw("Unable to find a logical volume on $remote_host to revert using name=$name-drbd, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
+				}
+				if (! $req_remote->has_result($ll_dev_remote) || ! defined($req_remote->result($ll_dev_remote))) {
+					$self->throw("Unable to find lower level device for $name");
+				}
+			}
+
 			$@->throw();
 		};
 	}
