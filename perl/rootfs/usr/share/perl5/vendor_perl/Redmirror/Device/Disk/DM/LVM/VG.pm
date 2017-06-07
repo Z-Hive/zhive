@@ -5,6 +5,7 @@ use strict;
 use warnings;
 
 use Redmirror::Common;
+use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
@@ -53,19 +54,16 @@ sub get_lv_by_name
 
 	return undef if not $lv_name;
 
-	my $attr = popen(qw|lvs -o lv_attr --noheadings|, $self->{name} . '/' . $lv_name);
-	chomp($attr);
-
-	return undef if ($? >> 8);
-
-	my $lv_class;
-	if ($attr =~ m/^\s*V/) {
-		$lv_class = 'Redmirror::Device::Disk::DM::LVM::LV::Thin';
-	}
-	else {
-		$lv_class = 'Redmirror::Device::Disk::DM::LVM::LV';
+	my $vg_name = $self->{name};
+	if ($lv_name =~ m!(^[^/]+)/([^/]+)$!) {
+		$vg_name = $1;
+		if ($vg_name ne $self->{name}) {
+			$self->throw("Volume group $self->{name} is not the same as the volume group for the LV requested: $lv_name");
+		}
+		$lv_name = $2;
 	}
 
+	my $lv_class = Redmirror::Device::Disk::DM::LVM::detect_class("$vg_name/$lv_name");
 	my $lv = $lv_class->new(name => $lv_name, vg => $self);
 
 	return $lv;
