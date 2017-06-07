@@ -447,15 +447,28 @@ Returns the least common multiple of $int1 and $int2.
 
 =item my $rand = randbytes_base64($bytes, $eol);
 
-Returns base64-encoded random bytes given the number of bytes to retrieve and optionally an end of line character. See L<MIME::Base64> for the behavior of $eol.
+Returns base64-encoded random bytes given the number of bytes to retrieve
+and optionally an end of line character. See L<MIME::Base64> for the
+behavior of $eol.
 
 
 =item my $output = popen(@cmd);
 
-Retrieve the output of a command and comma separated list of arguments.
+Retrieve the output of a command and comma separated list of
+arguments. STDERR is not redirected. As with most forking calls, $? can
+provide process information.
 
 
-=item
+=item my $output = popen3([ @cmd ], \$stdin, \$stdout, \$stderr);
+
+Execute @cmd, send to it $stdin via STDIN, and collect STDOUT and STDERR
+to $stdout and $stderr respectively. As a convenience, popen3() returns
+STDOUT that was collected from the command even if undef is passed as
+\$stdout. Note that any of STDIO variables can be passed as undef. If
+\$stdout or \$stderr are filehandles, then the output which @cmd provided
+will be written to those file handles. At this time, \$stdin does not
+support a filehandle as an input. As with most forking calls, $? can
+provide process information.
 
 
 =back 
