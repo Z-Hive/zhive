@@ -53,7 +53,7 @@ elsif ($quiet) {
 }
 
 foreach my $lv (@lvs) {
-	print $lv->get_name() . "\n";
+	print $lv->get_vg()->get_name() . "/" . $lv->get_name() . "\n";
 }
 
 exit 0;
@@ -61,7 +61,7 @@ exit 0;
 sub usage
 {
 	print STDERR "Usage: lv-list [options] [/dev/]<vg>/<volume> [[/dev/]<vg>/<volume> ...]\n";
-	print STDERR "  --tag|-t       <tag>   Tag of snapshots to list.\n";
+	print STDERR "  --tag|-t        <tag>  Tag of snapshots to list.\n";
 	print STDERR "  --date|-d      <date>  Date of snapshots to list.\n";
 	print STDERR "  --date-min|-m  <date>  Minimum date of snapshots to list.\n";
 	print STDERR "  --date-max|-M  <date>  Maximum date of snapshots to list.\n";
