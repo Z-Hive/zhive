@@ -89,15 +89,24 @@ sub _deserialize
 	};
 
 	# Throw the server-side exception, if any:
-	if ($h->{exception}) {
-		my $e = $self->_instantiate_from_deserialized_hash($h->{exception});
-		$self->throw("Exception from server:", exception => $e);
-	}
+	$self->_check_result_exception($h);
 
 	my $ret = $self->_instantiate_from_deserialized_hash($h->{retval});
 
 	return @$ret if wantarray;
 	return $ret->[0];
+}
+
+sub _check_result_exception
+{
+	my ($self, $result) = @_;
+
+	if ($result->{exception}) {
+		my $e = $self->_instantiate_from_deserialized_hash($result->{exception});
+		$e->throw();
+	}
+
+	return 0;
 }
 
 sub _instantiate_from_deserialized_hash

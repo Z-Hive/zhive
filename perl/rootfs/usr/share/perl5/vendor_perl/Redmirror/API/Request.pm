@@ -3,6 +3,7 @@ use parent 'Redmirror::Object';
 
 use Redmirror::API::Client;
 use Redmirror::API::Request::Part;
+use Redmirror::Exception;
 
 use Scalar::Util 'refaddr';
 use Data::Dumper;
@@ -288,10 +289,12 @@ sub _process_json
 
 	my $i = 0;
 	foreach my $result (@$results) {
-		if ($result->{exception}) {
-			my $e = $client->_instantiate_from_deserialized_hash($result->{exception});
-			$self->throw("Exception from server:", exception => $e);
-		}
+		try {
+			$client->_check_result_exception($result);
+		};
+		catch {
+			$self->throw("Exception received from server ^");
+		};
 
 		my $ret = $client->_instantiate_from_deserialized_hash($result->{retval});
 		my $req_ref = $self->{_req_list}->[$i];

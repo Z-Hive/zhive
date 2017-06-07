@@ -112,7 +112,7 @@ sub _do_api_call
 
 		### Build and return response
 		$resp->{retval}            = $retval            if defined($retval);
-		$resp->{exception}         = $exception         if ($exception ne '');
+		$resp->{exception}         = $exception         if (defined($exception) && (ref($exception) || $exception ne ''));
 		$resp->{ignored_exception} = $ignored_exception if defined($ignored_exception);
 		last if exists $resp->{exception};
 	}

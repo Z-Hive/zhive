@@ -46,15 +46,25 @@ sub stringify
 
 	my $ret = '';
 	
+	if (defined($self->{exception})) {
+		$ret .= $self->{exception};
+	}
+
 	# Make the message simpler in the $DEBUG = 1 case.
-	$ret = "Error: $self->{message}\n" if $DEBUG >= 1;
-	$ret = "Exception: [$self->{hostname}] $self->{message}\n" if $DEBUG >= 2;
+	if ($DEBUG == 1) {
+		my $host = ' ';
+		if (hostname() ne $self->{hostname}) {
+			$host = " [from $self->{hostname}] ";
+		}
+
+		$ret .= "Error:$host$self->{message}\n";
+	}
+	elsif ($DEBUG >= 2) {
+		$ret .= "Exception: [$self->{hostname}] $self->{message}\n";
+	}
 
 	$ret .= (defined($self->{tainted_obj}) ? "tainted_obj: " . Dumper($self->{tainted_obj}) : '') if $DEBUG >= 3;
 	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
-	if (defined($self->{exception}) && ref($self->{exception}) eq __PACKAGE__) {
-		$ret .= $self->{exception}->stringify();
-	}
 
 	return $ret;
 }
@@ -64,7 +74,7 @@ sub new
 	my $class = shift;
 	my %args = @_;
 
-	$args{stack} = _build_stack();
+	$args{stack} //= _build_stack();
 
 	my $self = $class->SUPER::new(hostname => hostname(), %args);
 
