@@ -11,8 +11,8 @@ my %opts;
 GetOptions(
 	"date|d=s"			=> \$opts{date},
 	"tag|t=s"			=> \$opts{tag},
-	"backup-date|D=s"	=> \$opts{backup_date},
-	"backup-tag|T=s"	=> \$opts{backup_tag},
+	"backup-date=s"		=> \$opts{backup_date},
+	"backup-tag=s"		=> \$opts{backup_tag},
 	"destroy"			=> \$opts{destroy},
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
@@ -35,8 +35,8 @@ sub usage
 	print STDERR "Usage: vm-revert [options] (vm|\@group|<date>_<tag>_<name>) [...]\n";
 	print STDERR "  --date|-d         Date of the snapshot to revert from.\n";
 	print STDERR "  --tag|-t          Tag of the snapshot to revert from.\n";
-	print STDERR "  --backup-date|-D  Date of the saved backup snapshot. Default: <now>.\n";
-	print STDERR "  --backup-tag|-T   Tag of the saved backup snapshot. Default: reverted.\n";
+	print STDERR "  --backup-date     Date of the saved backup snapshot. Default: <now>.\n";
+	print STDERR "  --backup-tag      Tag of the saved backup snapshot. Default: reverted.\n";
 	print STDERR "  --destroy         Destroy the VM(s) if running prior to reversion.\n";
 	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
 	print STDERR "  If the name format of vm or \@group is used, then both --tag and --date\n";
