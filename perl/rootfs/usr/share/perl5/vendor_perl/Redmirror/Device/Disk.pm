@@ -41,7 +41,7 @@ sub detect
 	my $path = $args{dev};
 
 	if (!defined($path)) {
-		throw("dev must be defined.", \%args);
+		throw("dev must be defined.", data => \%args);
 	}
 
 	my ($major, $minor) = @args{qw/major minor/};

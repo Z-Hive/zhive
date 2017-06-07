@@ -28,13 +28,14 @@ BEGIN {
 sub _class_vars_serializable
 {
 	return {
-		tainted_obj		=> 'any_t', # The object with information about what was thrown, could be undef.
+		data		=> 'any_t',					# The object with information about what was thrown, could be undef.
 		message			=> 'freetext_t',
 		stack			=> 'ARRAY',
 		hostname		=> 'hostname_t',
-		exception		=> 'Redmirror::Exception',
-		errno			=> 'int_t',
-		exception_list	=> 'ARRAY'
+		exception		=> 'Redmirror::Exception',	# Chained exception, automatically populated if within a catch block
+		errno				=> 'int_t',					# POSIX errno at time of throw
+		errno_constructor	=> 'int_t',					# POSIX errno at time of throw
+		exception_list		=> 'ARRAY'					# List of exception objects
 	};
 }
 
@@ -70,7 +71,7 @@ sub stringify
 		$ret .= "Exception: [$self->{hostname}] $self->{message}\n";
 	}
 
-	$ret .= (defined($self->{tainted_obj}) ? "tainted_obj: " . Dumper($self->{tainted_obj}) : '') if $DEBUG >= 3;
+	$ret .= (defined($self->{data}) ? "data: " . Dumper($self->{data}) : '') if $DEBUG >= 3;
 	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
 
 	return $ret;
@@ -81,9 +82,11 @@ sub new
 	my $class = shift;
 	my %args = @_;
 
+	$args{errno_constructor} //= int($!);
 	$args{stack} //= _build_stack();
+	$args{hostname} //= hostname();
 
-	my $self = $class->SUPER::new(hostname => hostname(), %args);
+	my $self = $class->SUPER::new(%args);
 
 	return $self;
 }
@@ -109,6 +112,11 @@ sub catch(&) {
 	}
 }
 
+# 1. If called as a Redmirror::Exception object, just throw.
+# 2. If called as some other object, then package the message as the fist argument;
+#    all other arguments are passed to the Redmirror::Exception constructor.
+# 3. If called without a class, message is the first argument; all other arguments
+#    are passed to the Redmirror::Exception constructor.
 sub throw
 {
 	# $arg1 should be considered $self if this is called classfully.
@@ -120,6 +128,7 @@ sub throw
 		# the exception. However, Redmirror::Object must do this
 		# during sanitization, so include any passed arguments in
 		# the die if they exist.
+		$arg1->{errno} = int($!);
 		if (@args) {
 			die $arg1 . join ("\n", @args);
 		}
@@ -129,19 +138,18 @@ sub throw
 	}
 
 	if (!ref($arg1)) {
-		my $obj = [@args] if (@args);
 		die Redmirror::Exception->new(
 				message => $arg1,
-				tainted_obj => $obj,
 				errno => int($!),
-				$@ ? (exception => $@) : ()
+				$@ ? (exception => $@) : (),
+				@args
 			);
 	}
 
 	my $message = shift @args;
 	die Redmirror::Exception->new(
 			message => $message,
-			tainted_obj => $arg1,
+			data => $arg1,
 			errno => int($!),
 			$@ ? (exception => $@) : (),
 			@args

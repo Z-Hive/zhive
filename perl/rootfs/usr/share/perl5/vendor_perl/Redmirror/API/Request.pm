@@ -260,10 +260,9 @@ sub async_send_requests
 	}
 
 	if (@exceptions) {
-		Redmirror::Exception->new(
-			message => @exceptions . " exception(s) received while processing requests ^",
+		throw(@exceptions . " exception(s) received while processing requests ^",
 			exception_list => \@exceptions
-		)->throw();
+		);
 	}
 }
 

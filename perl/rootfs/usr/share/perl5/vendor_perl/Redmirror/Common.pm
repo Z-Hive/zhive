@@ -153,7 +153,7 @@ sub hashdive
 			$h = $h->[0];
 		}
 		if (ref($h) ne 'HASH') {
-			throw("Hashdive: $path is not a hash:", $h);
+			throw("Hashdive: $path is not a hash:", data => $h);
 			return undef;
 		}
 		if (!defined($h->{$_})) {

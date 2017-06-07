@@ -138,7 +138,7 @@ sub _lvs
 	popen3([ qw/lvs --reportformat json/, @args ],
 			undef, \$json, \$err);
 	if ($? >> 8) {
-		throw("lvs returned error: $err", @args);
+		throw("lvs returned error: $err", data => \@args);
 	}
 
 	my $json_out;
@@ -147,7 +147,7 @@ sub _lvs
 		$json_out = from_json($json);
 	};
 	catch {
-		throw("Invalid JSON from lvs: $json: $@", @args);
+		throw("Invalid JSON from lvs: $json: $@", data => \@args);
 	};
 
 	return $json_out;
