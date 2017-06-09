@@ -28,13 +28,13 @@ BEGIN {
 sub _class_vars_serializable
 {
 	return {
-		data		=> 'any_t',					# The object with information about what was thrown, could be undef.
+		data			=> 'any_t',					# The object with information about what was thrown, could be undef.
 		message			=> 'freetext_t',
 		stack			=> 'ARRAY',
 		hostname		=> 'hostname_t',
 		exception		=> 'Redmirror::Exception',	# Chained exception, automatically populated if within a catch block
 		errno				=> 'int_t',					# POSIX errno at time of throw
-		errno_constructor	=> 'int_t',					# POSIX errno at time of throw
+		errno_constructor	=> 'int_t',					# POSIX errno at time of instantiation
 		exception_list		=> 'ARRAY'					# List of exception objects
 	};
 }
@@ -114,7 +114,8 @@ sub catch(&) {
 
 # 1. If called as a Redmirror::Exception object, just throw.
 # 2. If called as some other object, then package the message as the fist argument;
-#    all other arguments are passed to the Redmirror::Exception constructor.
+#    all other arguments are passed to the Redmirror::Exception constructor. "data"
+#    is assigned as the object ($o) that called $o->throw().
 # 3. If called without a class, message is the first argument; all other arguments
 #    are passed to the Redmirror::Exception constructor.
 sub throw
