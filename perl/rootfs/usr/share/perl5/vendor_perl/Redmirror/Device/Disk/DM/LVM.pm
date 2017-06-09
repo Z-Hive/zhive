@@ -49,7 +49,7 @@ sub lv_list
 	my $lv_list = $json->{report}[0]->{lv};
 
 	my @ret;
-	foreach my $lv (@$lv_list) {
+	foreach my $lv (sort(@$lv_list)) {
 		my $matched = 1;
 		foreach my $key (keys(%args)) {
 			if (defined($lv->{$key})) {
