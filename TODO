@@ -20,11 +20,19 @@ Release:
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
+		* support --iso
+
+	* vm_add
+		* vm_add(
+			type => 'kvm',
+			template => { mem => '1024', ... },
+			drbd_disks => [ { type => 'virtio-scsi', size => '1g', gpg => 'user' pool => 'pool0' } ],
+			devices => [ { } ]
+		)
 
 	* drbd-add
-		* --from-snapshot <full snapshot name>
-			* flag that the list of arguments passed to drbd_add are snapshot-formatted names
 		* Add --luks support (using popen for now)
+		* give error if memory is not specified
 
 	* verify that the method being called exists in the class method list
 
