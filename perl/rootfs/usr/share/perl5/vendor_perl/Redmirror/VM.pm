@@ -777,16 +777,22 @@ sub get_name
 	return $self->{vm_name};
 }
 
+# TODO: support returning ISOs which show up as $source->{source}->{file}
+# Also note that a lot of callers of get_disks() assumes DRBDs, which needs to be addressed.
 sub get_disks
 {
 	my $self = shift;
 
 	my $dev_tree = $self->_device_tree();
-	
+
 	return () unless defined $dev_tree;
 
 	my @ret;
 	foreach my $source (grep { defined($_->{source}) } @{ $dev_tree->{disk} }) {
+		if (! $source->{source}->{dev}) {
+			next;
+		}
+
 		try {
 			push @ret, Redmirror::Device::Disk->detect(dev => $source->{source}->{dev});
 		};
