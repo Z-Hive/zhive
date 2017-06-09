@@ -264,6 +264,7 @@ sub _detect_class
 
 		if (defined($table[2])) {
 			return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
+			return 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool' if ($table[2] eq 'thin-pool');
 			return 'Redmirror::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
 			return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 		}
