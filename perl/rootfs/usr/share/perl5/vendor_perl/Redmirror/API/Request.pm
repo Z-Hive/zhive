@@ -268,7 +268,7 @@ sub async_send_requests
 
 sub result
 {
-	my ($self, $part) = @_;
+	my ($class, $part) = @_;
 
 	if (!exists($part->{request_ref}->{_result})) {
 		$part->throw("Request has no result! Did you call async_send_requests?");
