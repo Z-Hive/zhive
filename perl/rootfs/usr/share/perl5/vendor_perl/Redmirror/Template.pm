@@ -11,7 +11,8 @@ sub parse_template
 	my $file = shift;
 	my %vars = @_;
 
-	chdir "/etc/redmirror/templates/$type";
+	my $pwd = "/etc/redmirror/templates/$type";
+	chdir $pwd;
 
 	$file //= 'default';
 	if ($file =~ m!^/! && ! -f "$file") {
@@ -29,7 +30,7 @@ sub parse_template
 
 	my $fh;
 	if (!open($fh, '<', $file)) {
-		throw("Failed to open template file $file: $!");
+		throw("Failed to open template file $pwd/$file: $!");
 	}
 
 	my $ret;
@@ -70,6 +71,10 @@ sub parse_template
 		$num++;
 	}
 	close($fh);
+
+	if (! $ret) {
+		throw("XML is empty after parsing!");
+	}
 
 	return $ret;
 }
