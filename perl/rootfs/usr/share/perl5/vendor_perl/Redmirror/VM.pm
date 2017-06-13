@@ -397,6 +397,18 @@ sub libvirt_undefine
 
 sub libvirt_define
 {
+	my ($self, @args) = @_;
+
+	if ($self->_libvirt_define(@args)) {
+		$self->_update_config_date();
+		return 1;
+	}
+
+	return 0;
+}
+
+sub _libvirt_define
+{
 	my ($self, $xml) = @_;
 	
 	my $virt = Redmirror::libvirt();
@@ -406,8 +418,6 @@ sub libvirt_define
 	catch {
 		$self->throw("Unable to define $self->{vm_name}.");
 	};
-
-	$self->_update_config_date();
 
 	return 1;
 }
@@ -451,12 +461,24 @@ sub get_start_time
 
 sub attach_device
 {
-	my ($self, %device) = @_;
+	my ($self, @args) = @_;
 	
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
+
+	if ($self->_attach_device(@args)) {
+		$self->_update_config_date();
+		return 1;
+	}
+	
+	return 0;
+}
+
+sub _attach_device
+{
+	my ($self, %device) = @_;
 
 	my $type = $device{type};
 	delete($device{type});
@@ -485,16 +507,12 @@ sub attach_device
 		};
 	}
 
-	$self->_update_config_date();
-
 	return 1
 }
 
 sub _device_xml_list
 {
 	my $self = shift;
-
-	my $dev_tree = $self->_device_tree();
 
 	my $dom = $self->_sysvirt_dom();
 	my $xml = $self->get_xml();
@@ -541,6 +559,7 @@ sub _device_xml_list
 	return @devices;
 }
 
+# Return an array of XML text that matches the dot-driven heirarchy match.
 sub _detach_device_match
 {
 	my ($self, $devtype, @match_list) = @_;
@@ -549,8 +568,7 @@ sub _detach_device_match
 
 	my @devices_matched;
 	foreach my $xml (@devices) {
-		my $h = XMLin($xml, KeepRoot => 1);
-		my @dots = _hash_to_dots($h);
+		my @dots = _hash_to_dots(XMLin($xml, KeepRoot => 1));
 		next if (defined($devtype) && @dots && $dots[0] !~ /^\Q$devtype\E\./);
 
 		# Make sure each match filter that was passed matches at least one part
@@ -577,11 +595,13 @@ sub _detach_device_match
 	return @devices_matched;
 }
 
+# Return a de-duplicated list of device info in dotted format.
 sub detach_device_list
 {
 	my ($self, $devtype, @match_list) = @_;
 
-	if ($self->locate() ne hostname()) {
+	my $location = $self->locate();
+	if (defined($location) && $location ne hostname()) {
 		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot list devices.");
 	}
 
@@ -612,12 +632,29 @@ sub detach_device_list
 	return @filtered_devs;
 }
 
+# The only difference between detach_device and _detach_device is
+# that detach_device first calls _detach_device and then updates the
+# configuration date for the VM so that XML will propagate.
 sub detach_device
 {
-	my ($self, $devtype, @match_list) = @_;
-	if ($self->locate() ne hostname()) {
-		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot attach device.");
+	my ($self, @args) = @_;
+
+	my $location = $self->locate();
+	if (defined($location) && $location ne hostname()) {
+		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot detach device.");
 	}
+
+	if ($self->_detach_device(@args)) {
+		$self->_update_config_date();
+		return 1;
+	}
+	
+	return 0;
+}
+
+sub _detach_device
+{
+	my ($self, $devtype, @match_list) = @_;
 
 	my @to_remove = $self->_detach_device_match($devtype, @match_list);
 	if (@to_remove > 1) {
@@ -630,7 +667,6 @@ sub detach_device
 			$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
 		}
 		$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
-		$self->_update_config_date();
 		return 1;
 	}
 
@@ -639,7 +675,7 @@ sub detach_device
 
 sub import_xml
 {
-	my ($class, $xml) = @_;
+	my ($class, $xml, @devices) = @_;
 
 	my $h = _parse_xml($xml);
 	my $name = $h->{name};
@@ -648,14 +684,13 @@ sub import_xml
 		throw("$name already exists.");
 	}
 
-	my $virt = Redmirror::libvirt();
-	$virt->define_domain($xml);
-
 	my $localhost = hostname();
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	# Note that $vm must exist as an object even though it does not yet exist in the cluster nor libvirt.
 	my $vm = Redmirror::VM->new(vm_name => $name);
+	$vm->_libvirt_define($xml);
 
+	my $cib = Redmirror::Pacemaker::CIB->new();
 	$cib->add(qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
 			"config=/etc/libvirt/qemu/$name.xml",
 			'hypervisor=qemu:///system',
@@ -668,6 +703,13 @@ sub import_xml
 		);
 
 	$vm->assign(host => $localhost, cib => $cib);
+
+	# Attach any devices that were passed. We do this here so that config_last_updated
+	# does not get updated for every device. The XML does not get published until
+	# after the $cib->commit() below.
+	foreach my $device (@devices) {
+		$vm->_attach_device(%$device);
+	}
 
 	$cib->commit();
 
@@ -995,11 +1037,12 @@ sub _hash_to_dots
 
 sub _update_config_date
 {
-	my ($self, $location) = @_;
-	$location //= hostname();
+	my ($self, %opts) = @_;
+	$opts{location} //= hostname();
+	$opts{cib} //= 'Redmirror::Pacemaker';
 
-	Redmirror::Pacemaker->pcs(qw/resource update/, $self->{vm_name},
-		'meta', "config_last_updated=$location," . time());
+	return $opts{cib}->pcs(qw/resource update/, $self->{vm_name},
+		'meta', "config_last_updated=$opts{location}," . time());
 }
 
 sub _device_tree
@@ -1282,6 +1325,13 @@ Allowed I<type>s are:
 See the template you wish to use for additional required and optional arguments.
 
 
+=item $vm->_attach_device($type, @match_list);
+
+The only difference between attach_device and _attach_device is
+that attach_device first calls _attach_device and then updates the
+configuration date for the VM so that XML will propagate.
+
+
 =item $vm->detach_device($type, @match_list);
 
 Detach the device of I<type> $type that matches each I<match> in @match_list.
@@ -1295,10 +1345,18 @@ fail since it did not match uniquely. In that case you will also want to
 specify the target dev or some other unique property, e.g. @match_list
 would be  [ C<disk.target.dev=sdb>, C</dev/vg/volume> ].
 
+=item $vm->_detach_device($type, @match_list);
 
-=item my $vm = Redmirror::VM->import_xml($xml);
+The only difference between detach_device and _detach_device is
+that detach_device first calls _detach_device and then updates the
+configuration date for the VM so that XML will propagate.
+
+=item my $vm = Redmirror::VM->import_xml($xml, @devices);
 
 Define and import new Redmirror::VM object using $xml.
+
+@devices is a list of hashrefs in the same format passed as a hash to
+$vm->attach_device(%device).
 
 
 =item $vm->snapshot(%opts);
