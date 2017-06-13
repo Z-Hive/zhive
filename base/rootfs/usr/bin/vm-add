@@ -12,96 +12,89 @@ use Redmirror::Device::Disk::DRBD;
 use Getopt::Long qw(:config bundling);
 
 my (%vm_opts, %opts);
-
-$opts{type} = 'kvm';
-
 GetOptions(
-	"name|n=s"			=> \$vm_opts{name},
-	"memory|m=s"		=> \$vm_opts{mem},
-	"vcpu-count|c=i"	=> \$vm_opts{vcpu},
-	"iso|i=s"			=> \$opts{iso},
-
+	"name|n=s"			=> \$vm_opts{template}->{name},
+	"memory|m=s"		=> \$vm_opts{template}->{mem},
+	"vcpu-count|c=i"	=> \$vm_opts{template}->{vcpu},
+	"type|t=s"			=> \$vm_opts{type},
 
 	"add-disk|d=s"		=> \@{ $opts{disks} },
-	"type|t=s"			=> \$opts{type},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
-if (!defined($vm_opts{name}) || !defined($vm_opts{mem})) {
-	usage();
+if (! defined($vm_opts{template}->{name})) {
+	print STDERR "Missing required argument name.\n";
 	exit 1;
 }
 
-if ($vm_opts{name} =~ m/^\d+/) {
+if (! defined($vm_opts{template}->{mem})) {
+	print STDERR "Missing required argument memory.\n";
+	exit 1;
+}
+
+if ($vm_opts{template}->{name} =~ m/^\d+/) {
 	print STDERR "VM name cannot start with a number. Aborting.\n";
 	exit 1;
 }
 
 my $r = Redmirror->new();
-if ($r->vm_list($vm_opts{name})) {
-	print STDERR "$vm_opts{name} already exists. Aborting.\n";
+if ($r->vm_list($vm_opts{template}->{name})) {
+	print STDERR "$vm_opts{template}->{name} already exists. Aborting.\n";
 	exit 1;
 }
 
-if ($opts{type} =~ m/^([^:]+):?(.*)$/) {
-	my $type = $1;
-	my $opts = $2;
-	my @opts = split(/,/, $opts) if defined $opts;
+if ($opts{type}) {
+	if ($opts{type} =~ m/^([^:]+):?(.*)$/) {
+		my $type = $1;
+		my $opts = $2;
+		my @opts = split(/,/, $opts) if defined $opts;
+
+		foreach my $opt (@opts) {
+			my ($var, $val) = split(/=/, $opt);
+			if (defined($vm_opts{template}->{$var}) && $vm_opts{template}->{$var} ne $val) {
+				print STDERR "WARNING: Replacing VM option $var $vm_opts{template}->{$var} with $val.\n";
+			}
+			$vm_opts{template}->{$var} = $val;
+		}
+	}
+	else {
+		print STDERR "Malformed expression for --type ($vm_opts{type}).\n";
+		exit 1;
+	}
+}
+
+my @drbds;
+foreach my $disk_opts (@{ $opts{disks} }) {
+	my %drbd;
+
+	my @opts = split(/,/, $disk_opts);
+	$drbd{size} = shift @opts;
 
 	foreach my $opt (@opts) {
 		my ($var, $val) = split(/=/, $opt);
-		if (defined($vm_opts{$var}) && $vm_opts{$var} ne $val) {
-			print STDERR "WARNING: Replacing vm_opt $var $vm_opts{$var} with $val.\n";
-		}
-		$vm_opts{$var} = $val;
+		$drbd{$var} = $val;
 	}
-}
-else {
-	print STDERR "Malformed expression for --type.\n";
-	usage();
-	exit 1;
+
+	push(@drbds, \%drbd);
 }
 
-my $xml = Redmirror::Template::parse_template('emulators', $opts{type}, %vm_opts);
-
-if (!defined($xml)) {
-	print STDERR "Failed to parse template emulators/$opts{type}\n";
-	exit 1;
-}
-
-my $vm = Redmirror::VM->import_xml($xml);
-
-if (!defined($vm)) {
-	print STDERR "Failed to import $vm_opts{name}.\n";
-	exit 1;
-}
-
-my $num = 0;
-foreach my $disk_opts (@{ $opts{disks} }) {
+my @devices;
+foreach my $device (@ARGV) {
 	my %device;
-	$device{type} = 'disk';
-	$device{dev} = "sd" . itoa26($num+1);
+	my $opts;
 
-	my @opts = (split(/,/, $disk_opts));
-	my $size = shift @opts;
+	($device{type}, $opts) = split(/:/, $device);
 
+	my @opts = split(/,/, $opts);
 	foreach my $opt (@opts) {
 		my ($var, $val) = split(/=/, $opt);
 		$device{$var} = $val;
 	}
-
-	my $drbd_name = "$vm_opts{name}_$num";
-	$r->drbd_add({ size => $size }, $drbd_name);
-
-	$device{vol} = "/dev/drbd/by-res/$drbd_name";
-
-	$vm->attach_device(%device);
-
-	$num++;
+	push(@devices, \%device);
 }
 
-exec('vm-attach', $vm_opts{name}, @ARGV) if @ARGV;
+$r->vm_add(%vm_opts, drbd_disks => \@drbds, devices => \@devices);
 
 exit 0;
 
@@ -116,7 +109,7 @@ sub usage {
 	print STDERR "  --type|-t       type:var=val,...\n";
 	print STDERR "                  See /etc/redmirror/templates/emulators/.\n";
 	print STDERR "                  Default is 'kvm', but you can create your own templates.\n";
-	print STDERR "                  For example, you might specify -t kvm/my_template,myvar=val.\n";
+	print STDERR "                  For example, you might specify -t kvm/my_template:myvar=val.\n";
 	print STDERR "  --add-disk|-d   size[,type=disk_type[,var=val[,...]]]\n";
 	print STDERR "                  See /etc/redmirror/templates/devices/disk/.\n";
 	print STDERR "                  Default is 'scsi-unmap'; you can create your own templates.\n";

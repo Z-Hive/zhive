@@ -105,6 +105,7 @@ sub drbd_add
 	}
 
 	my @drbd_reqs;
+	my @drbd_devices;
 	foreach my $orig_name (@drbds) {
 		my $name = $orig_name;
 
@@ -221,12 +222,14 @@ sub drbd_add
 
 		$drbd_local->adjust();
 
+		push @drbd_devices, $drbd;
+
 		push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
 	}
 
 	async_send_requests(@drbd_reqs);
 
-	return 1;
+	return @drbd_devices;
 }
 
 sub drbd_import
@@ -1192,6 +1195,49 @@ sub vm_revert
 	return 1;
 }
 
+sub vm_add
+{
+	my ($self, %vm) = @_;
+
+	$vm{type} //= 'kvm';
+
+	my $xml = Redmirror::Template::parse_template('emulators', $vm{type}, %{ $vm{template} });
+
+	my @devices = @{ $vm{devices} } if $vm{devices};
+
+	my $num = 0;
+	foreach my $drbd_orig (@{ $vm{drbd_disks} }) {
+		my %drbd = %$drbd_orig;
+		my $drbd_name = $drbd{name};
+		$drbd_name //= $vm{template}->{name} . "_$num";
+
+		my ($drbd_obj) = $self->drbd_add({ size => $drbd{size} }, $drbd_name);
+
+		delete($drbd{size});
+		delete($drbd{name});
+
+		if (defined($drbd{type})) {
+			if ($drbd{type} !~ m!^(disk)?/!) {
+				$drbd{type} = "disk/$drbd{type}";
+			}
+		}
+		else {
+			$drbd{type} = 'disk';
+		}
+
+		$drbd{dev} = 'sd' . itoa26($num+1);
+		$drbd{vol} = $drbd_obj->get_path();
+
+		push @devices, \%drbd;
+
+		$num++;
+	}
+
+	my $vm = Redmirror::VM->import_xml($xml, @devices);
+
+	return $vm;
+}
+
 sub vm_delete
 {
 	my ($self, @vm_names) = @_;
@@ -1581,7 +1627,10 @@ established.
 
 =item $r->drbd_add(\%opts, @drbd_names);
 
-Creates a new DRBD for each DRBD name passed. Allowed options are:
+Creates a new DRBD for each DRBD name passed. Returns an array of DRBD
+objects wrapped by Redmirror::API::Client objects.
+
+Allowed options are:
 
 =over 4
 
