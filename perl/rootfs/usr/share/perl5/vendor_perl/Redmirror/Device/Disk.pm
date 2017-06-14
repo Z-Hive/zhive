@@ -1,5 +1,5 @@
 package Redmirror::Device::Disk;
-use parent 'Redmirror::Object';
+use parent 'Redmirror::Device';
 
 use strict;
 use warnings;
@@ -63,6 +63,16 @@ sub detect
 
 	return undef unless $class;
 	return $class->new(%args, major => $major, minor => $minor);
+}
+
+sub detect_from_twig
+{
+	my ($class, $twig) = @_;
+
+	my $source = $twig->root->first_child('source');
+	my $path = $source->att('dev');
+
+	return $class->detect(dev => $path);
 }
 
 sub get_path
@@ -239,17 +249,15 @@ sub _detect_class
 	return 'Redmirror::Device::Disk::DRBD' if (defined($major) && $major == 147);
 
 	# If major is undefined, then guess to see if this is LVM.
-	if (!defined($major)) {
-		if (! -e $path) {
-			if ($path =~ m!^/+dev/+[^/]+/+[^/]+$!) {
-				$major = 253;
-			}
-			elsif ($path =~ m!^/dev/drbd!) {
-				return 'Redmirror::Device::Disk::DRBD';
-			}
-			else {
-				throw("Redmirror::Device::Disk::_detect_class: $path does not exist.");
-			}
+	if (! defined($major)) {
+		if ($path =~ m!^/+dev/+[^/]+/+[^/]+$!) {
+			$major = 253;
+		}
+		elsif ($path =~ m!^/dev/drbd!) {
+			return 'Redmirror::Device::Disk::DRBD';
+		}
+		else {
+			throw("Redmirror::Device::Disk::_detect_class: $path does not exist.");
 		}
 	}
 
