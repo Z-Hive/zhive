@@ -15,6 +15,7 @@ use Redmirror::Pacemaker::CIB;
 use JSON;
 use Sys::Virt;
 use Sys::Hostname;
+use XML::Twig;
 use XML::LibXML::Simple;
 
 sub _class_api_methods
@@ -514,49 +515,23 @@ sub _device_xml_list
 {
 	my $self = shift;
 
-	my $dom = $self->_sysvirt_dom();
-	my $xml = $self->get_xml();
-	my ($devices) = $xml =~ m!<devices>(.*?)</devices>!s;
-	my @lines = split(/[\r\n]+/, $devices);
-
-	# The array @devices will contain the device XML for every device. XMLin/XMLout
-	# are not very good at reconstructing the same XML as they receive, so we parse
-	# this manually with regular expressions. If you know a more elegant way to fix
-	# this, please do!
+	my $twig = XML::Twig->new();
+	$twig->parse($self->get_xml());
+	
 	my @devices;
-	my $device;
-	my $dev_end;
-	foreach my $line (@lines) {
-		$line =~ s/^\s+|\s+$//g;
-		next if ! length($line);
-
-		if (!defined($device)) {
-			# Match single device lines like "<memballoon model='none'/>"
-			if ($line =~ m!^<[^>]+/>$!) {
-				push @devices, $line;
-				next;
-			}
-
-			# Get the name of the opening tag so that we can use it to find the
-			# closing tag.
-			$device = "$line";
-			if ($device =~ /<(\w+)/) {
-				$dev_end = "</$1>";
-			}
-		}
-		else {
-			$device .= "$line";
-		}
-
-		# If the device contains the end tag, then push it onto the list and
-		# continue.
-		if ($device =~ /\Q$dev_end\E/) {
-			push @devices, $device;
-			undef($device);
+	foreach my $devices ($twig->root->children('devices')) {
+		foreach my $device ($devices->children()) {
+			my $xml = $device->sprint();
+			push(@devices, $xml);
 		}
 	}
 
 	return @devices;
+}
+
+sub find_device
+{
+	my ($self, $devtype, @match_list) = @_;
 }
 
 # Return an array of XML text that matches the dot-driven heirarchy match.
@@ -823,7 +798,7 @@ sub get_name
 # Also note that a lot of callers of get_disks() assumes DRBDs, which needs to be addressed.
 sub get_disks
 {
-	my $self = shift;
+	my ($self, %opts) = @_;
 
 	my $dev_tree = $self->_device_tree();
 
@@ -836,7 +811,12 @@ sub get_disks
 		}
 
 		try {
-			push @ret, Redmirror::Device::Disk->detect(dev => $source->{source}->{dev});
+			if ($opts{devices_only}) {
+				push @ret, $source->{source}->{dev};
+			}
+			else {
+				push @ret, Redmirror::Device::Disk->detect(dev => $source->{source}->{dev});
+			}
 		};
 		catch {
 			$self->throw("Cannot find device $source->{source}->{dev} attached to $self->{vm_name}");
@@ -884,6 +864,13 @@ sub get_snapshots
 sub get_snapshot_xml
 {
 	my ($self, $date, $tag) = @_;
+
+	if (! defined($date)) {
+		$self->throw("Date is required.");
+	}
+	if (! defined($tag)) {
+		$self->throw("Tag is required.");
+	}
 
 	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
 	opendir(my $dh, $dir) || $self->throw("Could not open $dir: $!");
