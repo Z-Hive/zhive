@@ -18,6 +18,7 @@ GetOptions(
 	"vcpu-count|c=i"	=> \$vm_opts{template}->{vcpu},
 	"type|t=s"			=> \$vm_opts{type},
 
+	"from-snapshot|S"	=> \$opts{from_snapshot},
 	"add-disk|d=s"		=> \@{ $opts{disks} },
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
