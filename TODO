@@ -21,14 +21,18 @@ Release:
 	* vm-add
 		* --from-snapshot <full snapshot name>
 		* support --iso
+	
+	* Redmirror::Device refactor
+		* Methods:
+			* set_xml_from_template
 
-	* vm_add
-		* vm_add(
-			type => 'kvm',
-			template => { mem => '1024', ... },
-			drbd_disks => [ { type => 'virtio-scsi', size => '1g', gpg => 'user' pool => 'pool0' } ],
-			devices => [ { } ]
-		)
+		* Redmirror::VM notes
+			* Methods:
+				* find_device('disk.device=cdrom', ...) (returns array of Redmirror::Device)
+				* attach_device/detach_device(@devObjs)
+			* _parse_xml -> import_xml
+			* _get_dom_tree -> _device_tree -> get_disks
+			* get_disks: remove devices_only (update vm_add_from_snapshot)
 
 	* drbd-add
 		* Add --luks support (using popen for now)
@@ -37,6 +41,7 @@ Release:
 	* verify that the method being called exists in the class method list
 
 	* git grep fixes
+		* -drbd
 		* redvars
 			DRBD_PCS_CACHE
 			LOCAL_HV_VG
@@ -313,3 +318,121 @@ drbd-clone:
 	* when cloning a drbd, clone the luks key (symlink)
 
 iso torrent list
+
+
+
+
+
+
+======= MISC NOTES ========================================
+
+_device_xml_list		# Returns array of XML for devices
+
+_parse_xml
+	import_xml			# Only used to get the VM name
+	_get_dom_tree
+		_device_tree
+			get_disks	# returns disk objects
+
+
+Get all disk devices
+Assign/edit boot orders
+Redefine XML
+
+----------------------------------------------------------------------------------
+Do we need a Redmirror::VM::Device object to handle updating XML as per-device objects that  just maps twigs?
+
+my $dev = Redmirror::VM::Device->from_template(type => 'disk', ...)
+$vm->attach_device($dev)
+$vm->detach_device($dev)
+  
+# also: 
+my @devs = $vm->find_device('disk.device=cdrom')
+
+	]# vm-detach -l addtest-1 -t disk disk.device=cdrom
+	Device 0:
+		disk.boot.order=1
+		disk.target.dev=hdc
+		disk.address.unit=0
+	Device 1:
+		disk.boot.order=3
+		disk.target.dev=hdd
+		disk.address.unit=1
+
+
+my $dev = $devs[0]; # cdrom1 as above
+my $twig = $dev->twig
+
+$dev->twig->children('source' ) ... ('file') = '/some/iso/path.iso'
+
+$vm->update_device($dev)
+
+# replace vm-attach/detach as 
+#  vm-device --(attach|detach|update) -t disk --value disk.source.file=/some/iso @match?
+
+
+
+== from tools/virsh-domain.c
+    if (config)
+        flags |= VIR_DOMAIN_AFFECT_CONFIG;
+    if (live)
+        flags |= VIR_DOMAIN_AFFECT_LIVE;
+    if (force)
+        flags |= VIR_DOMAIN_DEVICE_MODIFY_FORCE;
+
+[...]
+	<modify the XML>
+[...]
+
+    if (virDomainUpdateDeviceFlags(dom, disk_xml, flags) != 0) {
+        vshError(ctl, _("Failed to complete action %s on media"), action);
+        goto cleanup;
+    }
+
+/**
+ * virDomainUpdateDeviceFlags:
+ * @domain: pointer to domain object
+ * @xml: pointer to XML description of one device
+ * @flags: bitwise-OR of virDomainDeviceModifyFlags
+ *
+ * Change a virtual device on a domain, using the flags parameter
+ * to control how the device is changed.  VIR_DOMAIN_AFFECT_CURRENT
+ * specifies that the device change is made based on current domain
+ * state.  VIR_DOMAIN_AFFECT_LIVE specifies that the device shall be
+ * changed on the active domain instance only and is not added to the
+ * persisted domain configuration. VIR_DOMAIN_AFFECT_CONFIG
+ * specifies that the device shall be changed on the persisted domain
+ * configuration only.  Note that the target hypervisor must return an
+ * error if unable to satisfy flags.  E.g. the hypervisor driver will
+ * return failure if LIVE is specified but it only supports modifying the
+ * persisted device allocation.
+ *
+ * This method is used for actions such changing CDROM/Floppy device
+ * media, altering the graphics configuration such as password,
+ * reconfiguring the NIC device backend connectivity, etc.
+ *
+ * Returns 0 in case of success, -1 in case of failure.
+ */
+
+== from perl:
+
+$dom->update_device($xml[, $flags])
+
+    Update the configuration of an existing device. The new configuration is given by $xml. The optional <$flags> parameter defaults to 0 but can accept one of the device hotplug flags described later.
+  [...]
+DEVICE HOTPLUG OPTIONS
+
+The following constants are used to control device hotplug operations
+
+Sys::Virt::Domain::DEVICE_MODIFY_CURRENT
+    Modify the domain in its current state
+
+Sys::Virt::Domain::DEVICE_MODIFY_LIVE
+    Modify only the live state of the domain
+
+Sys::Virt::Domain::DEVICE_MODIFY_CONFIG
+    Modify only the persistent config of the domain
+
+Sys::Virt::Domain::DEVICE_MODIFY_FORCE
+    Force the device to be modified
+
