@@ -21,6 +21,7 @@ use Redmirror::VM;
 
 use Sys::Virt;
 use Sys::Hostname;
+use File::Basename;
 use XML::LibXML::Simple;
 
 our $libvirt_connection;
@@ -1193,6 +1194,35 @@ sub vm_revert
 	}
 
 	return 1;
+}
+
+# TODO: 
+# Come up with a way to get disks from XML
+sub vm_add_from_snapshot
+{
+	my ($self, $snapshot) = @_;
+
+	my ($date, $tag, $name) = split(/_/, $snapshot);
+
+	if ($self->vm_list($name)) {
+		$self->throw("$name already exists. aborting.");
+	}
+	
+	my $vm = Redmirror::VM->new(vm_name => $name);
+	my $xml = $vm->get_snapshot_xml($date, $tag);
+	$vm = Redmirror::VM->import_xml($xml);
+
+	my @disks = $vm->get_disks(devices_only => 1);
+
+	my @drbd_snapshots;
+	foreach my $disk (@disks) {
+		my $drbd_name = basename($disk);
+		push(@drbd_snapshots, "${date}_${tag}_$drbd_name-drbd");
+	}
+
+	$self->drbd_add({ from_snapshot => 1 }, @drbd_snapshots);
+
+	return $vm;
 }
 
 sub vm_add
