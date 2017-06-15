@@ -20,7 +20,7 @@ sub _class_vars_serializable
 
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
-		dev		=> 'path_t',
+		path	=> 'path_t',
 		major	=> 'int_t',
 		minor	=> 'int_t'
 	};
@@ -38,7 +38,7 @@ sub detect
 {
 	my ($class, %args) = @_;
 
-	my $path = $args{dev};
+	my $path = $args{path};
 
 	if (!defined($path)) {
 		throw("dev must be defined.", data => \%args);
@@ -48,7 +48,7 @@ sub detect
 
 	# Minor may be undef, such as in the case of deactivated LVM volumes.
 	# However, major must always be defined. If it is not defined, then
-	# $args{dev} must define the path to the block device. Since in that case
+	# $args{path} must define the path to the block device. Since in that case
 	# the device exists, get the minor at the same time.
 	if (!defined($major)) {
 		if (-e $path && ! -b $path) {
@@ -72,14 +72,14 @@ sub detect_from_twig
 	my $source = $twig->root->first_child('source');
 	my $path = $source->att('dev');
 
-	return $class->detect(dev => $path);
+	return $class->detect(path => $path);
 }
 
 sub get_path
 {
 	my $self = shift;
 	
-	return $self->{dev};
+	return $self->{path};
 }
 
 sub get_name
@@ -325,7 +325,7 @@ Device major
 
 Device minor
 
-=item dev => I<device>
+=item path => I<path>
 
 Device path
 

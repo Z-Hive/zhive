@@ -27,7 +27,7 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (defined($args{dev}) && $args{dev} =~ m!/dev/([^/]+)/([^/]+)$!) {
+	if (defined($args{path}) && $args{path} =~ m!/dev/([^/]+)/([^/]+)$!) {
 		$args{vg} //= $1;
 		$args{name} //= $2;
 	}
@@ -35,7 +35,7 @@ sub new
 	if (!ref($args{vg})) {
 		$args{vg} = Redmirror::Device::Disk::DM::LVM::VG->new(name => $args{vg});
 	}
-	$args{dev} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
+	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
 
 	return $class->SUPER::new(%args, major => 253);
 }

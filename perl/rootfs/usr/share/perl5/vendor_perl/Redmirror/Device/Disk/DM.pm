@@ -10,7 +10,7 @@ sub get_table
 {
 	my $self = shift;
 
-	my $table = popen(qw/dmsetup table/, $self->{dev});
+	my $table = popen(qw/dmsetup table/, $self->{path});
 	chomp $table;
 
 	return split(/\s+/, $table);

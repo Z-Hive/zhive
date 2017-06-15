@@ -32,13 +32,13 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (!defined($args{name}) && defined($args{dev}) && -b $args{dev} && defined($args{minor})) {
+	if (!defined($args{name}) && defined($args{path}) && -b $args{path} && defined($args{minor})) {
 		$args{name} = popen('drbdadm', 'sh-resource', "minor-$args{minor}");
 		chomp($args{name});
 	}
 
 	if (!defined($args{name})) {
-		if ($args{dev} =~ m!/dev/drbd/by-res/(.*)$!) {
+		if ($args{path} =~ m!/dev/drbd/by-res/(.*)$!) {
 			$args{name} = $1;
 		}
 		else {
@@ -58,7 +58,7 @@ sub new
 		}
 	}
 	
-	$class->SUPER::new(dev => "/dev/drbd/by-res/$name", %args);
+	$class->SUPER::new(path => "/dev/drbd/by-res/$name", %args);
 }
 
 # TODO: get_next_minor/port needs to be locked per host
@@ -492,7 +492,7 @@ sub get_ll_dev
 
 	$self->{ll_dev} = $ll_dev;
 
-	return Redmirror::Device::Disk->detect(dev => $ll_dev);
+	return Redmirror::Device::Disk->detect(path => $ll_dev);
 }
 
 sub get_hosts

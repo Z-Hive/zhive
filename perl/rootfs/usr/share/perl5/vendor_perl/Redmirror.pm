@@ -41,7 +41,7 @@ sub get_pool
 
 	my %redvars = redvars('^LOCAL_');
 
-	return Redmirror::Device::Disk->detect(dev => "/dev/$redvars{LOCAL_HV_VG}/$redvars{LOCAL_HV_THINPOOL}");
+	return Redmirror::Device::Disk->detect(path => "/dev/$redvars{LOCAL_HV_VG}/$redvars{LOCAL_HV_THINPOOL}");
 }
 
 sub libvirt

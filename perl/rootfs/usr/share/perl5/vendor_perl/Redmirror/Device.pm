@@ -56,13 +56,22 @@ sub from_xml
 {
 	my $xml = shift;
 
+	my $twig = XML::Twig->new();
+	$twig->parse($xml);
+
+	return from_twig($twig, $xml);
+}
+
+sub from_twig
+{
+	my ($twig, $xml) = @_;
+
+	$xml //= $twig->sprint();
+
 	my %class = (
 			disk		=> 'Redmirror::Device::Disk',
 			interface	=> 'Redmirror::Device::Interface'
 		);
-
-	my $twig = XML::Twig->new();
-	$twig->parse($xml);
 
 	my $gi = $twig->root->gi();
 	my $root_class = $class{$gi};
