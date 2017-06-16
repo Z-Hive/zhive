@@ -1,0 +1,74 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Exception;
+
+use Getopt::Long qw(:config bundling);
+
+my %opts;
+GetOptions(
+	"type|t=s"	=> \$opts{type},
+	"list|l"	=> \$opts{list},
+
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my $vm_name = shift;
+if (!$vm_name) {
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+my ($vm) = $r->vm_list($vm_name);
+if (!$vm) {
+	print STDERR "Could not find $vm_name.\n";
+	exit 1;
+}
+
+if (! $opts{list}) {
+	try {
+		my @devices = $vm->find_devices($opts{type}, @ARGV);
+		if (@devices > 1) {
+			throw("More than one device matched your removal specification, be more specific.");
+		}
+		$vm->detach_device(@devices);
+	};
+	catch {
+		my $err = $@;
+		print STDERR "Failed to detach device: $err->{message}\n";
+		list($vm, $opts{type}, @ARGV);
+	};
+}
+else {
+	list($vm, $opts{type}, @ARGV);
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: vm-detach [options] vm param1 [param2 ...]\n";
+	print STDERR "  --type|-t     Type of device to detach.\n";
+	print STDERR "  --list|-l     List the attached devices rather than detach one.\n";
+	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
+	return 1;
+}
+
+sub list
+{
+	my ($vm, $type, @args) = @_;
+
+	my @devices = $vm->detach_device_list($type, @args);
+
+	my $index = 0;
+	foreach my $device (@devices) {
+		print "Device $index:\n";
+		foreach my $element (@$device) {
+			print "\t$element\n";
+		}
+		$index++;
+	}
+}

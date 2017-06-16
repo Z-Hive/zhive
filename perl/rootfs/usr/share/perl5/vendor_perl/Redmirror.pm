@@ -1233,7 +1233,12 @@ sub vm_add
 
 	my $xml = Redmirror::Template::parse_template('emulators', $vm{type}, %{ $vm{template} });
 
-	my @devices = @{ $vm{devices} } if $vm{devices};
+	my @devices;
+	foreach my $device (@{ $vm{devices} }) {
+		my $type = $device->{type};
+		delete($device->{type});
+		push @devices, Redmirror::Device::from_template($type, %$device);
+	}
 
 	my $num = 0;
 	foreach my $drbd_orig (@{ $vm{drbd_disks} }) {
@@ -1258,7 +1263,10 @@ sub vm_add
 		$drbd{dev} = 'sd' . itoa26($num+1);
 		$drbd{vol} = $drbd_obj->get_path();
 
-		push @devices, \%drbd;
+		my $type = $drbd{type};
+		delete($drbd{type});
+
+		push @devices, Redmirror::Device::from_template($type, %drbd);
 
 		$num++;
 	}

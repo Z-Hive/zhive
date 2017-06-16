@@ -702,9 +702,7 @@ sub import_xml
 	# Attach any devices that were passed. We do this here so that config_last_updated
 	# does not get updated for every device. The XML does not get published until
 	# after the $cib->commit() below.
-	foreach my $device (@devices) {
-		$vm->_attach_device(%$device);
-	}
+	$vm->_attach_devices(@devices);
 
 	$cib->commit();
 

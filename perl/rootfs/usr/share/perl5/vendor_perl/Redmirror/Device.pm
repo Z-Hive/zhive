@@ -62,6 +62,10 @@ sub from_twig
 {
 	my ($class, $twig) = @_;
 
+	if (ref($twig) eq 'XML::Twig') {
+		$twig = $twig->root();
+	}
+
 	# Detach ourself from the incoming twig which might be part of a
 	# greater heirarchy.
 	if ($twig->parent() || $twig->sibling(-1) || $twig->sibling(1)) {
