@@ -6,7 +6,7 @@ use warnings;
 
 use Redmirror::Common qw/popen popen3/;
 use Redmirror::Exception;
-use Redmirror::Device::Disk::File;
+use Redmirror::Device::Disk::Removable;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LUKS;
 use Redmirror::Device::Disk::DM::LVM::LV;
@@ -38,41 +38,33 @@ sub detect
 {
 	my ($class, %args) = @_;
 
-	my $path = $args{path};
+	my $disk_type;
+	if ($args{twig}) {
+		$disk_type = $args{twig}->att('device');
 
-	if (!defined($path)) {
-		throw("dev must be defined.", data => \%args);
-	}
+		my $source = $args{twig}->root->first_child('source');
+		if ($source) {
+			my $path = $source->att('dev');
+			$path //= $source->att('file');
 
-	my ($major, $minor) = @args{qw/major minor/};
+			if (defined($args{path}) && $args{path} ne $path) {
+				throw("Path and XML::Twig were passed to detect, but the path from the XML does not match the path passed: $path != $args{path}");
+			}
 
-	# Minor may be undef, such as in the case of deactivated LVM volumes.
-	# However, major must always be defined. If it is not defined, then
-	# $args{path} must define the path to the block device. Since in that case
-	# the device exists, get the minor at the same time.
-	if (!defined($major)) {
-		if (-e $path && ! -b $path) {
-			throw("$path is not a block device.");
+			$args{path} = $path;
 		}
-
-		$major = _get_major($path);
-		$minor = _get_minor($path);
 	}
 
-	$class = _detect_class($path, $major);
+	# If $args{path} is defined, see if it's a block device and get the major/minor.
+	if (! defined($args{major}) && defined($args{path}) && -b $args{path}) {
+		$args{major} = _get_major($args{path});
+		$args{minor} = _get_minor($args{path});
+	}
+
+	$class = _detect_class(%args, disk_type => $disk_type);
 
 	return undef unless $class;
-	return $class->new(%args, major => $major, minor => $minor);
-}
-
-sub detect_from_twig
-{
-	my ($class, $twig) = @_;
-
-	my $source = $twig->root->first_child('source');
-	my $path = $source->att('dev');
-
-	return $class->detect(path => $path);
+	return $class->new(%args);
 }
 
 sub get_path
@@ -243,28 +235,30 @@ sub _get_minor
 # all volumes at once.
 sub _detect_class
 {
-	my $path = shift;
-	my $major = shift;
+	my %args = @_;
 
-	return 'Redmirror::Device::Disk::DRBD' if (defined($major) && $major == 147);
+	$args{disk_type} //= 'disk';
+
+	return 'Redmirror::Device::Disk::Removable' if ($args{disk_type} eq 'cdrom' || $args{disk_type} eq 'floppy');
+	return 'Redmirror::Device::Disk::DRBD' if (defined($args{major}) && $args{major} == 147);
 
 	# If major is undefined, then guess to see if this is LVM.
-	if (! defined($major)) {
-		if ($path =~ m!^/+dev/+[^/]+/+[^/]+$!) {
-			$major = 253;
+	if (! defined($args{major})) {
+		if ($args{path} =~ m!^/+dev/+[^/]+/+[^/]+$!) {
+			$args{major} = 253;
 		}
-		elsif ($path =~ m!^/dev/drbd!) {
+		elsif ($args{path} =~ m!^/dev/drbd!) {
 			return 'Redmirror::Device::Disk::DRBD';
 		}
 		else {
-			throw("Redmirror::Device::Disk::_detect_class: $path does not exist.");
+			throw("Redmirror::Device::Disk::_detect_class: $args{path} does not exist.");
 		}
 	}
 
-	if ($major == 253) {
+	if ($args{major} == 253) {
 		# TODO: dmsetup table could be optimized by directly calling
 		# ioctl(DM_TABLE_STATUS) on /dev/mapper/control
-		my $table = popen('dmsetup', 'table', $path);
+		my $table = popen('dmsetup', 'table', $args{path});
 		my @table;
 		if (($? >> 8) == 0) {
 			@table = split(/ /, $table);
@@ -277,13 +271,13 @@ sub _detect_class
 			return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 		}
 		else {
-			return Redmirror::Device::Disk::DM::LVM::detect_class($path);
+			return Redmirror::Device::Disk::DM::LVM::detect_class($args{path});
 		}
 	}
 
-	return 'Redmirror::Device::Disk' if (-b $path);
+	return 'Redmirror::Device::Disk' if (-b $args{path});
 
-	throw("$path is an unknown disk type.");
+	throw("$args{path} is an unknown disk type.");
 }
 
 1;
