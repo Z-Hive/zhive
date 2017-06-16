@@ -8,6 +8,7 @@ use Redmirror;
 use Redmirror::Common;
 use Redmirror::Exception;
 use Redmirror::Template;
+use Redmirror::Device;
 use Redmirror::Device::Disk;
 use Redmirror::Pacemaker;
 use Redmirror::Pacemaker::CIB;
@@ -515,36 +516,44 @@ sub _device_xml_list
 {
 	my $self = shift;
 
-	my $twig = XML::Twig->new();
-	$twig->parse($self->get_xml());
-	
+	my @twig_devices = $self->_device_twig_list();
+
+	my @devices;
+	foreach my $twig (@twig_devices) {
+		push(@devices, $twig->sprint());
+	}
+
+	return @devices;
+}
+
+sub _device_twig_list
+{
+	my $self = shift;
+
+	my $twig = $self->_get_twig();
+
 	my @devices;
 	foreach my $devices ($twig->root->children('devices')) {
 		foreach my $device ($devices->children()) {
-			my $xml = $device->sprint();
-			push(@devices, $xml);
+			push(@devices, $device);
 		}
 	}
 
 	return @devices;
 }
 
-sub find_device
-{
-	my ($self, $devtype, @match_list) = @_;
-}
-
-# Return an array of XML text that matches the dot-driven heirarchy match.
-sub _detach_device_match
+sub find_devices
 {
 	my ($self, $devtype, @match_list) = @_;
 
-	my @devices = $self->_device_xml_list();
+	my @device_list = $self->_device_twig_list();
 
 	my @devices_matched;
-	foreach my $xml (@devices) {
+	foreach my $device (@device_list) {
+		next if (defined($devtype) && $device->tag() ne $devtype);
+
+		my $xml = $device->sprint();
 		my @dots = _hash_to_dots(XMLin($xml, KeepRoot => 1));
-		next if (defined($devtype) && @dots && $dots[0] !~ /^\Q$devtype\E\./);
 
 		# Make sure each match filter that was passed matches at least one part
 		# of this device. This has the convenient side effect of matching the
@@ -563,7 +572,8 @@ sub _detach_device_match
 
 		# If we decrement the count down to 0, we matched every match filter.
 		if ($matches == 0) {
-			push @devices_matched, $xml;
+			$device->root()->delete();
+			push(@devices_matched, Redmirror::Device->from_twig($device));
 		}
 	}
 
@@ -580,7 +590,7 @@ sub detach_device_list
 		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot list devices.");
 	}
 
-	my @devices_matched = $self->_detach_device_match($devtype, @match_list);
+	my @devices_matched = map { $_->get_xml() } $self->find_devices($devtype, @match_list);
 
 	my @devices = map { [ _hash_to_dots(XMLin($_, KeepRoot => 1)) ] } @devices_matched;
 
@@ -631,17 +641,18 @@ sub _detach_device
 {
 	my ($self, $devtype, @match_list) = @_;
 
-	my @to_remove = $self->_detach_device_match($devtype, @match_list);
+	my @to_remove = $self->find_devices($devtype, @match_list);
 	if (@to_remove > 1) {
 		$self->throw("More than one device matched your removal specification, be more specific.");
 	}
 
 	if (@to_remove) {
 		my $dom = $self->_sysvirt_dom();
+		my $xml = $to_remove[0]->get_xml();
 		if ($self->is_active()) {
-			$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
+			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
 		}
-		$dom->detach_device($to_remove[0], Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+		$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		return 1;
 	}
 
@@ -841,6 +852,16 @@ sub get_xml
 	};
 
 	return $xml;
+}
+
+sub _get_twig
+{
+	my $self = shift;
+
+	my $twig = XML::Twig->new();
+	$twig->parse($self->get_xml());
+
+	return $twig;
 }
 
 sub get_snapshots
