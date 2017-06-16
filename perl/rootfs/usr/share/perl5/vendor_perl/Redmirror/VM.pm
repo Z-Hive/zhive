@@ -464,13 +464,20 @@ sub get_start_time
 sub attach_device
 {
 	my ($self, @args) = @_;
+
+	return $self->attach_devices(@args);
+}
+
+sub attach_devices
+{
+	my ($self, @args) = @_;
 	
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
-	if ($self->_attach_device(@args)) {
+	if ($self->_attach_devices(@args)) {
 		$self->_update_config_date();
 		return 1;
 	}
@@ -478,35 +485,33 @@ sub attach_device
 	return 0;
 }
 
-sub _attach_device
+sub _attach_devices
 {
-	my ($self, %device) = @_;
-
-	my $type = $device{type};
-	delete($device{type});
-
-	my $xml = Redmirror::Template::parse_template('devices', $type, %device);
-	if (!defined($xml)) {
-		$self->throw("Failed to parse XML $type.");
-	}
+	my ($self, @devices) = @_;
 
 	my $dom = $self->_sysvirt_dom();
-	try {
-		$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
-	};
-	catch {
-		$self->throw("Failed to attach device to $self->{vm_name}: " . $@->message());
-	};
+	my $is_active = $self->is_active();
 
-	if ($self->is_active()) {
+	foreach my $device (@devices) {
+		my $xml = $device->get_xml();
+
 		try {
-			$dom->attach_device($xml);
+			$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		};
 		catch {
-			my $e = $@;
-			eval { $dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG); };
-			$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
+			$self->throw("Failed to attach device to $self->{vm_name}: " . $@->message());
 		};
+
+		if ($is_active) {
+			try {
+				$dom->attach_device($xml);
+			};
+			catch {
+				my $e = $@;
+				eval { $dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG); };
+				$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
+			};
+		}
 	}
 
 	return 1
@@ -624,12 +629,19 @@ sub detach_device
 {
 	my ($self, @args) = @_;
 
+	return $self->detach_devices(@args);
+}
+
+sub detach_devices
+{
+	my ($self, @args) = @_;
+
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
 		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot detach device.");
 	}
 
-	if ($self->_detach_device(@args)) {
+	if ($self->_detach_devices(@args)) {
 		$self->_update_config_date();
 		return 1;
 	}
@@ -637,26 +649,23 @@ sub detach_device
 	return 0;
 }
 
-sub _detach_device
+sub _detach_devices
 {
-	my ($self, $devtype, @match_list) = @_;
+	my ($self, @devices) = @_;
 
-	my @to_remove = $self->find_devices($devtype, @match_list);
-	if (@to_remove > 1) {
-		$self->throw("More than one device matched your removal specification, be more specific.");
-	}
+	my $dom = $self->_sysvirt_dom();
+	my $is_active = $self->is_active();
+	foreach my $device (@devices) {
 
-	if (@to_remove) {
-		my $dom = $self->_sysvirt_dom();
-		my $xml = $to_remove[0]->get_xml();
-		if ($self->is_active()) {
+		my $xml = $device->get_xml();
+		if ($is_active) {
 			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
 		}
+
 		$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
-		return 1;
 	}
 
-	return 0;
+	return 1;
 }
 
 sub import_xml

@@ -62,6 +62,12 @@ sub from_twig
 {
 	my ($class, $twig) = @_;
 
+	# Detach ourself from the incoming twig which might be part of a
+	# greater heirarchy.
+	if ($twig->parent() || $twig->sibling(-1) || $twig->sibling(1)) {
+		$twig = $twig->copy();
+	}
+
 	my %class = (
 			disk		=> 'Redmirror::Device::Disk',
 			interface	=> 'Redmirror::Device::Interface'
