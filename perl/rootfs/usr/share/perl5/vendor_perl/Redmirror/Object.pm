@@ -35,6 +35,10 @@ sub _class_var_types
 		HASH			=> qr(^HASH$),
 		ARRAY			=> qr(^ARRAY$),
 		redmirror_t		=> qr(^Redmirror:?[a-zA-Z:]*$),
+		'XML::Twig'		=> qr(^XML::Twig.*$),
+
+		# Direct class mappings need to be at the end for some strange reason. Don't
+		# put anything below this map.
 		map { $_ => qr(^$_$) } (
 			'Redmirror',
 			'Redmirror::Exception',
@@ -149,7 +153,7 @@ sub _sanitize_data
 			if ($data =~ m/^Redmirror::API::Client/ && ref($self->{$key}->{_obj}) =~ m[$types->{ $expected_type }]) {
 				next;
 			}
-			$self->throw("$class\->$key failed sanitization for type '$expected_type': $data");
+			$self->throw("$class\->$key failed sanitization for type '$expected_type': $data " . $types->{ $expected_type });
 		}
 	}
 
