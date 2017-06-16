@@ -32,12 +32,12 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (!defined($args{name}) && defined($args{path}) && -b $args{path} && defined($args{minor})) {
+	if ( !defined($args{name}) && defined($args{path}) && -b $args{path} && defined($args{minor})) {
 		$args{name} = popen('drbdadm', 'sh-resource', "minor-$args{minor}");
 		chomp($args{name});
 	}
 
-	if (!defined($args{name})) {
+	if (! defined($args{name})) {
 		if ($args{path} =~ m!/dev/drbd/by-res/(.*)$!) {
 			$args{name} = $1;
 		}
@@ -50,12 +50,9 @@ sub new
 
 	$args{major} = 147;
 
-	if (!defined($args{minor})) {
-		$args{minor} = popen('drbdadm', 'sh-minor', $name);
-		chomp($args{minor});
-		if (($? >> 8) != 0) {
-			throw("drbdadm sh-minor $name: $args{minor}");
-		}
+	if (! defined($args{minor})) {
+		$args{minor} = popen3([ 'drbdadm', 'sh-minor', $name ]);
+		chomp($args{minor}) if defined($args{minor});
 	}
 	
 	$class->SUPER::new(path => "/dev/drbd/by-res/$name", %args);

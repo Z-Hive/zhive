@@ -21,7 +21,16 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		path	=> 'path_t',
-		major	=> 'int_t',
+		major	=> 'int_t'
+	};
+}
+
+sub _class_vars
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars() },
 		minor	=> 'int_t'
 	};
 }

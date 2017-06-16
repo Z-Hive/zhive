@@ -833,7 +833,7 @@ sub get_disks
 				push @ret, $source->{source}->{dev};
 			}
 			else {
-				push @ret, Redmirror::Device::Disk->detect(dev => $source->{source}->{dev});
+				push @ret, Redmirror::Device::Disk->detect(path => $source->{source}->{dev});
 			}
 		};
 		catch {

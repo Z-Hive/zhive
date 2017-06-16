@@ -41,7 +41,10 @@ sub get_xml
 {
 	my $self = shift;
 
-	return $self->get_twig()->sprint();
+	my $twig = $self->get_twig();
+
+	return undef unless defined($twig);
+	return $twig->sprint();
 }
 
 sub set_xml
@@ -114,7 +117,10 @@ sub TO_JSON
 {
 	my $self = shift;
 
-	$self->{xml} //= $self->get_xml();
+	if (! defined($self->{xml})) {
+		my $xml = $self->get_xml();
+		$self->{xml} = $xml if (defined($xml));
+	}
 
 	return $self->SUPER::TO_JSON();
 }

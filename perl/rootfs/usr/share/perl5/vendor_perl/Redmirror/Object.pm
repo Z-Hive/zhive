@@ -187,8 +187,15 @@ sub TO_JSON
 	my $obj = $self;
 	$obj = $self->{_obj} if ref($self) =~ /^Redmirror::API::Client/;
 
+	# Note that in _obj we require that the key is defined in order to serialize.
+	# This may need to be relaxed if a serialized object needs the key to exist
+	# but be undefined.
 	return { _class => ref($obj),
-		_obj => { map { ($_ => $obj->{$_}) } keys(%{ $obj->_class_vars_serializable() }) },
+		_obj => {
+			 map { ($_ => $obj->{$_}) }
+			 	grep { defined($obj->{$_}) }
+					keys(%{ $obj->_class_vars_serializable() })
+		},
 		_methods => $obj->_class_api_methods()
 	};
 }

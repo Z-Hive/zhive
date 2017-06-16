@@ -26,17 +26,17 @@ GetOptions(
 
 if (! defined($vm_opts{template}->{name})) {
 	print STDERR "Missing required argument name.\n";
-	exit 1;
+	usage() && exit 1;
 }
 
 if (! defined($vm_opts{template}->{mem})) {
 	print STDERR "Missing required argument memory.\n";
-	exit 1;
+	usage() && exit 1;
 }
 
 if ($vm_opts{template}->{name} =~ m/^\d+/) {
 	print STDERR "VM name cannot start with a number. Aborting.\n";
-	exit 1;
+	usage() && exit 1;
 }
 
 my $r = Redmirror->new();

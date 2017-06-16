@@ -43,10 +43,10 @@ for RESOURCE in $RESOURCES; do
 		if [ -z "$CONFIG" ]; then
 			CONFIG="/etc/libvirt/qemu/$RESOURCE.xml"
 		fi
-		CONFIG_MOD_EPOCH=$(stat -c %Y $CONFIG)
+		CONFIG_MOD_EPOCH=$(stat -c %Y $CONFIG 2> /dev/null)
 
 		if [ "0$LAST_UPDATED_EPOCH" -gt "0$CONFIG_MOD_EPOCH" ]; then
-			virsh define <(redmirror-api --host $LAST_UPDATED_LOC virsh dumpxml $RESOURCE)
+			virsh define <(redmirror-api --host $LAST_UPDATED_LOC virsh dumpxml $RESOURCE) &> /dev/null
 		fi
 	fi
 done
