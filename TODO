@@ -1,4 +1,11 @@
 Release:
+	* Documentation:
+		* Redmirror::VM detach/attach and related methods. Note that list can support undef $type
+		* Maybe:
+			* Redmirror::Device
+			* Redmirror::Device::Disk
+
+
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
 	* vm-snapshot
@@ -14,7 +21,7 @@ Release:
 	* vm-rename
 		* implement as clone and delete
 
-	* vm-attach/detach
+	* vm-attach
 		* Refactor to use perl calls, get rid of virsh and system, use API (see vm-add)
 		* Currently this uses popen of vm-locate, which returns nothing if not running. Is this ok?
 
@@ -27,12 +34,14 @@ Release:
 			* set_xml_from_template
 
 		* Redmirror::VM notes
-			* Methods:
-				* find_device('disk.device=cdrom', ...) (returns array of Redmirror::Device)
-				* attach_device/detach_device(@devObjs)
 			* _parse_xml -> import_xml
 			* _get_dom_tree -> _device_tree -> get_disks
 			* get_disks: remove devices_only (update vm_add_from_snapshot)
+			* update_devices(@devObjs)
+
+		* Redmirror::Device::Disk::Removable
+			* Methiods
+				* insert/eject twig
 
 	* drbd-add
 		* Add --luks support (using popen for now)
