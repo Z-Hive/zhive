@@ -8,6 +8,9 @@ Release:
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
+	* Make Perl
+		* vm-config-sync
+
 	* vm-snapshot
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
 		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
@@ -21,9 +24,12 @@ Release:
 	* vm-rename
 		* implement as clone and delete
 
-	* vm-attach
-		* Refactor to use perl calls, get rid of virsh and system, use API (see vm-add)
-		* Currently this uses popen of vm-locate, which returns nothing if not running. Is this ok?
+	* vm-attach/detach
+		* Currently only supports attaching if the command is run on the node that the VM is running on
+		* Should we support attaching on the node it is running on?
+	
+	* Device::Disk::DRBD
+		* Fix minor serialization issue
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
@@ -32,6 +38,7 @@ Release:
 	* Redmirror::Device refactor
 		* Methods:
 			* set_xml_from_template
+		* Add pre_attach methods?
 
 		* Redmirror::VM notes
 			* _parse_xml -> import_xml
@@ -63,6 +70,7 @@ Release:
 		* Error: convert to STDERR
 		* sub popen
 		* get_disks (need to support get_drbds)
+		* virsh
 
 	* Make API backtraces (client and server side) work correctly with -d
 
@@ -273,6 +281,9 @@ vm-clone:
 
 
 ===== Future =====
+	* /etc/redmirror/templates
+		* Support automatic population of variables during $vm->attach
+		* For example: vm-attach ertz disk:/dev/drbd/by-res/blksize-test[,sdb]
 	* parallelization
 		* drbd->{delete,ll_dev_snapshot}
 	* reduce DRBD console verbosity
