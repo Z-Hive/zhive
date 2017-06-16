@@ -12,7 +12,7 @@ use XML::Twig;
 
 sub _class_vars_serializable
 {
-	return { };
+	return { xml => 'freetext_t' };
 }
 
 sub _class_vars
@@ -28,6 +28,12 @@ sub get_twig
 {
 	my $self = shift;
 
+	if (! defined($self->{twig}) && defined($self->{xml})) {
+		$self->{twig} = XML::Twig->new();
+		$self->{twig}->parse($self->{xml});
+		delete($self->{xml});
+	}
+
 	return $self->{twig};
 }
 
@@ -35,7 +41,7 @@ sub get_xml
 {
 	my $self = shift;
 
-	return $self->{twig}->sprint();
+	return $self->get_twig()->sprint();
 }
 
 sub set_xml
@@ -102,6 +108,15 @@ sub detect
 	my ($class, %args) = @_;
 
 	return $class->new(%args);
+}
+
+sub TO_JSON
+{
+	my $self = shift;
+
+	$self->{xml} //= $self->get_xml();
+
+	return $self->SUPER::TO_JSON();
 }
 
 1;

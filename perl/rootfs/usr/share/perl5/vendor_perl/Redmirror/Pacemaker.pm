@@ -185,4 +185,8 @@ $h->{vmname}->{nodename}->{ node => nodename, score => 100, id => constraint_id 
 
 The above hash is populated for each location constraint.
 
+=item $location = Redmirror::Pacemaker->locate($resource_name);
+
+Returns the node where it is running or undef if stopped; throws on error.
+
 =back

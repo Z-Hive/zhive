@@ -1325,6 +1325,51 @@ sub vm_delete
 	return 1;
 }
 
+sub vm_attach
+{
+	my ($self, $vm_name, @device_hashes) = @_;
+
+	if ($vm_name =~ m/^\@/) {
+		$self->throw("Attaching to a group of VMs is not supported.");
+	}
+
+	my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+
+	if (! defined($vm)) {
+		$self->throw("Could not find vm $vm_name.");
+	}
+
+	my @devices;
+	foreach my $device (@device_hashes) {
+		my $dev;
+		if (ref($device) =~ m/^Redmirror::Device/) {
+			$dev = $device;
+		}
+		else {
+			my $type = $device->{type};
+			$dev = Redmirror::Device::from_template($type, %$device);
+		}
+
+		push(@devices, $dev);
+	}
+
+	my $req;
+	my $location = $vm->locate();
+	if (defined($location) && $location ne hostname()) {
+		$req = Redmirror::API::Request->new(host => $location);
+		$vm = $req->add($vm);
+	}
+
+	my $ret = $vm->attach_devices(@devices);
+
+	if ($req) {
+		async_send_requests($req);
+		$ret = $req->result($ret);
+	}
+
+	return $ret;
+}
+
 sub vm_manage
 {
 	my ($self, @vm_names) = @_;

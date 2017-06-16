@@ -796,12 +796,12 @@ sub get_vm_by_name
 
 	my $vm = $class->new(vm_name => $name);
 
-	my $file;
+	my $config;
 	try {
-		$file = $vm->get_attr(type => 'instance', key => 'config');
+		$config = $vm->get_attr(type => 'meta', key => 'config_last_updated');
 	};
 
-	return undef if ! defined($file) || ! -e $file;
+	return undef if ! defined($config);
 	return $vm;
 }
 
