@@ -79,7 +79,7 @@ sub detect
 sub get_path
 {
 	my $self = shift;
-	
+
 	return $self->{path};
 }
 
@@ -183,19 +183,19 @@ sub _snapshot_date_ok
 	my ($Y, $m, $d, $H, $M, $S) = split(/-/, $date);
 
 	return 0 unless ($Y > 0);
-	if (defined($m)) { 
+	if (defined($m)) {
 		return 0 unless ($m >= 1 && $m <= 12);
 	}
-	if (defined($d)) { 
+	if (defined($d)) {
 		return 0 unless ($d >= 1 && $d <= 31);
 	}
-	if (defined($H)) { 
+	if (defined($H)) {
 		return 0 unless ($H >= 0 && $H <= 23);
 	}
-	if (defined($M)) { 
+	if (defined($M)) {
 		return 0 unless ($M >= 0 && $M <= 59);
 	}
-	if (defined($S)) { 
+	if (defined($S)) {
 		return 0 unless ($S >= 0 && $S <= 59);
 	}
 

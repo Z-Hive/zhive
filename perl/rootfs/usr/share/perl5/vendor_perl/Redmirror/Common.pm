@@ -45,7 +45,7 @@ sub redvars
 		# only get lines with a single '='
 		$exp = '^[^=]+=[^=]+$';
 	}
-	
+
 	if (!defined($cache->{$exp})) {
 		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
 	}
@@ -248,8 +248,8 @@ sub popen3
 		close($err_from_child);
 		close($out_from_child);
 
-		open(STDOUT, ">&", $out_to_parent); 
-		open(STDERR, ">&", $err_to_parent); 
+		open(STDOUT, ">&", $out_to_parent);
+		open(STDERR, ">&", $err_to_parent);
 
 		$out_to_parent->autoflush(1);
 		$err_to_parent->autoflush(1);
@@ -471,4 +471,4 @@ support a filehandle as an input. As with most forking calls, $? can
 provide process information.
 
 
-=back 
+=back

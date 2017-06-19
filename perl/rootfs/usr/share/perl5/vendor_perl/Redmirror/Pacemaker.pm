@@ -60,7 +60,7 @@ sub locate
 	if (($? >> 8) != 0) {
 		throw("Failed to query location for $res: $err");
 	}
-	
+
 	chomp($loc) if defined($loc);
 
 	return $loc;

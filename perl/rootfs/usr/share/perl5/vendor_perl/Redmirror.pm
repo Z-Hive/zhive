@@ -113,14 +113,14 @@ sub drbd_add
 		my ($ll_dev_local, $ll_dev_remote);
 		my ($snapshot_local, $snapshot_remote);
 		if ($opts->{from_snapshot}) {
-			# If processing with from_snapshot, then $name takes the following format: 
+			# If processing with from_snapshot, then $name takes the following format:
 			# 	<date>_<tag>_<name>[:dest_name]
 			# First we split out the snapshot from the
 			# destination name if any. If the destination name
 			# was not specified, then split out the date and
 			# tag and rejoin on any underscores that might be
 			# in the name since name can contain underscores.
-			# For example: 
+			# For example:
 			# 	2017-06-07-07-00-03_hourly_test-1_0-drbd -> test-1_0
 			my ($snapshot, $destname) = split(':', $name);
 			if (! defined($destname)) {
@@ -142,7 +142,7 @@ sub drbd_add
 				$snapshot_remote = $vg_remote->get_lv_by_name($snapshot);
 				$ll_dev_remote = $snapshot_remote->snapshot(name => "$name-drbd");
 			}
-			
+
 		}
 		else {
 			$ll_dev_local = $req_local->add($pool_local)->lvcreate(name => "$name-drbd", size => $opts->{size});
@@ -310,7 +310,7 @@ sub drbd_import
 		catch {
 			$self->throw("Unable to down $name on tertiary host: " . $@->message());
 		};
-		
+
 		my $drbd_remote = $req_remote->add($drbds_remote{$name}->{obj});
 
 		$drbd_remote->disconnect();
@@ -336,7 +336,7 @@ sub drbd_import
 
 		my $drbd_local = $drbd_req_local->add($drbd);
 		$drbd_remote = $drbd_req_remote->add($drbds_remote{$name}->{obj});
-		
+
 		# Adjust also does a connect
 		$drbd_remote->adjust();
 		$drbd_remote->disconnect() if $opts->{no_peer_connect};
@@ -376,7 +376,7 @@ sub drbd_ll_dev_snapshot
 
 	# If no_reconnect, assume disconnect
 	$disconnect = $no_reconnect if $no_reconnect;
-	
+
 	foreach my $drbd (@drbds) {
 		$drbd->disconnect() if $disconnect;
 		$drbd->ll_dev_snapshot(%$opts);
@@ -657,7 +657,7 @@ sub drbd_list
 			push @vm_drbds, $disk->{name} if ref($disk) eq 'Redmirror::Device::Disk::DRBD';
 		}
 	}
-	
+
 	my @drbd_list = $self->_get_drbds(@list, @vm_drbds);
 
 	# Combine information from `drbdadm dump-xml` with `drbdadm sh-status` so that
@@ -766,7 +766,7 @@ sub hv_list
 
 	$self->_crm_mon();
 	my $xml = $self->{_crm_mon_xml_nodes};
-	
+
 	foreach my $hv_name (keys %{ $xml }) {
 		my $hv = $xml->{$hv_name};
 		my $obj = $hv->{obj} = {};
@@ -905,7 +905,7 @@ sub vm_stop
 	my %vms = map { $_->get_name() => 1 } @vms;
 	my $events = Redmirror::Pacemaker::Events->new();
 	my @failed_vms;
-	
+
 	do {
 		@vms = $self->vm_list(keys(%vms));
 		foreach my $vm (@vms) {
@@ -1105,7 +1105,7 @@ sub vm_snapshot
 	if (!@vms) {
 		$self->throw("No VMs found for the given names.");
 	}
-	
+
 	my @snapshots;
 	foreach my $vm (@vms) {
 		if ($opts->{list}) {
@@ -1133,7 +1133,7 @@ sub vm_revert
 
 	my @revert_to_names = grep { /^([^_]+)_/ && Redmirror::Device::Disk::_snapshot_date_ok($1) } @vm_names;
 	my %revert_to_vms = map { my %h; @h{qw/date tag vm_name/} = split('_', $_); ($h{vm_name} => \%h) } @revert_to_names;
-	
+
 	@vm_names = grep { ! /_/ } @vm_names;
 	my @vms = $self->vm_list(@vm_names, keys(%revert_to_vms));
 
@@ -1196,7 +1196,7 @@ sub vm_revert
 	return 1;
 }
 
-# TODO: 
+# TODO:
 # Come up with a way to get disks from XML
 sub vm_add_from_snapshot
 {
@@ -1207,7 +1207,7 @@ sub vm_add_from_snapshot
 	if ($self->vm_list($name)) {
 		$self->throw("$name already exists. aborting.");
 	}
-	
+
 	my $vm = Redmirror::VM->new(vm_name => $name);
 	my $xml = $vm->get_snapshot_xml($date, $tag);
 	$vm = Redmirror::VM->import_xml($xml);

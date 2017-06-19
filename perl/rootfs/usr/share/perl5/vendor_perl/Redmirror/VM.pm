@@ -385,7 +385,7 @@ sub libvirt_resume
 sub libvirt_undefine
 {
 	my $self = shift;
-	
+
 	my $dom = $self->_sysvirt_dom();
 	try {
 		$dom->undefine();
@@ -412,7 +412,7 @@ sub libvirt_define
 sub _libvirt_define
 {
 	my ($self, $xml) = @_;
-	
+
 	my $virt = Redmirror::libvirt();
 	try {
 		$self->{_dom} = $virt->define_domain($xml);
@@ -471,7 +471,7 @@ sub attach_device
 sub attach_devices
 {
 	my ($self, @args) = @_;
-	
+
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
@@ -481,7 +481,7 @@ sub attach_devices
 		$self->_update_config_date();
 		return 1;
 	}
-	
+
 	return 0;
 }
 
@@ -645,7 +645,7 @@ sub detach_devices
 		$self->_update_config_date();
 		return 1;
 	}
-	
+
 	return 0;
 }
 
@@ -926,7 +926,7 @@ sub get_snapshot_xml
 sub get_attr
 {
 	my ($self, %opts) = @_;
-	
+
 	return Redmirror::Pacemaker->resource_attr(%opts, resource => $self->{vm_name});
 }
 
@@ -1018,7 +1018,7 @@ sub _assignment_update
 	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . to_json($assignments));
 }
 
-# Convert data structures like: 
+# Convert data structures like:
 # { foo => { bar => [ "baz", { zot => "boom" } ] } }
 # into:
 # foo.bar.0=baz

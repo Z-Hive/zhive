@@ -54,7 +54,7 @@ sub new
 		$args{minor} = popen3([ 'drbdadm', 'sh-minor', $name ]);
 		chomp($args{minor}) if defined($args{minor});
 	}
-	
+
 	$class->SUPER::new(path => "/dev/drbd/by-res/$name", %args);
 }
 
@@ -82,7 +82,7 @@ sub add_res
 
 		$requests{$host} = $req;
 
-		$hostinfo{$host} = { 
+		$hostinfo{$host} = {
 				ll_dev	=> $req->add($opts{hosts}->{$host})->get_path(),
 				# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
 				address	=> inet_ntoa([ gethostbyname($host) ]->[4])
@@ -442,7 +442,7 @@ sub primary
 sub secondary
 {
 	my $self = shift;
-	
+
 	popen('udevadm', 'settle');
 	popen('drbdadm', 'secondary', $self->{name});
 	return ($? >> 8) == 0;
@@ -811,7 +811,7 @@ sub _write_res
 
 	open(my $fh, '>', $res_file)
 		or throw("Couldn't write resource file for $opts{name}.");
-	
+
 	print $fh $template;
 
 	close($fh);

@@ -47,7 +47,7 @@ sub stringify
 	local $Data::Dumper::Terse = 1;
 
 	my $ret = '';
-	
+
 	if (defined($self->{exception})) {
 		$ret .= $self->{exception};
 	}

@@ -17,7 +17,7 @@ use warnings;
 The request module is intended to provide parallelizable batch remote execution
 of requests.
 
-Usage: 
+Usage:
 
 my $req = Redmirror::API::Request->new(host => 'remotehost.fqdn');
 my $drbd_class = $req->add('Redmirror::Device::Disk::DRBD');
@@ -121,7 +121,7 @@ sub add
 	if (ref($o) =~ /^Redmirror::API::Request::Part/) {
 		# If this request part is a resultant object from a call that instantiated
 		# it as part of the return list (i.e., It was not provided with an object
-		# by the API::Request caller), then its object must be set to that of the 
+		# by the API::Request caller), then its object must be set to that of the
 		# result to that call. If not, then keep its existing object.
 		if (!defined($o->{obj}) && defined($o->{request_ref}->{_result})) {
 			$o->{obj} = $o->{req}->result($o);
@@ -339,7 +339,7 @@ sub _build_request
 		my $o = $req->{obj};
 		my $idx;
 		if (defined($o)) {
-			my $key = refaddr($o) // $o; 
+			my $key = refaddr($o) // $o;
 			if (! defined($objects{$key})) {
 				$idx = @objects;
 				$objects{$key} = $idx;
@@ -355,7 +355,7 @@ sub _build_request
 
 	# Build the reference tree to be jsonified and sent down the wire.
 	return [
-		{ 
+		{
 			%{ $self->{_options} // {} },
 			@args,
 			objlist => \@objects,

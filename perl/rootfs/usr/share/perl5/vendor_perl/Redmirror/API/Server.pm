@@ -61,7 +61,7 @@ sub _do_api_call
 			}
 		}
 		elsif (defined($req->{ret_obj_idx})) {
-			my $retval = $resp[$req->{ret_obj_idx}]->{retval};	
+			my $retval = $resp[$req->{ret_obj_idx}]->{retval};
 			if (@$retval == 1) {
 				# If ret_obj_idx is defined, then the object is being called from the
 				# return value from something ealier in the request:
