@@ -86,7 +86,7 @@ sub get_path
 {
 	my $self = shift;
 	my $vg = $self->{vg}->get_name();
-	
+
 	return "/dev/$vg/" . $self->{name};
 }
 
@@ -130,7 +130,7 @@ sub _lvchange
 			push @flags, '-K';
 		}
 		elsif ($args{ignoreskip} =~ m/^[01]$/) {
-			$self->throw("Invalid option for ignoreskip: " . $args{ignoreskip});		
+			$self->throw("Invalid option for ignoreskip: " . $args{ignoreskip});
 		}
 	}
 	if (defined($args{skipactive})) {
@@ -142,7 +142,7 @@ sub _lvchange
 		}
 		else {
 			$self->throw("Invalid option for skipactive: " . $args{skipactive});
-		}		
+		}
 	}
 	if (defined($args{activate})) {
 		if ($args{activate} == 1) {

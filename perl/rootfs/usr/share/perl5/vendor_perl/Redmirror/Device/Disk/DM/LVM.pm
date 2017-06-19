@@ -115,7 +115,7 @@ sub detect_class
 		$json = _lvs('-o', 'lv_name,lv_layout,vg_name', $path);
 		$lv = $json->{report}[0]->{lv}[0];
 	}
-	
+
 	if (!defined($lv)) {
 		throw("Could not find LV for $path.");
 	}
