@@ -1,4 +1,34 @@
 Release:
+
+	* vm-detach
+		* Support remote detach such as vm_attach
+
+	* Redmirror::Device refactor
+		* Methods
+			* Add pre_attach/post_detach
+
+		* Redmirror::Device::Disk::Removable
+			* Methiods
+				* insert/eject twig
+
+	* Make Perl
+		* vm-config-sync
+
+	* vm-add
+		* --from-snapshot <full snapshot name>
+			* support using Twig to change the name to the new name
+		* support --iso
+
+	* Redmirror::VM notes
+		* update_devices(@devObjs) (test insert/eject using update_devices)
+
+		* vm_add_from_snapshot: support names
+			* get_disk()
+				* use twig instead of _device_tree
+				* remove devices_only (update vm_add_from_snapshot)
+		* _parse_xml -> import_xml
+		* _get_dom_tree -> _device_tree -> get_disks
+
 	* Documentation:
 		* Redmirror::VM detach/attach and related methods. Note that list can support undef $type
 		* Maybe:
@@ -7,9 +37,6 @@ Release:
 
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
-
-	* Make Perl
-		* vm-config-sync
 
 	* vm-snapshot
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
@@ -24,37 +51,29 @@ Release:
 	* vm-rename
 		* implement as clone and delete
 
-	* vm-attach/detach
-		* Currently only supports attaching if the command is run on the node that the VM is running on
-		* Should we support attaching on the node it is running on?
-	
-	* Device::Disk::DRBD
-		* Fix minor serialization issue
-
-	* vm-add
-		* --from-snapshot <full snapshot name>
-		* support --iso
-	
-	* Redmirror::Device refactor
-		* Methods:
-			* set_xml_from_template
-		* Add pre_attach methods?
-
-		* Redmirror::VM notes
-			* _parse_xml -> import_xml
-			* _get_dom_tree -> _device_tree -> get_disks
-			* get_disks: remove devices_only (update vm_add_from_snapshot)
-			* update_devices(@devObjs)
-
-		* Redmirror::Device::Disk::Removable
-			* Methiods
-				* insert/eject twig
-
 	* drbd-add
 		* Add --luks support (using popen for now)
 		* give error if memory is not specified
 
 	* verify that the method being called exists in the class method list
+
+	* backward incompatibilities:
+		* Assignment reasons are not delimited by '_' instead of '-'
+		* Remove -drbd from LVs
+
+	* Lsyncd:
+		* Disable delete option for the keys directory
+
+	* Config:
+		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
+
+	* vm-iso
+
+	* test:
+		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
+
+	* bash autocomplete
+		* support vm-revert date and tag completion
 
 	* git grep fixes
 		* -drbd
@@ -71,25 +90,6 @@ Release:
 		* sub popen
 		* get_disks (need to support get_drbds)
 		* virsh
-
-	* Make API backtraces (client and server side) work correctly with -d
-
-	* backward incompatibilities:
-		* Assignment reasons are not delimited by '_' instead of '-'
-
-	* Lsyncd:
-		* Disable delete option for the keys directory
-
-	* Config:
-		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
-
-	* vm-iso
-
-	* test:
-		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
-
-	* bash autocomplete
-		* support vm-revert date and tag completion
 
 convert to perl
 	drbd-watch
