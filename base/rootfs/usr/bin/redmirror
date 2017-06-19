@@ -109,7 +109,7 @@ if (defined($opts{add})) {
 	if (!$pcsd_started) {
 		system(qw/redmirror-api systemctl start pcsd/);
 	}
-	
+
 	# If the user has enabled lsyncd, then enable it on new nodes. If it is disabled on this host,
 	# then don't enable it anywhere else.
 	system(qw/systemctl is-enabled redmirror-lsyncd/);

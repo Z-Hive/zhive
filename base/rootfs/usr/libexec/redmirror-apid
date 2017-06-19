@@ -69,7 +69,7 @@ while (1) {
 
 			socketpair(my $child, my $parent, AF_UNIX, SOCK_STREAM, PF_UNSPEC)
 				or die $!;
-			
+
 			my $pid = fork();
 			if (!$pid) {
 				close($child);
@@ -151,14 +151,14 @@ while (1) {
 			else {
 				# Disconnect and cleanup if $line is undef.
 				my $peer = $connections{$fh};
-				
+
 				# If the disconnected file handle is an API connection, remove its mapping.
 				my $hv_sock = $api_sock_to_hv_server{$fh};
 				if (defined($hv_sock)) {
 					delete $hv_servers{$hv_sock}->{prefork}->{$fh};
 					delete $api_sock_to_hv_server{$fh};
 				}
-					
+
 				# If API connections disconnect early, they will have no peer.
 				# If there is a peer, because one side disconnected and the other did not,
 				# then close and clean up.

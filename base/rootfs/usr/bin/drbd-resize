@@ -46,7 +46,7 @@ foreach my $vm (@vms) {
 	if ($loc eq hostname()) {
 		$vm->refresh_disks();
 	}
-	else {	
+	else {
 		$reqs{$loc} //= Redmirror::API::Request->new(host => $loc);
 		$reqs{$loc}->add($vm)->refresh_disks();
 	}

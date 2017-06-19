@@ -17,7 +17,7 @@ GetOptions(
 	"order|o=s"			=> \$opts{order},
 	"delimiter|d=s"		=> \$opts{delimiter},
 	"quiet|q"			=> \$opts{quiet},
-	
+
 	"role=s"			=> \$filter_opts{role},
 	"peer-role=s"		=> \$filter_opts{peer},
 	"dstate=s"			=> \$filter_opts{disk},

@@ -28,7 +28,7 @@ if ! [ -z "`cat /etc/drbd.d/*.res 2>/dev/null |grep "resource " |awk '{print $2}
 	echo "DRBD volume $DRBD already exists! aborting."
 	exit 1
 fi
- 
+
 SIZE=`qemu-img info $QCOW |grep "virtual size" |cut -d '(' -f2 |awk '{print $1}'`
 META_SIZE=$(($SIZE/100))
 SIZE="$((($SIZE+$META_SIZE)/1024/1024))m"

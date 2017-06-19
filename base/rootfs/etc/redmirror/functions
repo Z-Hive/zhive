@@ -140,7 +140,7 @@ sem_down() {
 		echo >&2 "Lockfile is required."
 		exit 1
 	fi
-	
+
 	# Get lowest available FD
 	exec {LOCKFD}>>"$LOCKFILE"
 

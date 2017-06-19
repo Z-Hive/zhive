@@ -176,7 +176,7 @@ Be sure to set the timeout of these operations to accommodate this delay.
 
 <parameter name="autoset_utilization_cpu" unique="0" required="0">
 <longdesc lang="en">
-If set true, the agent will detect the number of domainU's vCPUs from virsh, and put it 
+If set true, the agent will detect the number of domainU's vCPUs from virsh, and put it
 into the CPU utilization of the resource when the monitor is executed.
 </longdesc>
 <shortdesc lang="en">Enable auto-setting the CPU utilization of the resource</shortdesc>
@@ -185,7 +185,7 @@ into the CPU utilization of the resource when the monitor is executed.
 
 <parameter name="autoset_utilization_hv_memory" unique="0" required="0">
 <longdesc lang="en">
-If set true, the agent will detect the number of *Max memory* from virsh, and put it 
+If set true, the agent will detect the number of *Max memory* from virsh, and put it
 into the hv_memory utilization of the resource when the monitor is executed.
 </longdesc>
 <shortdesc lang="en">Enable auto-setting the hv_memory utilization of the resource</shortdesc>
@@ -202,11 +202,11 @@ This port will be used in the qemu migrateuri. If unset, the port will be a rand
 
 <parameter name="snapshot">
 <longdesc lang="en">
-Path to the snapshot directory where the virtual machine image will be stored.  When this 
+Path to the snapshot directory where the virtual machine image will be stored.  When this
 parameter is set, the virtual machine's RAM state will be saved to a file in the snapshot
 directory when stopped.  If on start a state file is present for the domain, the domain
 will be restored to the same state it was in right before it stopped last.  This option
-is incompatible with the 'force_stop' option. 
+is incompatible with the 'force_stop' option.
 </longdesc>
 <shortdesc lang="en">
 Restore state on start/stop
@@ -322,8 +322,8 @@ get_emulator()
 	fi
 	if [ -n "$emulator" ]; then
 		basename $emulator
-	else 
-		ocf_log error "Unable to determine emulator for $DOMAIN_NAME" 
+	else
+		ocf_log error "Unable to determine emulator for $DOMAIN_NAME"
 	fi
 }
 
@@ -350,7 +350,7 @@ pid_status()
 				# domain exists and is running
 				ocf_log debug "Virtual domain $DOMAIN_NAME is currently running."
 				rc=$OCF_SUCCESS
-			else 
+			else
 				# domain pid does not exist on local machine
 				ocf_log debug "Virtual domain $DOMAIN_NAME is currently not running."
 				rc=$OCF_NOT_RUNNING
@@ -505,7 +505,7 @@ VirtualDomain_Start() {
 	while ! VirtualDomain_Monitor; do
 		sleep 1
 	done
-	
+
 	for DRBD in $DISCONNECTED_RESOURCES; do
 		drbdadm connect $DRBD
 	done
@@ -529,7 +529,7 @@ VirtualDomain_Stop() {
 				# if force stop, don't bother attempting graceful shutdown.
 				break;
 			fi
-	
+
 			# We don't want the virtual machine to be shutdown unless it was issued by an administrator.
 			# For example if it fails to migrate, we do not want pacemaker to forcefully shut it down.
 			MANUAL_STOP=`crm_resource -q --resource $OCF_RESOURCE_INSTANCE |grep 'name="target-role" value="Stopped"'`
@@ -949,7 +949,7 @@ drbd_change_role()
 	else
 		TARGET="redmirror-api"
 	fi
-	
+
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
 		#ocf_log info "drbd_change_role: $DRBD_VOL"
 		ROLE=`$TARGET $DRBDADM role $DRBD_VOL |tr 'A-Z' 'a-z'`
