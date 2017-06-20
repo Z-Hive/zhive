@@ -1235,9 +1235,7 @@ sub vm_add
 
 	my @devices;
 	foreach my $device (@{ $vm{devices} }) {
-		my $type = $device->{type};
-		delete($device->{type});
-		push @devices, Redmirror::Device::from_template($type, %$device);
+		push @devices, Redmirror::Device->from_template(%$device);
 	}
 
 	my $num = 0;
@@ -1263,10 +1261,7 @@ sub vm_add
 		$drbd{dev} = 'sd' . itoa26($num+1);
 		$drbd{vol} = $drbd_obj->get_path();
 
-		my $type = $drbd{type};
-		delete($drbd{type});
-
-		push @devices, Redmirror::Device::from_template($type, %drbd);
+		push @devices, Redmirror::Device->from_template(%drbd);
 
 		$num++;
 	}
@@ -1346,8 +1341,7 @@ sub vm_attach
 			$dev = $device;
 		}
 		else {
-			my $type = $device->{type};
-			$dev = Redmirror::Device::from_template($type, %$device);
+			$dev = Redmirror::Device->from_template(%$device);
 		}
 
 		push(@devices, $dev);
@@ -1361,6 +1355,42 @@ sub vm_attach
 	}
 
 	my $ret = $vm->attach_devices(@devices);
+
+	if ($req) {
+		async_send_requests($req);
+		$ret = $req->result($ret);
+	}
+
+	return $ret;
+}
+
+sub vm_detach
+{
+	my ($self, $vm_name, $type, @match_list) = @_;
+
+	if ($vm_name =~ m/^\@/) {
+		$self->throw("Attaching to a group of VMs is not supported.");
+	}
+
+	my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+
+	if (! defined($vm)) {
+		$self->throw("Could not find vm $vm_name.");
+	}
+
+	my @devices = $vm->find_devices($type, @match_list);
+	if (@devices > 1) {
+		$self->throw("More than one device matched your removal specification, be more specific.");
+	}
+
+	my $req;
+	my $location = $vm->locate();
+	if (defined($location) && $location ne hostname()) {
+		$req = Redmirror::API::Request->new(host => $location);
+		$vm = $req->add($vm);
+	}
+
+	my $ret = $vm->detach_devices(@devices);
 
 	if ($req) {
 		async_send_requests($req);

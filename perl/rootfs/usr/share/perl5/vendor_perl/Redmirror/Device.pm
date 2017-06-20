@@ -99,9 +99,9 @@ sub from_twig
 
 sub from_template
 {
-	my ($type, %vars) = @_;
+	my ($class, %vars) = @_;
 
-	my $xml = Redmirror::Template::parse_template('devices', $type, %vars);
+	my $xml = Redmirror::Template::parse_template('devices', $vars{type}, %vars);
 
 	return Redmirror::Device->from_xml($xml);
 }
@@ -174,7 +174,7 @@ path in $xml determine that it is an LVM thin device and return a
 L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
 
 
-=item my $dev = Redmirror::Device::from_template($type, %vars);
+=item my $dev = Redmirror::Device->from_template($type, %vars);
 
 Returns a device object of $type from the template variables %vars. See
 L<Redmirror::Template> for more information.

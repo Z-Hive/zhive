@@ -3,29 +3,28 @@
 use strict;
 use warnings;
 
-use Redmirror::Common;
-use Redmirror::Template;
-use Sys::Hostname;
+use Redmirror;
+use Redmirror::Exception;
 
-my $vm = shift;
+use Getopt::Long qw(:config bundling);
 
-if (!defined($vm) || !@ARGV) {
-	usage();
-	exit 1;
+my %opts;
+GetOptions(
+	"type|t=s"	=> \$opts{type},
+	"list|l"	=> \$opts{list},
+
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my $vm_name = shift;
+
+if (! $vm_name) {
+	usage() && exit 1;
 }
 
-my $location = popen(qw/vm-locate --quiet/, $vm);
+my $r = Redmirror->new();
 
-if (!$location) {
-	$location = hostname();
-}
-
-chomp($location);
-
-if ($location ne hostname()) {
-	exec(qw/redmirror-api --host/, $location, 'vm-attach', $vm, @ARGV);
-}
-
+my @devices;
 foreach my $device (@ARGV) {
 	my ($template, @opts);
 	my $idx = index($device, ':');
@@ -39,28 +38,17 @@ foreach my $device (@ARGV) {
 	}
 
 	my %vars;
+	$vars{type} = $template;
+
 	foreach my $opt (@opts) {
 		my ($var, $val) = split(/=/, $opt);
 		$vars{$var} = $val;
 	}
 
-	my $xml = Redmirror::Template::parse_template('devices', $template, %vars);
-	if (!defined($xml)) {
-		print STDERR "Failed to parse XML for $template - skipping.\n";
-		next;
-	}
-
-	open(my $fh, "|-", qw(virsh attach-device), $vm, qw(/proc/self/fd/0 --persistent));
-	print $fh "$xml";
-	close($fh);
-
-	if (($? >> 8) != 0) {
-		print STDERR "Failed to attach device using template $template:\n";
-		print STDERR "$xml\n";
-	}
-
-	system(qw/pcs resource update/, $vm, 'meta', "config_last_updated=$location," . time());
+	push(@devices, \%vars);
 }
+
+$r->vm_attach($vm_name, @devices);
 
 exit 0;
 

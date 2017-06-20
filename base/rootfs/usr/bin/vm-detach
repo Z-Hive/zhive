@@ -17,34 +17,25 @@ GetOptions(
 ) or usage() && exit 1;
 
 my $vm_name = shift;
-if (!$vm_name) {
+if (! $vm_name) {
 	usage() && exit 1;
 }
 
 my $r = Redmirror->new();
-my ($vm) = $r->vm_list($vm_name);
-if (!$vm) {
-	print STDERR "Could not find $vm_name.\n";
-	exit 1;
-}
 
 if (! $opts{list}) {
 	try {
-		my @devices = $vm->find_devices($opts{type}, @ARGV);
-		if (@devices > 1) {
-			throw("More than one device matched your removal specification, be more specific.");
-		}
-		$vm->detach_device(@devices);
+		$r->vm_detach($vm_name, $opts{type}, @ARGV);
 	};
 	catch {
 		my $err = $@;
 		print STDERR "Failed to detach device: $err->{message}\n";
-		list($vm, $opts{type}, @ARGV);
+#		list($vm_name, $opts{type}, @ARGV);
 	};
 }
-else {
-	list($vm, $opts{type}, @ARGV);
-}
+#else {
+#	list($vm_name, $opts{type}, @ARGV);
+#}
 
 exit 0;
 
@@ -56,10 +47,10 @@ sub usage
 	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
 	return 1;
 }
-
+=pod
 sub list
 {
-	my ($vm, $type, @args) = @_;
+	my ($vm_name, $type, @args) = @_;
 
 	my @devices = $vm->detach_device_list($type, @args);
 
@@ -72,3 +63,4 @@ sub list
 		$index++;
 	}
 }
+=cut
