@@ -108,6 +108,11 @@ sub _do_api_call
 			$retval = [];
 		}
 
+		# Clear any exception that was caught earlier so that the caller of _do_api_call 
+		# doesn't think there was an exception. If it did throw above, then it will catch
+		# that exception.
+		$@ = '';
+
 		print STDERR "==DONE=== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 
 		### Build and return response
@@ -121,6 +126,7 @@ sub _do_api_call
 		return to_json($resp[0], { convert_blessed => 1 });
 	}
 	else {
+		# This could be a single request in the multi-request format.
 		return to_json(\@resp, { convert_blessed => 1 });
 	}
 }

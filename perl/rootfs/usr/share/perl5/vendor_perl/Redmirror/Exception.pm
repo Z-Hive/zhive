@@ -138,11 +138,11 @@ sub throw
 		}
 	}
 
-	if (!ref($arg1)) {
+	if (! ref($arg1)) {
 		die Redmirror::Exception->new(
 				message => $arg1,
 				errno => int($!),
-				$@ ? (exception => $@) : (),
+				(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
 				@args
 			);
 	}
@@ -152,7 +152,7 @@ sub throw
 			message => $message,
 			data => $arg1,
 			errno => int($!),
-			$@ ? (exception => $@) : (),
+			(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
 			@args
 		);
 }

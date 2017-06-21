@@ -181,18 +181,6 @@ sub add_part
 	return $cloned_part;
 }
 
-# Send this request by itself
-sub send
-{
-	my ($self, @args) = @_;
-
-	my $client = Redmirror::API::Client->new(host => $self->{host});
-
-	my $resp = $client->_dispatch($self->_build_json(@args));
-
-	return $self->_process_json($client, $resp);
-}
-
 # Send multiple requests in parallel
 sub async_send_requests
 {
@@ -206,9 +194,6 @@ sub async_send_requests
 
 	if (!@requests) {
 		return;
-	}
-	elsif (@requests == 1) {
-		return $requests[0]->send(%args);
 	}
 
 	my $s = IO::Select->new();
@@ -260,9 +245,14 @@ sub async_send_requests
 	}
 
 	if (@exceptions) {
-		throw(@exceptions . " exception(s) received while processing requests ^",
-			exception_list => \@exceptions
-		);
+		if (@exceptions == 1) {
+			$exceptions[0]->throw();
+		}
+		else {
+			throw(@exceptions . " exception(s) received while processing requests ^",
+				exception_list => \@exceptions
+			);
+		}
 	}
 }
 

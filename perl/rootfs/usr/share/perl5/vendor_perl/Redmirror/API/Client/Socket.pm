@@ -78,7 +78,12 @@ sub _json_receive
 	my $fh = $self->{_sock};
 
 	my $ret = <$fh>;
-	chomp($ret) if defined($ret);
+	if (! defined($ret)) {
+		$self->throw("Unexpected end of socket connected to $self->{host}.");
+	}
+	else {
+		chomp($ret);
+	}
 
 	return $ret;
 }

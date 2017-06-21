@@ -24,9 +24,17 @@ BEGIN {
 $SIG{__DIE__} //=
 	sub
 	{
-		die @_ if ($^S); # If this is called within an eval, die like normal.
-		if (!$^S && ref($@) ne 'Redmirror::Exception')
-		{
+		if (ref($@)) {
+			if (ref($@) eq 'Redmirror::Exception') {
+				die $@;
+			}
+			else {
+				# This is a ref, let is stringify
+				throw("$_[0]");
+			}
+		}
+		else {
+			# This is a string, just throw as a string
 			throw($_[0]);
 		}
 	};

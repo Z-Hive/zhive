@@ -24,14 +24,7 @@ if (! $vm_name) {
 my $r = Redmirror->new();
 
 if (! $opts{list}) {
-	try {
-		$r->vm_detach($vm_name, $opts{type}, @ARGV);
-	};
-	catch {
-		my $err = $@;
-		print STDERR "Failed to detach device: $err->{message}\n";
-#		list($vm_name, $opts{type}, @ARGV);
-	};
+	$r->vm_detach($vm_name, $opts{type}, @ARGV);
 }
 #else {
 #	list($vm_name, $opts{type}, @ARGV);

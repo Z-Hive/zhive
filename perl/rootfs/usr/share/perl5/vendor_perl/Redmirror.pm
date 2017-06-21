@@ -1334,6 +1334,18 @@ sub vm_attach
 		$self->throw("Could not find vm $vm_name.");
 	}
 
+	my $ret;
+
+	my $location = $vm->locate();
+	if (defined($location) && $location ne hostname()) {
+		my $req = Redmirror::API::Request->new(host => $location);
+		my $remote = $req->add($self);
+		$ret = $remote->vm_attach($vm_name, @device_hashes);
+		async_send_requests($req);
+
+		return $req->result($ret);
+	}
+
 	my @devices;
 	foreach my $device (@device_hashes) {
 		my $dev;
@@ -1347,21 +1359,7 @@ sub vm_attach
 		push(@devices, $dev);
 	}
 
-	my $req;
-	my $location = $vm->locate();
-	if (defined($location) && $location ne hostname()) {
-		$req = Redmirror::API::Request->new(host => $location);
-		$vm = $req->add($vm);
-	}
-
-	my $ret = $vm->attach_devices(@devices);
-
-	if ($req) {
-		async_send_requests($req);
-		$ret = $req->result($ret);
-	}
-
-	return $ret;
+	return $vm->attach_devices(@devices);
 }
 
 sub vm_detach
@@ -1378,23 +1376,27 @@ sub vm_detach
 		$self->throw("Could not find vm $vm_name.");
 	}
 
-	my @devices = $vm->find_devices($type, @match_list);
-	if (@devices > 1) {
-		$self->throw("More than one device matched your removal specification, be more specific.");
-	}
+	my $ret;
 
-	my $req;
 	my $location = $vm->locate();
 	if (defined($location) && $location ne hostname()) {
-		$req = Redmirror::API::Request->new(host => $location);
-		$vm = $req->add($vm);
-	}
-
-	my $ret = $vm->detach_devices(@devices);
-
-	if ($req) {
+		my $req = Redmirror::API::Request->new(host => $location);
+		my $remote = $req->add($self);
+		$ret = $remote->vm_detach($vm_name, $type, @match_list);
 		async_send_requests($req);
+
 		$ret = $req->result($ret);
+	}
+	else {
+		my @devices = $vm->find_devices($type, @match_list);
+		if (@devices == 0) {
+			$self->throw("No devices matched your removal specification.");
+		}
+		elsif (@devices > 1) {
+			$self->throw("More than one device matched your removal specification, be more specific.");
+		}
+
+		$ret = $vm->detach_devices(@devices);
 	}
 
 	return $ret;
