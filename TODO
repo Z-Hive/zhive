@@ -1,8 +1,5 @@
 Release:
 	* Redmirror::Device refactor
-		* Methods
-			* Add pre_attach/post_detach
-
 		* Redmirror::Device::Disk::Removable
 			* Methiods
 				* insert/eject twig
