@@ -24,37 +24,11 @@ sub _class_vars
 	};
 }
 
-sub get_twig
+sub detect
 {
-	my $self = shift;
+	my ($class, %args) = @_;
 
-	if (! defined($self->{twig}) && defined($self->{xml})) {
-		$self->{twig} = XML::Twig->new();
-		$self->{twig}->parse($self->{xml});
-		delete($self->{xml});
-	}
-
-	return $self->{twig};
-}
-
-sub get_xml
-{
-	my $self = shift;
-
-	my $twig = $self->get_twig();
-
-	return undef unless defined($twig);
-	return $twig->sprint();
-}
-
-sub set_xml
-{
-	my ($self, $xml) = shift;
-
-	my $twig = XML::Twig->new();
-	$twig->parse($xml);
-
-	return $self->{twig} = $twig;
+	return $class->new(%args);
 }
 
 sub from_xml
@@ -106,11 +80,47 @@ sub from_template
 	return Redmirror::Device->from_xml($xml);
 }
 
-sub detect
+sub get_twig
 {
-	my ($class, %args) = @_;
+	my $self = shift;
 
-	return $class->new(%args);
+	if (! defined($self->{twig}) && defined($self->{xml})) {
+		$self->{twig} = XML::Twig->new();
+		$self->{twig}->parse($self->{xml});
+		delete($self->{xml});
+	}
+
+	return $self->{twig};
+}
+
+sub get_xml
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+
+	return undef unless defined($twig);
+	return $twig->sprint();
+}
+
+sub set_xml
+{
+	my ($self, $xml) = shift;
+
+	my $twig = XML::Twig->new();
+	$twig->parse($xml);
+
+	return $self->{twig} = $twig;
+}
+
+sub pre_attach
+{
+	return 1;
+}
+
+sub post_detach
+{
+	return 1;
 }
 
 sub TO_JSON
@@ -148,6 +158,36 @@ L<Redmirror::Object>
 
 =over 4
 
+=item my $dev = Redmirror::Device->detect(%vars);
+
+Detect the Redmirror::Device class and returns it. Since this method is
+in the base class, it will return a generic Redmirror::Device object.
+
+
+=item my $dev = Redmirror::Device->from_xml($xml);
+
+Returns a device object from $xml. This method detects the appropriate
+child class from the XML and its contents and returns it. For
+example, if the XML is of a LVM thin device, it will use the device
+path in $xml determine that it is an LVM thin device and return a
+L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
+
+
+=item my $dev = Redmirror::Device->from_twig($twig);
+
+Returns a device object from $twig. This method detects the appropriate
+child class from the $twig and its contents and returns it. For
+example, if the $twig is of a LVM thin device, it will use the device
+path in $twig determine that it is an LVM thin device and return a
+L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
+
+
+=item my $dev = Redmirror::Device->from_template($type, %vars);
+
+Returns a device object of $type from the template variables %vars. See
+L<Redmirror::Template> for more information.
+
+
 =item my $twig = $dev->get_twig();
 
 Returns $dev->{twig}.
@@ -165,23 +205,15 @@ Returns the XML derived from $dev->{twig}.
 Updated $dev->{twig} using $xml.
 
 
-=item my $dev = Redmirror::Device->from_xml($xml);
+=item $dev->pre_attach();
 
-Returns a device object from $xml. This method detects the appropriate
-child class from the XML and its contents and returns it. For
-example, if the XML is of a LVM thin device, it will use the device
-path in $xml determine that it is an LVM thin device and return a
-L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
+Some Devices have pre_attach methods. Not all devices need it, so we
+create a stump method in the base class that does nothing.
 
 
-=item my $dev = Redmirror::Device->from_template($type, %vars);
+=item $dev->post_detach();
 
-Returns a device object of $type from the template variables %vars. See
-L<Redmirror::Template> for more information.
-
-=item my $dev = Redmirror::Device->detect(%vars);
-
-Detect the Redmirror::Device class and returns it. Since this method is
-in the base class, it will return a generic Redmirror::Device object.
+Some Devices have post_detach methods. Not all devices need it, so we
+create a stump method in the base class that does nothing.
 
 =back

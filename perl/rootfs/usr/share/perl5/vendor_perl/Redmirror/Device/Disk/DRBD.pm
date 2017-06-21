@@ -480,6 +480,24 @@ sub new_current_uuid
 	return ($? >> 8) == 0;
 }
 
+sub pre_attach
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+
+	return $ll_dev->pre_attach() && $self->primary();
+}
+
+sub post_detach
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+
+	return $self->secondary() && $ll_dev->post_detach();
+}
+
 sub get_ll_dev
 {
 	my $self = shift;

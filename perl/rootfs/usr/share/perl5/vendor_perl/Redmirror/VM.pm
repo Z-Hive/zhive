@@ -494,11 +494,13 @@ sub _attach_devices
 
 	foreach my $device (@devices) {
 		my $xml = $device->get_xml();
+		$device->pre_attach();
 
 		try {
 			$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		};
 		catch {
+			$device->post_detach();
 			$self->throw("Failed to attach device to $self->{vm_name}: " . $@->message());
 		};
 
@@ -509,6 +511,7 @@ sub _attach_devices
 			catch {
 				my $e = $@;
 				eval { $dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG); };
+				$device->post_detach();
 				$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
 			};
 		}
@@ -656,13 +659,25 @@ sub _detach_devices
 	my $dom = $self->_sysvirt_dom();
 	my $is_active = $self->is_active();
 	foreach my $device (@devices) {
-
 		my $xml = $device->get_xml();
+
 		if ($is_active) {
-			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
+			try {
+				$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
+			};
+			catch {
+				$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
+			};
 		}
 
-		$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+		try {
+			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+		};
+		catch {
+			$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
+		};
+
+		$device->post_detach();
 	}
 
 	return 1;
