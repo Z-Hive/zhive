@@ -1,8 +1,4 @@
 Release:
-
-	* vm-detach
-		* Support remote detach such as vm_attach
-
 	* Redmirror::Device refactor
 		* Methods
 			* Add pre_attach/post_detach
