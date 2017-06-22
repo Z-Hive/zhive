@@ -314,6 +314,42 @@ sub cleanup
 	return _pcs_resource($args{cib}, 'cleanup', $self->{vm_name});
 }
 
+sub locate
+{
+	my $self = shift;
+
+	return Redmirror::Pacemaker->locate($self->{vm_name});
+}
+
+sub is_active
+{
+	my $self = shift;
+
+	return ($self->state() =~ /RUNNING|BLOCKED|PAUSED|SUSPENDED/);
+}
+
+sub state
+{
+	my ($self, $text) = @_;
+
+	my $dom = $self->_sysvirt_dom();
+	my ($state, $reason) = $dom->get_state();
+
+	return $_sysvirt_vm_state_text{$_sysvirt_vm_state{$state}} if $text;
+	return $_sysvirt_vm_state{$state};
+}
+
+sub state_reason
+{
+	my ($self, $text) = @_;
+
+	my $dom = $self->_sysvirt_dom();
+	my ($state, $reason) = $dom->get_state();
+
+	return $_sysvirt_vm_state_reason_text{$_sysvirt_vm_state_reason{$state}->{$reason}} if $text;
+	return $_sysvirt_vm_state_reason{$state}->{$reason};
+}
+
 sub delete
 {
 	my ($self, %args) = @_;
@@ -327,13 +363,6 @@ sub delete
 	return $ret;
 }
 
-sub locate
-{
-	my $self = shift;
-
-	return Redmirror::Pacemaker->locate($self->{vm_name});
-}
-
 sub libvirt_destroy
 {
 	my $self = shift;
@@ -344,7 +373,7 @@ sub libvirt_destroy
 		$dom->destroy();
 	};
 	catch {
-		$self->throw("Failed to destroy $self->{vm_name}.");
+		$self->throw("Failed to destroy $self->{vm_name}: " . $@->message());
 	};
 
 	return 1;
@@ -360,7 +389,7 @@ sub libvirt_suspend
 		$dom->suspend();
 	};
 	catch {
-		$self->throw("Failed to suspend $self->{vm_name}.");
+		$self->throw("Failed to suspend $self->{vm_name}: " . $@->message());
 	};
 
 	return 1;
@@ -376,7 +405,7 @@ sub libvirt_resume
 		$dom->resume();
 	};
 	catch {
-		$self->throw("Failed to resume $self->{vm_name}.");
+		$self->throw("Failed to resume $self->{vm_name}: " . $@->message());
 	};
 
 	return 1;
@@ -391,7 +420,7 @@ sub libvirt_undefine
 		$dom->undefine();
 	};
 	catch {
-		$self->throw("Unable to undefine $self->{vm_name}.");
+		$self->throw("Unable to undefine $self->{vm_name}: " . $@->message());
 	};
 
 	return 1;
@@ -418,7 +447,7 @@ sub _libvirt_define
 		$self->{_dom} = $virt->define_domain($xml);
 	};
 	catch {
-		$self->throw("Unable to define $self->{vm_name}.");
+		$self->throw("Unable to define $self->{vm_name}: " . $@->message());
 	};
 
 	return 1;
@@ -434,50 +463,95 @@ sub libvirt_get_uuid
 		$uuid = $dom->get_uuid_string();
 	};
 	catch {
-		$self->throw("Unable to obtain UUID for $self->{vm_name}");
+		$self->throw("Unable to obtain UUID for $self->{vm_name}: " . $@->message());
 	};
 
 	return $uuid;
 }
 
-sub get_start_time
+sub find_devices
 {
-	my $self = shift;
+	my ($self, $devtype, @match_list) = @_;
 
-	my $uuid = $self->libvirt_get_uuid();
+	my @device_list = $self->_device_twig_list();
 
-	my @pid = pid_find("qemu-kvm.*-uuid $uuid");
+	my @devices_matched;
+	foreach my $device (@device_list) {
+		next if (defined($devtype) && $device->tag() ne $devtype);
 
-	if (@pid > 1) {
-		$self->throw("More than one process running with UUID $uuid.");
+		my $xml = $device->sprint();
+		my @dots = _hash_to_dots(XMLin($xml, KeepRoot => 1));
+
+		# Make sure each match filter that was passed matches at least one part
+		# of this device. This has the convenient side effect of matching the
+		# device if no matches were passed in case there is only one device of
+		# that type.
+		my $matches = @match_list;
+		foreach my $match (@match_list) {
+			# Decrement the count if we find a match.
+			foreach my $dot (@dots) {
+				if ($dot =~ /\Q$match\E$/) {
+					$matches--;
+					last;
+				}
+			}
+		}
+
+		# If we decrement the count down to 0, we matched every match filter.
+		if ($matches == 0) {
+			$device->root()->delete();
+			push(@devices_matched, Redmirror::Device->from_twig($device));
+		}
 	}
-	elsif (!@pid) {
-		$self->throw("Cannot find PID of UUID $uuid.");
+
+	return @devices_matched;
+}
+
+sub update_device
+{
+	my ($self, $device) = @_;
+
+	my $dom = $self->_sysvirt_dom();
+	my $xml = $device->get_xml();
+
+	try {
+		$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+	};
+	catch {
+		$self->throw("Failed to modify device for $self->{vm_name}: " . $@->message());
+	};
+
+	if ($self->is_active()) {
+		try {
+			$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_FORCE);
+		};
+		catch {
+			$self->throw("Failed to modify device for $self->{vm_name}: " . $@->message());
+		};
 	}
 
-	my $filename = "/proc/$pid[0]/.";
-	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($filename);
+	$self->_update_config_date();
 
-	return $mtime;
+	return 1;
 }
 
 sub attach_device
 {
-	my ($self, @args) = @_;
+	my ($self, @devices) = @_;
 
-	return $self->attach_devices(@args);
+	return $self->attach_devices(@devices);
 }
 
 sub attach_devices
 {
-	my ($self, @args) = @_;
+	my ($self, @devices) = @_;
 
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
-	if ($self->_attach_devices(@args)) {
+	if ($self->_attach_devices(@devices)) {
 		$self->_update_config_date();
 		return 1;
 	}
@@ -520,72 +594,62 @@ sub _attach_devices
 	return 1
 }
 
-sub _device_xml_list
+# The only difference between detach_device and _detach_device is
+# that detach_device first calls _detach_device and then updates the
+# configuration date for the VM so that XML will propagate.
+sub detach_device
 {
-	my $self = shift;
+	my ($self, @devices) = @_;
 
-	my @twig_devices = $self->_device_twig_list();
-
-	my @devices;
-	foreach my $twig (@twig_devices) {
-		push(@devices, $twig->sprint());
-	}
-
-	return @devices;
+	return $self->detach_devices(@devices);
 }
 
-sub _device_twig_list
+sub detach_devices
 {
-	my $self = shift;
+	my ($self, @devices) = @_;
 
-	my $twig = $self->_get_twig();
-
-	my @devices;
-	foreach my $devices ($twig->root->children('devices')) {
-		foreach my $device ($devices->children()) {
-			push(@devices, $device);
-		}
+	my $location = $self->locate();
+	if (defined($location) && $location ne hostname()) {
+		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot detach device.");
 	}
 
-	return @devices;
+	if ($self->_detach_devices(@devices)) {
+		$self->_update_config_date();
+		return 1;
+	}
+
+	return 0;
 }
 
-sub find_devices
+sub _detach_devices
 {
-	my ($self, $devtype, @match_list) = @_;
+	my ($self, @devices) = @_;
 
-	my @device_list = $self->_device_twig_list();
+	my $dom = $self->_sysvirt_dom();
+	my $is_active = $self->is_active();
+	foreach my $device (@devices) {
+		my $xml = $device->get_xml();
 
-	my @devices_matched;
-	foreach my $device (@device_list) {
-		next if (defined($devtype) && $device->tag() ne $devtype);
-
-		my $xml = $device->sprint();
-		my @dots = _hash_to_dots(XMLin($xml, KeepRoot => 1));
-
-		# Make sure each match filter that was passed matches at least one part
-		# of this device. This has the convenient side effect of matching the
-		# device if no matches were passed in case there is only one device of
-		# that type.
-		my $matches = @match_list;
-		foreach my $match (@match_list) {
-			# Decrement the count if we find a match.
-			foreach my $dot (@dots) {
-				if ($dot =~ /\Q$match\E$/) {
-					$matches--;
-					last;
-				}
-			}
+		if ($is_active) {
+			try {
+				$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
+			};
+			catch {
+				$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
+			};
 		}
 
-		# If we decrement the count down to 0, we matched every match filter.
-		if ($matches == 0) {
-			$device->root()->delete();
-			push(@devices_matched, Redmirror::Device->from_twig($device));
-		}
+		try {
+			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+		};
+		catch {
+			$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
+		};
+
+		$device->post_detach();
 	}
 
-	return @devices_matched;
+	return 1;
 }
 
 # Return a de-duplicated list of device info in dotted format.
@@ -623,64 +687,6 @@ sub detach_device_list
 	}
 
 	return @filtered_devs;
-}
-
-# The only difference between detach_device and _detach_device is
-# that detach_device first calls _detach_device and then updates the
-# configuration date for the VM so that XML will propagate.
-sub detach_device
-{
-	my ($self, @args) = @_;
-
-	return $self->detach_devices(@args);
-}
-
-sub detach_devices
-{
-	my ($self, @args) = @_;
-
-	my $location = $self->locate();
-	if (defined($location) && $location ne hostname()) {
-		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot detach device.");
-	}
-
-	if ($self->_detach_devices(@args)) {
-		$self->_update_config_date();
-		return 1;
-	}
-
-	return 0;
-}
-
-sub _detach_devices
-{
-	my ($self, @devices) = @_;
-
-	my $dom = $self->_sysvirt_dom();
-	my $is_active = $self->is_active();
-	foreach my $device (@devices) {
-		my $xml = $device->get_xml();
-
-		if ($is_active) {
-			try {
-				$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
-			};
-			catch {
-				$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
-			};
-		}
-
-		try {
-			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
-		};
-		catch {
-			$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
-		};
-
-		$device->post_detach();
-	}
-
-	return 1;
 }
 
 sub import_xml
@@ -777,13 +783,6 @@ sub snapshot_xml
 	return 1;
 }
 
-sub is_active
-{
-	my $self = shift;
-
-	return ($self->state() =~ /RUNNING|BLOCKED|PAUSED|SUSPENDED/);
-}
-
 sub refresh_disks
 {
 	my $self = shift;
@@ -825,6 +824,27 @@ sub get_name
 	my $self = shift;
 
 	return $self->{vm_name};
+}
+
+sub get_start_time
+{
+	my $self = shift;
+
+	my $uuid = $self->libvirt_get_uuid();
+
+	my @pid = pid_find("qemu-kvm.*-uuid $uuid");
+
+	if (@pid > 1) {
+		$self->throw("More than one process running with UUID $uuid.");
+	}
+	elsif (!@pid) {
+		$self->throw("Cannot find PID of UUID $uuid.");
+	}
+
+	my $filename = "/proc/$pid[0]/.";
+	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($filename);
+
+	return $mtime;
 }
 
 # TODO: support returning ISOs which show up as $source->{source}->{file}
@@ -874,16 +894,6 @@ sub get_xml
 	};
 
 	return $xml;
-}
-
-sub _get_twig
-{
-	my $self = shift;
-
-	my $twig = XML::Twig->new();
-	$twig->parse($self->get_xml());
-
-	return $twig;
 }
 
 sub get_snapshots
@@ -943,28 +953,6 @@ sub get_attr
 	my ($self, %opts) = @_;
 
 	return Redmirror::Pacemaker->resource_attr(%opts, resource => $self->{vm_name});
-}
-
-sub state
-{
-	my ($self, $text) = @_;
-
-	my $dom = $self->_sysvirt_dom();
-	my ($state, $reason) = $dom->get_state();
-
-	return $_sysvirt_vm_state_text{$_sysvirt_vm_state{$state}} if $text;
-	return $_sysvirt_vm_state{$state};
-}
-
-sub state_reason
-{
-	my ($self, $text) = @_;
-
-	my $dom = $self->_sysvirt_dom();
-	my ($state, $reason) = $dom->get_state();
-
-	return $_sysvirt_vm_state_reason_text{$_sysvirt_vm_state_reason{$state}->{$reason}} if $text;
-	return $_sysvirt_vm_state_reason{$state}->{$reason};
 }
 
 sub _pcs_resource
@@ -1109,6 +1097,46 @@ sub _parse_xml
 	return XMLin($xml, ForceArray => [ qw/disk device controller interface serial input video graphics console/ ]);
 }
 
+sub _device_xml_list
+{
+	my $self = shift;
+
+	my @twig_devices = $self->_device_twig_list();
+
+	my @devices;
+	foreach my $twig (@twig_devices) {
+		push(@devices, $twig->sprint());
+	}
+
+	return @devices;
+}
+
+sub _device_twig_list
+{
+	my $self = shift;
+
+	my $twig = $self->_get_twig();
+
+	my @devices;
+	foreach my $devices ($twig->root->children('devices')) {
+		foreach my $device ($devices->children()) {
+			push(@devices, $device);
+		}
+	}
+
+	return @devices;
+}
+
+sub _get_twig
+{
+	my $self = shift;
+
+	my $twig = XML::Twig->new();
+	$twig->parse($self->get_xml());
+
+	return $twig;
+}
+
 sub _sysvirt_dom
 {
 	my $self = shift;
@@ -1153,22 +1181,24 @@ L<Redmirror::Object>
 
 =item $vm->assign(%opts);
 
-Assign $vm to a hypervisor. Allowed arguments are:
+Assign $vm to a hypervisor.
+
+Options include:
 
 =over 4
 
 =item host => I<host>
 
-Host to assign $vm to.
+Assign $vm to I<host>.
 
 =item reason => I<reason>
 
-Reason for the assignment. Defaults to C<migrate>
+Assign $vm to I<host> for I<reason>. Default is C<migrate>
 
 =item score => I<score>
 
-Set the integer score for the reason. The higher the absolute value
-of the score, the more weight it carries. Negative valuesindicate that
+Set the integer score for the I<reason>. The higher the absolute value
+of the score, the more weight it carries. Negative values indicate that
 you do not wish the VM to run on I<host>. C<INFINITY> and C<-INFINITY>
 can also be used. Default is 100.
 
@@ -1185,15 +1215,17 @@ Clear all assignments for $vm.
 Returns 1 on success and throws on failure.
 
 
-=item $vm->enable();
+=item $vm->enable(I<%opts>);
 
-Enable $vm, allowing it to start. Options include:
+Enable $vm, allowing it to start.
+
+Options include:
 
 =over 4
 
-=item cib => $cib
+=item cib => I<$cib>
 
-$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
+I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1201,7 +1233,9 @@ $vm as part of a transaction.
 
 =item $vm->disable(%opts);
 
-Disable $vm, causing Redmirror to issue a shutdown. Options include:
+Disable $vm, resulting in Redmirror issuing a shutdown.
+
+Options include:
 
 =over 4
 
@@ -1209,72 +1243,63 @@ Disable $vm, causing Redmirror to issue a shutdown. Options include:
 
 Disable and force-stop the VM instead of gracefully shutting it down.
 
-=item cib => $cib
+=item cib => I<$cib>
 
-$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to disable
+I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to disable
 $vm as part of a transaction.
 
 =back
 
 
-=item $vm->destroy(%opts);
+=item $vm->destroy(I<%opts>);
 
-Disable and force-stop $vm. Same as running $vm->disable(destroy => 1).
+Disable and force-stop $vm. Same as $vm->disable(destroy => 1). I<%opts>
+is passed to $vm->disable(I<%opts>).
 
 
-=item $vm->manage(%opts);
+=item $vm->manage(I<%opts>);
 
-Set $vm to be managed by Pacemaker. Options include:
+Set $vm to be managed by Pacemaker.
+
+Options include:
 
 =over 4
 
-=item cib => $cib
+=item cib => I<$cib>
 
-$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
-$vm as part of a transaction.
+I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to
+enable $vm as part of a transaction.
 
 =back
 
 
-=item $vm->unmanage(%opts);
+=item $vm->unmanage(I<%opts>);
 
-Set $vm to not be managed by Pacemaker. Options include:
+Set $vm to not be managed by Pacemaker.
+
+Options include:
 
 =over 4
 
-=item cib => $cib
+=item cib => I<$cib>
 
-$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
-$vm as part of a transaction.
+I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to
+enable $vm as part of a transaction.
 
 =back
 
 
-=item $vm->cleanup(%opts);
+=item $vm->cleanup(I<%opts>);
 
-Cleans up $vm, clearing all failed states. Options include:
+Cleans up $vm, clearing all failed states.
 
-=over 4
-
-=item cib => $cib
-
-$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
-$vm as part of a transaction.
-
-=back
-
-
-=item $vm->delete(%opts);
-
-Delete $vm. When a VM is deleted, its XML is back up to
-/var/lib/redmirror/shared/snapshots/xml/<date>_deleted_vmname.xml and
-each attached DRBD lower-level device is renamed to <date>_deleted_<name>-drbd. Options include:
+Options include:
 
 =over 4
 
-=item cib => $cib
+=item cib => I<$cib>
 
-$cib is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
+I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1283,6 +1308,44 @@ $vm as part of a transaction.
 =item my $location = $vm->locate();
 
 Returns the running location of $vm. If $vm is not running, returns undef.
+
+
+=item $vm->is_active();
+
+Query the machine's running state on the local hypervisor. Returns 1 if it is running, 0 if not.
+
+In this sense, running means that it is loaded in libvirt sufficient to manipulate devices.
+
+
+=item my $state = $vm->state($text);
+
+Returns the state of $vm. If $text is set to 1, returns a more detailed
+description.
+
+
+=item my $state_reason = $vm->state_reason($text);
+
+Returns the textual enum reason for the state of $vm. If $text is set to 1, returns
+a detailed textual description.
+
+
+=item $vm->delete(I<%opts>);
+
+Delete $vm. When a VM is deleted, its XML is back up to
+/var/lib/redmirror/shared/snapshots/xml/<date>_deleted_<vm_name>.xml
+and each attached DRBD lower-level device is renamed to
+<date>_deleted_<name>-drbd.
+
+Options include:
+
+=over 4
+
+=item cib => I<$cib>
+
+I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
+$vm as part of a transaction.
+
+=back
 
 
 =item $vm->libvirt_destroy();
@@ -1305,129 +1368,120 @@ success, otherwise throws.
 
 =item $vm->libvirt_undefine();
 
-Undefine $vm from libvirt. Returns 1 on success, otherwise throws.
+Undefine $vm from libvirt. Connects to libvirt directly. Returns 1 on
+success, otherwise throws.
 
 
-=item $vm->libvirt_define($xml);
+=item $vm->libvirt_define(I<$xml>);
 
-Define $vm with $xml. Returns 1 on success, otherwise throws.
+Define $vm with I<$xml>. Connects to libvirt directly. Returns 1 on
+success, otherwise throws.
 
 
 =item my $uuid = $vm->libvirt_get_uuid();
 
-Get the UUID of $vm from Libvirt. Returns the UUID on success, otherwise
-throws.
+Get the UUID of $vm. Connects to libvirt directly. Returns the UUID on
+success, otherwise throws.
 
 
-=item my $start_time = $vm->get_start_time();
+=item my @devices = $vm->find_devices(I<$type>, I<@filters>);
 
-Returns the Unix time that the QEMU process launched by Libvirt was
-started. Note that this resets on migration since it is a new process.
-
-
-=item $vm->attach_device(%device);
-
-Attach %device to $vm. Required argument:
-
-=over 4
-
-=item template => I<path>
-
-Path to the device template to use. Format is [/etc/redmirror/templates/devices/]I<type>[/template].
-The default "template" is "default".
-
-Allowed I<type>s are:
-
-=over 4
-
-=item disk
-
-=item interface
-
-=item controller
-
-=item Others: see directory listing.  You may create custom types and templates if you wish.
-
-=back
-
-=back
-
-See the template you wish to use for additional required and optional arguments.
+Returns a list of L<Redmirror::Device>::* objects of I<$type> filtered
+by I<@filters>.
 
 
-=item $vm->_attach_device($type, @match_list);
+=item $vm->update_device(I<$device>);
 
-The only difference between attach_device and _attach_device is
-that attach_device first calls _attach_device and then updates the
+Update I<$device> attached to $vm. This method uses the modified XML
+of I<$device>. See the perldoc for the appropriate L<Redmirror::Device>::*
+object for methods used to update device definitions.
+
+
+=item $vm->attach_devices(I<@devices>);
+
+Attach each I<$device> in I<@devices> to $vm. I<@devices> is an array
+of L<Redmirror::Device>::* objects.
+
+
+=item $vm->attach_device(I<@devices>);
+
+Alias for $vm->attach_devices(I<@devices>);
+
+
+=item $vm->_attach_devices(I<@devices>);
+
+The only difference between attach_devices and _attach_devices is
+that attach_devices first calls _attach_devices and then updates the
+configuration date for $vm so that the XML will propagate.
+
+
+=item $vm->detach_devices(I<@devices>);
+
+
+Detach each I<$device> in I<@devices> from $vm. I<@devices> is an array
+of L<Redmirror::Device>::* objects.
+
+
+=item $vm->detach_device(I<@devices>);
+
+Alias for $vm->detach_devices(<@devices>);
+
+
+=item $vm->_detach_devices(I<@devices>);
+
+The only difference between detach_devices and _detach_devices is
+that detach_devices first calls _detach_devices and then updates the
 configuration date for the VM so that XML will propagate.
 
 
-=item $vm->detach_device($type, @match_list);
+=item my @dev_list = $vm->detach_device_list(I<$type>, I<@filter>);
 
-Detach the device of I<type> $type that matches each I<match> in @match_list.
-
-Example I<match> format with I<type> disk: source.dev=/dev/vg/volume
-
-Note that I<type> matches from right to left and must match a
-single entry. For example, I<type> in the above example could be
-C</dev/vg/volume>, but if C</dev/vg/volume> was attached twice, it would
-fail since it did not match uniquely. In that case you will also want to
-specify the target dev or some other unique property, e.g. @match_list
-would be  [ C<disk.target.dev=sdb>, C</dev/vg/volume> ].
-
-=item $vm->_detach_device($type, @match_list);
-
-The only difference between detach_device and _detach_device is
-that detach_device first calls _detach_device and then updates the
-configuration date for the VM so that XML will propagate.
-
-=item my $vm = Redmirror::VM->import_xml($xml, @devices);
-
-Define and import new Redmirror::VM object using $xml.
-
-@devices is a list of hashrefs in the same format passed as a hash to
-$vm->attach_device(%device).
+Returns a list of dot-formatted devices of I<$type> filtered by I<@filter>.
 
 
-=item $vm->snapshot(%opts);
+=item my $vm = Redmirror::VM->import_xml(I<$xml>, I<@devices>);
 
-Snapshot each disk attached to $vm. Allowed options are:
+Define and import new Redmirror::VM object using I<$xml>.
+
+I<@devices> is a list L<Redmirror::Device>::* objects.
+
+
+=item $vm->snapshot(I<%opts>);
+
+Snapshot each disk attached to $vm.
+
+Allowed options are:
 
 =over 4
 
-=item date
+=item date => I<date>
 
 Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-HH-MM-SS>.
 
-=item tag
+=item tag => I<tag>
 
 Tag to use for the snapshots. Default is C<manual>.
 
 =back
 
 
-=item $vm->snapshot_xml(%opts);
+=item $vm->snapshot_xml(I<%opts>);
 
-Snapshot the XML definition of $vm. Allowed options are:
+Snapshot the XML definition of $vm.
+
+Allowed options are:
 
 =over 4
 
-=item date
+=item date => I<date>
 
 Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-HH-MM-SS>.
 
-=item tag
+=item tag => I<tag>
 
 Tag to use for the snapshots. Default is C<manual>.
 
 =back
-
-
-=item $vm->is_active();
-
-Query the machine's running state on the local hypervisor. Returns 1 if it is running, 0 if not.
-
-In this sense, running means that it is loaded in libvirt sufficient to manipulate devices.
 
 
 =item $vm->refresh_disks();
@@ -1435,14 +1489,20 @@ In this sense, running means that it is loaded in libvirt sufficient to manipula
 Send a resize request to the attached disks and send a size update to $vm.
 
 
-=item my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+=item my $vm = Redmirror::VM->get_vm_by_name(I<$vm_name>);
 
-Returns a Redmirror::VM object of the name $vm_name if it exists, otherwise returns undef.
+Returns a Redmirror::VM object of the name I<$vm_name> if it exists, otherwise returns undef.
 
 
 =item my $vm_name = $vm->get_name();
 
 Returns the name of $vm.
+
+
+=item my $start_time = $vm->get_start_time();
+
+Returns the Unix time that the QEMU process launched by libvirt was
+started. Note that this resets on migration since it is a new process.
 
 
 =item my @disks = $vm->get_disks();
@@ -1455,28 +1515,38 @@ Returns an array of L<Redmirror::Device::Disk>::* objects that are attacked to $
 Returns the libvirt XML definition of $vm.
 
 
-=item my $xml = $vm->get_snapshot_xml($date, $tag);
+=item my @snapshots = $vm->get_snapshots(I<$date>, I<$tag>);
 
-Returns the libvirt XML definition of a snapshot of $vm. Required options are:
+Returns a list of snapshots Given I<$date> and I<$tag>. Both I<$date>
+and I<$tag> are optional and may be omitted or passed as undef. The
+format of I<$date> is the same as for get_snapshot_xml.
+
+
+=item my $xml = $vm->get_snapshot_xml(I<$date>, I<$tag>);
+
+Returns the libvirt XML definition of a snapshot of $vm.
+
+Required options are:
 
 =over 4
 
-=item $date
+=item <$date>
 
 The date of the snapshot. This can be a substring of the stanard date
 format I<YYYY-mm-dd-HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
 
-=item $tag
+=item I<$tag>
 
 The tag of the snapshot.
 
 =back
 
 
-=item my $value = $vm->get_attr(%opts);
+=item my $value = $vm->get_attr(I<%opts>);
 
-Returns the value of a crm attribute of $vm given a type and key. Required
-arguments:
+Returns the value of a crm attribute of $vm given a type and key.
+
+Required arguments:
 
 =over 4
 
@@ -1484,25 +1554,14 @@ arguments:
 
 Type of attribute to obtain.
 
-=item key => I<value>
+=item key => I<key>
 
-The key of the provided type. The value of key depends on the type you choose.
+The I<key> of the provided type. Available keys depend on the I<type>
+you choose.
 
 =back
 
 I<Example>: my $config = $vm->get_attr(type => instance, key => config);
-
-
-=item my $state = $vm->state($text);
-
-Returns the state of $vm. If $text is set to 1, returns a more detailed
-description.
-
-
-=item my $state_reason = $vm->state_reason($text);
-
-Returns the textual enum reason for the state of $vm. If $text is set to 1, returns
-a detailed textual description.
 
 
 =back

@@ -149,6 +149,7 @@ Redmirror::Device - Manage device objects.
 
     my $device = Redmirror::Device->from_xml($xml);
 
+
 =head2 Parent
 
 L<Redmirror::Object>
@@ -158,33 +159,33 @@ L<Redmirror::Object>
 
 =over 4
 
-=item my $dev = Redmirror::Device->detect(%vars);
+=item my $dev = Redmirror::Device->detect(I<%vars>);
 
 Detect the Redmirror::Device class and returns it. Since this method is
 in the base class, it will return a generic Redmirror::Device object.
 
 
-=item my $dev = Redmirror::Device->from_xml($xml);
+=item my $dev = Redmirror::Device->from_xml(I<$xml>);
 
-Returns a device object from $xml. This method detects the appropriate
+Returns a device object from I<$xml>. This method detects the appropriate
 child class from the XML and its contents and returns it. For
 example, if the XML is of a LVM thin device, it will use the device
-path in $xml determine that it is an LVM thin device and return a
+path in I<$xml> determine that it is an LVM thin device and return a
 L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
 
 
-=item my $dev = Redmirror::Device->from_twig($twig);
+=item my $dev = Redmirror::Device->from_twig(I<$twig>);
 
-Returns a device object from $twig. This method detects the appropriate
-child class from the $twig and its contents and returns it. For
-example, if the $twig is of a LVM thin device, it will use the device
-path in $twig determine that it is an LVM thin device and return a
+Returns a device object from I<$twig>. This method detects the appropriate
+child class from the I<$twig> and its contents and returns it. For
+example, if the I<$twig> is of a LVM thin device, it will use the device
+path in I<$twig> determine that it is an LVM thin device and return a
 L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
 
 
-=item my $dev = Redmirror::Device->from_template($type, %vars);
+=item my $dev = Redmirror::Device->from_template(I<$type>, I<%vars>);
 
-Returns a device object of $type from the template variables %vars. See
+Returns a device object of I<$type> from the template variables I<%vars>. See
 L<Redmirror::Template> for more information.
 
 
@@ -200,9 +201,9 @@ defined, returns undef.
 Returns the XML derived from $dev->{twig}.
 
 
-=item $dev->set_xml($xml);
+=item $dev->set_xml(I<$xml>);
 
-Updated $dev->{twig} using $xml.
+Updated $dev->{twig} using I<$xml>.
 
 
 =item $dev->pre_attach();
