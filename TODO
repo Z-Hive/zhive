@@ -1,26 +1,25 @@
 Release:
-	* Redmirror::Device refactor
-		* Redmirror::Device::Disk::Removable
-			* Methiods
-				* insert/eject twig
+	* vm-device
+		* insert/eject, others?
+
+	* vm-migrate
+		* not detecting failures? (with cdrom attached, initiated migrate, vm failed, vm-migrate was still waiting)
 
 	* Make Perl
 		* vm-config-sync
 
-	* vm-add
-		* --from-snapshot <full snapshot name>
-			* support using Twig to change the name to the new name
-		* support --iso
-
 	* Redmirror::VM notes
-		* update_devices(@devObjs) (test insert/eject using update_devices)
-
 		* vm_add_from_snapshot: support names
 			* get_disk()
 				* use twig instead of _device_tree
 				* remove devices_only (update vm_add_from_snapshot)
 		* _parse_xml -> import_xml
 		* _get_dom_tree -> _device_tree -> get_disks
+
+	* vm-add
+		* --from-snapshot <full snapshot name>
+			* support using Twig to change the name to the new name
+		* support --iso
 
 	* Documentation:
 		* Redmirror::VM detach/attach and related methods. Note that list can support undef $type
