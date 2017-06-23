@@ -10,6 +10,8 @@ Release:
 
 	* Redmirror::VM notes
 		* vm_add_from_snapshot: support names
+			* Redmirror::VM::Snapshot
+				* @snap_objects = Redmirror::VM::Snapshot->get_snapshots()
 			* get_disk()
 				* use twig instead of _device_tree
 				* remove devices_only (update vm_add_from_snapshot)
@@ -19,6 +21,8 @@ Release:
 	* vm-add
 		* --from-snapshot <full snapshot name>
 			* support using Twig to change the name to the new name
+			* Delete uuid
+			* Delete MACs from interfaces
 		* support --iso
 
 	* Documentation:
