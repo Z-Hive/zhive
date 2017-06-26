@@ -51,9 +51,9 @@ sub from_twig
 
 	# Detach ourself from the incoming twig which might be part of a
 	# greater heirarchy.
-	if ($twig->parent() || $twig->sibling(-1) || $twig->sibling(1)) {
-		$twig = $twig->copy();
-	}
+#	if ($twig->parent() || $twig->sibling(-1) || $twig->sibling(1)) {
+#		$twig = $twig->copy();
+#	}
 
 	my %class = (
 			disk		=> 'Redmirror::Device::Disk',
@@ -113,12 +113,38 @@ sub set_xml
 	return $self->{twig} = $twig;
 }
 
+sub set_twig
+{
+	my ($self, $twig) = @_;
+
+	delete($self->{xml});
+
+	return $self->{twig} = $twig;
+}
+
+sub detach_twig
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+	if ($twig->parent() || $twig->sibling(-1) || $twig->sibling(1)) {
+		$self->{twig} = $twig->copy();
+	}
+
+	return $self;
+}
+
 sub pre_attach
 {
 	return 1;
 }
 
 sub post_detach
+{
+	return 1;
+}
+
+sub fixup_twig
 {
 	return 1;
 }

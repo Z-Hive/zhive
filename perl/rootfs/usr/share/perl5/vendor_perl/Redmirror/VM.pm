@@ -7,6 +7,7 @@ use warnings;
 use Redmirror;
 use Redmirror::Common;
 use Redmirror::Exception;
+use Redmirror::API::Request;
 use Redmirror::Template;
 use Redmirror::Device;
 use Redmirror::Device::Disk;
@@ -471,15 +472,25 @@ sub libvirt_get_uuid
 
 sub find_devices
 {
+	my ($self, @args) = @_;
+
+	# Usually we want to detach the twig from the twig's root so as not to
+	# modify the original XML tree. If ever you wish to have an uncloned copy,
+	# call _find_devices();
+	return map { $_->detach_twig() } $self->_find_devices(@args);
+}
+
+sub _find_devices
+{
 	my ($self, $devtype, @match_list) = @_;
 
-	my @device_list = $self->_device_twig_list();
+	my @device_twigs = $self->_device_twig_list();
 
 	my @devices_matched;
-	foreach my $device (@device_list) {
-		next if (defined($devtype) && $device->tag() ne $devtype);
+	foreach my $dev_twig (@device_twigs) {
+		next if (defined($devtype) && $dev_twig->tag() ne $devtype);
 
-		my $xml = $device->sprint();
+		my $xml = $dev_twig->sprint();
 		my @dots = _hash_to_dots(XMLin($xml, KeepRoot => 1));
 
 		# Make sure each match filter that was passed matches at least one part
@@ -499,8 +510,7 @@ sub find_devices
 
 		# If we decrement the count down to 0, we matched every match filter.
 		if ($matches == 0) {
-			$device->root()->delete();
-			push(@devices_matched, Redmirror::Device->from_twig($device));
+			push(@devices_matched, Redmirror::Device->from_twig($dev_twig));
 		}
 	}
 
@@ -864,12 +874,7 @@ sub get_disks
 		}
 
 		try {
-			if ($opts{devices_only}) {
-				push @ret, $source->{source}->{dev};
-			}
-			else {
-				push @ret, Redmirror::Device::Disk->detect(path => $source->{source}->{dev});
-			}
+			push @ret, Redmirror::Device::Disk->detect(path => $source->{source}->{dev});
 		};
 		catch {
 			$self->throw("Cannot find device $source->{source}->{dev} attached to $self->{vm_name}");
@@ -896,56 +901,58 @@ sub get_xml
 	return $xml;
 }
 
-sub get_snapshots
+sub get_snapshot_paths
 {
-	my ($self, $date, $tag) = @_;
+	my ($vm_name, $date, $tag) = @_;
 
 	$date //= qr/\d{4}(-\d{2}){5}/;
 	$tag //= qr/\w+/;
 
 	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
-	opendir(my $dh, $dir) || $self->throw("Could not open $dir: $!");
+	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
-	my @snapshots = grep { /^$date.*_${tag}_\Q$self->{vm_name}.xml\E$/ } readdir($dh);
+	my @snapshots = map { "$dir/$_" } grep { /^$date.*_${tag}_\Q$vm_name.xml\E$/ } readdir($dh);
+
 	closedir($dh);
-
-	map { s/.xml$// } @snapshots;
 
 	return @snapshots;
 }
 
+sub get_snapshot_names
+{
+	my ($vm_name, $date, $tag) = @_;
+
+	return map { s!^.*/!!; s!\.xml$!!; $_ } get_snapshot_paths($vm_name, $date, $tag);
+}
+
 sub get_snapshot_xml
 {
-	my ($self, $date, $tag) = @_;
+	my ($vm_name, $date, $tag) = @_;
 
 	if (! defined($date)) {
-		$self->throw("Date is required.");
+		throw("Date is required.");
 	}
 	if (! defined($tag)) {
-		$self->throw("Tag is required.");
+		throw("Tag is required.");
 	}
 
-	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
-	opendir(my $dh, $dir) || $self->throw("Could not open $dir: $!");
-
-	my @files = grep { /^$date.*\Q${tag}_$self->{vm_name}.xml\E$/ } readdir($dh);
-	closedir($dh);
+	my @files = get_snapshot_paths($vm_name, $date, $tag);
 
 	if (!@files) {
-		$self->throw("Could not find snapshot with date $date for $self->{vm_name}.");
+		throw("Could not find snapshot with date $date for $vm_name.");
 	}
 	elsif (@files > 1) {
-		$self->throw("Your date specification of $date is too broad and returns " . @files . " results for $self->{vm_name}.");
+		throw("Your date specification of $date is too broad and returns " . @files . " results for $vm_name.");
 	}
 
-	if (open(my $in, '<', "$dir/$files[0]")) {
+	if (open(my $in, '<', "$files[0]")) {
 		local $/;
 		my $xml = <$in>;
 		close($in);
 		return $xml;
 	}
 
-	$self->throw("Could not open $files[0]: $!");
+	throw("Could not open $files[0]: $!");
 }
 
 sub get_attr
@@ -1063,6 +1070,61 @@ sub _update_config_date
 		'meta', "config_last_updated=$opts{location}," . time());
 }
 
+sub _config_sync
+{
+	my $self = shift;
+
+	my $last_updated = $self->get_attr(type => 'meta', key => 'config_last_updated');
+	my ($location, $pcs_mod_epoch) = split(',', $last_updated);
+
+	my $force_update = 0;
+
+	if (! defined($last_updated)) {
+		#print STDERR "Warning: config_last_updated not populated. for $self->{vm_name}\n";
+		$force_update = 1;
+	}
+	if (! defined($location)) {
+		#print STDERR "Warning: config_last_updated location not populated. for $self->{vm_name}\n";
+		$force_update = 1;
+	}
+	if (! defined($pcs_mod_epoch)) {
+		#print STDERR "Warning: config_last_updated epoch not populated for $self->{vm_name}.\n";
+		$force_update = 1;
+	}
+
+	if ($force_update) {
+		$location = $self->locate();
+
+		if (! defined($location)) {
+			$self->throw("Cannot find the last updated location for $self->{vm_name}.");
+		}
+
+		$self->_update_config_date(location => $location);
+	}
+
+	my $r = Redmirror->new();
+	if ($location ne hostname() && $r->hv_list({ online => 'true' }, $location)) {
+		my $config = $self->get_attr(type => 'instance', key => 'config');
+		if (! $config) {
+			$self->throw("Could not determine the Libvirt configuration file for $self->{vm_name}.");
+		}
+
+		my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($config);
+		my $config_mod_epoch = $mtime;
+
+		if ($pcs_mod_epoch > $config_mod_epoch) {
+			my $req = Redmirror::API::Request->new(host => $location);
+			my $r_vm = $req->add($self);
+			my $xml = $r_vm->get_xml();
+			async_send_requests($req);
+			$xml = $req->result($xml);
+			$self->_libvirt_define($xml);
+		}
+	}
+
+	return 1;
+}
+
 sub _device_tree
 {
 	my $self = shift;
@@ -1115,7 +1177,7 @@ sub _device_twig_list
 {
 	my $self = shift;
 
-	my $twig = $self->_get_twig();
+	my $twig = $self->get_twig();
 
 	my @devices;
 	foreach my $devices ($twig->root->children('devices')) {
@@ -1127,7 +1189,7 @@ sub _device_twig_list
 	return @devices;
 }
 
-sub _get_twig
+sub get_twig
 {
 	my $self = shift;
 

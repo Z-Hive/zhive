@@ -51,17 +51,12 @@ sub detect
 	if ($args{twig}) {
 		$disk_type = $args{twig}->att('device');
 
-		my $source = $args{twig}->root->first_child('source');
-		if ($source) {
-			my $path = $source->att('dev');
-			$path //= $source->att('file');
-
-			if (defined($args{path}) && $args{path} ne $path) {
-				throw("Path and XML::Twig were passed to detect, but the path from the XML does not match the path passed: $path != $args{path}");
-			}
-
-			$args{path} = $path;
+		my $path = _get_twig_path($args{twig});
+		if (defined($args{path}) && $args{path} ne $path) {
+			throw("Path and XML::Twig were passed to detect, but the path from the XML does not match the path passed: $path != $args{path}");
 		}
+
+		$args{path} = $path;
 	}
 
 	# If $args{path} is defined, see if it's a block device and get the major/minor.
@@ -88,6 +83,10 @@ sub get_name
 	my $self = shift;
 
 	my $path = $self->get_path();
+	if (! defined($path)) {
+		$self->throw("Path is undefined.");
+	}
+
 	$path =~ s!.*/!!; # basename
 
 	return $path;
@@ -152,6 +151,54 @@ sub clone {
 	my ($self, @args) = @_;
 
 	return $self->snapshot(@args, clone => 1);
+}
+
+sub fixup_twig
+{
+	my ($self, $twig) = @_;
+
+	$self->set_twig($twig);
+
+	_set_twig_path($twig, $self->{path});
+
+	return 1;
+}
+
+sub _get_twig_path
+{
+	my $twig = shift;
+
+	my $path;
+	my $source = $twig->first_child('source');
+	if ($source) {
+		$path = $source->att('dev');
+		$path //= $source->att('file');
+	}
+
+	return $path;
+}
+
+sub _set_twig_path
+{
+	my ($twig, $path) = @_;
+
+	my $source = $twig->first_child('source');
+	if ($source) {
+		if ($source->att('dev')) {
+			$source->set_att('dev', $path);
+		}
+		elsif ($source->att('file')) {
+			$source->set_att('file', $path);
+		}
+		else {
+			throw("Twig has no 'dev' nor 'file' attribute in <source>, cannot update path", data => $source);
+		}
+	}
+	else {
+		throw("Twig has no source, cannot update path", data => $twig);
+	}
+
+	return $path;
 }
 
 sub _snapshot_date
@@ -253,6 +300,9 @@ sub _detect_class
 
 	# If major is undefined, then guess to see if this is LVM.
 	if (! defined($args{major})) {
+		if (! defined($args{path})) {
+			throw("Redmirror::Device::Disk::_detect_class: Missing required argument path.");
+		}
 		if ($args{path} =~ m!^/+dev/+[^/]+/+[^/]+$!) {
 			$args{major} = 253;
 		}
@@ -260,7 +310,7 @@ sub _detect_class
 			return 'Redmirror::Device::Disk::DRBD';
 		}
 		else {
-			throw("Redmirror::Device::Disk::_detect_class: $args{path} does not exist.");
+			throw("Redmirror::Device::Disk::_detect_class: '$args{path}' does not exist.");
 		}
 	}
 

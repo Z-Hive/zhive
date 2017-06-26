@@ -16,18 +16,35 @@ sub _class_vars_serializable
 	};
 }
 
-sub _class_templates
+sub set_mac
 {
-	return {
-		bridge => q(
-			<interface type='bridge'>
-				<mac address='$mac_addr'/>
-				<source bridge='$src'/>
-				<model type='virtio'/>
-				<driver name='vhost' queues='4'/>
-			</interface>
-		)
-	}
+	my ($self, $mac) = @_;
+
+	my $twig = $self->get_twig();
+
+	$twig->first_child('mac')->set_att('address', $mac);
+
+	return 1;
+}
+
+sub get_mac
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+
+	return $twig->first_child('mac')->att('address');
+}
+
+sub delete_mac
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+
+	$twig->first_child('mac')->delete();
+
+	return 1;
 }
 
 1;

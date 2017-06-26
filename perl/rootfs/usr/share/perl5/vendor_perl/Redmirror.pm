@@ -1109,14 +1109,14 @@ sub vm_snapshot
 	my @snapshots;
 	foreach my $vm (@vms) {
 		if ($opts->{list}) {
-			push @snapshots, $vm->get_snapshots($opts->{date}, $opts->{tag});
+			push @snapshots, Redmirror::VM::get_snapshot_names($vm->get_name(), $opts->{date}, $opts->{tag});
 		}
 		else {
 			$vm->snapshot(%$opts);
 		}
 	}
 
-	return @snapshots if ($opts->{list});
+	return sort(@snapshots) if ($opts->{list});
 	return 1;
 }
 
@@ -1175,7 +1175,7 @@ sub vm_revert
 			$revert_opts{tag} = $revert_to_vms{$vm_name}->{tag};
 		}
 
-		my $xml = $vm->get_snapshot_xml($revert_opts{date}, $revert_opts{tag});
+		my $xml = Redmirror::VM::get_snapshot_xml($vm->get_name(), $revert_opts{date}, $revert_opts{tag});
 		$vm->libvirt_define($xml);
 
 		my @disks = $vm->get_disks();
@@ -1200,29 +1200,47 @@ sub vm_revert
 # Come up with a way to get disks from XML
 sub vm_add_from_snapshot
 {
-	my ($self, $snapshot) = @_;
+	my ($self, $snapshot, $new_name) = @_;
 
-	my ($date, $tag, $name) = split(/_/, $snapshot);
+	my ($date, $tag, $vmname) = split('_', $snapshot);
 
-	if ($self->vm_list($name)) {
-		$self->throw("$name already exists. aborting.");
+	$new_name //= $vmname;
+	if ($self->vm_list($new_name)) {
+		$self->throw("$new_name already exists. aborting.");
 	}
 
-	my $vm = Redmirror::VM->new(vm_name => $name);
-	my $xml = $vm->get_snapshot_xml($date, $tag);
-	$vm = Redmirror::VM->import_xml($xml);
+	my $snap = Redmirror::VM::Snapshot->get_snapshot($snapshot);
 
-	my @disks = $vm->get_disks(devices_only => 1);
+	my @interfaces = $snap->find_devices('interface');
+	my @snap_disks = grep { ref($_) !~ /Removable/ } $snap->find_devices('disk');
 
-	my @drbd_snapshots;
-	foreach my $disk (@disks) {
-		my $drbd_name = basename($disk);
-		push(@drbd_snapshots, "${date}_${tag}_$drbd_name-drbd");
+	my @drbd_names;
+
+	# If the VM being imported is not getting a new name, then don't make any changes
+	# such as UUID and MAC addresses.
+	if ($vmname eq $new_name) {
+		@drbd_names = map { "${date}_${tag}_" . $_->get_name() . '-drbd' } @snap_disks;
+	}
+	else {
+		$snap->set_name($new_name);
+		$snap->delete_uuid();
+
+		$_->delete_mac() foreach @interfaces;
+
+		my $i = 0;
+		foreach my $snap_disk (@snap_disks) {
+			push(@drbd_names, "${date}_${tag}_" . $snap_disk->get_name() . "-drbd:${new_name}_$i");
+			$i++;
+		}
+
 	}
 
-	$self->drbd_add({ from_snapshot => 1 }, @drbd_snapshots);
+	my @new_drbds = $self->drbd_add({ from_snapshot => 1 }, @drbd_names);
+	for (my $i = 0; $i < @snap_disks; $i++) {
+		$new_drbds[$i]->fixup_twig($snap_disks[$i]->get_twig());
+	}
 
-	return $vm;
+	return Redmirror::VM->import_xml($snap->get_xml());
 }
 
 sub vm_add
@@ -1723,7 +1741,7 @@ Redmirror - Used to query and manage Redmirror
 L<Redmirror::Object>
 
 
-=head2 Methods
+=head2 General Methods
 
 =over 4
 
@@ -1732,18 +1750,25 @@ L<Redmirror::Object>
 Returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object.
 
 
-=item my $libvirt_connection = $r->libvirt($reset);
+=item my $libvirt_connection = $r->libvirt(I<$reset>);
 
 Returns a L<Sys::Virt> object with a local connection. The connection
 is cached so that subsequent calls does not create a new connection. if
-$reset evaluates true, the cache is ignored and a new connection is
+I<$reset> evaluates true, the cache is ignored and a new connection is
 established.
 
+=back
 
-=item $r->drbd_add(\%opts, @drbd_names);
 
-Creates a new DRBD for each DRBD name passed. Returns an array of DRBD
-objects wrapped by Redmirror::API::Client objects.
+=head2 DRBD Methods
+
+=over 4
+
+=item my @drbds = $r->drbd_add(I<\%opts>, I<@drbd_names>);
+
+Creates a new DRBD for each DRBD name passed. Returns an array of
+L<Redmirror::Device::Disk::DRBD> objects wrapped by L<Redmirror::API::Client>
+objects.
 
 Allowed options are:
 
@@ -1755,7 +1780,7 @@ Size of the DRBD(s) to be added. This option is required.
 
 =item remote => I<host>
 
-The remote host to be usedfor the DRBD(s) to be added. Required unless
+The remote I<host> to be used for the DRBD(s) to be added. Required unless
 local_only is specified.
 
 =item local_only => 1
@@ -1764,16 +1789,19 @@ Only added the DRBD(s) locally.
 
 =back
 
-=item $r->drbd_import(\%opts, @drbd_names);
+
+=item $r->drbd_import(I<\%opts>, I<@drbd_names>);
 
 Import DRBD(s) from the specified remote host, updating host information
-on remote host as well. Allowed options are:
+on remote host as well.
+
+Allowed options are:
 
 =over 4
 
 =item remote_host => I<host>
 
-The remote host to import the DRBD(s) from.
+The remote I<host> to import the DRBD(s) from.
 
 =item connect => 1
 
@@ -1787,9 +1815,11 @@ Do not connect DRBD(s) on the peer after import.
 =back
 
 
-=item $r->drbd_ll_dev_snapshot(\%opts, @drbd_names);
+=item $r->drbd_ll_dev_snapshot(I<\%opts>, I<@drbd_names>);
 
-Snapshots the lower level of device for all DRBDs passed. Allowed options are:
+Snapshots the lower level of device for all DRBDs passed.
+
+Allowed options are:
 
 =over 4
 
@@ -1809,7 +1839,7 @@ Only snapshot locally.
 
 Only snapshot remotely.
 
-If the two above options are specified, the effect is the same as
+If both I<local> and I<remote> are specified, the effect is the same as
 neither being specified.
 
 =item setactivationskip => I<y>|I<n>
@@ -1819,24 +1849,26 @@ for more information.
 
 =item name => I<name>
 
-Set the name of the snapshot. This option can only be used if snapshotting
-a single DRBD's lower level device.
+Set the name of the snapshot to I<name>. This option can only be used
+if snapshotting a single DRBD's lower level device.
 
 =item date => I<date>
 
-Date of the snapshot(s). Format is B<YY-mm-dd-HH-MM-SS>.
+Set the date of the snapshot(s) to I<date>. Format is B<YY-mm-dd-HH-MM-SS>.
 
 =item tag => I<tag>
 
-Tag of the snapshot(s).
+Set the tag of the snapshot(s) to I<tag>.
 
 =back
 
 
-=item my @drbds = $r->drbd_clone(\%opts, @drbd_names);
+=item my @drbds = $r->drbd_clone(I<\%opts>, I<@drbd_names>);
 
-Clones the first DRBD in @drbd_names as each subsequently passed
-DRBD. Allowed options are:
+Clones the first DRBD in I<@drbd_names> as each subsequently passed
+DRBD.
+
+Allowed options are:
 
 =over 4
 
@@ -1850,20 +1882,22 @@ Only clone locally.
 
 =item date => I<date>
 
-Date of the clone(s). Format is B<YY-mm-dd-HH-MM-SS>.
+Set the date of the clone(s) to I<date>. Format is B<YY-mm-dd-HH-MM-SS>.
 
 =item tag => I<tag>
 
-Tag of the clone(s).
+Set the tag of the clone(s) to I<tag>.
 
 =back
 
 
-=item $r->drbd_revert(\%opts, @drbd_names);
+=item $r->drbd_revert(I<\%opts>, I<@drbd_names>);
 
 Revert the DRBD(s) to the snapshots of the specified date and tag, if
 they exist. You can also specify the snapshots themselves, instead of
-the tag, date, and names. Allowed options are:
+the tag, date, and name.
+
+Allowed options are:
 
 =over 4
 
@@ -1901,16 +1935,18 @@ Only delete the DRBD(s) locally.
 =back
 
 
-=item my $vm = $r->drbd_get_vms($drbd);
+=item my $vm = $r->drbd_get_vms(I<$drbd>);
 
 Returns a VM object if $drbd is attached to said VM. $drbd is a
-Redmirror::Device::Disk::DRBD object.
+L<Redmirror::Device::Disk::DRBD> object.
 
 
-=item my @drbds = $r->drbd_list(\%opts, @drbd_names);
+=item my @drbds = $r->drbd_list(I<\%opts>, I<@drbd_names>);
 
-List all DRBDs given filter options and a list of names or groups
-(e.g. @all) of DRBDs. Allowed options are:
+Return a list of L<Redmirror::Device::Disk::DRBD> objects given filter
+options and a list of names or groups (e.g. @all) of DRBDs.
+
+Allowed options are:
 
 =over 4
 
@@ -1942,35 +1978,43 @@ Peer disk state of the DRBD(s).
 
 Local connection state of the DRBD(s).
 
-Valid B<role>s: Primary, Secondary, Unknown
+Valid B<role>: Primary, Secondary, Unknown
 
-Valid B<dstate>s: UpToDate, Outdated, Inconsistent, Diskless, DUnknown,
+Valid B<dstate>: UpToDate, Outdated, Inconsistent, Diskless, DUnknown,
 Consistent
 
-Valid B<cstate>s: Connected, StandAlone, WFConnection, SyncSource,
+Valid B<cstate>: Connected, StandAlone, WFConnection, SyncSource,
 SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
 
 =back
 
+=back
 
-=item my @hvs = $r->hv_list(\%opts, @hv_names);
 
-Returns a list of HV objects given filter options and a list of HV names
-or groups. Allowed options are:
+=head2 HV Methods
 
 =over 4
 
-=item online => true|false
+=item my @hvs = $r->hv_list(I<\%opts>, I<@hv_names>);
+
+Returns a list of L<Redmirror::HV> objects given filter options and a
+list of names or groups (e.g. @all) of HVs.
+
+Allowed options are:
+
+=over 4
+
+=item online => I<true>|I<false>
 
 Return HVs that are online if set to true, otherwise returns HVs that
 are offline.
 
-=item standby => true|false
+=item standby => I<true>|I<false>
 
 Returns HVs that are set to standby if set to true, otherwise returns HVs
 that are active.
 
-=item is_dc => true|false
+=item is_dc => I<true>|I<false>
 
 Returns HVs that are domain controllers, otherwise returns HVs that are not.
 
@@ -1980,6 +2024,121 @@ Returns an HV object with the id I<id>
 
 =back
 
+=back
+
+
+=head2 VM Methods
+
+=over 4
+
+=item $r->vm_start([I<\%opts>, ]I<@vm_names>);
+
+Start each VM in I<@vm_names>.
+
+Allowed options are:
+
+=over 4
+
+=item nowait => 1
+
+If specified, do not wait for each VM to start prior to returning.
+
+=back
+
+
+=item $r->vm_stop([I<\%opts>, ]I<$vm_names>);
+
+Stop each VM in I<@vm_names>.
+
+Allowed options are:
+
+=over 4
+
+=item destroy => 1
+
+If specified, destroy the VM instead of issuing a graceful shutdown.
+
+=item nowait => 1
+
+If specified, do not wait for each VM to start prior to returning.
+
+=back
+
+
+=item $r->vm_migrate([I<\%opts>, ]I<@vm_names>);
+
+Migrate each VM in I<@vm_names> to the specified host. If no host is
+specified, migrates each VM to its other host.
+
+Allowed options are:
+
+=over 4
+
+=item host => I<$host>
+
+Assign each I<@vm_name> to I<$host>.
+
+=item nowait => 1
+
+If specified, do not wait for each VM to migrate prior to returning.
+
+=back
+
+
+=item $r->vm_assign([I<\%opts>, ]I<@vm_names>);
+
+Assign each VM in I<@vm_names> to the specified I<$host> for
+I<$reason>. I<host> is mutually exclusive with I<clear> and I<clear-all>
+and one of these options is required.
+
+Allowed options are:
+
+=over 4
+
+=item host => I<$host>
+
+Assign each VM to I<$host> for I<$reason>.
+
+=item clear => 1
+
+Clear the assignment of I<$reason> for each VM.
+
+=item clear-all => 1
+
+Clear all assignments for each VM.
+
+=item reason => I<$reason>
+
+Specify the reason for the assignment. Defaults to C<migrate>.
+
+=item score => I<$score>
+
+Specify the score of the assignment. The higher the absolute value of
+the score, the more weight it carries. Negative scores are effectively
+bans.
+
+=back
+
+
+=item $r->vm_snapshot([I<\%opts>, ]I<@vm_names>);
+
+Snapshot each VM in I<@vm_names>. Snapshotting a VM will save its XML
+as well as issuing a snapshot to each of the attached disks.
+
+Allowed options are:
+
+=over 4
+
+=item date => I<$date>
+
+Specify the date for the snapshots. Format is
+I<YYYY-mm-dd-HH-MM-SS>. Default is `date +%F-%H-%M-%S`.
+
+=item tag => I<$tag>
+
+Specify the tag for the snapshots. Default is C<manual>.
+
+=back
 
 
 =back
