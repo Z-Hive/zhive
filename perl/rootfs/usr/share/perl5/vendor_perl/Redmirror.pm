@@ -1240,7 +1240,7 @@ sub vm_add_from_snapshot
 		$new_drbds[$i]->fixup_twig($snap_disks[$i]->get_twig());
 	}
 
-	return Redmirror::VM->import_xml($snap->get_xml());
+	return Redmirror::VM->import_xml($snap->get_twig());
 }
 
 sub vm_add

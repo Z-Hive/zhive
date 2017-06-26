@@ -703,8 +703,21 @@ sub import_xml
 {
 	my ($class, $xml, @devices) = @_;
 
-	my $h = _parse_xml($xml);
-	my $name = $h->{name};
+	my ($twig, $name);
+	if (ref($xml) =~ /^XML::Twig/) {
+		$twig = $xml;
+		$xml = $twig->sprint();
+	}
+	else {
+		$twig = XML::Twig->new();
+		$twig->parse($xml);
+	}
+
+	$name = $twig->first_child_text('name');
+
+	if (! defined($name)) {
+		throw("Required attribute 'name' was not found in Twig", data => [ $twig, $xml ]);
+	}
 
 	if ($class->get_vm_by_name($name)) {
 		throw("$name already exists.");
@@ -861,27 +874,9 @@ sub get_start_time
 # Also note that a lot of callers of get_disks() assumes DRBDs, which needs to be addressed.
 sub get_disks
 {
-	my ($self, %opts) = @_;
+	my $self = shift;
 
-	my $dev_tree = $self->_device_tree();
-
-	return () unless defined $dev_tree;
-
-	my @ret;
-	foreach my $source (grep { defined($_->{source}) } @{ $dev_tree->{disk} }) {
-		if (! $source->{source}->{dev}) {
-			next;
-		}
-
-		try {
-			push @ret, Redmirror::Device::Disk->detect(path => $source->{source}->{dev});
-		};
-		catch {
-			$self->throw("Cannot find device $source->{source}->{dev} attached to $self->{vm_name}");
-		};
-	}
-
-	return @ret;
+	return grep { ref($_) !~ /Removable/ } $self->find_devices('disk');
 }
 
 sub get_xml
@@ -1123,54 +1118,6 @@ sub _config_sync
 	}
 
 	return 1;
-}
-
-sub _device_tree
-{
-	my $self = shift;
-
-	my $dom_tree = $self->_get_dom_tree();
-	my $dev_tree = $dom_tree->{devices};
-
-	return $dev_tree;
-}
-
-sub _get_dom_tree
-{
-	my $self = shift;
-
-	my $xml = $self->get_xml();
-
-	my $parsed_xml;
-	try {
-		$parsed_xml = _parse_xml($xml);
-	};
-	catch {
-		$self->throw("Unable to parse XML for $self->{vm_name}: $xml");
-	};
-
-	return $parsed_xml;
-}
-
-sub _parse_xml
-{
-	my $xml = shift;
-
-	return XMLin($xml, ForceArray => [ qw/disk device controller interface serial input video graphics console/ ]);
-}
-
-sub _device_xml_list
-{
-	my $self = shift;
-
-	my @twig_devices = $self->_device_twig_list();
-
-	my @devices;
-	foreach my $twig (@twig_devices) {
-		push(@devices, $twig->sprint());
-	}
-
-	return @devices;
 }
 
 sub _device_twig_list
@@ -1504,6 +1451,8 @@ Returns a list of dot-formatted devices of I<$type> filtered by I<@filter>.
 =item my $vm = Redmirror::VM->import_xml(I<$xml>, I<@devices>);
 
 Define and import new Redmirror::VM object using I<$xml>.
+
+I<$xml> can be either text or an L<XML::Twig> object.
 
 I<@devices> is a list L<Redmirror::Device>::* objects.
 
