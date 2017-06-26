@@ -6,11 +6,6 @@ Release:
 		* not detecting failures? (with cdrom attached, initiated migrate, vm failed, vm-migrate was still waiting)
 
 	* Redmirror::VM notes
-		* vm_add_from_snapshot: support names
-			* get_disk()
-				* use twig instead of _device_tree
-		* _parse_xml -> import_xml
-		* _get_dom_tree -> _device_tree -> get_disks
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null point dereference in get_twig_path
