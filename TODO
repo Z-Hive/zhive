@@ -5,18 +5,15 @@ Release:
 	* vm-migrate
 		* not detecting failures? (with cdrom attached, initiated migrate, vm failed, vm-migrate was still waiting)
 
-	* Make Perl
-		* vm-config-sync
-
 	* Redmirror::VM notes
 		* vm_add_from_snapshot: support names
-			* Redmirror::VM::Snapshot
-				* @snap_objects = Redmirror::VM::Snapshot->get_snapshots()
 			* get_disk()
 				* use twig instead of _device_tree
-				* remove devices_only (update vm_add_from_snapshot)
 		* _parse_xml -> import_xml
 		* _get_dom_tree -> _device_tree -> get_disks
+		* remove -drbd from everything.
+		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
+		* Remove deep dereference to prevent null point dereference in get_twig_path
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
@@ -48,6 +45,7 @@ Release:
 		* implement as clone and delete
 
 	* drbd-add
+		* Lock the next_minor/next_port methods
 		* Add --luks support (using popen for now)
 		* give error if memory is not specified
 
@@ -86,6 +84,8 @@ Release:
 		* sub popen
 		* get_disks (need to support get_drbds)
 		* virsh
+		* \\-\>.*\\-\>
+			# Fix up deep deferences that could null dereference
 
 convert to perl
 	drbd-watch
