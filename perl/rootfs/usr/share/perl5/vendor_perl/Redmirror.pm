@@ -1163,7 +1163,7 @@ sub vm_revert
 		$vm->snapshot_xml(tag => $backup_tag, date => $backup_date);
 
 		if ($vm->{vm_running}) {
-			$vm->disable(destroy => 1);
+			$vm->destroy();
 
 			my $events = Redmirror::Pacemaker::Events->new();
 			$events->waitfor(alert_rsc => $vm_name, alert_task => 'stop');

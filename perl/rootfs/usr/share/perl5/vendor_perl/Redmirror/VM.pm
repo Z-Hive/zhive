@@ -231,8 +231,11 @@ sub assign
 	}
 	foreach my $h (keys %$res_constraints) {
 		next unless defined $res_constraints->{$h}->{id};
-		my ($reason) = $res_constraints->{$h}->{id}  =~ m!^([^_]+)!;
-		$assignments->{$h}->{$reason} = $res_constraints->{$h}->{score};
+		my ($reason) = $res_constraints->{$h}->{id} =~ m!^([^_]+)_!;
+		# Only assign the reason if it was valid.
+		if ($reason) {
+			$assignments->{$h}->{$reason} = $res_constraints->{$h}->{score};
+		}
 	}
 
 	# Clear the old reason assignment since we will add it below (or not if it is being cleared).
@@ -711,6 +714,7 @@ sub import_xml
 	else {
 		$twig = XML::Twig->new();
 		$twig->parse($xml);
+		$twig = $twig->root();
 	}
 
 	$name = $twig->first_child_text('name');
