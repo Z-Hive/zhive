@@ -1,9 +1,15 @@
 Release:
+	* vm testing
+		Redmirror calls
+			* vm-snapshot
+			* vm-add-from-snapshot
+			* vm-attach/vm-detach
+		* vm-migrate
+			* not detecting failures? (with cdrom attached, initiated migrate, vm failed, vm-migrate was still waiting)
+			* Two assignments with the same score - vm-migrate should've waited for migration (no migration happens but returns immediatel)
+
 	* vm-device
 		* insert/eject, others?
-
-	* vm-migrate
-		* not detecting failures? (with cdrom attached, initiated migrate, vm failed, vm-migrate was still waiting)
 
 	* Redmirror::VM notes
 		* remove -drbd from everything.
@@ -47,7 +53,8 @@ Release:
 	* verify that the method being called exists in the class method list
 
 	* backward incompatibilities:
-		* Assignment reasons are not delimited by '_' instead of '-'
+		* Assignment reasons are now delimited by '_' instead of '-'
+			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
 
 	* Lsyncd:
