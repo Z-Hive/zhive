@@ -19,14 +19,14 @@
   <on_crash>restart</on_crash>
   <devices>
     <emulator>/usr/libexec/qemu-kvm</emulator>
-	<disk type='block' device='cdrom'>
+	<disk type='file' device='cdrom'>
 	  <driver name='qemu' type='raw'/>
 ?{iso1}  <source file='$iso1'/>
   	  <target dev='hdc' bus='ide'/>
 	  <readonly/>
 	  <address type='drive' controller='0' bus='1' target='0' unit='0'/>
 	</disk>
-	<disk type='block' device='cdrom'>
+	<disk type='file' device='cdrom'>
 	  <driver name='qemu' type='raw'/>
 ?{iso2}  <source file='$iso2'/>
   	  <target dev='hdd' bus='ide'/>
