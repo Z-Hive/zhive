@@ -72,6 +72,7 @@ Release:
 		* support vm-revert date and tag completion
 
 	* git grep fixes
+		* $@->message inside of catch is unecessary with chaining (maybe ->message())
 		* -drbd
 		* redvars
 			DRBD_PCS_CACHE
