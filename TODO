@@ -15,6 +15,7 @@ Release:
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null point dereference in get_twig_path
+		* ->snapshot returns Redmirror::VM::Snapshot obj
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
