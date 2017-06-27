@@ -57,6 +57,10 @@ Release:
 
 	* Config:
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
+		* Default Corosync with authkeys (corosync-keygen)
+		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
+			# Make it so I can assign ionice granularities per process:
+			* kernel.sched_rt_runtime_us=-1
 
 	* vm-iso
 
