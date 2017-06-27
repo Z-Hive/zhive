@@ -337,7 +337,13 @@ sub state
 	my ($self, $text) = @_;
 
 	my $dom = $self->_sysvirt_dom();
-	my ($state, $reason) = $dom->get_state();
+	my ($state, $reason);
+	try {
+		($state, $reason) = $dom->get_state();
+	};
+	catch {
+		$self->throw("Failed to get state for $self->{vm_name}.");
+	};
 
 	return $_sysvirt_vm_state_text{$_sysvirt_vm_state{$state}} if $text;
 	return $_sysvirt_vm_state{$state};
@@ -348,7 +354,13 @@ sub state_reason
 	my ($self, $text) = @_;
 
 	my $dom = $self->_sysvirt_dom();
-	my ($state, $reason) = $dom->get_state();
+	my ($state, $reason);
+	try {
+		($state, $reason) = $dom->get_state();
+	};
+	catch {
+		$self->throw("Failed to get state reason for $self->{vm_name}.");
+	};
 
 	return $_sysvirt_vm_state_reason_text{$_sysvirt_vm_state_reason{$state}->{$reason}} if $text;
 	return $_sysvirt_vm_state_reason{$state}->{$reason};
@@ -377,7 +389,7 @@ sub libvirt_destroy
 		$dom->destroy();
 	};
 	catch {
-		$self->throw("Failed to destroy $self->{vm_name}: " . $@->message());
+		$self->throw("Failed to destroy $self->{vm_name}.");
 	};
 
 	return 1;
@@ -393,7 +405,7 @@ sub libvirt_suspend
 		$dom->suspend();
 	};
 	catch {
-		$self->throw("Failed to suspend $self->{vm_name}: " . $@->message());
+		$self->throw("Failed to suspend $self->{vm_name}.");
 	};
 
 	return 1;
@@ -409,7 +421,7 @@ sub libvirt_resume
 		$dom->resume();
 	};
 	catch {
-		$self->throw("Failed to resume $self->{vm_name}: " . $@->message());
+		$self->throw("Failed to resume $self->{vm_name}.");
 	};
 
 	return 1;
@@ -424,7 +436,7 @@ sub libvirt_undefine
 		$dom->undefine();
 	};
 	catch {
-		$self->throw("Unable to undefine $self->{vm_name}: " . $@->message());
+		$self->throw("Unable to undefine $self->{vm_name}.");
 	};
 
 	return 1;
@@ -451,7 +463,7 @@ sub _libvirt_define
 		$self->{_dom} = $virt->define_domain($xml);
 	};
 	catch {
-		$self->throw("Unable to define $self->{vm_name}: " . $@->message());
+		$self->throw("Unable to define $self->{vm_name}.");
 	};
 
 	return 1;
@@ -467,7 +479,7 @@ sub libvirt_get_uuid
 		$uuid = $dom->get_uuid_string();
 	};
 	catch {
-		$self->throw("Unable to obtain UUID for $self->{vm_name}: " . $@->message());
+		$self->throw("Unable to obtain UUID for $self->{vm_name}.");
 	};
 
 	return $uuid;
@@ -531,7 +543,7 @@ sub update_device
 		$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 	};
 	catch {
-		$self->throw("Failed to modify device for $self->{vm_name}: " . $@->message());
+		$self->throw("Failed to modify device for $self->{vm_name}.");
 	};
 
 	if ($self->is_active()) {
@@ -539,7 +551,7 @@ sub update_device
 			$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_FORCE);
 		};
 		catch {
-			$self->throw("Failed to modify device for $self->{vm_name}: " . $@->message());
+			$self->throw("Failed to modify device for $self->{vm_name}.");
 		};
 	}
 
@@ -581,14 +593,16 @@ sub _attach_devices
 
 	foreach my $device (@devices) {
 		my $xml = $device->get_xml();
-		$device->pre_attach();
+		if ($is_active) {
+			$device->pre_attach();
+		}
 
 		try {
 			$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		};
 		catch {
 			$device->post_detach();
-			$self->throw("Failed to attach device to $self->{vm_name}: " . $@->message());
+			$self->throw("Failed to attach device to $self->{vm_name}.");
 		};
 
 		if ($is_active) {
@@ -648,7 +662,7 @@ sub _detach_devices
 				$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
 			};
 			catch {
-				$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
+				$self->throw("Failed to detach device from $self->{vm_name}.");
 			};
 		}
 
@@ -656,7 +670,7 @@ sub _detach_devices
 			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		};
 		catch {
-			$self->throw("Failed to detach device from $self->{vm_name}: " . $@->message());
+			$self->throw("Failed to detach device from $self->{vm_name}.");
 		};
 
 		$device->post_detach();
@@ -825,7 +839,12 @@ sub refresh_disks
 		my $path = $disk->get_path();
 		my $size = $disk->getsize64();
 
-		$dom->block_resize($path, $size, Sys::Virt::Domain::BLOCK_RESIZE_BYTES);
+		try {
+			$dom->block_resize($path, $size, Sys::Virt::Domain::BLOCK_RESIZE_BYTES);
+		};
+		catch {
+			$self->throw("Failed to resize $path attached to $self->{vm_name}.");
+		};
 	}
 
 	return 1;
@@ -1162,7 +1181,7 @@ sub _sysvirt_dom
 		$self->{_dom} = $virt->get_domain_by_name($self->{vm_name});
 	};
 	catch {
-		$self->throw("Couldn't obtain domain object for $self->{vm_name}");
+		$self->throw("Couldn't obtain domain object for $self->{vm_name}.");
 	};
 
 	return $self->{_dom};

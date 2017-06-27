@@ -25,6 +25,24 @@ BEGIN {
 	@EXPORT = qw(try catch throw);
 }
 
+$SIG{__DIE__} //=
+	sub
+	{
+		if (ref($_[0])) {
+			if (ref($_[0]) eq 'Redmirror::Exception') {
+				die $_[0];
+			}
+			else {
+				# This is a ref, let is stringify
+				throw("$_[0]");
+			}
+		}
+		else {
+			# This is a string, just throw as a string
+			throw($_[0]);
+		}
+	};
+
 sub _class_vars_serializable
 {
 	return {

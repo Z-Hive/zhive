@@ -271,6 +271,21 @@ sub result
 	return $ret->[0];
 }
 
+sub result_ignored_exception
+{
+	my ($class, $part) = @_;
+
+	# This is not a typo, we check _result to make sure that it exists so that
+	# we know the result was issued. If it does not exist, then someone has a
+	# bug.
+	if (!exists($part->{request_ref}->{_result})) {
+		$part->throw("Request has no result! Did you call async_send_requests?");
+	}
+
+	# Return the exception which will be undef if none.
+	return $part->{request_ref}->{_ignored_exception};
+}
+
 sub has_result
 {
 	my ($self, $part) = @_;
@@ -294,6 +309,9 @@ sub _process_json
 		my $ret = $client->_instantiate_from_deserialized_hash($result->{retval});
 		my $req_ref = $self->{_req_list}->[$i];
 		$req_ref->{_result} = $ret;
+
+		my $ignored_exception = $client->_get_result_ignored_exception($result);
+		$req_ref->{_ignored_exception} = $ignored_exception if (defined($ignored_exception));
 
 		delete($req_ref->{args});
 		delete($req_ref->{function});

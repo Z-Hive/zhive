@@ -110,6 +110,18 @@ sub _get_result_exception
 	return $e;
 }
 
+sub _get_result_ignored_exception
+{
+	my ($self, $result) = @_;
+
+	my $e;
+	if ($result->{ignored_exception}) {
+		$e = $self->_instantiate_from_deserialized_hash($result->{ignored_exception});
+	}
+
+	return $e;
+}
+
 sub _instantiate_from_deserialized_hash
 {
 	my $self = shift;

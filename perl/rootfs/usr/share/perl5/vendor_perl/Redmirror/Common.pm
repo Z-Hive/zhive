@@ -21,24 +21,6 @@ BEGIN {
 	@EXPORT_OK = (@EXPORT);
 }
 
-$SIG{__DIE__} //=
-	sub
-	{
-		if (ref($@)) {
-			if (ref($@) eq 'Redmirror::Exception') {
-				die $@;
-			}
-			else {
-				# This is a ref, let is stringify
-				throw("$_[0]");
-			}
-		}
-		else {
-			# This is a string, just throw as a string
-			throw($_[0]);
-		}
-	};
-
 sub Error
 {
 	print STDERR "Error: " . join(' ', @_) . "\n";

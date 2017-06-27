@@ -1693,7 +1693,7 @@ sub _map_drbd_to_pcs
 		$disks{$vm_name} = $vm->get_disks();
 	}
 
-	async_send_requests(values(%requests));
+	async_send_requests({ ignore_exceptions => 1 }, values(%requests));
 
 	my %vars = redvars(qr/^(DRBD_PCS_CACHE)=/);
 
@@ -1703,8 +1703,12 @@ sub _map_drbd_to_pcs
 	print $out "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
 	print $out "# start_prio:drbd_resource:pacemaker_resource\n\n";
 
+	my @exceptions;
 	foreach my $vm_name (keys %disks) {
 		my $req = $vm_reqs{$vm_name};
+
+		my $e = $req->result_ignored_exception($disks{$vm_name});
+		push(@exceptions, $e) if $e;
 
 		my @disks = $req->result($disks{$vm_name});
 		foreach my $disk (@disks) {
@@ -1716,6 +1720,10 @@ sub _map_drbd_to_pcs
 	}
 
 	close($out);
+
+	if (@exceptions) {
+		$self->throw("Exceptions found while processing _map_drbd_to_pcs ^", exception_list => \@exceptions);
+	}
 }
 
 1;
