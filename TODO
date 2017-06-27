@@ -1,13 +1,4 @@
 Release:
-	* vm testing
-		Redmirror calls
-			* vm-snapshot
-			* vm-add-from-snapshot
-			* vm-attach/vm-detach
-		* vm-migrate
-			* not detecting failures? (with cdrom attached, initiated migrate, vm failed, vm-migrate was still waiting)
-			* Two assignments with the same score - vm-migrate should've waited for migration (no migration happens but returns immediatel)
-
 	* vm-device
 		* insert/eject, others?
 
@@ -16,6 +7,9 @@ Release:
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null point dereference in get_twig_path
 		* ->snapshot returns Redmirror::VM::Snapshot obj
+
+	* vm-revert
+		* Save memory state before destroy as a full snapshot
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
