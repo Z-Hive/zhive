@@ -10,6 +10,17 @@ use IO::Socket::UNIX;
 use IO::Select;
 use JSON;
 
+sub new
+{
+	my ($class, %args) = @_;
+
+	my $self = $class->SUPER::new(%args);
+	
+	$self->_get_event_fd();
+
+	return $self;
+}
+
 # This functions takes a list of filters that match the keys coming in from the alert socket.
 # If any key matches any filter, it will return the event.
 # TODO: Refactor this to support conjunctive so it only returns if all filters match any
@@ -106,3 +117,9 @@ sub DESTROY
 
 1;
 __END__
+
+=item my $events = Redmirror::Events->new();
+
+Note that you must instantiate the object (connect) before any Pacemaker
+operations that you will be waiting for so that they are not missed in
+a race.

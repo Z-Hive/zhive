@@ -834,12 +834,13 @@ sub vm_start
 		$vm->enable(cib => $cib);
 	}
 
+	#my $events = Redmirror::Pacemaker::Events->new();
+
 	eval { $cib->commit() };
 
 	return 1 if ($opts->{nowait});
 
 	my %vms = map { $_->get_name() => 1 } @vms;
-	my $events = Redmirror::Pacemaker::Events->new();
 	my @failed_vms;
 
 	do {
@@ -898,12 +899,13 @@ sub vm_stop
 		$vm->disable(destroy => $opts->{destroy}, cib => $cib);
 	}
 
+	#my $events = Redmirror::Pacemaker::Events->new();
+
 	eval { $cib->commit() };
 
 	return 1 if ($opts->{nowait});
 
 	my %vms = map { $_->get_name() => 1 } @vms;
-	my $events = Redmirror::Pacemaker::Events->new();
 	my @failed_vms;
 
 	do {
@@ -1016,12 +1018,15 @@ sub vm_migrate
 		$vm->assign(host => $vm_assignments{$vmname}, cib => $cib);
 	}
 
+	# We must have the events connection open before committing or the event might
+	# show up before we "waitfor" it.
+	my $events = Redmirror::Pacemaker::Events->new();
+
 	eval { $cib->commit() };
 
 	return 1 if ($opts->{nowait});
 
 	my %vms = map { $_->get_name() => 1 } @vms;
-	my $events = Redmirror::Pacemaker::Events->new();
 	my @failed_vms;
 
 	do {
@@ -1137,6 +1142,12 @@ sub vm_revert
 	@vm_names = grep { ! /_/ } @vm_names;
 	my @vms = $self->vm_list(@vm_names, keys(%revert_to_vms));
 
+	if ($opts->{destroy}) {
+		$self->vm_stop({ destroy => 1 }, map { $_->get_name() } @vms);
+		# Get the list again to update flags like vm_running
+		@vms = $self->vm_list(@vm_names, keys(%revert_to_vms));
+	}
+
 	if (!@vms) {
 		$self->throw("No VMs found for the given names.");
 	}
@@ -1153,7 +1164,7 @@ sub vm_revert
 	foreach my $vm (@vms) {
 		my $vm_name = $vm->get_name();
 
-		if ($vm->{vm_running} && ! $opts->{destroy}) {
+		if ($vm->{vm_running}) {
 			$self->throw($vm_name . " is running, will not revert without unless destroy is specified.");
 		}
 
@@ -1161,13 +1172,6 @@ sub vm_revert
 		my $backup_tag = $opts->{backup_tag} // 'reverted';
 
 		$vm->snapshot_xml(tag => $backup_tag, date => $backup_date);
-
-		if ($vm->{vm_running}) {
-			$vm->destroy();
-
-			my $events = Redmirror::Pacemaker::Events->new();
-			$events->waitfor(alert_rsc => $vm_name, alert_task => 'stop');
-		}
 
 		my %revert_opts = %$opts;
 		if (defined($revert_to_vms{$vm_name})) {
