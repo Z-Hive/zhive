@@ -11,6 +11,7 @@ use Redmirror::API::Request;
 use Redmirror::Template;
 use Redmirror::Device;
 use Redmirror::Device::Disk;
+use Redmirror::VM::Snapshot;
 use Redmirror::Pacemaker;
 use Redmirror::Pacemaker::CIB;
 
@@ -721,7 +722,11 @@ sub import_xml
 	my ($class, $xml, @devices) = @_;
 
 	my ($twig, $name);
-	if (ref($xml) =~ /^XML::Twig/) {
+	if (ref($xml) eq 'XML::Twig') {
+		$twig = $xml->root();
+		$xml = $twig->sprint();
+	}
+	elsif (ref($xml) eq 'XML::Twig::Elt') {
 		$twig = $xml;
 		$xml = $twig->sprint();
 	}
