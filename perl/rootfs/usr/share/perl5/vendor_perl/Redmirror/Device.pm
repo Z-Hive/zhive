@@ -116,6 +116,59 @@ sub set_twig
 	return $self->{twig} = $twig;
 }
 
+sub set_attr
+{
+	my ($self, %attrs) = @_;
+
+	foreach my $dotpath (keys %attrs) {
+		$self->_set_attr($dotpath, $attrs{$dotpath}, $self->get_twig());
+	}
+}
+
+sub del_attr
+{
+	my ($self, @attrs) = @_;
+
+	foreach my $dotpath (@attrs) {
+		$self->_set_attr($dotpath, undef, $self->get_twig());
+	}
+}
+
+sub _set_attr
+{
+	my ($self, $dotpath, $value, $twig) = @_;
+
+	my @dots = split(/\./, $dotpath);
+
+	my $tag = shift(@dots);
+	if ($twig->tag() ne $tag) {
+		$self->throw("tag mismatch");
+	}
+
+	if (@dots == 1) {
+		if (defined($value)) {
+			$twig->set_att($dots[0], $value);
+		}
+		else {
+			$twig->del_att($dots[0]);
+			if (! keys %{ $twig->atts() } && (!defined($twig->text()) || $twig->text() eq '')) {
+				$twig->delete();
+			}
+		}
+	}
+	else {
+		my @children = $twig->children($dots[0]);
+		if (@children > 1) {
+			$self->throw("Setting attributes where there are multiple tags with the same name (tag = '$dots[0]') is not supported.", data => $twig->sprint());
+		}
+		elsif (@children == 0) {
+			$self->throw("Could not find children with tag of '$dots[0]'.", data => $twig->sprint());
+		}
+
+		return $self->_set_attr(join('.', @dots), $value, $children[0]);
+	}
+}
+
 sub detach_twig
 {
 	my $self = shift;

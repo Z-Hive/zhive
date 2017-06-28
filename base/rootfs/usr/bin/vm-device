@@ -1,0 +1,135 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Exception;
+
+use Getopt::Long qw(:config bundling);
+
+my %opts;
+GetOptions(
+	"type|t=s"	=> \$opts{type},
+	"list|l"	=> \$opts{list},
+	"attach|a"	=> \$opts{attach},
+	"detach|d"	=> \$opts{detach},
+
+
+	"update-attr=s"	=> \@{ $opts{update} },
+	"delete-attr=s"	=> \@{ $opts{delete} },
+
+	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my $vm_name = shift;
+if (! $vm_name) {
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+my ($vm) = $r->vm_list($vm_name);
+if (! $vm) {
+	print STDERR "Could not find VM $vm_name.\n";
+	exit 1;
+}
+
+if ($opts{list}) {
+	list($vm, $opts{type}, @ARGV);
+}
+elsif ($opts{attach}) {
+	attach($r, $vm_name, @ARGV);
+}
+elsif ($opts{detach}) {
+	$r->vm_detach($vm_name, $opts{type}, @ARGV);
+}
+else {
+	my @devices = $vm->find_devices($opts{type}, @ARGV);
+	if (@devices > 1) {
+		print STDERR "More than one device was found. Please be more specific.\n";
+		exit 1;
+	}
+
+	my $device = $devices[0];
+	if (! defined($device)) {
+		print STDERR "No devices found.\n";
+		exit 1;
+	}
+
+	if (@{ $opts{update} }) {
+		$device->set_attr(map { split(/=/) } @{ $opts{update} });
+	}
+	if (@{ $opts{delete} }) {
+		$device->del_attr(@{ $opts{delete} });
+	}
+
+	$vm->update_device($device);
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: vm-device [options] vm_name param1 [param2 ...]\n";
+	print STDERR "  --list|-l    List the attached devices.\n";
+	print STDERR "  --attach|-a  Attach devices. When --attach is specified, the format of the\n";
+	print STDERR "               parameters is:\n";
+	print STDERR "               [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...]\n";
+	print STDERR "  --detach|-d  Detach a single device. Use --list to view the list of\n";
+	print STDERR "               devices and attributes that can be used to match against.\n";
+	print STDERR "\n";
+	print STDERR "  --type|-t     <type>           Type of device you wish to work with.\n";
+	print STDERR "  --update-attr <attr.path=val>  Update the attr.path to val.\n";
+	print STDERR "  --delete-attr <attr.path>      Delete the attr.path.\n";
+	print STDERR "\n";
+	print STDERR "  --debug|-D   Add additional debugging information for errors.\n";
+	return 1;
+}
+
+sub list
+{
+	my ($vm, $type, @args) = @_;
+
+	my @devices = $vm->detach_device_list($type, @args);
+
+	my $index = 0;
+	foreach my $device (@devices) {
+		print "Device $index:\n";
+		foreach my $element (@$device) {
+			print "\t$element\n";
+		}
+		$index++;
+	}
+}
+
+sub attach
+{
+	my ($r, $vm_name, @devices) = @_;
+
+	my @device_hashes;
+	foreach my $device (@devices) {
+		my ($template, @opts);
+		my $idx = index($device, ':');
+		if ($idx < 0) {
+			$template = $device;
+		}
+		else {
+			$template = substr($device, 0, index($device, ':'));
+			my $opts = substr($device, index($device, ':') + 1);
+			@opts = split(/,/, $opts) if defined $opts;
+		}
+
+		my %vars;
+		$vars{type} = $template;
+
+		foreach my $opt (@opts) {
+			my ($var, $val) = split(/=/, $opt);
+			$vars{$var} = $val;
+		}
+
+		push(@device_hashes, \%vars);
+	}
+
+	return $r->vm_attach($vm_name, @device_hashes);
+}
+
