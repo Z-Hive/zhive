@@ -8,18 +8,19 @@ use Redmirror::Exception;
 
 use Getopt::Long qw(:config bundling);
 
-my %opts;
+my (%opts, %update_opts);
 GetOptions(
 	"type|t=s"	=> \$opts{type},
 	"list|l"	=> \$opts{list},
 	"attach|a"	=> \$opts{attach},
 	"detach|d"	=> \$opts{detach},
 
+	"config-only"		=> \$update_opts{config_only},
 
-	"update-attr=s"	=> \@{ $opts{update} },
-	"delete-attr=s"	=> \@{ $opts{delete} },
+	"update-attr|u=s"	=> \@{ $opts{update} },
+	"delete-attr=s"		=> \@{ $opts{delete} },
 
-	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
 my $vm_name = shift;
@@ -57,13 +58,25 @@ else {
 	}
 
 	if (@{ $opts{update} }) {
-		$device->set_attr(map { split(/=/) } @{ $opts{update} });
+		my %attributes;
+		foreach my $attribute (@{ $opts{update} }) {
+			my ($attr, $val) = split(/=/, $attribute);
+			if (defined($val)) {
+				$attributes{$attr} = $val;
+			}
+			else {
+				$attributes{$attr} = '';
+			}
+		}
+
+		$device->set_attr(%attributes);
 	}
+
 	if (@{ $opts{delete} }) {
 		$device->del_attr(@{ $opts{delete} });
 	}
 
-	$vm->update_device($device);
+	$vm->update_device(\%update_opts, $device);
 }
 
 exit 0;
@@ -78,9 +91,9 @@ sub usage
 	print STDERR "  --detach|-d  Detach a single device. Use --list to view the list of\n";
 	print STDERR "               devices and attributes that can be used to match against.\n";
 	print STDERR "\n";
-	print STDERR "  --type|-t     <type>           Type of device you wish to work with.\n";
-	print STDERR "  --update-attr <attr.path=val>  Update the attr.path to val.\n";
-	print STDERR "  --delete-attr <attr.path>      Delete the attr.path.\n";
+	print STDERR "  --type|-t        <type>           Type of device you wish to work with.\n";
+	print STDERR "  --update-attr|-u <attr.path=val>  Update the attr.path to val.\n";
+	print STDERR "  --delete-attr    <attr.path>      Delete the attr.path.\n";
 	print STDERR "\n";
 	print STDERR "  --debug|-D   Add additional debugging information for errors.\n";
 	return 1;
