@@ -511,57 +511,151 @@ sub libvirt_get_uuid
 	return $uuid;
 }
 
-sub commit_xml
+sub libvirt_set_vcpus
+{
+	my ($self, $count) = @_;
+
+	my $opts = {};
+	if (ref($count) eq 'HASH') {
+		($self, $opts, $count) = @_;
+	}
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->set_vcpus($count, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+	};
+	catch {
+		$self->throw("Failed to update vcpu count for $self->{vm_name}.");
+	};
+
+	if (!$opts->{config_only} && $self->is_active()) {
+		try {
+			$dom->set_vcpus($count);
+		};
+		catch {
+			$self->throw("Failed to update vcpu count for $self->{vm_name}.");
+		};
+	}
+
+	$self->_update_config_date();
+
+	return 1;
+}
+
+sub libvirt_set_memory
+{
+	my ($self, $mem) = @_;
+
+	my $opts = {};
+	if (ref($mem) eq 'HASH') {
+		($self, $opts, $mem) = @_;
+	}
+
+	# $mem is in MiB, but we need to convert it to KiB
+	$mem = $mem * 1024;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->set_memory($mem, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+	};
+	catch {
+		$self->throw("Failed to update memory for $self->{vm_name}.");
+	};
+
+	if (!$opts->{config_only} && $self->is_active()) {
+		try {
+			$dom->set_memory($mem);
+		};
+		catch {
+			$self->throw("Failed to update memory for $self->{vm_name}.");
+		};
+	}
+
+	$self->_update_config_date();
+
+	return 1;
+}
+
+sub get_memory
 {
 	my $self = shift;
-
-	my $xml = $self->get_xml();
-
-	return $self->libvirt_define($xml);
-}
-
-sub set_memory
-{
-	my ($self, $memory) = @_;
-
-	$self->set_max_memory($memory);
-	$self->set_current_memory($memory);
-}
-
-sub set_max_memory
-{
-	my ($self, $memory) = @_;
-
-	my $twig = $self->get_twig();
-	my $mem_twig = $twig->first_child('memory');
-
-	$mem_twig->set_att('unit', 'MiB');
-	$mem_twig->set_text($memory);
-}
-
-sub set_current_memory
-{
-	my ($self, $memory) = @_;
 
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('currentMemory');
 
-	$mem_twig->set_att('unit', 'MiB');
-	$mem_twig->set_text($memory);
+	return $mem_twig->text() / 1024;
 }
 
-sub set_cpu_count
+sub get_max_memory
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+	my $mem_twig = $twig->first_child('memory');
+
+	return $mem_twig->text() / 1024;
+}
+
+sub set_max_memory
+{
+	my ($self, $mem) = @_;
+
+	my $twig = $self->get_twig();
+	my $mem_twig = $twig->first_child('memory');
+	$mem_twig->set_att('unit', 'MiB');
+	$mem_twig->set_text($mem);
+
+	return 1;
+}
+
+sub get_vcpus
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+	my $vcpu_twig = $twig->first_child('vcpu');
+	my $vcpus = $vcpu_twig->att('current');
+	if (! defined($vcpus)) {
+		$vcpus = $vcpu_twig->text();
+	}
+
+	return $vcpus;
+}
+
+sub get_max_vcpus
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+	my $vcpu_twig = $twig->first_child('vcpu');
+
+	return  $vcpu_twig->text();
+}
+
+sub set_max_vcpus
 {
 	my ($self, $count) = @_;
 
 	my $twig = $self->get_twig();
 	my $vcpu_twig = $twig->first_child('vcpu');
 	$vcpu_twig->set_text($count);
+
+	return 1;
 }
 
 sub set_boot_order
 {
 	my ($self, @devices) = @_;
+
+	# If there are no devices set with a boot order, <os><boot dev='hd'/></os>
+	# is set in the XML. If the above entry exists in the XML, boot orders cannot
+	# bet set per device, so we delete it.
+	my $twig = $self->get_twig();
+	my $os_twig = $twig->first_child('os');
+	my $boot_twig = $os_twig->first_child('boot');
+	$boot_twig->delete();
 
 	foreach my $device ($self->find_devices()) {
 		$device->del_boot_order();
@@ -572,6 +666,17 @@ sub set_boot_order
 		$device->set_boot_order($order);
 		$order++;
 	}
+
+	return 1;
+}
+
+sub commit_xml
+{
+	my $self = shift;
+
+	my $xml = $self->get_xml();
+
+	return $self->libvirt_define($xml);
 }
 
 sub find_devices
@@ -1520,6 +1625,62 @@ object for methods used to update device definitions.
 
 Get the UUID of $vm. Connects to libvirt directly. Returns the UUID on
 success, otherwise throws.
+
+
+=item $vm->libvirt_set_vcpus([{ config_only => 1 }, ]I<$vcpus>);
+
+Set the number of virtual CPUs to I<$vcpus>. If config_only is set,
+only update the config.
+
+
+=item $vm->libvirt_set_memory([{ config_only => 1 }, ]I<$memory>);
+
+Set the memory to I<$memory>. Units is MiB. If config_only is set,
+only update the config.
+
+
+=item my $memory = $vm->get_memory();
+
+Returns the currently set memory. Uses the inactive config.
+
+
+=item my $memory_max = $vm->get_max_memory();
+
+Returns the currently set maximum memory. Uses the inactive config.
+
+
+=item $vm->set_max_memory(I<$memory>);
+
+Set the maximum memory to I<$memory>. Units is MiB. Updates the inactive
+config.
+
+
+=item my $vcpus = $vm->get_vcpus();
+
+Returns the currently set vcpus. Uses the inactive config.
+
+
+=item my $vcpus_max = $vm->get_max_vcpus();
+
+Returns the currently set maximum vcpus. Uses the inactive config.
+
+
+=item $vm->set_max_vcpus(I<$vcpus>);
+
+Set the maximum vcpus to I<$vcpus>. Updates the inactive config.
+
+
+=item $vm->set_boot_order->(I<@devices>);
+
+Set the boot order for $vm using I<@devices>. Boot order is set in
+array order. I<@devices> is an array of L<Redmirror::Device>::* objects.
+Devices that do not support a boot order will silently ignore the setting.
+
+
+=item $vm->commit_xml();
+
+Commits any changes made to the Twig/XML for $vm. Any changes made to
+devices using $vm->find_devices() will be commited using this method.
 
 
 =item my @devices = $vm->find_devices(I<$type>, I<@filters>);
