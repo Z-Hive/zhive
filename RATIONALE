@@ -9,7 +9,7 @@ allow non-config live updates at this time. All updates will update the
 config and that update will propagate via the config_last_updated meta
 attribute.
 
-* $vm->get_xml() always returns the VM's inactive XML (as opposed to live)
-* $vm->find_devices() uses $vm->get_xml()
+* $vm->libvirt_get_xml() always returns the VM's inactive XML (as opposed to live)
+* $vm->find_devices() uses $vm->libvirt_get_xml()
 
 ==========================================================================

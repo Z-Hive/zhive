@@ -1,4 +1,8 @@
 Release:
+	* vm-config
+		* enable memballoon in the template?
+		* Should max vcpus be set to 64?
+
 	* vm-device
 		* insert/eject, others?
 
@@ -7,6 +11,7 @@ Release:
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null point dereference in get_twig_path
 		* ->snapshot returns Redmirror::VM::Snapshot obj
+		* update set_xml not to parse the twig
 
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
