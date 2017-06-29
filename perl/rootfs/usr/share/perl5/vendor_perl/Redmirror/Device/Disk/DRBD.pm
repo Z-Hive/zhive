@@ -514,7 +514,7 @@ sub get_hosts
 {
 	my $self = shift;
 
-	my $xml = $self->_get_xml();
+	my $xml = $self->_drbd_dump_xml();
 
 	# The function _write_res will use the hostname _missinghost if only
 	# one host is specified. The underscore makes this intentionally an
@@ -543,21 +543,21 @@ sub get_port
 {
 	my ($self, $hostname) = @_;
 
-	return _xml_get_port($self->_get_xml(), $hostname);
+	return _xml_get_port($self->_drbd_dump_xml(), $hostname);
 }
 
 sub get_minor
 {
 	my $self = shift;
 
-	return _xml_get_minor($self->_get_xml());
+	return _xml_get_minor($self->_drbd_dump_xml());
 }
 
 sub get_secret
 {
 	my $self = shift;
 
-	return _xml_get_secret($self->_get_xml());
+	return _xml_get_secret($self->_drbd_dump_xml());
 }
 
 # Needed for APIs to fetch DRBD objects remotely
@@ -855,7 +855,7 @@ sub _sh_status_validate
 	}
 }
 
-sub _get_xml
+sub _drbd_dump_xml
 {
 	my $self = shift;
 
@@ -882,7 +882,7 @@ sub _get_xml
 	return $xml;
 }
 
-# The _xml_get_* functions expect XML as presented by $self->_get_xml(),
+# The _xml_get_* functions expect XML as presented by $self->_drbd_dump_xml(),
 # or dump_xml_all()->{resname}
 
 sub _xml_get_secret

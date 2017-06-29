@@ -1,5 +1,5 @@
 package Redmirror::VM;
-use parent 'Redmirror::Object';
+use parent 'Redmirror::Object::XML';
 
 use strict;
 use warnings;
@@ -18,7 +18,6 @@ use Redmirror::Pacemaker::CIB;
 use JSON;
 use Sys::Virt;
 use Sys::Hostname;
-use XML::Twig;
 use XML::LibXML::Simple;
 
 sub _class_api_methods
@@ -447,12 +446,10 @@ sub libvirt_define
 {
 	my ($self, @args) = @_;
 
-	if ($self->_libvirt_define(@args)) {
-		$self->_update_config_date();
-		return 1;
-	}
+	$self->_libvirt_define(@args);
+	$self->_update_config_date();
 
-	return 0;
+	return 1;
 }
 
 sub _libvirt_define
@@ -466,6 +463,34 @@ sub _libvirt_define
 	catch {
 		$self->throw("Unable to define $self->{vm_name}.");
 	};
+
+	return 1;
+}
+
+sub libvirt_update_device
+{
+	my ($self, $device) = @_;
+
+	my $dom = $self->_sysvirt_dom();
+	my $xml = $device->get_xml();
+
+	try {
+		$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+	};
+	catch {
+		$self->throw("Failed to modify device for $self->{vm_name}.");
+	};
+
+	if ($self->is_active()) {
+		try {
+			$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_FORCE);
+		};
+		catch {
+			$self->throw("Failed to modify device for $self->{vm_name}.");
+		};
+	}
+
+	$self->_update_config_date();
 
 	return 1;
 }
@@ -486,17 +511,70 @@ sub libvirt_get_uuid
 	return $uuid;
 }
 
-sub find_devices
+sub commit_xml
 {
-	my ($self, @args) = @_;
+	my $self = shift;
 
-	# Usually we want to detach the twig from the twig's root so as not to
-	# modify the original XML tree. If ever you wish to have an uncloned copy,
-	# call _find_devices();
-	return map { $_->detach_twig() } $self->_find_devices(@args);
+	my $xml = $self->get_xml();
+
+	return $self->libvirt_define($xml);
 }
 
-sub _find_devices
+sub set_memory
+{
+	my ($self, $memory) = @_;
+
+	$self->set_max_memory($memory);
+	$self->set_current_memory($memory);
+}
+
+sub set_max_memory
+{
+	my ($self, $memory) = @_;
+
+	my $twig = $self->get_twig();
+	my $mem_twig = $twig->first_child('memory');
+
+	$mem_twig->set_att('unit', 'MiB');
+	$mem_twig->set_text($memory);
+}
+
+sub set_current_memory
+{
+	my ($self, $memory) = @_;
+
+	my $twig = $self->get_twig();
+	my $mem_twig = $twig->first_child('currentMemory');
+
+	$mem_twig->set_att('unit', 'MiB');
+	$mem_twig->set_text($memory);
+}
+
+sub set_cpu_count
+{
+	my ($self, $count) = @_;
+
+	my $twig = $self->get_twig();
+	my $vcpu_twig = $twig->first_child('vcpu');
+	$vcpu_twig->set_text($count);
+}
+
+sub set_boot_order
+{
+	my ($self, @devices) = @_;
+
+	foreach my $device ($self->find_devices()) {
+		$device->del_boot_order();
+	}
+
+	my $order = 1;
+	foreach my $device (@devices) {
+		$device->set_boot_order($order);
+		$order++;
+	}
+}
+
+sub find_devices
 {
 	my ($self, $devtype, @match_list) = @_;
 
@@ -535,30 +613,34 @@ sub _find_devices
 
 sub update_device
 {
-	my ($self, $device) = @_;
+	my ($self, @args) = @_;
 
-	my $dom = $self->_sysvirt_dom();
-	my $xml = $device->get_xml();
-
-	try {
-		$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
-	};
-	catch {
-		$self->throw("Failed to modify device for $self->{vm_name}.");
-	};
-
-	if ($self->is_active()) {
-		try {
-			$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_FORCE);
-		};
-		catch {
-			$self->throw("Failed to modify device for $self->{vm_name}.");
-		};
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
 	}
 
-	$self->_update_config_date();
+	if (! @args) {
+		return;
+	}
 
-	return 1;
+	if ($opts->{config_only}) {
+		# This should probably be reworked. Since the device's in the list maintain the
+		# root (VM definition), we can use the device's twig to get the modified VM
+		# definition and redefine the VM.
+		my $dev_vm_name = $args[0]->get_vm_name();
+		if (! defined($dev_vm_name) || ! $dev_vm_name) {
+			$self->throw("There is no VM associated with the device being updated.", data => $args[0]->get_xml());
+		}
+		elsif($dev_vm_name ne $self->{vm_name}) {
+			$self->throw("The device being updated has a different VM associated with it ($dev_vm_name vs $self->{vm_name}).");
+		}
+
+		$self->libvirt_define($args[0]->get_twig()->root()->sprint());
+	}
+	else {
+		$self->libvirt_update_device(@args);
+	}
 }
 
 sub attach_device
@@ -722,11 +804,7 @@ sub import_xml
 	my ($class, $xml, @devices) = @_;
 
 	my ($twig, $name);
-	if (ref($xml) eq 'XML::Twig') {
-		$twig = $xml->root();
-		$xml = $twig->sprint();
-	}
-	elsif (ref($xml) eq 'XML::Twig::Elt') {
+	if (ref($xml) eq 'XML::Twig' || ref($xml) eq 'XML::Twig::Elt') {
 		$twig = $xml;
 		$xml = $twig->sprint();
 	}
@@ -786,8 +864,6 @@ sub snapshot
 {
 	my ($self, %args) = @_;
 
-	my $xml = $self->get_xml();
-
 	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
 	$args{tag} //= 'manual';
 	if (! Redmirror::Device::Disk::_snapshot_date_ok($args{date})) {
@@ -810,7 +886,7 @@ sub snapshot_xml
 {
 	my ($self, %args) = @_;
 
-	my $xml = $self->get_xml();
+	my $xml = $self->libvirt_get_xml();
 
 	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
 	$args{tag} //= 'manual';
@@ -911,15 +987,42 @@ sub get_xml
 {
 	my $self = shift;
 
+	my $xml = $self->SUPER::get_xml();
+
+	$xml //= $self->libvirt_get_xml();
+
+	return $xml;
+}
+
+sub get_twig
+{
+	my $self = shift;
+
+	my $twig = $self->SUPER::get_twig();
+
+	if (! defined($twig)) {
+		$self->libvirt_get_xml();
+		$twig = $self->SUPER::get_twig();
+	}
+
+	return $twig;
+}
+
+sub libvirt_get_xml
+{
+	my $self = shift;
+
 	my $dom = $self->_sysvirt_dom();
 
 	my $xml;
 	try {
-		$xml = $dom->get_xml_description();
+		$xml = $dom->get_xml_description(Sys::Virt::Domain::XML_INACTIVE);
 	};
 	catch {
 		$self->throw("Unable to get XML description for $self->{vm_name}");
 	};
+
+	$self->set_xml($xml);
 
 	return $xml;
 }
@@ -1138,7 +1241,7 @@ sub _config_sync
 		if ($pcs_mod_epoch > $config_mod_epoch) {
 			my $req = Redmirror::API::Request->new(host => $location);
 			my $r_vm = $req->add($self);
-			my $xml = $r_vm->get_xml();
+			my $xml = $r_vm->libvirt_get_xml();
 			async_send_requests($req);
 			$xml = $req->result($xml);
 			$self->_libvirt_define($xml);
@@ -1153,25 +1256,16 @@ sub _device_twig_list
 	my $self = shift;
 
 	my $twig = $self->get_twig();
+	$twig = $twig->root();
 
 	my @devices;
-	foreach my $devices ($twig->root->children('devices')) {
+	foreach my $devices ($twig->children('devices')) {
 		foreach my $device ($devices->children()) {
 			push(@devices, $device);
 		}
 	}
 
 	return @devices;
-}
-
-sub get_twig
-{
-	my $self = shift;
-
-	my $twig = XML::Twig->new();
-	$twig->parse($self->get_xml());
-
-	return $twig;
 }
 
 sub _sysvirt_dom
@@ -1415,6 +1509,13 @@ Define $vm with I<$xml>. Connects to libvirt directly. Returns 1 on
 success, otherwise throws.
 
 
+=item $vm->libvirt_update_device(I<$device>);
+
+Update I<$device> attached to $vm. This method uses the modified XML
+of I<$device>. See the perldoc for the appropriate L<Redmirror::Device>::*
+object for methods used to update device definitions.
+
+
 =item my $uuid = $vm->libvirt_get_uuid();
 
 Get the UUID of $vm. Connects to libvirt directly. Returns the UUID on
@@ -1425,13 +1526,6 @@ success, otherwise throws.
 
 Returns a list of L<Redmirror::Device>::* objects of I<$type> filtered
 by I<@filters>.
-
-
-=item $vm->update_device(I<$device>);
-
-Update I<$device> attached to $vm. This method uses the modified XML
-of I<$device>. See the perldoc for the appropriate L<Redmirror::Device>::*
-object for methods used to update device definitions.
 
 
 =item $vm->attach_devices(I<@devices>);
@@ -1549,9 +1643,17 @@ started. Note that this resets on migration since it is a new process.
 Returns an array of L<Redmirror::Device::Disk>::* objects that are attacked to $vm.
 
 
-=item my $xml = $vm->get_xml();
+=item my $xml = $vm->libvirt_get_xml();
 
 Returns the libvirt XML definition of $vm.
+
+
+=item my $xml = $vm->get_xml();
+
+Returns the cached libvirt XML definition of $vm. Use libvirt_get_xml()
+to referesh the cache. Internally, get_xml() uses the parent class
+L<Redmirror::Object::XML>::get_xml() which maintains the cache inside
+of an L<XML::Twig::Elt> object.
 
 
 =item my @snapshots = $vm->get_snapshots(I<$date>, I<$tag>);

@@ -35,7 +35,6 @@ sub _class_var_types
 		HASH			=> qr(^HASH$),
 		ARRAY			=> qr(^ARRAY$),
 		redmirror_t		=> qr(^Redmirror:?[a-zA-Z:]*$),
-		'XML::Twig'		=> qr(^XML::Twig.*$),
 
 		# Direct class mappings need to be at the end for some strange reason. Don't
 		# put anything below this map.
@@ -44,7 +43,8 @@ sub _class_var_types
 			'Redmirror::Exception',
 			'Redmirror::API::Request',
 			'Redmirror::API::Request::Part',
-			'Redmirror::Device::Disk::DM::LVM::VG'
+			'Redmirror::Device::Disk::DM::LVM::VG',
+			'XML::Twig::Elt'
 		),
 	 };
 }

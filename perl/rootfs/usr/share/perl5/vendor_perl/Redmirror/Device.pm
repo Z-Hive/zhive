@@ -1,28 +1,13 @@
 package Redmirror::Device;
-use parent 'Redmirror::Object';
+use parent 'Redmirror::Object::XML';
 
 use strict;
 use warnings;
 
 use Redmirror::Exception;
 use Redmirror::Template;
+use Redmirror::Device::Disk;
 use Redmirror::Device::Interface;
-
-use XML::Twig;
-
-sub _class_vars_serializable
-{
-	return { xml => 'freetext_t' };
-}
-
-sub _class_vars
-{
-	my $self = shift;
-	return {
-		%{ $self->SUPER::_class_vars() },
-		twig => 'XML::Twig'
-	};
-}
 
 sub detect
 {
@@ -38,16 +23,12 @@ sub from_xml
 	my $twig = XML::Twig->new();
 	$twig->parse($xml);
 
-	return $class->from_twig($twig);
+	return $class->from_twig($twig->root());
 }
 
 sub from_twig
 {
 	my ($class, $twig) = @_;
-
-	if (ref($twig) eq 'XML::Twig') {
-		$twig = $twig->root();
-	}
 
 	my %class = (
 			disk		=> 'Redmirror::Device::Disk',
@@ -74,111 +55,44 @@ sub from_template
 	return Redmirror::Device->from_xml($xml);
 }
 
-sub get_twig
-{
-	my $self = shift;
-
-	if (! defined($self->{twig}) && defined($self->{xml})) {
-		$self->{twig} = XML::Twig->new();
-		$self->{twig}->parse($self->{xml});
-		delete($self->{xml});
-	}
-
-	return $self->{twig};
-}
-
-sub get_xml
+sub get_vm_name
 {
 	my $self = shift;
 
 	my $twig = $self->get_twig();
 
-	return undef unless defined($twig);
-	return $twig->sprint();
-}
+	my $vm_twig = $twig->root();
 
-sub set_xml
-{
-	my ($self, $xml) = shift;
-
-	my $twig = XML::Twig->new();
-	$twig->parse($xml);
-
-	return $self->{twig} = $twig;
-}
-
-sub set_twig
-{
-	my ($self, $twig) = @_;
-
-	delete($self->{xml});
-
-	return $self->{twig} = $twig;
-}
-
-sub set_attr
-{
-	my ($self, %attrs) = @_;
-
-	foreach my $dotpath (keys %attrs) {
-		$self->_set_attr($dotpath, $attrs{$dotpath}, $self->get_twig());
-	}
-}
-
-sub del_attr
-{
-	my ($self, @attrs) = @_;
-
-	foreach my $dotpath (@attrs) {
-		$self->_set_attr($dotpath, undef, $self->get_twig());
-	}
-}
-
-sub _set_attr
-{
-	my ($self, $dotpath, $value, $twig) = @_;
-
-	my @dots = split(/\./, $dotpath);
-
-	my $tag = shift(@dots);
-	if ($twig->tag() ne $tag) {
-		$self->throw("tag mismatch");
+	if (! defined($vm_twig)) {
+		return undef;
 	}
 
-	if (@dots == 1) {
-		if (defined($value)) {
-			$twig->set_att($dots[0], $value);
-		}
-		else {
-			$twig->del_att($dots[0]);
-			if (! keys %{ $twig->atts() } && (!defined($twig->text()) || $twig->text() eq '')) {
-				$twig->delete();
-			}
-		}
-	}
-	else {
-		my @children = $twig->children($dots[0]);
-		if (@children > 1) {
-			$self->throw("Setting attributes where there are multiple tags with the same name (tag = '$dots[0]') is not supported.", data => $twig->sprint());
-		}
-		elsif (@children == 0) {
-			$self->throw("Could not find children with tag of '$dots[0]'.", data => $twig->sprint());
-		}
-
-		return $self->_set_attr(join('.', @dots), $value, $children[0]);
-	}
+	return $vm_twig->first_child_text('name');
 }
 
-sub detach_twig
+sub set_boot_order
+{
+	my ($self, $order) = @_;
+
+	$self->del_boot_order();
+
+	my $twig = $self->get_twig();
+	$twig->insert_new_elt('last_child', 'boot', { order => $order });
+
+	return 1;
+}
+
+sub del_boot_order
 {
 	my $self = shift;
 
 	my $twig = $self->get_twig();
-	if ($twig->parent() || $twig->sibling(-1) || $twig->sibling(1)) {
-		$self->{twig} = $twig->copy();
+	my $boot = $twig->first_child('boot');
+	if ($boot) {
+		$boot->delete();
 	}
 
-	return $self;
+	return 1;
 }
 
 sub pre_attach
@@ -194,18 +108,6 @@ sub post_detach
 sub fixup_twig
 {
 	return 1;
-}
-
-sub TO_JSON
-{
-	my $self = shift;
-
-	if (! defined($self->{xml})) {
-		my $xml = $self->get_xml();
-		$self->{xml} = $xml if (defined($xml));
-	}
-
-	return $self->SUPER::TO_JSON();
 }
 
 1;
@@ -262,21 +164,14 @@ Returns a device object of I<$type> from the template variables I<%vars>. See
 L<Redmirror::Template> for more information.
 
 
-=item my $twig = $dev->get_twig();
-
-Returns $dev->{twig}.
-Obtain an XML::Twig object from $dev->{xml}. if $dev->{xml} is not
-defined, returns undef.
+=item $dev->set_boot_order(I<$order>);
 
 
-=item my $xml = $dev->get_xml();
-
-Returns the XML derived from $dev->{twig}.
 
 
-=item $dev->set_xml(I<$xml>);
+=item $dev->del_boot_order();
 
-Updated $dev->{twig} using I<$xml>.
+
 
 
 =item $dev->pre_attach();
