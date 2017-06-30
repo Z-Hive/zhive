@@ -167,9 +167,9 @@ sub fix {
 		$vm->snapshot(snap_local => 1, tag => 'split-brain-reject');
 		$vm->libvirt_destroy();
 
-		foreach my $disk ($vm->get_disks()) {
-			$disk->secondary();
-			$disk->connect('discard-my-data' => 1);
+		foreach my $drbd ($vm->get_drbd_disks()) {
+			$drbd->secondary();
+			$drbd->connect('discard-my-data' => 1);
 		}
 	}
 
@@ -177,8 +177,8 @@ sub fix {
 
 	my $vm = $fix_req->add('Redmirror::VM')->get_vm_by_name($vmname);
 
-	foreach my $disk ($vm->get_disks()) {
-		$disk->connect();
+	foreach my $drbd ($vm->get_drbd_disks()) {
+		$drbd->connect();
 	}
 	async_send_requests($fix_req);
 }

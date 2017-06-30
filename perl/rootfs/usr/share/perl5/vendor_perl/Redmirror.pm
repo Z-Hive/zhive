@@ -643,22 +643,17 @@ sub drbd_list
 	}
 
 	# Return DRBDs by "%vmname"
-	my @vm_drbds;
+	my @vm_drbd_names;
 	my @vm_list = @list;
 	my @vms = $self->vm_list({ connect => 1 }, grep { $_ =~ s/^%// } @vm_list);
 	foreach my $vm (@vms) {
-		my @disks = $vm->get_disks();
-
-		foreach my $disk (@disks) {
-			while (defined($disk) && ref($disk) ne 'Redmirror::Device::Disk::DRBD') {
-				$disk = $disk->get_ll_dev();
-			}
-
-			push @vm_drbds, $disk->{name} if ref($disk) eq 'Redmirror::Device::Disk::DRBD';
+		my @drbds = $vm->get_drbd_disks();
+		foreach my $drbd (@drbds) {
+			push(@vm_drbd_names, $drbd->get_name());
 		}
 	}
 
-	my @drbd_list = $self->_get_drbds(@list, @vm_drbds);
+	my @drbd_list = $self->_get_drbds(@list, @vm_drbd_names);
 
 	# Combine information from `drbdadm dump-xml` with `drbdadm sh-status` so that
 	# _drbd_list_match can filter using data from either.
@@ -1680,7 +1675,7 @@ sub _map_drbd_to_pcs
 {
 	my $self = shift;
 
-	my (%requests, %disks, %vm_reqs);
+	my (%requests, %drbds, %vm_reqs);
 	foreach my $vm ($self->vm_list('@all')) {
 		my $attr = $vm->get_attr(type => 'meta', key => 'config_last_updated');
 
@@ -1694,7 +1689,7 @@ sub _map_drbd_to_pcs
 		$vm_reqs{$vm_name} = $requests{$hv};
 
 		$vm = $requests{$hv}->add($vm);
-		$disks{$vm_name} = $vm->get_disks();
+		$drbds{$vm_name} = $vm->get_drbd_disks();
 	}
 
 	async_send_requests({ ignore_exceptions => 1 }, values(%requests));
@@ -1708,13 +1703,13 @@ sub _map_drbd_to_pcs
 	print $out "# start_prio:drbd_resource:pacemaker_resource\n\n";
 
 	my @exceptions;
-	foreach my $vm_name (keys %disks) {
+	foreach my $vm_name (keys %drbds) {
 		my $req = $vm_reqs{$vm_name};
 
-		my $e = $req->result_ignored_exception($disks{$vm_name});
+		my $e = $req->result_ignored_exception($drbds{$vm_name});
 		push(@exceptions, $e) if $e;
 
-		my @disks = $req->result($disks{$vm_name});
+		my @disks = $req->result($drbds{$vm_name});
 		foreach my $disk (@disks) {
 			my $drbd_name = $disk->get_name();
 			$drbd_name =~ s/-luks//;

@@ -495,6 +495,25 @@ sub libvirt_update_device
 	return 1;
 }
 
+sub libvirt_get_xml
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	my $xml;
+	try {
+		$xml = $dom->get_xml_description(Sys::Virt::Domain::XML_INACTIVE);
+	};
+	catch {
+		$self->throw("Unable to get XML description for $self->{vm_name}");
+	};
+
+	$self->set_xml($xml);
+
+	return $xml;
+}
+
 sub libvirt_get_uuid
 {
 	my $self = shift;
@@ -725,27 +744,30 @@ sub update_device
 		$opts = shift(@args);
 	}
 
-	if (! @args) {
-		return;
+	my $device = shift(@args);
+	if (! $device) {
+		return 0;
 	}
 
 	if ($opts->{config_only}) {
 		# This should probably be reworked. Since the device's in the list maintain the
 		# root (VM definition), we can use the device's twig to get the modified VM
 		# definition and redefine the VM.
-		my $dev_vm_name = $args[0]->get_vm_name();
+		my $dev_vm_name = $device->get_vm_name();
 		if (! defined($dev_vm_name) || ! $dev_vm_name) {
-			$self->throw("There is no VM associated with the device being updated.", data => $args[0]->get_xml());
+			$self->throw("There is no VM associated with the device being updated.", data => $device->get_xml());
 		}
 		elsif($dev_vm_name ne $self->{vm_name}) {
 			$self->throw("The device being updated has a different VM associated with it ($dev_vm_name vs $self->{vm_name}).");
 		}
 
-		$self->libvirt_define($args[0]->get_twig()->root()->sprint());
+		$self->libvirt_define($device->get_twig()->root()->sprint());
 	}
 	else {
-		$self->libvirt_update_device(@args);
+		$self->libvirt_update_device($device);
 	}
+
+	return 1;
 }
 
 sub attach_device
@@ -1080,12 +1102,33 @@ sub get_start_time
 }
 
 # TODO: support returning ISOs which show up as $source->{source}->{file}
-# Also note that a lot of callers of get_disks() assumes DRBDs, which needs to be addressed.
 sub get_disks
 {
 	my $self = shift;
 
 	return grep { ref($_) !~ /Removable/ } $self->find_devices('disk');
+}
+
+sub get_drbd_disks
+{
+	my $self = shift;
+
+	my @disks = $self->get_disks();
+
+	my @drbds;
+	foreach my $disk (@disks) {
+		while (defined($disk)) {
+			if (ref($disk) eq 'Redmirror::Device::Disk::DRBD') {
+				push(@drbds, $disk);
+				last;
+			}
+			else {
+				$disk = $disk->get_ll_dev();
+			}
+		}
+	}
+
+	return @drbds;
 }
 
 sub get_xml
@@ -1113,28 +1156,13 @@ sub get_twig
 	return $twig;
 }
 
-sub libvirt_get_xml
-{
-	my $self = shift;
-
-	my $dom = $self->_sysvirt_dom();
-
-	my $xml;
-	try {
-		$xml = $dom->get_xml_description(Sys::Virt::Domain::XML_INACTIVE);
-	};
-	catch {
-		$self->throw("Unable to get XML description for $self->{vm_name}");
-	};
-
-	$self->set_xml($xml);
-
-	return $xml;
-}
-
 sub get_snapshot_paths
 {
 	my ($vm_name, $date, $tag) = @_;
+
+	if (! defined($vm_name)) {
+		throw("Name is required.");
+	}
 
 	$date //= qr/\d{4}(-\d{2}){5}/;
 	$tag //= qr/\w+/;
@@ -1621,6 +1649,11 @@ of I<$device>. See the perldoc for the appropriate L<Redmirror::Device>::*
 object for methods used to update device definitions.
 
 
+=item my $xml = $vm->libvirt_get_xml();
+
+Returns the libvirt XML definition of $vm.
+
+
 =item my $uuid = $vm->libvirt_get_uuid();
 
 Get the UUID of $vm. Connects to libvirt directly. Returns the UUID on
@@ -1686,12 +1719,20 @@ devices using $vm->find_devices() will be commited using this method.
 =item my @devices = $vm->find_devices(I<$type>, I<@filters>);
 
 Returns a list of L<Redmirror::Device>::* objects of I<$type> filtered
-by I<@filters>.
+by I<@filters>. I<$type> is the type of device, such as disk or
+interface. If you wish to find devices of all types, I<$type> can be
+set to undef.
+
+
+=item $vm->update_device([{ config_only => 1 }, ]I<$device>);
+
+Update the entry of I<$device> in $vm. If config_only, $vm's XML is
+redefined, otherwise it calls libvirt_update_device.
 
 
 =item $vm->attach_devices(I<@devices>);
 
-Attach each I<$device> in I<@devices> to $vm. I<@devices> is an array
+Attach each device in I<@devices> to $vm. I<@devices> is an array
 of L<Redmirror::Device>::* objects.
 
 
@@ -1709,9 +1750,8 @@ configuration date for $vm so that the XML will propagate.
 
 =item $vm->detach_devices(I<@devices>);
 
-
-Detach each I<$device> in I<@devices> from $vm. I<@devices> is an array
-of L<Redmirror::Device>::* objects.
+Detach each device in I<@devices> from $vm. I<@devices> is an array of
+L<Redmirror::Device>::* objects.
 
 
 =item $vm->detach_device(I<@devices>);
@@ -1728,16 +1768,15 @@ configuration date for the VM so that XML will propagate.
 
 =item my @dev_list = $vm->detach_device_list(I<$type>, I<@filter>);
 
-Returns a list of dot-formatted devices of I<$type> filtered by I<@filter>.
+Returns a list of dot-formatted devices of I<$type> filtered by
+I<@filter>. If you wish to list all devices, I<$type> can be set to undef.
 
 
 =item my $vm = Redmirror::VM->import_xml(I<$xml>, I<@devices>);
 
-Define and import new Redmirror::VM object using I<$xml>.
-
-I<$xml> can be either text or an L<XML::Twig> object.
-
-I<@devices> is a list L<Redmirror::Device>::* objects.
+Define and import new L<Redmirror::VM> object using I<$xml>. I<$xml>
+can be either text or an L<XML::Twig> object. I<@devices> is a list
+L<Redmirror::Device>::* objects.
 
 
 =item $vm->snapshot(I<%opts>);
@@ -1785,7 +1824,8 @@ Send a resize request to the attached disks and send a size update to $vm.
 
 =item my $vm = Redmirror::VM->get_vm_by_name(I<$vm_name>);
 
-Returns a Redmirror::VM object of the name I<$vm_name> if it exists, otherwise returns undef.
+Returns a L<Redmirror::VM> object of the name I<$vm_name> if it exists,
+otherwise returns undef.
 
 
 =item my $vm_name = $vm->get_name();
@@ -1801,12 +1841,15 @@ started. Note that this resets on migration since it is a new process.
 
 =item my @disks = $vm->get_disks();
 
-Returns an array of L<Redmirror::Device::Disk>::* objects that are attacked to $vm.
+Returns an array of L<Redmirror::Device::Disk>::* objects that are
+attacked to $vm.
 
 
-=item my $xml = $vm->libvirt_get_xml();
+=item my @drbds = $vm->get_drbd_disks();
 
-Returns the libvirt XML definition of $vm.
+Returns an array of L<Redmirror::Device::Disk::DRBD> objects. If there
+are disks attached to $vm that are not DRBDs but have a lower level device
+of a DRBD (Such as LUKS), the lower level DRBD device will be returned.
 
 
 =item my $xml = $vm->get_xml();
@@ -1817,22 +1860,41 @@ L<Redmirror::Object::XML>::get_xml() which maintains the cache inside
 of an L<XML::Twig::Elt> object.
 
 
-=item my @snapshots = $vm->get_snapshots(I<$date>, I<$tag>);
+=item my $twig = $vm->get_twig();
 
-Returns a list of snapshots Given I<$date> and I<$tag>. Both I<$date>
-and I<$tag> are optional and may be omitted or passed as undef. The
-format of I<$date> is the same as for get_snapshot_xml.
+Returns the cached L<XML::Twig::Elt> object for $vm. If there is
+no cache, retrieves the XML from libvirt_get_xml and then gets the
+L<XML::Twig::Elt>.
 
 
-=item my $xml = $vm->get_snapshot_xml(I<$date>, I<$tag>);
+=item my @paths = Redmirror::VM::get_snapshot_paths(I<$name>, I<$date>, I<$tag>);
 
-Returns the libvirt XML definition of a snapshot of $vm.
+Returns a list of snapshots paths given I<name> I<$date> and I<$tag>. Both
+I<$date> and I<$tag> are optional and may be omitted or passed as
+undef. The format of I<$date> is the same as for get_snapshot_xml.
+
+
+=item my @names = Redmirror::VM::get_snapshot_names(I<$name>, I<$date>, I<$tag>);
+
+Returns a list of snapshots names given I<name> I<$date> and I<$tag>. Both
+I<$date> and I<$tag> are optional and may be omitted or passed as
+undef. The format of I<$date> is the same as for get_snapshot_xml.
+
+
+=item my $xml = Redmirror::VM::get_snapshot_xml(I<$name>, I<$date>, I<$tag>);
+
+Returns the libvirt XML definition of a snapshot of snapshot found with
+the given arguments.
 
 Required options are:
 
 =over 4
 
-=item <$date>
+=item I<$name>
+
+The name of the VM to get the snapshot XML for.
+
+=item I<$date>
 
 The date of the snapshot. This can be a substring of the stanard date
 format I<YYYY-mm-dd-HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
