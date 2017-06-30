@@ -22,7 +22,7 @@ $r->vm_start(@vm_names);
 
 exit 0;
 
-sub usage;
+sub usage
 {
 	print STDERR "Usage: vm-start [options] (vm|\@group) [...]\n";
 	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";

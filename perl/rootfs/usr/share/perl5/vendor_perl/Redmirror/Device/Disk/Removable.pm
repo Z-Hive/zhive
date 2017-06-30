@@ -11,9 +11,7 @@ sub insert
 	my $twig = $self->get_twig();
 
 	my $target = $twig->first_child('target');
-	if ($target->att('tray')) {
-		$target->del_att('tray');
-	}
+	$target->set_att('tray', 'closed');
 
 	my $source = $twig->first_child('source');
 	if (defined($source)) {
@@ -45,6 +43,17 @@ sub eject
 	}
 
 	return $dev;
+}
+
+sub has_media
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+	my $source = $twig->first_child('source');
+
+	return 1 if defined($source);
+	return 0;
 }
 
 1;

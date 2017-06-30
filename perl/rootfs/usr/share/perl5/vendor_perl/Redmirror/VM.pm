@@ -472,10 +472,9 @@ sub libvirt_update_device
 	my ($self, $device) = @_;
 
 	my $dom = $self->_sysvirt_dom();
-	my $xml = $device->get_xml();
 
 	try {
-		$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
+		$dom->update_device($device->get_xml(), Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 	};
 	catch {
 		$self->throw("Failed to modify device for $self->{vm_name}.");
@@ -483,7 +482,12 @@ sub libvirt_update_device
 
 	if ($self->is_active()) {
 		try {
-			$dom->update_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_FORCE);
+			# Delete any attributes that cannot be updated live.
+			# We make a copy so as not to update the existing device:
+			my $twig = $device->get_twig()->copy();
+			my $boot = $twig->first_child('boot');
+			$boot->delete() if $boot;
+			$dom->update_device($twig->sprint(), Sys::Virt::Domain::DEVICE_MODIFY_FORCE);
 		};
 		catch {
 			$self->throw("Failed to modify device for $self->{vm_name}.");

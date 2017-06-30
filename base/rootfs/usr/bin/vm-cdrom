@@ -1,0 +1,123 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Exception;
+
+use Getopt::Long qw(:config bundling);
+
+my (%opts, %update_opts);
+GetOptions(
+	"list|l"		=> \$opts{list},
+	"insert|i=s"	=> \$opts{insert},
+	"eject|e"		=> \$opts{eject},
+
+	"config-only"		=> \$update_opts{config_only},
+
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+my $vm_name = shift;
+if (! $vm_name) {
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+my ($vm) = $r->vm_list($vm_name);
+if (! $vm) {
+	print STDERR "Could not find VM $vm_name.\n";
+	exit 1;
+}
+
+my $updated_device;
+my $exit = 0;
+
+my @devices = $vm->find_devices('disk', 'disk.device=cdrom', @ARGV);
+if (! @devices) {
+	print STDERR "No CDROM drive attached to $vm_name.\n";
+	exit 1;
+}
+
+if ($opts{insert}) {
+	foreach my $device (@devices) {
+		next if $device->has_media();
+		$device->insert($opts{insert});
+		$updated_device = $device;
+		last;
+	}
+
+	if (! defined($updated_device)) {
+		print STDERR "All CDROM drives already have media. Eject first.\n";
+		$exit = 1;
+	}
+}
+elsif ($opts{eject}) {
+	my @devices_with_media;
+	foreach my $device (@devices) {
+		push(@devices_with_media, $device) if $device->has_media();
+	}
+
+	if (@devices_with_media == 1) {
+		$updated_device = $devices_with_media[0];
+		$updated_device->eject();
+	}
+	elsif (@devices_with_media > 1) {
+		print STDERR "More than one CDROM was found with media in it. Please be more specific.\n";
+		$exit = 1;
+	}
+	else {
+		print STDERR "No CDROM with media was found.\n";
+		$exit = 1;
+	}
+}
+
+if ($updated_device) {
+	$vm->update_device(\%update_opts, $updated_device);
+}
+
+if ($opts{list}) {
+	list($vm, @ARGV);
+}
+
+exit $exit;
+
+sub usage
+{
+	print STDERR "Usage: vm-cdrom [options] vm_name [filter1 [filter2 ...]]\n";
+	print STDERR "  --list|-l            List the attached CDROM drives.\n";
+	print STDERR "  --insert|-i <media>  Insert <media> into a CDROM drive.\n";
+	print STDERR "  --eject|-e           Eject the media from a CDROM drive.\n";
+	print STDERR "  --config-only        Only update the inactive configuration.\n";
+	print STDERR "\n";
+	print STDERR "  --debug|-D           Add additional debugging information for errors.\n";
+	print STDERR "\n";
+	print STDERR "  The specified action will be performed on the first CDROM found for\n";
+	print STDERR "  which the action can be applied. For example, insert will insert to the\n";
+	print STDERR "  first available CDROM unless all CDROMs have media. Eject must specify\n";
+	print STDERR "  which CDROM if more than one CDROM contains media. The filter\n";
+	print STDERR "  specifications are the same as are listed in the --list option.\n";
+	print STDERR "  for example:\n";
+	print STDERR "    vm-cdrom --eject vm_name disk.source.file=/isos/example.iso\n";
+	print STDERR "  or because filters are matched from the right, more simply:\n";
+	print STDERR "    vm-cdrom --eject vm_name /isos/example.iso\n";
+	return 1;
+}
+
+sub list
+{
+	my ($vm, @args) = @_;
+
+	my @devices = $vm->detach_device_list('disk', 'disk.device=cdrom', @args);
+
+	my $index = 0;
+	foreach my $device (@devices) {
+		print "Device $index:\n";
+		foreach my $element (@$device) {
+			print "\t$element\n";
+		}
+		$index++;
+	}
+}
+
