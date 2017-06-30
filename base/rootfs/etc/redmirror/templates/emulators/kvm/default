@@ -58,6 +58,6 @@
     <video>
       <model type='cirrus' vram='16384' heads='1'/>
     </video>
-    <memballoon model='none'/>
+    <memballoon model='virtio'/>
   </devices>
 </domain>
