@@ -1,12 +1,29 @@
 Release:
-	* vm-config
-		* enable memballoon in the template?
-		* Should max vcpus be set to 64?
+	* Documentation:
+		* Redmirror::VM detach/attach and related methods. Note that list can support undef $type
+		* Maybe:
+			* Redmirror::Device
+			* Redmirror::Device::Disk
 
-	* vm-device
-		* insert/eject, others?
+	* RATIONALE
+		* vm-drbd deny shutdown
+
+	* vm-config
+		* change find_devices arguments to be as specific as possible (i.e. disk.device=cdrom)
+
+	* Redmirror::Object::XML
+		* implement get_dot_hash (dotted name => value)
+		* Refactor anything that uses detach_device_list to get a list of devices an call get_dot_hash
+
+	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
+
+	* redmirror package
+		* Added ntp and ntpdate as a required packages (require on startup for redmirror-pre-pacemaker.service)
 
 	* Redmirror::VM notes
+		* rename update_device to update_devices and support a list of devices
+		* remove config_only option from update_device(s) and anything that calls
+		  it with config_only should call commit_xml
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null point dereference in get_twig_path
@@ -23,11 +40,8 @@ Release:
 			* Delete MACs from interfaces
 		* support --iso
 
-	* Documentation:
-		* Redmirror::VM detach/attach and related methods. Note that list can support undef $type
-		* Maybe:
-			* Redmirror::Device
-			* Redmirror::Device::Disk
+	* vm-attach/detach
+		* should we keep them?
 
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
