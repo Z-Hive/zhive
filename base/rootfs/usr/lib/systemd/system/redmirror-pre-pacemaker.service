@@ -5,6 +5,8 @@ After=corosync.service
 After=sshd.service
 
 Requires=corosync.service
+Requires=ntpd.service
+Requires=ntpdate.service
 
 Before=pacemaker.service
 
