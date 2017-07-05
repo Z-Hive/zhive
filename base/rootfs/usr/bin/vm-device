@@ -83,7 +83,7 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: vm-device [options] vm_name param1 [param2 ...]\n";
+	print STDERR "Usage: vm-device [options] vm_name filter1 [filter2 ...]\n";
 	print STDERR "  --list|-l    List the attached devices.\n";
 	print STDERR "  --attach|-a  Attach devices. When --attach is specified, the format of the\n";
 	print STDERR "               parameters is:\n";
