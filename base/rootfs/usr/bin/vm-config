@@ -45,10 +45,10 @@ if ($opts{boot_order}) {
 	my @devices;
 	foreach my $type (split(/,/, $opts{boot_order})) {
 		if ($type eq 'cdrom') {
-			push(@devices, $vm->find_devices('disk', $type));
+			push(@devices, $vm->find_devices('disk', 'disk.device=cdrom'));
 		}
 		elsif ($type eq 'disk') {
-			push(@devices, $vm->find_devices($type, 'disk.type=block'));
+			push(@devices, $vm->find_devices($type, 'disk.device=disk'));
 		}
 		elsif ($type eq 'net') {
 			push(@devices, $vm->find_devices('interface'));
@@ -152,41 +152,40 @@ sub show_boot_order
 	print "Boot Order:\n";
 
 	my @devices;
-	push (@devices, $vm->detach_device_list('disk'));
-	push (@devices, $vm->detach_device_list('interface'));
+	push (@devices, $vm->find_devices('disk'));
+	push (@devices, $vm->find_devices('interface'));
 
 	my %devices;
 	my $num_devices = scalar(@devices);
 	while ($num_devices > 0) {
 		foreach my $device (@devices) {
-			my $order;
-			foreach my $element (@$device) {
-				if ($element =~ /boot.order=(\d+)/) {
-					$order = $1;
-					$devices{$order} = $device;
-					$num_devices--;
-					last;
-				}
+			my $dot_hash = $device->get_dot_hash();
+			my $order = $dot_hash->{'boot.order'};
+			if ($order) {
+				$devices{$order} = $dot_hash;
 			}
-			if (! defined($order)) {
-				push (@{ $devices{noorder} }, $device);
-				$num_devices--;
+			else {
+				push(@{ $devices{noorder} }, $dot_hash);
 			}
+			$num_devices--;
 		}
 	}
 
+	my @device_list;
 	my $index = 1;
 	while (defined($devices{$index})) {
-		print "Device $index:\n";
-		foreach my $element (@{ $devices{$index} }) {
-			print "\t$element\n";
-		}
+		push(@device_list, $devices{$index});
 		$index++;
 	}
-	foreach my $device (@{ $devices{noorder} }) {
+	push (@device_list, @{ $devices{noorder} });
+
+	@device_list = Redmirror::Object::XML::hash_dedupe(@device_list);
+
+	$index = 1;
+	foreach my $device (@device_list) {
 		print "Device $index:\n";
-		foreach my $element (@$device) {
-			print "\t$element\n";
+		foreach my $key (keys %$device) {
+			print "\t$key=$device->{$key}\n";
 		}
 		$index++;
 	}

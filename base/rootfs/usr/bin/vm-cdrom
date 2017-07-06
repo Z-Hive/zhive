@@ -8,13 +8,13 @@ use Redmirror::Exception;
 
 use Getopt::Long qw(:config bundling);
 
-my (%opts, %update_opts);
+my (%opts, $config_only);
 GetOptions(
 	"list|l"		=> \$opts{list},
 	"insert|i=s"	=> \$opts{insert},
 	"eject|e"		=> \$opts{eject},
 
-	"config-only"		=> \$update_opts{config_only},
+	"config-only"		=> \$config_only,
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
@@ -74,11 +74,16 @@ elsif ($opts{eject}) {
 }
 
 if ($updated_device) {
-	$vm->update_device(\%update_opts, $updated_device);
+	if ($config_only) {
+		$vm->commit_xml();
+	}
+	else {
+		$vm->update_device($updated_device);
+	}
 }
 
 if ($opts{list}) {
-	list($vm, @ARGV);
+	list($vm, @devices);
 }
 
 exit $exit;
@@ -107,15 +112,19 @@ sub usage
 
 sub list
 {
-	my ($vm, @args) = @_;
+	my ($vm, @devices) = @_;
 
-	my @devices = $vm->detach_device_list('disk', 'disk.device=cdrom', @args);
+	my @hashes;
+	foreach my $device (@devices) {
+		push(@hashes, $device->get_dot_hash());
+	}
+	@hashes = Redmirror::Object::XML::hash_dedupe(@hashes);
 
 	my $index = 0;
-	foreach my $device (@devices) {
+	foreach my $hash (@hashes) {
 		print "Device $index:\n";
-		foreach my $element (@$device) {
-			print "\t$element\n";
+		foreach my $key (keys %$hash) {
+			print "\t$key=$hash->{$key}\n";
 		}
 		$index++;
 	}

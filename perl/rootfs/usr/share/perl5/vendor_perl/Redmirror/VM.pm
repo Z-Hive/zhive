@@ -672,13 +672,15 @@ sub set_boot_order
 {
 	my ($self, @devices) = @_;
 
-	# If there are no devices set with a boot order, <os><boot dev='hd'/></os>
-	# is set in the XML. If the above entry exists in the XML, boot orders cannot
-	# bet set per device, so we delete it.
+	# If there are no devices set with a boot order, <os><boot dev='*'/></os>
+	# is set in the XML. If the above entry(s) exists in the XML, boot orders
+	# cannot bet set per device, so we delete it.
 	my $twig = $self->get_twig();
 	my $os_twig = $twig->first_child('os');
-	my $boot_twig = $os_twig->first_child('boot');
-	$boot_twig->delete();
+	my @boot_twigs = $os_twig->children('boot');
+	foreach my $boot_twig (@boot_twigs) {
+		$boot_twig->delete();
+	}
 
 	foreach my $device ($self->find_devices()) {
 		$device->del_boot_order();
@@ -712,27 +714,10 @@ sub find_devices
 	foreach my $dev_twig (@device_twigs) {
 		next if (defined($devtype) && $dev_twig->tag() ne $devtype);
 
-		my $xml = $dev_twig->sprint();
-		my @dots = _hash_to_dots(XMLin($xml, KeepRoot => 1));
+		my $device = Redmirror::Device->from_twig($dev_twig);
 
-		# Make sure each match filter that was passed matches at least one part
-		# of this device. This has the convenient side effect of matching the
-		# device if no matches were passed in case there is only one device of
-		# that type.
-		my $matches = @match_list;
-		foreach my $match (@match_list) {
-			# Decrement the count if we find a match.
-			foreach my $dot (@dots) {
-				if ($dot =~ /\Q$match\E$/) {
-					$matches--;
-					last;
-				}
-			}
-		}
-
-		# If we decrement the count down to 0, we matched every match filter.
-		if ($matches == 0) {
-			push(@devices_matched, Redmirror::Device->from_twig($dev_twig));
+		if ($device->match_dots(@match_list)) {
+			push (@devices_matched, $device);
 		}
 	}
 
@@ -741,33 +726,24 @@ sub find_devices
 
 sub update_device
 {
-	my ($self, @args) = @_;
+	my ($self, @devices) = @_;
+	return $self->update_devices(@devices);
+}
 
-	my $opts = {};
-	if (ref($args[0]) eq 'HASH') {
-		$opts = shift(@args);
-	}
+sub update_devices
+{
+	my ($self, @devices) = @_;
 
-	my $device = shift(@args);
-	if (! $device) {
+	if (! @devices) {
 		return 0;
 	}
 
-	if ($opts->{config_only}) {
-		# This should probably be reworked. Since the device's in the list maintain the
-		# root (VM definition), we can use the device's twig to get the modified VM
-		# definition and redefine the VM.
-		my $dev_vm_name = $device->get_vm_name();
-		if (! defined($dev_vm_name) || ! $dev_vm_name) {
-			$self->throw("There is no VM associated with the device being updated.", data => $device->get_xml());
-		}
-		elsif($dev_vm_name ne $self->{vm_name}) {
-			$self->throw("The device being updated has a different VM associated with it ($dev_vm_name vs $self->{vm_name}).");
-		}
-
-		$self->libvirt_define($device->get_twig()->root()->sprint());
+	my $location = $self->locate();
+	if (defined($location) && $location ne hostname()) {
+		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot update devices.");
 	}
-	else {
+
+	foreach my $device (@devices) {
 		$self->libvirt_update_device($device);
 	}
 
@@ -777,7 +753,6 @@ sub update_device
 sub attach_device
 {
 	my ($self, @devices) = @_;
-
 	return $self->attach_devices(@devices);
 }
 
@@ -891,43 +866,6 @@ sub _detach_devices
 	}
 
 	return 1;
-}
-
-# Return a de-duplicated list of device info in dotted format.
-sub detach_device_list
-{
-	my ($self, $devtype, @match_list) = @_;
-
-	my $location = $self->locate();
-	if (defined($location) && $location ne hostname()) {
-		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot list devices.");
-	}
-
-	my @devices_matched = map { $_->get_xml() } $self->find_devices($devtype, @match_list);
-
-	my @devices = map { [ _hash_to_dots(XMLin($_, KeepRoot => 1)) ] } @devices_matched;
-
-	return @devices if (@devices == 1);
-
-	my %seen;
-	foreach my $dev (@devices) {
-		foreach my $element (@$dev) {
-			$seen{$element}++;
-		}
-	}
-
-	my @filtered_devs;
-	foreach my $dev (@devices) {
-		my @filtered_elements;
-		foreach my $element (@$dev) {
-			if ($seen{$element} != @devices) {
-				push @filtered_elements, $element;
-			}
-		}
-		push @filtered_devs, \@filtered_elements;
-	}
-
-	return @filtered_devs;
 }
 
 sub import_xml
@@ -1289,38 +1227,6 @@ sub _assignment_update
 	}
 
 	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . to_json($assignments));
-}
-
-# Convert data structures like:
-# { foo => { bar => [ "baz", { zot => "boom" } ] } }
-# into:
-# foo.bar.0=baz
-# foo.bar.1.zot=boom
-sub _hash_to_dots
-{
-	my $h = shift;
-
-	if (!ref($h)) {
-		return "=$h";
-	}
-
-	my @ret;
-	if (ref($h) eq 'HASH') {
-		foreach my $key (keys %$h) {
-			push @ret, "$key.$_" foreach (_hash_to_dots($h->{$key}));
-		}
-	}
-	if (ref($h) eq 'ARRAY') {
-		my $key = 0;
-		foreach (@$h) {
-			push @ret, $key . ".$_" foreach (_hash_to_dots($h->[$key]));
-			$key++;
-		}
-	}
-
-	s/\.=/=/ foreach @ret;
-
-	return @ret;
 }
 
 sub _update_config_date
@@ -1728,10 +1634,15 @@ interface. If you wish to find devices of all types, I<$type> can be
 set to undef.
 
 
-=item $vm->update_device([{ config_only => 1 }, ]I<$device>);
+=item $vm->update_devices(I<@devices>);
 
-Update the entry of I<$device> in $vm. If config_only, $vm's XML is
-redefined, otherwise it calls libvirt_update_device.
+Update the entry of each device in I<@devices> in $vm. This calls
+libvirt_update_device on each device.
+
+
+=item $vm->update_device(I<@devices>);
+
+Alias for $vm->update_devices(I<@devices>);
 
 
 =item $vm->attach_devices(I<@devices>);
@@ -1768,12 +1679,6 @@ Alias for $vm->detach_devices(<@devices>);
 The only difference between detach_devices and _detach_devices is
 that detach_devices first calls _detach_devices and then updates the
 configuration date for the VM so that XML will propagate.
-
-
-=item my @dev_list = $vm->detach_device_list(I<$type>, I<@filter>);
-
-Returns a list of dot-formatted devices of I<$type> filtered by
-I<@filter>. If you wish to list all devices, I<$type> can be set to undef.
 
 
 =item my $vm = Redmirror::VM->import_xml(I<$xml>, I<@devices>);

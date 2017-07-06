@@ -26,9 +26,9 @@ my $r = Redmirror->new();
 if (! $opts{list}) {
 	$r->vm_detach($vm_name, $opts{type}, @ARGV);
 }
-#else {
-#	list($vm_name, $opts{type}, @ARGV);
-#}
+else {
+	list($vm_name, $opts{type}, @ARGV);
+}
 
 exit 0;
 
@@ -40,20 +40,28 @@ sub usage
 	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
 	return 1;
 }
-=pod
+
 sub list
 {
 	my ($vm_name, $type, @args) = @_;
 
-	my @devices = $vm->detach_device_list($type, @args);
+	my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+	if (! $vm) {
+		print STDERR "Could not find VM $vm_name.\n";
+		exit 1;
+	}
+
+	my @devices = $vm->find_devices($type, @args);
 
 	my $index = 0;
 	foreach my $device (@devices) {
+		my $hash = $device->get_dot_hash();
+
 		print "Device $index:\n";
-		foreach my $element (@$device) {
-			print "\t$element\n";
+
+		foreach my $key (keys %$hash) {
+			print "\t$key=$hash->{$key}\n";
 		}
 		$index++;
 	}
 }
-=cut

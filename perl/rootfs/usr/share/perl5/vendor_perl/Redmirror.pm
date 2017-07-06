@@ -885,7 +885,7 @@ sub vm_stop
 	my @vms = $self->vm_list({ started => 1, notfailed => 1, managed => 1 }, @vm_names);
 
 	if (!@vms) {
-		$self->throw("No started VMs found for the given names. Perhaps they are not running?");
+		$self->throw("No started VMs found for the given names. Perhaps they are not running or are in failed states?");
 	}
 
 	my $cib = Redmirror::Pacemaker::CIB->new();

@@ -5,8 +5,9 @@
   <vcpu placement='static' current='${vcpu:2}'>${vcpu_max:64}</vcpu>
   <os>
     <type arch='${arch:x86_64}' machine='pc'>hvm</type>
-?{iso1}  <boot dev='cdrom'/>
     <boot dev='hd'/>
+?{iso1}  <boot dev='cdrom'/>
+    <bootmenu enable='yes'/>
   </os>
   <features>
     <acpi/>
