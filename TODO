@@ -9,11 +9,9 @@ Release:
 		* vm-drbd deny shutdown
 
 	* Redmirror::Object::XML
-		* implement get_dot_hash (dotted name => value)
-		* Refactor anything that uses detach_device_list to get a list of devices an call get_dot_hash
 		* Fix get_dot_hash to decend the twig attributes instead of using XMLin
-		* Write a hash_dedupe function to behave like device_detach_list
 		* Support right hand side match dots on key, not just value
+		* update set_xml not to parse the twig
 
 	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
 
@@ -22,7 +20,6 @@ Release:
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null point dereference in get_twig_path
 		* ->snapshot returns Redmirror::VM::Snapshot obj
-		* update set_xml not to parse the twig
 
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
