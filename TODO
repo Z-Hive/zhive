@@ -18,7 +18,7 @@ Release:
 	* Redmirror::VM
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
-		* Remove deep dereference to prevent null point dereference in get_twig_path
+		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 		* ->snapshot returns Redmirror::VM::Snapshot obj
 
 	* vm-revert
@@ -29,7 +29,6 @@ Release:
 			* support using Twig to change the name to the new name
 			* Delete uuid
 			* Delete MACs from interfaces
-		* support --iso
 
 	* vm-attach/detach
 		* should we keep them?
