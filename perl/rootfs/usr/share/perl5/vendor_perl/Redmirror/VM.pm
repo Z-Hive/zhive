@@ -1346,12 +1346,13 @@ Redmirror::VM - Manage virtual machine objects
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<Redmirror::Object::XML>
 
 
 =head2 Methods
 
 =over 4
+
 
 =item $vm->assign(%opts);
 

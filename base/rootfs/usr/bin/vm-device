@@ -8,7 +8,7 @@ use Redmirror::Exception;
 
 use Getopt::Long qw(:config bundling);
 
-my (%opts, $config_only);
+my (%opts, $config_only, $print_xml_only);
 GetOptions(
 	"type|t=s"	=> \$opts{type},
 	"list|l"	=> \$opts{list},
@@ -16,6 +16,7 @@ GetOptions(
 	"detach|d"	=> \$opts{detach},
 
 	"config-only"		=> \$config_only,
+	"print-xml-only"	=> \$print_xml_only,
 
 	"update-attr|u=s"	=> \@{ $opts{update} },
 	"delete-attr=s"		=> \@{ $opts{delete} },
@@ -61,6 +62,11 @@ else {
 		my %attributes;
 		foreach my $attribute (@{ $opts{update} }) {
 			my ($attr, $val) = split(/=/, $attribute);
+			if (! defined($attr) || ! defined($val)) {
+				print STDERR "Updated requires the format xml.path.attr=val: '$attribute'\n";
+				exit 1;
+			}
+
 			if (defined($val)) {
 				$attributes{$attr} = $val;
 			}
@@ -76,7 +82,12 @@ else {
 		$device->del_attr(@{ $opts{delete} });
 	}
 
-	if ($config_only) {
+	if ($print_xml_only) {
+		$vm->get_twig()->set_pretty_print('indented');
+		print $vm->get_xml() . "\n";
+
+	}
+	elsif ($config_only) {
 		$vm->commit_xml();
 	}
 	else {
@@ -99,6 +110,9 @@ sub usage
 	print STDERR "  --type|-t        <type>           Type of device you wish to work with.\n";
 	print STDERR "  --update-attr|-u <attr.path=val>  Update the attr.path to val.\n";
 	print STDERR "  --delete-attr    <attr.path>      Delete the attr.path.\n";
+	print STDERR "\n";
+	print STDERR "  --print-xml-only                  Print the VM XML instead of updating.\n";
+	print STDERR "  --config-only                     Only update the VM's startup config.\n";
 	print STDERR "\n";
 	print STDERR "  --debug|-D   Add additional debugging information for errors.\n";
 	return 1;

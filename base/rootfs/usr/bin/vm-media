@@ -1,0 +1,78 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Exception;
+
+use Getopt::Long qw(:config bundling);
+
+my %opts;
+GetOptions(
+	"type|t=s"		=> \$opts{type},
+	"list|l"		=> \$opts{list},
+	"insert|i=s"	=> \$opts{insert},
+	"eject|e"		=> \$opts{eject},
+
+	"config-only"	=> \$opts{config_only},
+
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+$opts{type} //= 'cdrom';
+
+my $vm_name = shift;
+if (! $vm_name) {
+	usage() && exit 1;
+}
+
+my $r = Redmirror->new();
+if ($opts{insert} || $opts{eject}) {
+	$r->vm_media(\%opts, $vm_name, @ARGV);
+}
+
+if ($opts{list}) {
+	my ($vm) = $r->vm_list($vm_name);
+
+	my @devices = $vm->find_devices('disk', "disk.device=$opts{type}", @ARGV);
+	my @hashes;
+	foreach my $device (@devices) {
+		push(@hashes, $device->get_dot_hash());
+	}
+	@hashes = Redmirror::Object::XML::hash_dedupe(@hashes);
+
+	my $index = 0;
+	foreach my $hash (@hashes) {
+		print "Device $index:\n";
+		foreach my $key (keys %$hash) {
+			print "\t$key=$hash->{$key}\n";
+		}
+		$index++;
+	}
+}
+
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: vm-media [options] vm_name [filter1 [filter2 ...]]\n";
+	print STDERR "  --type|-t   <type>   Specify the type of media. Defaults to 'cdrom'\n";
+	print STDERR "  --list|-l            List the attached media drives.\n";
+	print STDERR "  --insert|-i <media>  Insert <media> into a media drive.\n";
+	print STDERR "  --eject|-e           Eject the media from a media drive.\n";
+	print STDERR "  --config-only        Only update the inactive configuration.\n";
+	print STDERR "\n";
+	print STDERR "  --debug|-D           Add additional debugging information for errors.\n";
+	print STDERR "\n";
+	print STDERR "  The specified action will be performed on the first media drive of type\n";
+	print STDERR "  <type> found for which the action can be applied. For example, insert will\n";
+	print STDERR "  insert to the first available <type> unless all <type>s have media. Eject\n";
+	print STDERR "  must specify which <type> if more than one <type> contains media. The filter\n";
+	print STDERR "  specifications are the same as are listed in the --list option.\n";
+	print STDERR "  for example:\n";
+	print STDERR "    vm-media --eject vm_name disk.source.file=/isos/example.iso\n";
+	print STDERR "  or because filters are matched from the right, more simply:\n";
+	print STDERR "    vm-media --eject vm_name /isos/example.iso\n";
+	return 1;
+}

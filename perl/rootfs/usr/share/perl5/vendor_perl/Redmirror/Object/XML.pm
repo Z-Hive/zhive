@@ -26,6 +26,48 @@ sub _class_vars
 	};
 }
 
+# get_xml and set_xml will not use twig unless the twig was used earlier
+# with either of set_twig or get_twig. Until either of set/get_twig are
+# used, the xml remains plain text.
+sub get_xml
+{
+	my $self = shift;
+
+	return $self->{xml} if defined($self->{xml});
+
+	my $twig = $self->get_twig();
+
+	return undef unless defined($twig);
+	return $twig->sprint();
+}
+
+sub set_xml
+{
+	my ($self, $xml) = @_;
+
+	delete($self->{twig});
+	delete($self->{_twig_root});
+
+	$self->{xml} = $xml;
+}
+
+# The "xml" attribute is not deserialized into a Twig, but calling get_twig
+# or get_xml will delete the "xml" attribute and replace it with a twig.
+# "xml" and "twig" should not be accessed directly.
+sub get_twig
+{
+	my $self = shift;
+
+	if (! defined($self->{twig}) && defined($self->{xml})) {
+		my $twig = XML::Twig->new();
+		$twig->parse($self->{xml});
+		$self->set_twig($twig->root());
+		delete($self->{xml});
+	}
+
+	return $self->{twig};
+}
+
 sub set_twig
 {
 	my ($self, $twig) = @_;
@@ -46,42 +88,6 @@ sub set_twig
 	else {
 		$self->throw("Unknown class for Twig: " . ref($twig));
 	}
-}
-
-# The "xml" attribute is not deserialized into a Twig, but calling get_twig
-# or get_xml will delete the "xml" attribute and replace it with a twig.
-# "xml" and "twig" should not be accessed directly.
-sub get_twig
-{
-	my $self = shift;
-
-	if (! defined($self->{twig}) && defined($self->{xml})) {
-		my $twig = XML::Twig->new();
-		$twig->parse($self->{xml});
-		$self->set_twig($twig);
-	}
-
-	return $self->{twig};
-}
-
-sub get_xml
-{
-	my $self = shift;
-
-	my $twig = $self->get_twig();
-
-	return undef unless defined($twig);
-	return $twig->sprint();
-}
-
-sub set_xml
-{
-	my ($self, $xml) = @_;
-
-	my $twig = XML::Twig->new();
-	$twig->parse($xml);
-
-	return $self->set_twig($twig->root());
 }
 
 sub get_dot_hash
@@ -197,6 +203,49 @@ sub set_attr
 	}
 }
 
+sub _set_attr
+{
+	my ($self, $dotpath, $value, $twig) = @_;
+
+	my @dots = split(/\./, $dotpath);
+
+	my $tag = shift(@dots);
+
+	if (@dots == 0) {
+		$self->throw("Expecting to recurse, but the path '$dotpath' is too short.");
+	}
+
+	my $twig_tag = $twig->tag();
+	if ($twig_tag ne $tag) {
+		$self->throw("tag mismatch ($twig_tag vs $tag)");
+	}
+
+	if (@dots == 1) {
+		if (defined($value)) {
+			if ($dots[0] eq '#PCDATA') {
+				$twig->set_text($value);
+			}
+			else {
+				$twig->set_att($dots[0], $value);
+			}
+		}
+		else {
+			$twig->del_att($dots[0]);
+		}
+	}
+	else {
+		my @children = $twig->children($dots[0]);
+		if (@children > 1) {
+			$self->throw("Setting attributes where there are multiple tags with the same name (tag = '$dots[0]') is not supported.", data => $twig->sprint());
+		}
+		elsif (@children == 0) {
+			$self->throw("Could not find children with tag of '$dots[0]'.", data => $twig->sprint());
+		}
+
+		return $self->_set_attr(join('.', @dots), $value, $children[0]);
+	}
+}
+
 sub del_attr
 {
 	my ($self, @attrs) = @_;
@@ -231,42 +280,6 @@ sub hash_dedupe
 	}
 
 	return grep { keys %$_ } @hashes;
-}
-
-sub _set_attr
-{
-	my ($self, $dotpath, $value, $twig) = @_;
-
-	my @dots = split(/\./, $dotpath);
-
-	my $tag = shift(@dots);
-	my $twig_tag = $twig->tag();
-	if ($twig_tag ne $tag) {
-		$self->throw("tag mismatch ($twig_tag vs $tag)");
-	}
-
-	if (@dots == 1) {
-		if (defined($value)) {
-			$twig->set_att($dots[0], $value);
-		}
-		else {
-			$twig->del_att($dots[0]);
-			if (! keys %{ $twig->atts() } && (!defined($twig->text()) || $twig->text() eq '')) {
-				$twig->delete();
-			}
-		}
-	}
-	else {
-		my @children = $twig->children($dots[0]);
-		if (@children > 1) {
-			$self->throw("Setting attributes where there are multiple tags with the same name (tag = '$dots[0]') is not supported.", data => $twig->sprint());
-		}
-		elsif (@children == 0) {
-			$self->throw("Could not find children with tag of '$dots[0]'.", data => $twig->sprint());
-		}
-
-		return $self->_set_attr(join('.', @dots), $value, $children[0]);
-	}
 }
 
 # Convert data structures like:
@@ -340,27 +353,53 @@ L<Redmirror::Object>
 
 =over 4
 
+=item my $xml = $obj->get_xml();
 
-=item $obj->set_twig(I<$twig>);
-
-Update $obj->{twig} using I<$twig>.
-
-
-=item my $twig = $obj->get_twig();
-
-Returns $obj->{twig}.
-Obtain an XML::Twig object from $obj->{xml}. if $obj->{xml} is not
-defined, returns undef.
+Returns $obj->{xml} if it exists, otherwise derives the XML from
+$obj->{twig}.
 
 
 =item $obj->set_xml(I<$xml>);
 
-Update $obj->{twig} using I<$xml>.
+Update $obj->{xml} using I<$xml>. This will unset $obj->{twig} so that
+the next time get_twig is called it uses $obj->{xml}.
 
 
-=item my $xml = $obj->get_xml();
+=item my $twig = $obj->get_twig();
 
-Returns the XML derived from $obj->{twig}.
+Returns $obj->{twig} if it exists, otherwise derives the twig from
+$obj->{xml}.
+
+
+=item $obj->set_twig(I<$twig>);
+
+Update $obj->{twig} using I<$twig>. This will unset $obj->{xml} so that
+the next time get_xml is called it uses $obj->{twig}.
+
+
+=item my $hashref = $obj->get_dot_hash();
+
+Returns a hashref of the dot formatted attributes extracted from
+$obj->{twig}. For example, one hash entry would be
+$hashref->{'disk.target.bus'} == 'scsi' for a SCSI disk.
+
+
+=item my $hashref = $obj->get_hash();
+
+Returns a hashref of the attributes extracted from $obj->{twig}. Using
+the same example above in get_dot_hash, the entry would be
+$hashref->{disk}->{target}->{bus} == 'scsi'.
+
+
+=item my $bool = $obj->match_dots(I<@dotstring_list>);
+
+Takes an array of dot formatted strings and matches them against
+the attributes found in $obj->{twig}. The format of each element of
+I<@dotstring_list> is 'disk.target.bus=scsi'. You may also list just
+the values (i.e. 'scsi').
+
+If a match is found for every element of I<@dotstring_list>, returns 1,
+otherwise returns 0.
 
 
 =item $obj->set_attr(I<%attrs>);
@@ -375,5 +414,14 @@ and the value is what to set that attribute to (e.g. disk.alias.name =>
 
 Delete the specified attributes. Attributes are in the dotted heirarchy
 format as seen in set_attr(), but the value is omitted.
+
+=item @hashes = Redmirror::Object::XML::hash_dedupe(I<@hashes>);
+
+Takes an array of hasherefs and removes all entries common to all
+hashes. For example, if every hashref in I<@hashes> has the entry
+'disk.target.bus' => 'scsi', then 'disk.target.bus' will be deleted
+from every hash. If only one hash is passed, then it is returned
+unaltered. Note that the hashrefs in I<@hashes> are modified directly.
+
 
 =back

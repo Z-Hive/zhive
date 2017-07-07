@@ -1419,6 +1419,70 @@ sub vm_detach
 	return $ret;
 }
 
+sub vm_media
+{
+	my ($self, $opts, $vm_name, @match_filters) = @_;
+
+	my ($vm) = $self->vm_list($vm_name);
+
+	if (! $vm) {
+		$self->throw("Could not find VM $vm_name.");
+	}
+
+	my $type = $opts->{type};
+	$type //= 'cdrom';
+
+	my @devices = $vm->find_devices('disk', "disk.device=$type", @match_filters);
+	if (! @devices) {
+		$self->throw("No $type drive found given provided filter list.");
+	}
+
+	my $updated_device;
+	if ($opts->{insert}) {
+		foreach my $device (@devices) {
+			next if $device->has_media();
+			$device->insert($opts->{insert});
+			$updated_device = $device;
+			last;
+		}
+
+		if (! defined($updated_device)) {
+			$self->throw("All $type drives already have media. Eject first.");
+		}
+	}
+	elsif ($opts->{eject}) {
+		my @devices_with_media;
+		foreach my $device (@devices) {
+			push(@devices_with_media, $device) if $device->has_media();
+		}
+
+		if (@devices_with_media == 1) {
+			$updated_device = $devices_with_media[0];
+			$updated_device->eject();
+		}
+		elsif (@devices_with_media > 1) {
+			$self->throw("More than one $type was found with media in it. Please be more specific.");
+		}
+		else {
+			$self->throw("No $type with media was found.");
+		}
+	}
+	else {
+		$self->throw("You must specify either insert or eject");
+	}
+
+	if ($updated_device) {
+		if ($opts->{config_only}) {
+			$vm->commit_xml();
+		}
+		else {
+			$vm->update_device($updated_device);
+		}
+	}
+
+	return 1;
+}
+
 sub vm_manage
 {
 	my ($self, @vm_names) = @_;
