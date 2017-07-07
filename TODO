@@ -8,31 +8,23 @@ Release:
 	* RATIONALE
 		* vm-drbd deny shutdown
 
-	* Redmirror::Object::XML
-		* Fix get_dot_hash to decend the twig attributes instead of using XMLin
-		* Support right hand side match dots on key, not just value
-		* update set_xml not to parse the twig
-
 	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
+
+	* Redmirror
+		* call vm_cdrom vm_media (when refactoring vm-cdrom's content)
 
 	* Redmirror::VM
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 		* ->snapshot returns Redmirror::VM::Snapshot obj
+		* Maybe allow config_only for update_devices?
 
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
-			* support using Twig to change the name to the new name
-			* Delete uuid
-			* Delete MACs from interfaces
-
-	* vm-attach/detach
-		* should we keep them?
-
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
