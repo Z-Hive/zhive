@@ -171,18 +171,24 @@ sub match_dots
 	my $match_count = 0;
 	foreach my $string (@dots) {
 		my ($key, $val) = split(/=/, $string);
-		foreach my $hashkey (keys %$dot_hash) {
-			# If there is no $val, then only the value was passed. If any
-			# $hashkey has the value $key, then we have a match.
-			if (!$val) {
-				if ($dot_hash->{$hashkey} eq $key) {
+		if (!$key) {
+			$self->throw("No key=value pair found: $string");
+		}
+		elsif (!$val) {
+			# If there is no $val, then only the value was passed, so set $val.
+			$val = $key;
+
+			# If any $hashkey has the value $val, then we have a match.
+			foreach my $hashkey (keys %$dot_hash) {
+				if ($dot_hash->{$hashkey} eq $val) {
 					$match_count++;
 					last;
 				}
 			}
-			elsif ($dot_hash->{$key} eq $val) {
+		}
+		else { 
+			if (defined($dot_hash->{$key}) && $dot_hash->{$key} eq $val) {
 				$match_count++;
-				last;
 			}
 		}
 	}

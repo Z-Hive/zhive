@@ -1336,9 +1336,9 @@ sub vm_delete
 	return 1;
 }
 
-sub vm_attach
+sub vm_device_attach
 {
-	my ($self, $vm_name, @device_hashes) = @_;
+	my ($self, $vm_name, @devices) = @_;
 
 	if ($vm_name =~ m/^\@/) {
 		$self->throw("Attaching to a group of VMs is not supported.");
@@ -1350,35 +1350,20 @@ sub vm_attach
 		$self->throw("Could not find vm $vm_name.");
 	}
 
-	my $ret;
-
 	my $location = $vm->locate();
 	if (defined($location) && $location ne hostname()) {
 		my $req = Redmirror::API::Request->new(host => $location);
 		my $remote = $req->add($self);
-		$ret = $remote->vm_attach($vm_name, @device_hashes);
+		my $ret = $remote->vm_device_attach($vm_name, @devices);
 		async_send_requests($req);
 
 		return $req->result($ret);
 	}
 
-	my @devices;
-	foreach my $device (@device_hashes) {
-		my $dev;
-		if (ref($device) =~ m/^Redmirror::Device/) {
-			$dev = $device;
-		}
-		else {
-			$dev = Redmirror::Device->from_template(%$device);
-		}
-
-		push(@devices, $dev);
-	}
-
 	return $vm->attach_devices(@devices);
 }
 
-sub vm_detach
+sub vm_device_detach
 {
 	my ($self, $vm_name, $type, @match_list) = @_;
 
@@ -1398,7 +1383,7 @@ sub vm_detach
 	if (defined($location) && $location ne hostname()) {
 		my $req = Redmirror::API::Request->new(host => $location);
 		my $remote = $req->add($self);
-		$ret = $remote->vm_detach($vm_name, $type, @match_list);
+		$ret = $remote->vm_device_detach($vm_name, $type, @match_list);
 		async_send_requests($req);
 
 		$ret = $req->result($ret);
@@ -1418,7 +1403,7 @@ sub vm_detach
 	return $ret;
 }
 
-sub vm_media
+sub vm_device_media
 {
 	my ($self, $opts, $vm_name, @match_filters) = @_;
 
@@ -1426,6 +1411,16 @@ sub vm_media
 
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
+	}
+
+	my $location = $vm->locate();
+	if (defined($location) && $location ne hostname()) {
+		my $req = Redmirror::API::Request->new(host => $location);
+		my $remote = $req->add($self);
+		my $ret = $remote->vm_device_media($opts, $vm_name, @match_filters);
+		async_send_requests($req);
+
+		return $req->result($ret);
 	}
 
 	my $type = $opts->{type};
@@ -1478,6 +1473,143 @@ sub vm_media
 			$vm->update_device($updated_device);
 		}
 	}
+
+	return 1;
+}
+
+sub vm_device_update
+{
+	my ($self, $opts, $vm_name, @filter) = @_;
+
+	my ($vm) = $self->vm_list($vm_name);
+	if (! $vm) {
+		$self->throw("Could not find VM $vm_name.");
+	}
+
+	my $location = $vm->locate();
+	if (defined($location) && $location ne hostname()) {
+		my $req = Redmirror::API::Request->new(host => $location);
+		my $remote = $req->add($self);
+		my $ret = $remote->vm_device_update($opts, $vm_name, @filter);
+		async_send_requests($req);
+
+		return $req->result($ret);
+	}
+
+	my @devices = $vm->find_devices($opts->{type}, @filter);
+	if (@devices > 1) {
+		$self->throw("More than one device was found. Please be more specific.");
+	}
+
+	my $device = $devices[0];
+	if (! defined($device)) {
+		$self->throw("No devices found.");
+	}
+
+	if (@{ $opts->{update} }) {
+		my %attributes;
+		foreach my $attribute (@{ $opts->{update} }) {
+			my ($attr, $val) = split(/=/, $attribute);
+			if (! defined($attr) || ! defined($val)) {
+				$self->throw("Updated requires the format xml.path.attr=val: '$attribute'");
+			}
+
+			if (defined($val)) {
+				$attributes{$attr} = $val;
+			}
+			else {
+				$attributes{$attr} = '';
+			}
+		}
+
+		$device->set_attr(%attributes);
+	}
+
+	if (@{ $opts->{delete} }) {
+		$device->del_attr(@{ $opts->{delete} });
+	}
+
+	my $ret;
+	if ($opts->{get_xml_only}) {
+		$vm->get_twig()->set_pretty_print('indented');
+		$ret = $vm->get_xml();
+	}
+	elsif ($opts->{config_only}) {
+		$ret = $vm->commit_xml();
+	}
+	else {
+		$ret = $vm->update_device($device);
+	}
+
+	return $ret;
+}
+
+sub vm_config
+{
+	my ($self, $opts, $vm_name) = @_;
+
+	my ($vm) = $self->vm_list($vm_name);
+	if (! $vm) {
+		$self->throw("Could not find VM $vm_name.");
+	}
+
+	my $location = $vm->locate();
+	if (defined($location) && $location ne hostname()) {
+		my $req = Redmirror::API::Request->new(host => $location);
+		my $remote = $req->add($self);
+		my $ret = $remote->vm_config($opts, $vm_name);
+		async_send_requests($req);
+
+		return $req->result($ret);
+	}
+
+	my %update_opts;
+	$update_opts{config_only} = $opts->{config_only};
+
+	my $commit = 0;
+	if ($opts->{boot_order}) {
+		my @devices;
+		foreach my $type (split(/,/, $opts->{boot_order})) {
+			if ($type eq 'cdrom') {
+				push(@devices, $vm->find_devices('disk', 'disk.device=cdrom'));
+			}
+			elsif ($type eq 'floppy') {
+				push(@devices, $vm->find_devices('disk', 'disk.device=floppy'));
+			}
+			elsif ($type eq 'disk') {
+				push(@devices, $vm->find_devices($type, 'disk.device=disk'));
+			}
+			elsif ($type eq 'net') {
+				push(@devices, $vm->find_devices('interface'));
+			}
+			else {
+				push(@devices, $vm->find_devices(undef, $type));
+			}
+		}
+
+		$vm->set_boot_order(@devices);
+		$commit = 1;
+	}
+
+	if ($opts->{memory_max}) {
+		$vm->set_max_memory($opts->{memory_max});
+		$commit = 1;
+	}
+
+	if ($opts->{memory}) {
+		$vm->libvirt_set_memory(\%update_opts, $opts->{memory});
+	}
+
+	if ($opts->{vcpus_max}) {
+		$vm->set_max_vcpus($opts->{vcpus_max});
+		$commit = 1;
+	}
+
+	if ($opts->{vcpus}) {
+		$vm->libvirt_set_vcpus(\%update_opts, $opts->{vcpus});
+	}
+
+	$vm->commit_xml() if $commit;
 
 	return 1;
 }
@@ -2272,13 +2404,13 @@ it will be skipped. To recover a deleted VM, you can run
 $r->vm_add_from_snapshot(I<date>_deleted_I<vm_name>
 
 
-=item $r->vm_attach(I<$vm_name>, I<@devices>);
+=item $r->vm_device_attach(I<$vm_name>, I<@devices>);
 
 Attach each device in I<@devices> to the VM named I<$vm_name>. Each device
 is a hash whose keys depend on the template being used. The template is
 specified by the key I<type>.
 
 
-=item $r->vm_detach(I<$vm_name>, I<$type>, I<@match_list>);
+=item $r->vm_device_detach(I<$vm_name>, I<$type>, I<@match_list>);
 
 =back

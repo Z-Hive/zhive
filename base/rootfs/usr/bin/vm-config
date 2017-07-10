@@ -8,7 +8,7 @@ use Redmirror::Exception;
 
 use Getopt::Long qw(:config bundling);
 
-my (%opts, %update_opts);
+my %opts;
 GetOptions(
 	"show|s"			=> \$opts{show},
 	"show-memory"		=> \$opts{show_memory},
@@ -23,7 +23,7 @@ GetOptions(
 	"vcpus-max|V=s"		=> \$opts{vcpus_max},
 	"vcpus|v=s"			=> \$opts{vcpus},
 
-	"config-only"		=> \$update_opts{config_only},
+	"config-only"		=> \$opts{config_only},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
@@ -34,54 +34,9 @@ if (! $vm_name) {
 }
 
 my $r = Redmirror->new();
+$r->vm_config(\%opts, $vm_name);
+
 my ($vm) = $r->vm_list($vm_name);
-if (! $vm) {
-	print STDERR "Could not find VM $vm_name.\n";
-	exit 1;
-}
-
-my $commit = 0;
-if ($opts{boot_order}) {
-	my @devices;
-	foreach my $type (split(/,/, $opts{boot_order})) {
-		if ($type eq 'cdrom') {
-			push(@devices, $vm->find_devices('disk', 'disk.device=cdrom'));
-		}
-		elsif ($type eq 'disk') {
-			push(@devices, $vm->find_devices($type, 'disk.device=disk'));
-		}
-		elsif ($type eq 'net') {
-			push(@devices, $vm->find_devices('interface'));
-		}
-		else {
-			push(@devices, $vm->find_devices(undef, $type));
-		}
-	}
-
-	$vm->set_boot_order(@devices);
-	$commit = 1;
-}
-
-if ($opts{memory_max}) {
-	$vm->set_max_memory($opts{memory_max});
-	$commit = 1;
-}
-
-if ($opts{memory}) {
-	$vm->libvirt_set_memory(\%update_opts, $opts{memory});
-}
-
-if ($opts{vcpus_max}) {
-	$vm->set_max_vcpus($opts{vcpus_max});
-	$commit = 1;
-}
-
-if ($opts{vcpus}) {
-	$vm->libvirt_set_vcpus(\%update_opts, $opts{vcpus});
-}
-
-$vm->commit_xml() if $commit;
-
 if ($opts{show}) {
 	show($vm);
 }
@@ -160,7 +115,13 @@ sub show_boot_order
 	while ($num_devices > 0) {
 		foreach my $device (@devices) {
 			my $dot_hash = $device->get_dot_hash();
-			my $order = $dot_hash->{'boot.order'};
+			my $order;
+			foreach my $key (keys %$dot_hash) {
+				if ($key =~ /boot\.order/) {
+					$order = $dot_hash->{$key};
+					last;
+				}
+			}
 			if ($order) {
 				$devices{$order} = $dot_hash;
 			}
@@ -177,7 +138,7 @@ sub show_boot_order
 		push(@device_list, $devices{$index});
 		$index++;
 	}
-	push (@device_list, @{ $devices{noorder} });
+	push (@device_list, @{ $devices{noorder} }) if $devices{noorder};
 
 	@device_list = Redmirror::Object::XML::hash_dedupe(@device_list);
 

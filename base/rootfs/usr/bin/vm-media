@@ -56,7 +56,7 @@ if ($opts{list}) {
 	}
 }
 elsif ($opts{insert} || $opts{eject}) {
-	$r->vm_media(\%opts, $vm_name, @ARGV);
+	$r->vm_device_media(\%opts, $vm_name, @ARGV);
 }
 
 exit 0;

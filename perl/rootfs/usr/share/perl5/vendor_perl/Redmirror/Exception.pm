@@ -43,6 +43,8 @@ $SIG{__DIE__} //=
 		}
 	};
 
+#$SIG{__WARN__} //= $SIG{__DIE__};
+
 sub _class_vars_serializable
 {
 	return {

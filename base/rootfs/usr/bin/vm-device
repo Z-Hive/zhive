@@ -4,19 +4,20 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Device;
 use Redmirror::Exception;
 
 use Getopt::Long qw(:config bundling);
 
-my (%opts, $config_only, $print_xml_only);
+my %opts;
 GetOptions(
 	"type|t=s"	=> \$opts{type},
 	"list|l"	=> \$opts{list},
 	"attach|a"	=> \$opts{attach},
 	"detach|d"	=> \$opts{detach},
 
-	"config-only|c"		=> \$config_only,
-	"print-xml-only|X"	=> \$print_xml_only,
+	"config-only|c"		=> \$opts{config_only},
+	"print-xml-only|X"	=> \$opts{get_xml_only},
 
 	"update-attr|u=s"	=> \@{ $opts{update} },
 	"delete-attr=s"		=> \@{ $opts{delete} },
@@ -52,55 +53,12 @@ elsif ($opts{attach}) {
 	attach($r, $vm_name, @ARGV);
 }
 elsif ($opts{detach}) {
-	$r->vm_detach($vm_name, $opts{type}, @ARGV);
+	$r->vm_device_detach($vm_name, $opts{type}, @ARGV);
 }
 else {
-	my @devices = $vm->find_devices($opts{type}, @ARGV);
-	if (@devices > 1) {
-		print STDERR "More than one device was found. Please be more specific.\n";
-		exit 1;
-	}
-
-	my $device = $devices[0];
-	if (! defined($device)) {
-		print STDERR "No devices found.\n";
-		exit 1;
-	}
-
-	if (@{ $opts{update} }) {
-		my %attributes;
-		foreach my $attribute (@{ $opts{update} }) {
-			my ($attr, $val) = split(/=/, $attribute);
-			if (! defined($attr) || ! defined($val)) {
-				print STDERR "Updated requires the format xml.path.attr=val: '$attribute'\n";
-				exit 1;
-			}
-
-			if (defined($val)) {
-				$attributes{$attr} = $val;
-			}
-			else {
-				$attributes{$attr} = '';
-			}
-		}
-
-		$device->set_attr(%attributes);
-	}
-
-	if (@{ $opts{delete} }) {
-		$device->del_attr(@{ $opts{delete} });
-	}
-
-	if ($print_xml_only) {
-		$vm->get_twig()->set_pretty_print('indented');
-		print $vm->get_xml() . "\n";
-
-	}
-	elsif ($config_only) {
-		$vm->commit_xml();
-	}
-	else {
-		$vm->update_device($device);
+	my $ret = $r->vm_device_update(\%opts, $vm_name, @ARGV);
+	if ($opts{get_xml_only}) {
+		print "$ret\n";
 	}
 }
 
@@ -167,10 +125,10 @@ sub list
 
 sub attach
 {
-	my ($r, $vm_name, @devices) = @_;
+	my ($r, $vm_name, @device_strings) = @_;
 
-	my @device_hashes;
-	foreach my $device (@devices) {
+	my @devices;
+	foreach my $device (@device_strings) {
 		my ($template, @opts);
 		my $idx = index($device, ':');
 		if ($idx < 0) {
@@ -190,8 +148,8 @@ sub attach
 			$vars{$var} = $val;
 		}
 
-		push(@device_hashes, \%vars);
+		push(@devices, Redmirror::Device->from_template(%vars));
 	}
 
-	return $r->vm_attach($vm_name, @device_hashes);
+	return $r->vm_device_attach($vm_name, @devices);
 }
