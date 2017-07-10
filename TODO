@@ -8,7 +8,8 @@ Release:
 	* RATIONALE
 
 	* create copywrite notices at the top of all scripts:
-# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
+:set paste
+i# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
 #
 # This file is part of Redmirror.
 # 
@@ -24,6 +25,7 @@ Release:
 # 
 # You should have received a copy of the GNU General Public License
 # along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+perl -e 'print chr(27)':wn
 
 	* Add CHANGELOG in rpmbuild commit logic from fwtree
 	* remove release/ver from .gitignore
