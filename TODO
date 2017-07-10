@@ -7,26 +7,44 @@ Release:
 
 	* RATIONALE
 		* vm-drbd deny shutdown
+		* Why DRBD 8.4 instead of 9
+
+	* create copywrite notices at the top of all scripts
+
+	* redmirror --init:
+		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
+
+	* Redmirror
+		* vm_attach - pass device objects instead of hashes
+		* vm-device: create vm_device_update
+		* vm-config: create vm_config
+		* rename vm_attach/detach to vm_device_attach/detach
+		* rename vm_media to vm_device_media
+		* add API logic to run where the VM is running:
+			* vm_media
+			* vm_device_update
+			* vm_config
+
+	* Config:
+		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
+		* Default Corosync with authkeys (corosync-keygen)
+		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
+			# Make it so I can assign ionice granularities per process:
+			* kernel.sched_rt_runtime_us=-1
 
 	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
 
-	* Redmirror
-		* call vm_cdrom vm_media (when refactoring vm-cdrom's content)
-
 	* Redmirror::VM
+		* ->snapshot returns Redmirror::VM::Snapshot obj
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
-		* ->snapshot returns Redmirror::VM::Snapshot obj
-		* Maybe allow config_only for update_devices?
-
-	* vm-revert
-		* Save memory state before destroy as a full snapshot
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
 
-	* failed VMs on a node that is shutting down will prevent shutdown or timeout
+	* vm-revert
+		* Save memory state before destroy as a full snapshot
 
 	* vm-snapshot
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
@@ -35,7 +53,14 @@ Release:
 		* create default groups for snapshot types (hourly/daily/etc) defaulted to @all
 		* -l (fix get_snapshots() date/tag parsing. Validate that the incoming values are correctly formatted)
 
+	* failed VMs on a node that is shutting down will prevent shutdown or timeout
+
 	* vm-clone
+		* hot clone into destination VMs with new disk snapshots/networks
+		* clone VM and shutdown clone for clean filesystem snapshots
+		* VM save to disk
+		* VM revert including memory snapshot
+		* periodic VM revert from none good master state
 		* Enable adding tag + date to add from snapshot of existing vm (like vm-revert but new name)
 
 	* vm-rename
@@ -44,7 +69,6 @@ Release:
 	* drbd-add
 		* Lock the next_minor/next_port methods
 		* Add --luks support (using popen for now)
-		* give error if memory is not specified
 
 	* verify that the method being called exists in the class method list
 
@@ -55,21 +79,6 @@ Release:
 
 	* Lsyncd:
 		* Disable delete option for the keys directory
-
-	* Config:
-		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
-		* Default Corosync with authkeys (corosync-keygen)
-		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
-			# Make it so I can assign ionice granularities per process:
-			* kernel.sched_rt_runtime_us=-1
-
-	* vm-iso
-
-	* test:
-		* vm_revert while VM is shut down (currently blindly stops and blindly starts after)
-
-	* bash autocomplete
-		* support vm-revert date and tag completion
 
 	* git grep fixes
 		* $@->message inside of catch is unecessary with chaining (maybe ->message())
@@ -89,6 +98,7 @@ Release:
 		* virsh
 		* \\-\>.*\\-\>
 			# Fix up deep deferences that could null dereference
+		* eval
 
 convert to perl
 	drbd-watch
@@ -100,9 +110,6 @@ locking:
 		* vm-assign
 		* start/stop/migrate
 
-vm-migrate/vm-list:
-	* issue with --stopped and --host not working together
-
 vm-snapshot:
 	* --pause: pauses VM during snapshot
 	* Format for cron:
@@ -113,20 +120,13 @@ vm-snapshot:
 		45 23  1  *  * root drbd-snapshot --tag monthly --role Primary \%@all
 		59 23 31 12  * root drbd-snapshot --tag yearly  --role Primary \%@all
 
-drbd-revert:
-	* (args) drbdname date
-	* implement using drbd-delete, drbd-clone.
-	* come up with some other tag than _deleted_ (before-revert?)
-
-vm-revert:
-	* (args) vmname date
-
 bash auto completion:
 	* Maybe include _redmirror_ in the function name
 	* try to get everything in bin to work with bash completion
 		complete -F _comp_vm_start vm-start
 		_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
 	* fix vm-assign/migrate completion
+	* support date and tag completion
 
 vm-rename:
 	* (args) old new
@@ -136,32 +136,17 @@ redmirror --check
 		* warnings:
 			* check for GRUB_DISABLE_OS_PROBER (not defined or false)
 			* global_filter = [] must be in lvm.conf
+			* lvm.conf: Increase activation/reserved_memory?
 		* recommendations:
 			* lvm.conf
-				* reserved_stack = 512
 				* reserved_memory = 131072
 				* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
 			* corosync.conf
 				* disable log-to-file (sp?)
 
-redmirror --init:
-	* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
-
 Documentation:
 	* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
 	* hv-start --force will start redmirror even if the peer is not up
-
-	== Above "Methods", add "Parent class: L<Parent::Class>"
-	for all classes with parents
-
-	== Use L<> for referencing other classes, eg: L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
-	Redmirror::Device::Disk::DM::LVM
-	Redmirror::Device::Disk::DM::LUKS
-	Redmirror::Device::Disk::DM::LVM::LV
-	Redmirror::Device::Disk::DM::LVM::LV::Thinpool
-	Redmirror::Device::Disk::DRBD
-	Redmirror::Device::Disk::DM::LUKS
-	Redmirror::Device::Disk::DM
 
 	== Use L<> for referencing man pages, eg: L<lvcreate(8)>
 	Redmirror::Device::Disk::DM::LVM::LV::Thin
@@ -169,36 +154,22 @@ Documentation:
 
 	== Add missing documentation:
 # for i in  `find /usr/share/perl5/vendor_perl/Redmirror* -type f  | cut -f6- -d/ | grep pm$| sed 's\//::/g' | sed s/.pm$// `; do perldoc $i ; done
-	No documentation found for "Redmirror::API".
-	No documentation found for "Redmirror::Device::Interface".
-	No documentation found for "Redmirror::Device::Disk::File".
-	No documentation found for "Redmirror::Exception".
-	No documentation found for "Redmirror::Template".
-	No documentation found for "Redmirror::Object".
-	No documentation found for "Redmirror::Common".
-	No documentation found for "Redmirror::Pacemaker::Events".
-	No documentation found for "Redmirror::API::Server::HTTPD".
-	No documentation found for "Redmirror::API::Client::Socket".
-	No documentation found for "Redmirror::API::Client".
-	No documentation found for "Redmirror::API::Request::Part".
-	No documentation found for "Redmirror::API::Request".
-	No documentation found for "Redmirror::API::Server".
 
 
+LUKS:
+	* drbd-clone
+		* when cloning a drbd, clone the luks key (symlink)
+	* luks-gpg-genkey
+		* add redmirror-api luks-gpg getkey VM_NAME
+		* Update to use /var/lib/redmirror/shared/keys/luks
 
+	* luks-gpg-open
+		* use the host of config_last_updated to fetch the key if you don't have one
+		* Update to use /var/lib/redmirror/shared/keys/luks
 
-
-
-luks-gpg-genkey
-	* add redmirror-api luks-gpg getkey VM_NAME
-	* Update to use /var/lib/redmirror/shared/keys/luks
-
-luks-gpg-open
-	* use the host of config_last_updated to fetch the key if you don't have one
-	* Update to use /var/lib/redmirror/shared/keys/luks
+	* mv /root/.gnupg to /etc/redmirror/gpg/ (gpg --homedir)
 
 organize packages for open source vs commercial
-create copywrite notices at the top of all scripts
 hot clone: qemu monitor: `migrate "exec: clone-helper vmname"; send header, xml, stdin to virsh restore
 
 pcs-watch
@@ -210,20 +181,8 @@ Pool refactor:
 	* refactor thin_metadump to check that segment1 -> type is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
 	* refactor drbd-add to take --(local|remote)-pool
 
-vm-group [list,add,rm] [groupname [vmname]]
-	* vm-migrate @group, ...
-
-vm-attach
-	* primary if drbd
-	* refuse to attach disk if not drbd and not on HV running the VM
-
-mv /root/.gnupg to /etc/redmirror/gpg/ (gpg --homedir)
-
 vm-start:
 	-add options for hibernate and resume-on-hv-boot
-
-after-resync-target:
-	* throttle snapshots host-wide
 
 hv-standby:
 	* get total local used and total remote free
@@ -249,24 +208,17 @@ monitoring checks:
 	* warn if updates are available
 
 ocf:
-	* on-diskless migration (monitor function)
-		VM assignment with higher number
-		Remove assignment on after-resync-target
 	* attempt to secondary peer if primary on migration
 		* might need to try to close luks
-
-vm-clone:
-	* hot clone into destination VMs with new disk snapshots/networks
-	* clone VM and shutdown clone for clean filesystem snapshots
-	* VM save to disk
-	* VM revert including memory snapshot
-	* periodic VM revert from none good master state
 
 /etc/redmirror/functions
 	* replacing all locking to dynamically set LOCKFD
 		(check semaphore code)
 
 ===== Testing ====
+	* Automated Testing
+		* auto-migrate on disk detach
+
 	* install microsoft hyper-v, xen and virtualbox in VM and test viability
 	* 3 or more HVs deep?
 	* run all commands with redmirror stopped. Everything should fail gracefully
@@ -298,7 +250,6 @@ vm-clone:
 	* split brain fencing
 	* live CD
 	* snapshot mounting in mgmt
-	* gluster (/iso)
 	* UPS refactor
 		* dbus (Google for CentOS 7 UPS power events) geekdesk has a UPS
 	* Consider removing Redmirror::Common
@@ -306,7 +257,6 @@ vm-clone:
 			lcm
 			gcd
 			atoi26
-			hashdive
 		* Used functions (only once):
 			itoa26				vm-add
 			randbytes_base64	DRBD.pm
@@ -318,140 +268,12 @@ vm-clone:
 		* Disk.pm contains _snapshot_date*
 		* LVM->lv_list contains partial date matching code
 
-drbd-list:
-	* %vmname will list VM DRBDs
-	* @group expands to DRBDs owned in VMs in @group
-	* parse drbdadm sh-status
-
 drbd-delete:
-	* snapshot into _deleted_ and then `redmirror-api drbd delete`
+	* volumes are renamed instead of snapshotted, so they aren't being deactivated.
 
 drbd-rename:
 	* implement as drbd-clone, drbd-delete
 
-vm-add:
-	* --clone src_vmname,snapdate
-	* --bisect?
-
-drbd-clone:
-	* when cloning a drbd, clone the luks key (symlink)
+vm-bisect?
 
 iso torrent list
-
-
-
-
-
-
-======= MISC NOTES ========================================
-
-_device_xml_list		# Returns array of XML for devices
-
-_parse_xml
-	import_xml			# Only used to get the VM name
-	_get_dom_tree
-		_device_tree
-			get_disks	# returns disk objects
-
-
-Get all disk devices
-Assign/edit boot orders
-Redefine XML
-
-----------------------------------------------------------------------------------
-Do we need a Redmirror::VM::Device object to handle updating XML as per-device objects that  just maps twigs?
-
-my $dev = Redmirror::VM::Device->from_template(type => 'disk', ...)
-$vm->attach_device($dev)
-$vm->detach_device($dev)
-  
-# also: 
-my @devs = $vm->find_device('disk.device=cdrom')
-
-	]# vm-detach -l addtest-1 -t disk disk.device=cdrom
-	Device 0:
-		disk.boot.order=1
-		disk.target.dev=hdc
-		disk.address.unit=0
-	Device 1:
-		disk.boot.order=3
-		disk.target.dev=hdd
-		disk.address.unit=1
-
-
-my $dev = $devs[0]; # cdrom1 as above
-my $twig = $dev->twig
-
-$dev->twig->children('source' ) ... ('file') = '/some/iso/path.iso'
-
-$vm->update_device($dev)
-
-# replace vm-attach/detach as 
-#  vm-device --(attach|detach|update) -t disk --value disk.source.file=/some/iso @match?
-
-
-
-== from tools/virsh-domain.c
-    if (config)
-        flags |= VIR_DOMAIN_AFFECT_CONFIG;
-    if (live)
-        flags |= VIR_DOMAIN_AFFECT_LIVE;
-    if (force)
-        flags |= VIR_DOMAIN_DEVICE_MODIFY_FORCE;
-
-[...]
-	<modify the XML>
-[...]
-
-    if (virDomainUpdateDeviceFlags(dom, disk_xml, flags) != 0) {
-        vshError(ctl, _("Failed to complete action %s on media"), action);
-        goto cleanup;
-    }
-
-/**
- * virDomainUpdateDeviceFlags:
- * @domain: pointer to domain object
- * @xml: pointer to XML description of one device
- * @flags: bitwise-OR of virDomainDeviceModifyFlags
- *
- * Change a virtual device on a domain, using the flags parameter
- * to control how the device is changed.  VIR_DOMAIN_AFFECT_CURRENT
- * specifies that the device change is made based on current domain
- * state.  VIR_DOMAIN_AFFECT_LIVE specifies that the device shall be
- * changed on the active domain instance only and is not added to the
- * persisted domain configuration. VIR_DOMAIN_AFFECT_CONFIG
- * specifies that the device shall be changed on the persisted domain
- * configuration only.  Note that the target hypervisor must return an
- * error if unable to satisfy flags.  E.g. the hypervisor driver will
- * return failure if LIVE is specified but it only supports modifying the
- * persisted device allocation.
- *
- * This method is used for actions such changing CDROM/Floppy device
- * media, altering the graphics configuration such as password,
- * reconfiguring the NIC device backend connectivity, etc.
- *
- * Returns 0 in case of success, -1 in case of failure.
- */
-
-== from perl:
-
-$dom->update_device($xml[, $flags])
-
-    Update the configuration of an existing device. The new configuration is given by $xml. The optional <$flags> parameter defaults to 0 but can accept one of the device hotplug flags described later.
-  [...]
-DEVICE HOTPLUG OPTIONS
-
-The following constants are used to control device hotplug operations
-
-Sys::Virt::Domain::DEVICE_MODIFY_CURRENT
-    Modify the domain in its current state
-
-Sys::Virt::Domain::DEVICE_MODIFY_LIVE
-    Modify only the live state of the domain
-
-Sys::Virt::Domain::DEVICE_MODIFY_CONFIG
-    Modify only the persistent config of the domain
-
-Sys::Virt::Domain::DEVICE_MODIFY_FORCE
-    Force the device to be modified
-
