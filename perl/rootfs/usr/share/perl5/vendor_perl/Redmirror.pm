@@ -1195,8 +1195,7 @@ sub vm_revert
 	return 1;
 }
 
-# TODO:
-# Come up with a way to get disks from XML
+# TODO: Come up with a way to get disks from XML
 sub vm_add_from_snapshot
 {
 	my ($self, $snapshot, $new_name) = @_;
@@ -2211,5 +2210,75 @@ Specify the tag for the snapshots. Default is C<manual>.
 
 =back
 
+
+=item $r->vm_revert(I<\%opts>, I<@vm_names>);
+
+Revert each VM in I<@vm_names> from a snapshot of the given I<tag>
+and I<date>.
+
+Allowed options are:
+
+=over 4
+
+=item destroy => 1
+
+Destroy the VM prior to reverting. If not specified and the VM is running,
+this method will throw.
+
+=item date => I<$date>
+
+Specify the date of the snapshot to revert from. Format is
+I<YYYY-mm-dd-HH-MM-SS>.
+
+=item tag => I<$tag>
+
+Specify the tag for the snapshot to revert from.
+
+=item backup_date => I<$backup_date>
+
+Specify the date to use for the backup snapshot prior to
+reverting. Defaults to the current date.
+
+=item backup_tag => I<$backup_tag>
+
+Specify the tag to use for the backup snapshot prior to
+reverting. Defaults to C<reverted>.
+
+=back
+
+
+=item my $vm = $r->vm_add_from_snapshot(I<$snapshot>[, I<$new_name>]);
+
+Add a VM from a snapshot. If I<$new_name> is not specified, it will use
+the name of the VM from the snapshot. This is useful if you are adding
+a VM from a snapshot of a VM that was deleted. I<$snapshot> is the exact
+name of a VM snapshot in the format C<YYYY-mm-dd-HH-MM-SS_tag_vm-name>.
+
+
+=item my $vm = $r->vm_add(I<%opts>);
+
+Add a new VM from a template using the provided parameters. The format of
+I<%opts> is as follows: { type => I<type>, template => I<\%template_opts>,
+drbd_disks => [ I<\%drbd_opts>, ... ], devices => [ <I\%dev_opts>,
+... ] }.
+
+
+=item $r->vm_delete(I<@vm_names>);
+
+Delete each VM in I<@vm_names>. When a VM is deleted, its
+disks and XML are snapshotted using a date of the current date
+and a tag of C<deleted>. If a VM in I<@vm_names> is running,
+it will be skipped. To recover a deleted VM, you can run
+$r->vm_add_from_snapshot(I<date>_deleted_I<vm_name>
+
+
+=item $r->vm_attach(I<$vm_name>, I<@devices>);
+
+Attach each device in I<@devices> to the VM named I<$vm_name>. Each device
+is a hash whose keys depend on the template being used. The template is
+specified by the key I<type>.
+
+
+=item $r->vm_detach(I<$vm_name>, I<$type>, I<@match_list>);
 
 =back

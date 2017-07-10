@@ -1,3 +1,3 @@
 #!/bin/bash
 
-vm-assign --clear-reason 'drbd_error' $(drbd-get-vm $DRBD_RESOURCE) &
+vm-assign --reason 'drbd-error' --clear $(drbd-get-vm $DRBD_RESOURCE) &

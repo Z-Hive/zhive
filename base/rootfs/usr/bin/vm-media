@@ -20,7 +20,15 @@ GetOptions(
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
+if ($0 =~ /(floppy|cdrom)$/) {
+	$opts{type} //= $1;
+}
 $opts{type} //= 'cdrom';
+
+if ($opts{type} ne 'cdrom' && $opts{type} ne 'floppy') {
+	print STDERR "Currently only 'cdrom' and 'floppy' are supported removable media types.\n";
+	exit 1;
+}
 
 my $vm_name = shift;
 if (! $vm_name) {
@@ -28,10 +36,6 @@ if (! $vm_name) {
 }
 
 my $r = Redmirror->new();
-if ($opts{insert} || $opts{eject}) {
-	$r->vm_media(\%opts, $vm_name, @ARGV);
-}
-
 if ($opts{list}) {
 	my ($vm) = $r->vm_list($vm_name);
 
@@ -51,14 +55,20 @@ if ($opts{list}) {
 		$index++;
 	}
 }
+elsif ($opts{insert} || $opts{eject}) {
+	$r->vm_media(\%opts, $vm_name, @ARGV);
+}
 
 exit 0;
 
 sub usage
 {
-	print STDERR "Usage: vm-media [options] vm_name [filter1 [filter2 ...]]\n";
+	my $basename = $0;
+	$basename =~ s!.*/!!;
+	print STDERR "Usage: $basename [options] vm_name [filter1 [filter2 ...]]\n";
 	print STDERR "  --type|-t   <type>   Specify the type of media. Defaults to 'cdrom'\n";
-	print STDERR "  --list|-l            List the attached media drives.\n";
+	print STDERR "  --list|-l            List the attached media drives. If --list is specified,\n";
+	print STDERR "                       --insert and --eject are ignored.\n";
 	print STDERR "  --insert|-i <media>  Insert <media> into a media drive.\n";
 	print STDERR "  --eject|-e           Eject the media from a media drive.\n";
 	print STDERR "  --config-only        Only update the inactive configuration.\n";
@@ -71,8 +81,8 @@ sub usage
 	print STDERR "  must specify which <type> if more than one <type> contains media. The filter\n";
 	print STDERR "  specifications are the same as are listed in the --list option.\n";
 	print STDERR "  for example:\n";
-	print STDERR "    vm-media --eject vm_name disk.source.file=/isos/example.iso\n";
+	print STDERR "    $basename --eject vm_name disk.source.file=/isos/example.iso\n";
 	print STDERR "  or because filters are matched from the right, more simply:\n";
-	print STDERR "    vm-media --eject vm_name /isos/example.iso\n";
+	print STDERR "    $basename --eject vm_name /isos/example.iso\n";
 	return 1;
 }

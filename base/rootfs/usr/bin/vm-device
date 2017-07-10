@@ -15,8 +15,8 @@ GetOptions(
 	"attach|a"	=> \$opts{attach},
 	"detach|d"	=> \$opts{detach},
 
-	"config-only"		=> \$config_only,
-	"print-xml-only"	=> \$print_xml_only,
+	"config-only|c"		=> \$config_only,
+	"print-xml-only|X"	=> \$print_xml_only,
 
 	"update-attr|u=s"	=> \@{ $opts{update} },
 	"delete-attr=s"		=> \@{ $opts{delete} },
@@ -27,6 +27,15 @@ GetOptions(
 my $vm_name = shift;
 if (! $vm_name) {
 	usage() && exit 1;
+}
+
+if ($0 =~ /(attach|detach)$/) {
+	$opts{$1} = 1;
+}
+
+if ($opts{attach} && $opts{detach}) {
+	print STDERR "Cannot specify --attach and --detach at the same time.\n";
+	exit 1;
 }
 
 my $r = Redmirror->new();
@@ -99,22 +108,38 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: vm-device [options] vm_name filter1 [filter2 ...]\n";
-	print STDERR "  --list|-l    List the attached devices.\n";
-	print STDERR "  --attach|-a  Attach devices. When --attach is specified, the format of the\n";
-	print STDERR "               parameters is:\n";
-	print STDERR "               [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...]\n";
-	print STDERR "  --detach|-d  Detach a single device. Use --list to view the list of\n";
-	print STDERR "               devices and attributes that can be used to match against.\n";
+	if ($0 =~ /attach$/) {
+		print STDERR "Usage: vm-attach [options] vm_name type:VAR=VAL[,...] [...]\n";
+		print STDERR "  The format of each parameter is:\n";
+		print STDERR "    [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...]\n";
+		print STDERR "\n";
+	}
+	elsif ($0 =~ /detach$/) {
+		print STDERR "Usage: vm-detach [options] vm_name filter1 [filter2 ...]\n";
+	}
+	else {
+		print STDERR "Usage: vm-device [options] vm_name param1 [param2 ...]\n";
+	}
+	print STDERR "  --type|-t <type>  Type of device you wish to work with.\n";
 	print STDERR "\n";
-	print STDERR "  --type|-t        <type>           Type of device you wish to work with.\n";
-	print STDERR "  --update-attr|-u <attr.path=val>  Update the attr.path to val.\n";
-	print STDERR "  --delete-attr    <attr.path>      Delete the attr.path.\n";
+	print STDERR "  --list|-l         List the attached devices. If --list is specified, --attach\n";
+	print STDERR "                    and --detach are ignored.\n";
+	if ($0 =~ /device$/) {
+		print STDERR "  --attach|-a       Attach devices. When --attach is specified, the format of\n";
+		print STDERR "                    the parameters is:\n";
+		print STDERR "                    [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,..]\n";
+		print STDERR "  --detach|-d       Detach a single device. Use --list to view the list of\n";
+		print STDERR "                    devices and attributes that can be used to match against.\n";
+		print STDERR "\n";
+		print STDERR "  If neither attach, detach, nor list are specified, then devices can be\n";
+		print STDERR "  updated using the following options which may be specified multiple times:\n";
+		print STDERR "  --update-attr|-u <attr.path=val>  Update the attr.path to val.\n";
+		print STDERR "  --delete-attr    <attr.path>      Delete the attr.path.\n";
+		print STDERR "  --config-only|-c                  Only update the VM's startup config.\n";
+		print STDERR "  --print-xml-only|-X               Print the VM XML instead of updating.\n";
+	}
 	print STDERR "\n";
-	print STDERR "  --print-xml-only                  Print the VM XML instead of updating.\n";
-	print STDERR "  --config-only                     Only update the VM's startup config.\n";
-	print STDERR "\n";
-	print STDERR "  --debug|-D   Add additional debugging information for errors.\n";
+	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
 	return 1;
 }
 
@@ -170,4 +195,3 @@ sub attach
 
 	return $r->vm_attach($vm_name, @device_hashes);
 }
-

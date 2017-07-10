@@ -770,9 +770,9 @@ VirtualDomain_Monitor() {
 	VirtualDomain_Status
 	rc=$?
 	if [ ${rc} -eq ${OCF_SUCCESS} ]; then
-		if ! drbd-list --dstate UpToDate $DRBD_RESOURCES && ! drbd-list --dstate Consistent $DRBD_RESOURCES; then
+		if drbd-list --dstate ^UpToDate $DRBD_RESOURCES; then
 			ocf_log warn "Not all DRBDs are UpToDate locally, migrating VM."
-			vm-assign --reason 'drbd_error' --prio -INFINITY --host $(hostname) $DOMAIN_NAME
+			vm-assign --reason 'drbd-error' --score -INFINITY --host $(hostname) $DOMAIN_NAME
 		fi
 		# OK, the generic status check turned out fine.  Now, if we
 		# have monitor scripts defined, run them one after another.

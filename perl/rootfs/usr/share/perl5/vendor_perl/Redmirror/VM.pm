@@ -215,7 +215,7 @@ sub assign
 	$args{reason} //= 'migrate';
 
 	if ($args{reason} !~ /^[a-zA-Z0-9-]+$/) {
-		$self->throw("Reason is invalid, may only contain [a-zA-Z0-9-]");
+		$self->throw("Reason is invalid, may only contain [a-zA-Z0-9-]: $args{reason}");
 	}
 
 	my $assignments = $cib->resource_attr(type => 'meta', key => 'assignments', resource => $self->{vm_name});
@@ -471,6 +471,11 @@ sub libvirt_update_device
 {
 	my ($self, $device) = @_;
 
+	my $opts = {};
+	if (ref($device) eq 'HASH') {
+		($self, $opts, $device) = @_;
+	}
+
 	my $dom = $self->_sysvirt_dom();
 
 	try {
@@ -480,7 +485,9 @@ sub libvirt_update_device
 		$self->throw("Failed to modify device for $self->{vm_name}.");
 	};
 
-	if ($self->is_active()) {
+	$self->_update_config_date();
+
+	if (!$opts->{config_only} && $self->is_active()) {
 		try {
 			# Delete any attributes that cannot be updated live.
 			# We make a copy so as not to update the existing device:
@@ -493,8 +500,6 @@ sub libvirt_update_device
 			$self->throw("Failed to modify device for $self->{vm_name}.");
 		};
 	}
-
-	$self->_update_config_date();
 
 	return 1;
 }
@@ -726,13 +731,18 @@ sub find_devices
 
 sub update_device
 {
-	my ($self, @devices) = @_;
-	return $self->update_devices(@devices);
+	my ($self, @args) = @_;
+	return $self->update_devices(@args);
 }
 
 sub update_devices
 {
 	my ($self, @devices) = @_;
+
+	my $opts = {};
+	if (ref($devices[0]) eq 'HASH') {
+		$opts = shift(@devices);
+	}
 
 	if (! @devices) {
 		return 0;
@@ -744,7 +754,7 @@ sub update_devices
 	}
 
 	foreach my $device (@devices) {
-		$self->libvirt_update_device($device);
+		$self->libvirt_update_device($opts, $device);
 	}
 
 	return 1;
@@ -1553,11 +1563,12 @@ Define $vm with I<$xml>. Connects to libvirt directly. Returns 1 on
 success, otherwise throws.
 
 
-=item $vm->libvirt_update_device(I<$device>);
+=item $vm->libvirt_update_device([{ config_only => 1 }, ]I<$device>);
 
 Update I<$device> attached to $vm. This method uses the modified XML
 of I<$device>. See the perldoc for the appropriate L<Redmirror::Device>::*
-object for methods used to update device definitions.
+object for methods used to update device definitions. If config_only is
+set, only update the config.
 
 
 =item my $xml = $vm->libvirt_get_xml();
@@ -1635,15 +1646,16 @@ interface. If you wish to find devices of all types, I<$type> can be
 set to undef.
 
 
-=item $vm->update_devices(I<@devices>);
+=item $vm->update_devices([{ config_only => 1 }, ]I<@devices>);
 
 Update the entry of each device in I<@devices> in $vm. This calls
-libvirt_update_device on each device.
+libvirt_update_device on each device. If config_only is set, only update
+the config.
 
 
-=item $vm->update_device(I<@devices>);
+=item $vm->update_device(I<@args>);
 
-Alias for $vm->update_devices(I<@devices>);
+Alias for $vm->update_devices(I<@args>);
 
 
 =item $vm->attach_devices(I<@devices>);
