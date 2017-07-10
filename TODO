@@ -6,24 +6,33 @@ Release:
 			* Redmirror::Device::Disk
 
 	* RATIONALE
-		* vm-drbd deny shutdown
-		* Why DRBD 8.4 instead of 9
 
-	* create copywrite notices at the top of all scripts
+	* create copywrite notices at the top of all scripts:
+# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
+#
+# This file is part of Redmirror.
+# 
+# Redmirror is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# 
+# Redmirror is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# 
+# You should have received a copy of the GNU General Public License
+# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+
+	* Add CHANGELOG in rpmbuild commit logic from fwtree
+	* remove release/ver from .gitignore
 
 	* redmirror --init:
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
 
-	* Redmirror
-		* vm_attach - pass device objects instead of hashes
-		* vm-device: create vm_device_update
-		* vm-config: create vm_config
-		* rename vm_attach/detach to vm_device_attach/detach
-		* rename vm_media to vm_device_media
-		* add API logic to run where the VM is running:
-			* vm_media
-			* vm_device_update
-			* vm_config
+	* vm-config
+		* the show functionality does not use the API, so the information may be incorrect.
 
 	* Config:
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel

@@ -1,4 +1,4 @@
-==========================================================================
+===========================================================================
 VM Live configurations cannot be modified independently of on-disk
 configurations, but on-disk configurations can be modified independently
 of live.
@@ -9,7 +9,28 @@ allow non-config live updates at this time. All updates will update the
 config and that update will propagate via the config_last_updated meta
 attribute.
 
-* $vm->libvirt_get_xml() always returns the VM's inactive XML (as opposed to live)
+* $vm->libvirt_get_xml() always returns the VM's inactive XML (as opposed
+  to live)
 * $vm->find_devices() uses $vm->libvirt_get_xml()
 
-==========================================================================
+===========================================================================
+The Redmirror OCF script denies shutdown when Pacemaker requests it.
+
+When Pacemaker enters certain failed states it will try to issue a
+shutdown to the resource. In many cases this is not desired since a
+transient failure does not need to stop the VM. As a design implementation,
+the VM will only shutdown if its Pacemaker resource state is set to
+disabled.
+
+===========================================================================
+Why DRBD 8.4 instead of 9
+
+During Redmirror's initial development, DRBD 9 was not sufficiently
+stable to use in production. The biggest change in DRBD 9 is the ability to
+have multiple hosts and multiple interconnects per resource. Keeping this
+in mind, we have done our best to implement Redmirror functions to support
+multiple hosts. As of this writing (July 2017) we have not tested DRBD 9,
+it should be a drop-in replacement with minimal changes necessary to
+support DRBDs connected to more than 2 hosts.
+
+===========================================================================
