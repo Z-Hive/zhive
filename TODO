@@ -4,28 +4,9 @@ Release:
 		* Maybe:
 			* Redmirror::Device
 			* Redmirror::Device::Disk
+		* In each shell script, add description of what the script does (for usage printout)
 
 	* RATIONALE
-
-	* create copywrite notices at the top of all scripts:
-:set paste
-i# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
-#
-# This file is part of Redmirror.
-# 
-# Redmirror is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-# 
-# Redmirror is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-# 
-# You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
-perl -e 'print chr(27)':wn
 
 	* Add CHANGELOG in rpmbuild commit logic from fwtree
 
@@ -34,9 +15,6 @@ perl -e 'print chr(27)':wn
 
 	* vm-config
 		* de-duplicate by bootable device type
-
-	* vm-import
-		* convert to perl
 
 	* Config:
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
