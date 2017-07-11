@@ -1258,6 +1258,33 @@ sub vm_add_from_snapshot
 	return Redmirror::VM->import_xml($snap->get_twig());
 }
 
+sub vm_import
+{
+	my ($self, @xml_files) = @_;
+
+	my @vm_xmls;
+	foreach my $xml_file (@xml_files) {
+		my $xml;
+		if (open(my $fh, '<', $xml_file)) {
+			local $/;
+			$xml = <$fh>;
+			close($fh);
+		}
+		else {
+			$self->throw("Could not open file $xml_file: $!");
+		}
+
+		push(@vm_xmls, $xml);
+	}
+
+	my @vms;
+	foreach my $xml (@vm_xmls) {
+		push(@vms, Redmirror::VM->import_xml($xml));
+	}
+
+	return @vms;
+}
+
 sub vm_add
 {
 	my ($self, %vm) = @_;

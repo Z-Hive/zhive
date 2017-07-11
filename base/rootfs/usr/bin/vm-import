@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
 #
 # This file is part of Redmirror.
@@ -16,52 +16,30 @@
 # You should have received a copy of the GNU General Public License
 # along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
 
-if [ -z "$@" ]; then
-	echo >&2 "Usage: $(basename $0) /path/to/vm1.xml [/path/to/vm2.xml ...]"
-	exit 1
-fi
+use strict;
+use warnings;
 
-. /etc/redmirror/functions
+use Redmirror;
 
-RET=0
+use Getopt::Long qw(:config bundling);
 
-TEMP=`mktemp`
-pcs cluster cib $TEMP
+my %opts;
+GetOptions(
+	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
 
-for XML in $@; do
-	if ! [ -e "$XML" ]; then
-		echo >&2 "No such file $XML"
-		RET=1
-		continue
-	fi
+if (! @ARGV) {
+	usage() && exit 1;
+}
 
-	NAME=`head $XML |grep "<name>" |sed 's|<name>||' |sed 's|</name>||' |sed 's| ||g'`
+my $r = Redmirror->new();
+$r->vm_import(@ARGV);
 
-	if [[ "$NAME" =~ ^[0-9] ]]; then
-		echo >&2 "Name of VM cannot start with a number ($NAME)."
-		RET=1
-		continue
-	fi
+exit 0;
 
-	if ! virsh dominfo $NAME &> /dev/null; then
-		if ! virsh define $XML; then
-			echo >&2 "Couldn't define $XML!"
-			RET=1
-			continue
-		fi
-	fi
-
-	pcs -f $TEMP resource create $NAME ocf:redmirror:vm-drbd \
-		config="/etc/libvirt/qemu/${NAME}.xml" \
-		hypervisor="qemu:///system" \
-		migration_transport="ssh" \
-		meta allow-migrate="true" start_prio="50" target-role="Stopped" \
-			config_last_updated="$(hostname),$(date +%s)"
-
-	pcs -f $TEMP constraint location add migrate_$NAME $NAME $(hostname) 100
-done
-
-pcs cluster cib-push $TEMP
-rm -f $TEMP
-
-exit $RET
+sub usage
+{
+	print STDERR "Usage: vm-import [options] /path/to/vm1.xml [/path/to/vm2.xml ...]\n";
+	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";
+	return 1;
+}
