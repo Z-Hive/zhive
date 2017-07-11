@@ -1,3 +1,4 @@
+d989fa4 rpmbuild redmirror-1.3-137
 fd35e5b Added base/rootfs/usr/share/redmirror/CHANGELOG and fixed create-rpm mkrelease
 a22dc6f /usr/bin/vm-import * re-wrote in perl
 cf1cc2b Updated create-rpm to commit changelog when building
