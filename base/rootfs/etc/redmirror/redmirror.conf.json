@@ -7,6 +7,8 @@
 		'migration_concurrency': 5
 	},
 	'legacy_bash': {
-		'MIGRATION_SEMAPHORE': '/var/run/resource-agents/redmirror-migration-limit.sem'
+		'MIGRATION_SEMAPHORE': '/var/run/resource-agents/redmirror-migration-limit.sem',
+		'GPG_DAEMON_FILE': '/dev/shm/gpg.sh',
+		'GPG_KEY_DIR': '/var/lib/redmirror/shared/key/luks',
 	}
 }

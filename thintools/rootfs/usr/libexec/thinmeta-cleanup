@@ -19,7 +19,7 @@
 . /etc/redmirror/functions
 
 LVS_FILE=$(mktemp)
-lvs $LOCAL_HV_VG --noheadings -o lv_name > $LVS_FILE
+lvs --noheadings -o lv_name > $LVS_FILE
 
 for i in $LOCAL_THINMETA_DIR/*-drbd.gz; do
 	NAME=$(basename $i .gz)

@@ -22,11 +22,9 @@ if [ -e '/etc/redmirror/redmirror.conf' ]; then
 	. /etc/redmirror/redmirror.conf
 fi
 
+# These three have been moved to redmirror.conf.json's legacy_bash.
 GPG_KEY_DIR='/var/lib/redmirror/shared/key/luks'
 GPG_DAEMON_FILE='/dev/shm/gpg.sh'
-
-DRBD_PCS_CACHE='/var/cache/redmirror/drbd-pacemaker-mapping'
-
 MIGRATION_SEMAPHORE='/var/run/resource-agents/redmirror-migration-limit.sem'
 
 # These are default values that should be defined in redmirror.conf. Do not

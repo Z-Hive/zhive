@@ -54,11 +54,9 @@ sub new
 	return $self;
 }
 
-sub get_pool
+sub get_pools
 {
 	my ($self, $pool_name) = @_;
-
-#	$pool_name //= CONFIG_GET_DEFAULT_POOL;
 
 	my %args = (lv_layout => 'thin,pool');
 	if (defined($pool_name)) {
@@ -70,7 +68,16 @@ sub get_pool
 		}
 	}
 
-	my @pools = Redmirror::Device::Disk::DM::LVM->lv_list(%args);
+	return Redmirror::Device::Disk::DM::LVM->lv_list(%args);
+}
+
+sub get_pool
+{
+	my ($self, $pool_name) = @_;
+
+#	$pool_name //= CONFIG_GET_DEFAULT_POOL;
+
+	my @pools = $self->get_pools($pool_name);
 	if (@pools > 1) {
 		$self->throw("More than one pool found. Please specify the pool you wish to use.", data => \@pools);
 	}

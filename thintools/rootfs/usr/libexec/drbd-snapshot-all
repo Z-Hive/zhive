@@ -23,20 +23,9 @@ NUM_TO_KEEP=$2
 
 # These variables can be modified to suit needs
 MIN_SNAPS="3"
-HOST_VG=$LOCAL_HV_VG
-HOST_VG_PATH="/dev/$HOST_VG"
-THINPOOL=`echo $LOCAL_HV_THINPOOL |sed 's/-/--/g'`
 SNAPSHOT_PRIO="ionice -c1 nice --20" # chrt -r"
 
 DRBDS=`drbdadm sh-resources`
-
-# Check to make sure that there isn't a metadata snapshot being held
-HELD_SNAP=`dmsetup status |grep "$HOST_VG-$THINPOOL-tpool" |cut -d ' ' -f8`
-
-if [ "$HELD_SNAP" != "-" ]; then
-	echo "There is currently a metadata snapshot being held. Will not snapshot or delete volumes."
-	exit 1
-fi
 
 if [ -z "$TAG" ]; then
 	echo "Usage: `basename $0` TAG [NUM_TO_KEEP]"
@@ -55,10 +44,11 @@ fi
 # Running lvs repeatedly isn't very efficient, so we do it once and
 # save the output to a temp file and do our searches from the file.
 TEMP=`mktemp`
-SNAPSHOTS=`lvs -o lv_name |grep -- " [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]_${TAG}_" |sed 's/ //g' |sort > $TEMP`
+lvs -o lv_full_name |grep -- " [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]_${TAG}_" |sed 's/ //g' |sort > $TEMP
 
 for i in $DRBDS; do
 	VOLUME=$(basename `drbdadm sh-ll-dev $i`)
+	VOLUME_FULL=$(drbdadm sh-ll-dev $i)
 	SNAPSHOT=true
 
 	# Filter out the volumes in the ignore list.
@@ -116,7 +106,7 @@ for i in $DRBDS; do
 		fi
 
 		# If Primary and disconnected, this will fall through and snapshot.
-		$SNAPSHOT_PRIO lvcreate -An -s -n $DRBD_SNAPSHOT $HOST_VG/$VOLUME &> /dev/null
+		$SNAPSHOT_PRIO lvcreate -An -s -n $DRBD_SNAPSHOT $VOLUME_FULL &> /dev/null
 
 		sleep 1
 
@@ -133,7 +123,7 @@ for i in $DRBDS; do
 		fi
 
 		for j in $OLD_SNAPSHOTS; do
-			$SNAPSHOT_PRIO lvremove -An -f $HOST_VG_PATH/$j &> /dev/null
+			$SNAPSHOT_PRIO lvremove -An -f $j &> /dev/null
 			rm $LOCAL_THINMETA_DIR/${j}.gz &> /dev/null
 			sleep 10
 		done

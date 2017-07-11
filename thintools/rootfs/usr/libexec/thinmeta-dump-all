@@ -18,6 +18,12 @@
 
 . /etc/redmirror/functions
 
-thinmeta-dump --regex "$THINDUMP_REGEX" --metadir "$LOCAL_THINMETA_DIR" --volgroup "$LOCAL_HV_VG" --thinpool "$LOCAL_HV_THINPOOL"
+POOLS=$(perl -MRedmirror -le '$r = Redmirror->new(); print $_->get_path() foreach ($r->get_pools())')
+for POOL in $POOLS; do
+	VG=$(basename $(dirname $POOL))
+	THINPOOL=$(basename $POOL)
+
+	thinmeta-dump --regex "$THINDUMP_REGEX" --metadir "$LOCAL_THINMETA_DIR" --volgroup "$VG" --thinpool "$THINPOOL"
+done
 
 exit 0
