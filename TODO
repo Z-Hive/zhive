@@ -28,13 +28,15 @@ i# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
 perl -e 'print chr(27)':wn
 
 	* Add CHANGELOG in rpmbuild commit logic from fwtree
-	* remove release/ver from .gitignore
 
 	* redmirror --init:
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
 
 	* vm-config
-		* the show functionality does not use the API, so the information may be incorrect.
+		* de-duplicate by bootable device type
+
+	* vm-import
+		* convert to perl
 
 	* Config:
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
