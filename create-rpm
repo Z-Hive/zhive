@@ -45,28 +45,16 @@ case $PACKAGE in
 	;;
 esac
 
+# Change directories so git will work.
+cd /usr/src/redmirror-git
+
+if [ -n "$(git status --porcelain)" ]; then
+	echo 1>&2 "Git is not clean. Please commit changes before building."
+	exit 1
+fi
+
+# Set up global variables
 TAR_PATH="/$REDMIRROR_PATH/tmp/"
-
-mkdir $TAR_PATH
-
-cp -a $REDMIRROR_PATH/rootfs/* $TAR_PATH/
-
-if [ -n "$DIST" ] && [ -d "$REDMIRROR_PATH/rootfs-$DIST" ]; then
-	cp -a $REDMIRROR_PATH/rootfs-$DIST/* $TAR_PATH/
-fi
-
-if [ "$PACKAGE" = 'redmirror' ]; then
-	rm $TAR_PATH/etc/redmirror/redmirror.conf &> /dev/null
-elif [ "$PACKAGE" = 'redmirror-repo' ]; then
-	gpg --armor --export > $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
-fi
-
-if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
-	cd $TAR_PATH/usr/bin
-	SCRIPTS=$(ls)
-fi
-
-cd $REDMIRROR_PATH
 
 if [ -n "$DIST" ]; then
 	SUBRELEASE=".$DIST"
@@ -80,8 +68,29 @@ PKGRELEASE=$(cat $REDMIRROR_PATH/.release)$SUBRELEASE
 ARCH='noarch'
 TARBALL="${PACKAGE}-$VERSION-${PKGRELEASE}.${ARCH}.tar"
 
-export VERSION PKGRELEASE DIST ARCH SCRIPTS TARBALL TAR_PATH
+git log --oneline > base/rootfs/usr/share/redmirror/CHANGELOG
+git commit base/rootfs/usr/share/redmirror/CHANGELOG $REDMIRROR_PATH/.release -m "rpmbuild $PACKAGE-$VERSION-$PKGRELEASE"
 
+# Build the RPM
+mkdir $TAR_PATH
+
+cp -a $REDMIRROR_PATH/rootfs/* $TAR_PATH/
+
+if [ -n "$DIST" ] && [ -d "$REDMIRROR_PATH/rootfs-$DIST" ]; then
+	cp -a $REDMIRROR_PATH/rootfs-$DIST/* $TAR_PATH/
+fi
+
+if [ "$PACKAGE" = 'redmirror-repo' ]; then
+	gpg --armor --export > $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
+fi
+
+if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
+	cd $TAR_PATH/usr/bin
+	SCRIPTS=$(ls)
+fi
+
+cd $REDMIRROR_PATH
+export VERSION PKGRELEASE DIST ARCH SCRIPTS TARBALL TAR_PATH
 $REDMIRROR_PATH/buildscripts/mkspec > $REDMIRROR_PATH/${PACKAGE}.spec
 
 tar -C $TAR_PATH -cf $TARBALL ./
