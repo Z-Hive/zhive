@@ -1,3 +1,4 @@
+fd35e5b Added base/rootfs/usr/share/redmirror/CHANGELOG and fixed create-rpm mkrelease
 a22dc6f /usr/bin/vm-import * re-wrote in perl
 cf1cc2b Updated create-rpm to commit changelog when building
 7bce1e8 Updated TODO
