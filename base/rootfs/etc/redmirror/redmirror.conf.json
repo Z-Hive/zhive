@@ -1,0 +1,12 @@
+{
+	'gpg': { 
+	},
+	'drbd': {
+	},
+	'limits': {
+		'migration_concurrency': 5
+	},
+	'legacy_bash': {
+		'MIGRATION_SEMAPHORE': '/var/run/resource-agents/redmirror-migration-limit.sem'
+	}
+}

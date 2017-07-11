@@ -25,6 +25,7 @@ use Getopt::Long qw(:config bundling);
 
 my %opts;
 GetOptions(
+	"local-pool|p=s"	=> \$opts{local_pool},
 	"remote|r=s"		=> \$opts{remote_host},
 
 	"connect"			=> \$opts{connect},
@@ -45,10 +46,11 @@ exit 0;
 sub usage
 {
 	print STDERR "Usage: drbd-import [options] --remote host drbdname|\@drbdgroup|\%vmname [...]\n";
-	print STDERR "  --remote|-r host   The remote host to import from\n";
-	print STDERR "  --connect          Connect DRBD(s) locally after import\n";
-	print STDERR "  --no-peer-connect  Do not connect DRBD(s) on peer after import\n";
-	print STDERR "  --debug|-D         Add additional debugging information for errors.\n";
+    print STDERR "  --local-pool|-p [vg/]pool   Name of the local pool or vg_name/pool_name\n";
+	print STDERR "  --remote|-r host            The remote host to import from\n";
+	print STDERR "  --connect                   Connect DRBD(s) locally after import\n";
+	print STDERR "  --no-peer-connect           Do not connect DRBD(s) on peer after import\n";
+	print STDERR "  --debug|-D                  Add additional debugging information for errors.\n";
 	print STDERR "\n";
 	print STDERR "  By default drbd-import leaves the peer in a connected state, but locally\n";
 	print STDERR "  in a disconnected state unless --connect is specified. The most common use\n";

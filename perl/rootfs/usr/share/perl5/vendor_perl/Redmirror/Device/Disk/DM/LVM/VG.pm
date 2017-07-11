@@ -90,10 +90,8 @@ sub get_extent_size_kb
 {
 	my $self = shift;
 
-	my %vars = redvars('LOCAL_HV_VG');
-
 	my $err;
-	my $ext_size = popen3([ 'vgs', $vars{LOCAL_HV_VG}, qw/-o vg_extent_size --noheading --units k/ ],
+	my $ext_size = popen3([ 'vgs', $self->{name}, qw/-o vg_extent_size --noheading --units k/ ],
 		undef,
 		undef,
 		\$err

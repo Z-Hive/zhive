@@ -28,6 +28,9 @@ GetOptions(
 	"from-snapshot|S"	=> \$opts{from_snapshot},
 	"size|s=s"			=> \$opts{size},
 
+	"local-pool|p=s"	=> \$opts{local_pool},
+	"remote-pool|P=s"	=> \$opts{remote_pool},
+
 	"remote|r=s"		=> \$opts{remote_host},
 	"luks|L"			=> sub { Error("--luks not yet implemented"); exit 1; }, #\$opts{luks},
 
@@ -49,12 +52,14 @@ exit 0;
 sub usage
 {
 	print STDERR "Usage: drbd-add [options] --size size[BSKMGTPE] drbdname [...]\n";
-	print STDERR "  --size|-s   size    The size of the DRBD(s). Default is M.\n";
-	print STDERR "  --remote|-r host    The remote host to add the DRBD(s) to\n";
-	print STDERR "  --luks|-L           Format LUKS on top of DRBD(s)\n";
-	print STDERR "  --local-only|-l     Only create the DRBD(s) locally\n";
-	print STDERR "  --debug|-D          Add additional debugging information for errors.\n";
-	print STDERR "  --from-snapshot|-S  Add DRBD volume(s) from a snapshot.\n";
+	print STDERR "  --size|-s   size            The size of the DRBD(s). Default is M.\n";
+	print STDERR "  --remote|-r host            The remote host to add the DRBD(s) to\n";
+	print STDERR "  --local-pool|-p [vg/]pool   Name of the local pool or vg_name/pool_name\n";
+	print STDERR "  --remote-pool|-P [vg/]pool  Name of the remote pool or vg_name/pool_name\n";
+	print STDERR "  --luks|-L                   Format LUKS on top of DRBD(s)\n";
+	print STDERR "  --local-only|-l             Only create the DRBD(s) locally\n";
+	print STDERR "  --debug|-D                  Add additional debugging information for errors.\n";
+	print STDERR "  --from-snapshot|-S          Add DRBD volume(s) from a snapshot.\n";
 	print STDERR "  When using --from-snapshot, the format for drbdname changes to\n";
 	print STDERR "  <date>_<tag>_<name>[:drbdname]. If drbdname is omitted, then\n";
 	print STDERR "  <name> is used as the new DRBD name.\n";

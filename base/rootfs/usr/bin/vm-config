@@ -129,15 +129,18 @@ sub show_boot_order
 
 	print "Boot Order:\n";
 
-	my @devices;
-	push (@devices, $vm->find_devices('disk'));
-	push (@devices, $vm->find_devices('interface'));
+	my @dot_hashes;
+	push (@dot_hashes,
+		Redmirror::Object::XML::hash_dedupe(map { $_->get_dot_hash() }
+			$vm->find_devices('disk')));
+	push (@dot_hashes,
+		Redmirror::Object::XML::hash_dedupe(map { $_->get_dot_hash() }
+			$vm->find_devices('interface')));
 
 	my (%devices, %noorder);
-	my $num_devices = scalar(@devices);
+	my $num_devices = scalar(@dot_hashes);
 	while ($num_devices > 0) {
-		foreach my $device (@devices) {
-			my $dot_hash = $device->get_dot_hash();
+		foreach my $dot_hash (@dot_hashes) {
 			my $order;
 			foreach my $key (keys %$dot_hash) {
 				if ($key =~ /boot\.order/) {
@@ -155,17 +158,10 @@ sub show_boot_order
 		}
 	}
 
-	my @device_list;
-	my $index = 1;
-	while (defined($devices{$index})) {
-		push(@device_list, $devices{$index});
-		$index++;
-	}
+	my @device_list = map { $devices{$_} } sort keys(%devices);
 	push (@device_list, values %noorder);
 
-	@device_list = Redmirror::Object::XML::hash_dedupe(@device_list);
-
-	$index = 1;
+	my $index = 1;
 	foreach my $device (@device_list) {
 		if ($noorder{$device}) {
 			print "  Bootable device [disabled]:\n";

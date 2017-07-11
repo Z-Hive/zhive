@@ -41,6 +41,8 @@ use Sys::Hostname;
 use File::Basename;
 use XML::LibXML::Simple;
 
+use constant drbd_pcs_cache => '/var/cache/redmirror/drbd-pacemaker-mapping';
+
 our $libvirt_connection;
 
 sub new
@@ -54,11 +56,26 @@ sub new
 
 sub get_pool
 {
-	my $self = shift;
+	my ($self, $pool_name) = @_;
 
-	my %redvars = redvars('^LOCAL_');
+#	$pool_name //= CONFIG_GET_DEFAULT_POOL;
 
-	return Redmirror::Device::Disk->detect(path => "/dev/$redvars{LOCAL_HV_VG}/$redvars{LOCAL_HV_THINPOOL}");
+	my %args = (lv_layout => 'thin,pool');
+	if (defined($pool_name)) {
+		if ($pool_name =~ m!/!) {
+			$args{lv_full_name} = $pool_name;
+		}
+		else {
+			$args{lv_name} = $pool_name;
+		}
+	}
+
+	my @pools = Redmirror::Device::Disk::DM::LVM->lv_list(%args);
+	if (@pools > 1) {
+		$self->throw("More than one pool found. Please specify the pool you wish to use.", data => \@pools);
+	}
+
+	return $pools[0];
 }
 
 sub libvirt
@@ -108,12 +125,12 @@ sub drbd_add
 	}
 
 	my $req_local = Redmirror::API::Request->new(host => $local_host);
-	my $pool_local = $req_local->add($self)->get_pool();
+	my $pool_local = $req_local->add($self)->get_pool($opts->{local_pool});
 
 	my ($req_remote, $pool_remote);
 	if ($remote_host) {
 		$req_remote = Redmirror::API::Request->new(host => $remote_host);
-		$pool_remote = $req_remote->add($self)->get_pool();
+		$pool_remote = $req_remote->add($self)->get_pool($opts->{remote_pool});
 	}
 
 	foreach my $name (@drbds) {
@@ -279,7 +296,7 @@ sub drbd_import
 		}
 	}
 
-	my $pool_local = $self->get_pool();
+	my $pool_local = $self->get_pool($opts->{local_pool});
 	my $req_remote = Redmirror::API::Request->new(host => $remote_host);
 	my $drbd_list = $req_remote->add($self)->drbd_list(@drbds);
 
@@ -747,10 +764,8 @@ sub _drbd_get_vms_from_cache
 {
 	my ($self, $drbd) = @_;
 
-	my %vars = redvars(qr/DRBD_PCS_CACHE/);
-
-	open(my $fh, '<', $vars{DRBD_PCS_CACHE})
-		or $self->throw("Cannot open $vars{DRBD_PCS_CACHE}: $!");
+	open(my $fh, '<', drbd_pcs_cache)
+		or $self->throw("Cannot open " . drbd_pcs_cache . ": $!");
 
 	my $drbd_name = $drbd->get_name();
 	my @lines = grep { /:\Q$drbd_name\E:/ } <$fh>;
@@ -1934,10 +1949,8 @@ sub _map_drbd_to_pcs
 
 	async_send_requests({ ignore_exceptions => 1 }, values(%requests));
 
-	my %vars = redvars(qr/^(DRBD_PCS_CACHE)=/);
-
-	open(my $out, '>', $vars{DRBD_PCS_CACHE})
-		or $self->throw("Couldn't open file: $!");
+	open(my $out, '>', drbd_pcs_cache)
+		or $self->throw("Cannot open " . drbd_pcs_cache . ": $!");
 
 	print $out "# This is an automatically generated file by /usr/libexec/map-drbd-to-pcs - do not modify!\n";
 	print $out "# start_prio:drbd_resource:pacemaker_resource\n\n";
@@ -1992,10 +2005,12 @@ L<Redmirror::Object>
 
 =over 4
 
-=item my $pool = $r->get_pool();
+=item my $pool = $r->get_pool(I<$pool_name>);
 
 Returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object.
 
+I<$pool_name> is optional and can be either the pool name, or
+vg_name/pool_name. Either way, it must define a unique pool.
 
 =item my $libvirt_connection = $r->libvirt(I<$reset>);
 

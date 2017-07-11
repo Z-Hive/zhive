@@ -66,38 +66,6 @@ DRBD_AL_STRIPES_DEFAULT=1
 DRBD_AL_STRIPE_SIZE_KB_DEFAULT=64
 : ${DRBD_AL_STRIPE_SIZE_KB=${DRBD_AL_STRIPE_SIZE_KB_DEFAULT}}
 
-# We assume that nodes 1 and 2 are the only hypervisors
-HV1_CRM_NODE_DEFAULT=1
-HV2_CRM_NODE_DEFAULT=2
-
-: ${HV1_CRM_NODE=${HV1_CRM_NODE_DEFAULT}}
-: ${HV2_CRM_NODE=${HV2_CRM_NODE_DEFAULT}}
-
-HV1_FQDN=$(crm_node -N $HV1_CRM_NODE)
-HV2_FQDN=$(crm_node -N $HV2_CRM_NODE)
-
-# Get first IP of each node
-HV1_IP=$(corosync-cfgtool -a $HV1_CRM_NODE)
-HV1_IP=${HV1_IP%% *}
-
-HV2_IP=$(corosync-cfgtool -a $HV2_CRM_NODE)
-HV2_IP=${HV2_IP%% *}
-
-LOCAL_HV_FQDN=$(crm_node -n)
-if [ -z "$LOCAL_HV_FQDN" ]; then
-	echo >&2 "ERROR: You must set up Pacemaker before you can use any of the Redmirror scripts."
-	exit 1
-fi
-
-if [ "$HV1_FQDN" = "$LOCAL_HV_FQDN" ]; then
-	REMOTE_HV_FQDN=$HV2_FQDN
-elif [ "$HV2_FQDN" = "$LOCAL_HV_FQDN" ]; then
-	REMOTE_HV_FQDN=$HV1_FQDN
-else
-	echo >&2 "ERROR: Couldn't determine the local HV name in the Virtual Mirror! Please ensure that corosync is running."
-	exit 1
-fi
-
 LOCAL_MAPPER="${LOCAL_HV_VG//-/--}-${LOCAL_HV_THINPOOL//-/--}"
 if ! [ -e "/dev/mapper/$LOCAL_MAPPER" ]; then
 	echo >&2 "WARNING: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:"
