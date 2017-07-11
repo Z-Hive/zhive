@@ -1559,6 +1559,7 @@ sub vm_config
 		my $remote = $req->add($self);
 		my $ret = $remote->vm_config($opts, $vm_name);
 		async_send_requests($req);
+		$vm->_config_sync();
 
 		return $req->result($ret);
 	}

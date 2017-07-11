@@ -34,16 +34,20 @@ if (! $vm_name) {
 }
 
 my $r = Redmirror->new();
-$r->vm_config(\%opts, $vm_name);
-
-my ($vm) = $r->vm_list($vm_name);
-if ($opts{show}) {
-	show($vm);
+# If any of the show options are set, then show. Otherwise call vm_config.
+if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
+	my ($vm) = $r->vm_list($vm_name);
+	if ($opts{show}) {
+		show($vm);
+	}
+	else {
+		show_memory($vm) if $opts{show_memory};
+		show_vcpus($vm) if $opts{show_vcpus};
+		show_boot_order($vm) if $opts{show_boot_order};
+	}
 }
 else {
-	show_memory($vm) if $opts{show_memory};
-	show_vcpus($vm) if $opts{show_vcpus};
-	show_boot_order($vm) if $opts{show_boot_order};
+	$r->vm_config(\%opts, $vm_name);
 }
 
 exit 0;
@@ -56,6 +60,7 @@ sub usage
 	print STDERR "  --show-memory            Show the memory configuration.\n";
 	print STDERR "  --show-vcpus             Show the vcpus configuration.\n";
 	print STDERR "  --show-boot-order        Show the boot order configuration.\n";
+	print STDERR "  If any show option is specified, all set options are ignored.\n";
 	print STDERR "\n";
 	print STDERR "  --boot-order|-o <order>  Set the boot order. <order> is a coma separated list\n";
 	print STDERR "                           of devices. The keywords 'cdrom', 'net', and 'disk'\n";
@@ -77,6 +82,8 @@ sub usage
 
 sub show
 {
+	my $vm = shift;
+
 	show_memory($vm);
 	print "\n";
 	show_vcpus($vm);
@@ -110,7 +117,7 @@ sub show_boot_order
 	push (@devices, $vm->find_devices('disk'));
 	push (@devices, $vm->find_devices('interface'));
 
-	my %devices;
+	my (%devices, %noorder);
 	my $num_devices = scalar(@devices);
 	while ($num_devices > 0) {
 		foreach my $device (@devices) {
@@ -126,7 +133,7 @@ sub show_boot_order
 				$devices{$order} = $dot_hash;
 			}
 			else {
-				push(@{ $devices{noorder} }, $dot_hash);
+				$noorder{$dot_hash} = $dot_hash;
 			}
 			$num_devices--;
 		}
@@ -138,13 +145,18 @@ sub show_boot_order
 		push(@device_list, $devices{$index});
 		$index++;
 	}
-	push (@device_list, @{ $devices{noorder} }) if $devices{noorder};
+	push (@device_list, values %noorder);
 
 	@device_list = Redmirror::Object::XML::hash_dedupe(@device_list);
 
 	$index = 1;
 	foreach my $device (@device_list) {
-		print "Device $index:\n";
+		if ($noorder{$device}) {
+			print "  Bootable device [disabled]:\n";
+		}
+		else {
+			print "  Boot device $index:\n";
+		}
 		foreach my $key (keys %$device) {
 			print "\t$key=$device->{$key}\n";
 		}

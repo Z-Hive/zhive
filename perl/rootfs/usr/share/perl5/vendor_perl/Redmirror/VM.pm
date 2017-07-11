@@ -1279,26 +1279,30 @@ sub _config_sync
 		}
 
 		$self->_update_config_date(location => $location);
+		$pcs_mod_epoch = time();
+	}
+
+	my $config = $self->get_attr(type => 'instance', key => 'config');
+	if (! $config) {
+		$self->throw("Could not determine the Libvirt configuration file for $self->{vm_name}.");
+	}
+	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($config);
+	my $config_mod_epoch = $mtime;
+
+	if ($pcs_mod_epoch <= $config_mod_epoch) {
+		return 2;
 	}
 
 	my $r = Redmirror->new();
-	if ($location ne hostname() && $r->hv_list({ online => 'true' }, $location)) {
-		my $config = $self->get_attr(type => 'instance', key => 'config');
-		if (! $config) {
-			$self->throw("Could not determine the Libvirt configuration file for $self->{vm_name}.");
-		}
-
-		my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($config);
-		my $config_mod_epoch = $mtime;
-
-		if ($pcs_mod_epoch > $config_mod_epoch) {
+	if ($location ne hostname() 
+		&& $r->hv_list({ online => 'true' }, $location)
+		&& $pcs_mod_epoch > $config_mod_epoch) {
 			my $req = Redmirror::API::Request->new(host => $location);
 			my $r_vm = $req->add($self);
 			my $xml = $r_vm->libvirt_get_xml();
 			async_send_requests($req);
 			$xml = $req->result($xml);
 			$self->_libvirt_define($xml);
-		}
 	}
 
 	return 1;
