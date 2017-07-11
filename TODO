@@ -8,13 +8,13 @@ Release:
 
 	* RATIONALE
 
-	* Add CHANGELOG in rpmbuild commit logic from fwtree
+	* Pool refactor:
+		* detect pool in drbd-snapshot-all with lvs -o pool_lv
+		* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
+		* refactor thin_metadump to check that segment1 -> type is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
 
 	* redmirror --init:
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
-
-	* vm-config
-		* de-duplicate by bootable device type
 
 	* Config:
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
@@ -75,7 +75,6 @@ Release:
 		* $@->message inside of catch is unecessary with chaining (maybe ->message())
 		* -drbd
 		* redvars
-			DRBD_PCS_CACHE
 			LOCAL_HV_VG
 			LOCAL_HV_THINPOOL
 			DRBD_AL_STRIPES
@@ -165,12 +164,6 @@ hot clone: qemu monitor: `migrate "exec: clone-helper vmname"; send header, xml,
 
 pcs-watch
 	* detect failures and display them
-
-Pool refactor:
-	* detect pool in drbd-snapshot-all with lvs -o pool_lv
-	* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
-	* refactor thin_metadump to check that segment1 -> type is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
-	* refactor drbd-add to take --(local|remote)-pool
 
 vm-start:
 	-add options for hibernate and resume-on-hv-boot
@@ -268,3 +261,6 @@ drbd-rename:
 vm-bisect?
 
 iso torrent list
+
+===== Known Bugs =====
+* Tools using hash_dedupe (vm-device, vm-config, vm-media) will deduplicate common XML paths which may exclude important information. For example, if all CDROMs have the same ISOs attached, it will exclude disk.source.file .
