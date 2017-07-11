@@ -62,12 +62,14 @@ else
 	SUBRELEASE=''
 fi
 
+cd $REDMIRROR_PATH
 VERSION=$(cat /usr/src/redmirror-git/.version)
 $REDMIRROR_PATH/buildscripts/mkrelease
 PKGRELEASE=$(cat $REDMIRROR_PATH/.release)$SUBRELEASE
 ARCH='noarch'
 TARBALL="${PACKAGE}-$VERSION-${PKGRELEASE}.${ARCH}.tar"
 
+cd /usr/src/redmirror-git
 git log --oneline > base/rootfs/usr/share/redmirror/CHANGELOG
 git commit base/rootfs/usr/share/redmirror/CHANGELOG $REDMIRROR_PATH/.release -m "rpmbuild $PACKAGE-$VERSION-$PKGRELEASE"
 

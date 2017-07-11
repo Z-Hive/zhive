@@ -1,0 +1,843 @@
+a22dc6f /usr/bin/vm-import * re-wrote in perl
+cf1cc2b Updated create-rpm to commit changelog when building
+7bce1e8 Updated TODO
+a409bec Bumped release
+45aa060 Added copyright info to /etc/bash_completion.d/redmirror
+bd89c00 Added Copyright information to the top of most of the files
+4a2771a /usr/bin/vm-config * Made each show option mutually exclusive with the update options * Updated show_boot_order to create a separate hash for devices without   a set boot order and updated the heading for such devices.
+72a4372 Updated TODO
+7f6cad7 Started tracking .release
+e9a3d2d Started addeding copyright info at the top of packaged files
+b341ec5 Updated TODO
+c1d6b00 Added /usr/share/redmirror to mkspec
+342ba79 vm-config * Added vm_config method in Redmirror and updated vm-config to use it. * Updated the logic for showing boot order since it was not correct.
+1241911 Added /usr/share/redmirror/COPYING
+f8f8b77 Updated TODO and RATIONALE
+04cdb4a /etc/drbd.d/handlers/after-resync-target.d/cleanup-pacemaker-assignments * Fixed call to vm-assign
+032f2a0 Added symlinks of vm-media to vm-cdrom and vm-floppy
+8db9434 Updated TODO
+bce9c3e * Renamed vm-cdrom to vm-media
+288b975 Updated TODO
+138a78d /etc/redmirror/templates/emulators/kvm/redmirror * Added boot menu and moved boot dev=cdrom below dev=hd
+8531c83 Updated TODO
+af8c1e4 * Renamed emulators/kvm/default to emulators/kvm/redmirror and symlinked   it to emulators/kvm/default. * Added "?{iso1}  <boot dev='cdrom'/>" to emulators/kvm/redmirror so that   if an ISO is added, it can be booted from.
+dcd0dd0 Updated TODO
+9126da1 /usr/lib/systemd/system/redmirror-pre-pacemaker.service * Changed ntpd/ntpdate from Requires to Wants
+15c5475 Updated TODO
+91eb7b0 /usr/lib/systemd/system/redmirror-pre-pacemaker.service * Added requirements of ntpd.service and ntpdate.service
+d180297 base/buildscripts/mkspec * Reorganized 'Required' package list to make it easier to see what is there. * Added ntp and ntpdate as required packages.
+27a79d9 vm-detach / vm-device * Updated usage verbiage
+d2fcb3b Updated TODO
+c603da9 /etc/redmirror/templates/emulators/kvm/default * Changed memballoon model from 'none' to 'virtio'
+4606f5b * Added vm-cdrom script
+3fcd907 Redmirror::VM * Added get_drbd_disks * Added throw in get_snapshot_paths if $vm_name is not specified * Updated perldoc documentation
+d209004 Updated  and TODO
+ac4031a Added config-only option to vm-device
+9407fe7 * Updated /etc/redmirror/templates/emulators/kvm/default * Wrote /usr/bin/vm-config to view and modify memory, vcpus and boot   order of VMs
+0188915 Redmirror::Object * Removed XML::Twig as _class_var_types and added XML::Twig::Elt.
+2fbd295 Added RATIONALE to document reasons for programming decisions
+6a955c5 * Added /usr/bin/vm-device
+bfba2d1 Redmirror * Made coments about calling Redmirror::Pacemaker::Events->new() before   the Pacemaker actions * vm_revert: Used vm_stop to destroy running domains if so directed
+732c198 Updated TODO
+fb175bd Updated TODO
+b058352 Redmirror::VM * Use Redmirror::VM::Snapshot; * Updated logic in import_xml to differentiate between an XML::Twig and   XML::Twig::Ent object
+7f394b7 Updated TODO
+f3a60e0 Redmirror * Updated _map_drbd_to_pcs to ignore exceptions, collect them, and then throw after finishing pcs mappings
+6eb79e8 Updated TODO
+0a89e4c Added Redmirror::VM::Snapshot
+28b648a /etc/redmirror/templates/emulators/kvm/default * Fixed CDROM device to be of type 'file' rather than 'block'
+01ad717 Redmirror * Changed $vm->disable(destroy => 1); to $vm->destroy(); in vm_revert
+9a9c36f Updated TODO
+fccfddd Redmirror::VM * Updated import_xml to support being passed XML::Twig objects or XML text * Updated get_disks to use find_devices * Deleted unused methods: _device_tree _get_dom_tree _parse_xml _device_xml_list
+fcffeae Updated TODO
+d5edcd9 /usr/libexec/vm-config-sync * Rewrote in Perl
+5f71ec0 Fixed typo in usage
+6aaffac Updated TODO
+c13ff31 Updated TODO
+94c16f4 Redmirror::Device * Updated perldoc documentation
+59a1abc Updated TODO
+33a9427 /usr/bin/redmirror-api * Updated api_worker to try to print _do_api_call($json) and print   uncaught exception otherwise
+93ae4fe Updated todo
+fa6c94b Redmirror::Device * Added pre_attach/post_detach methods * Reorganized methods and updated method documentation
+c29f245 Updated TODO
+ca4cd9a Scripts * Updated /usr/bin/vm-attach to use $r->vm_attach() * Updated /usr/bin/vm-detach to use $r->vm_detach() instead of $vm->detach() 	TODO: Re-implement --list
+8089a08 Fixed errant spaces
+f5d5adc Fixed errant spaces
+7799758 Fixed errant spaces
+fdb3326 Updated TODO
+06cf701 /usr/bin/vm-add * Added usage to error output
+b50071a Redmirror * Added vm_attach()
+c7b1e6d * Added vm-detach script
+d64d241 Updated TODO
+ad8f22d Redmirror::Device * in from_twig(), detect if the twig has a parent or siblings and if so   detach it from the larger heirarchy
+1bfbce6 Redmirror::VM * Added method _device_twig_list() that returns a list of devices as twigs * Updated _device_xml_list() to use _device_twig_list() * Updated find_devices() to use _device_twig_list() * Removed _detach_device_match() and moved logic into find_devices() * Added method _get_twig() to get the VM's twig object from its XML
+569b259 Redmirror::Object * Added 'XML::Twig' to _class_var_types() * Added note about not being able to add _class_var_types after the map * Added more verbosity to sanitization failure error
+477be43 Redmirror::Device::Disk * Removed detect_from_twig() and moved the logic into detect() * Removed requirement that 'path' is defined in detect() * Reworked _detect_class() to take %args rather than a path and major * Added Redmirror::Device::Disk::Removable as a possible class to detect
+b22aa9d Redmirror::Device * Changed XML::Twig to be the guaranteed populated variable instead of raw XML * Changed calling convention of from_twig and from_xml to be $class-> * Added method detect for base case
+4ba8a1a Added perl(XML::Twig) to dependency list
+493d93b Added second CDROM to kvm/default template
+44600c3 Updated TODO
+b69e701 Renamed Disk::File to Disk::Removable
+0675c2d Redmirror::Device * Added from_twig
+8d16dea Added option --from-snapshot in vm-add
+877c901 * Added Redmirror::Device
+5480283 Redmirror::VM * Reworked _device_xml_list to parse using XML::Twig * Started framing find_device * Updated get_disks to optionally return device paths only. 	TODO: Find a better way to do this and remove this option. * Added errors for undefined arguments in get_snapshot_xml
+43d943d Added vm_add_from_snapshot in Redmirror.pm
+65ddbc9 Updated TODO
+b500cb8 Separated pacemaker calls from libvirt_define, attach_device and detach device by creating private methods and wrapper calls that do the pacemaker work (e.g. attach_device calls _attach_device). Most users will call attach_device, but sometimes when attaching multiple device you want to update the date once instead of for each device. Updated import_xml to support attaching devices, updated documentation accordingly
+74734df Updated parse_template in Template.pm to have clearer errors
+7d0d908 Renamed  to  in the method result() in Request.pm for clarification
+7d0afc4 * Added vm_add in Redmirror.pm * Updated drbd_add to return an array of added DRBDs in Redmirror.pm * Updated usage in Redmirror.pm * Updated vm-add shell script to use vm_add in Redmirror.pm
+22c0365 Fixed issue in get_disks where it was throwing instead of skipping non-existent devices
+b8b76a7 updated comments
+56933c8 Updated TODO
+8da2457 Sorted lvs output in lv_list before processing it
+6df2dec Added support for thin-pool in _detect_class
+172a25a * Renamed tainted_obj to data in Redmirror::Exception objects. * Made classless calls of throw conform to the same calling convention as classful throw. * added errno_constructor to set the errno at the time of object construction, if not already assigned.
+240b183 * Changed check_result_exception to get_result_exception which now   returns the exception object instead of throwing. * Extended Redmirror::Exception to support $e->{exception_list} so that   lists of exceptions can be bundled by a single exception. * Updated Request to gather all exceptions from all requests and return   a single exception using exception_list
+915ceec Added support for passing volume group to get_lv_by_name and validate that the passed VG is the same as the VG object getting the LV. Also removed duplicate code by calling detect_class in get_lv_by_name
+54f7f74 Updated freetext_t
+fb1084a Added support for --from-snapshot to drbd-add to add a drbd from a snapshot
+0b1b9bb Fixed printing lone new-line character when returning an empty list for vm-snapshot --list
+6ea286f Updated usage on vm-revert
+dee6d5c Updated usage on vm-delete
+d344405 Added volume group to output of lv-list
+12a334e * Fixed bug in Server.pm related to the string comparison of an object * Fixed bug in Exception.pm where the call stack was being replaced * Added method _check_result_exception() in API.pm to remove duplicate   code and made it throw directly instead of wrapping the exception * In _process_json in Request.pm, modified code to call   _check_result_exception() in a try/catch block to add verbiage to   exception being thrown from the client. * Reordered exception reporting in stringify() in Exception.pm to be in   time order instead of dependent order.
+0bfd558 perldoc
+d0cee9f Updated TODO
+9bee3fa Updated Getopt::Long configuration options
+78c7fe8 Updated Getopt::Long configuration options on shell scripts
+d0760d8 Changed how a VM is assigned on import and updated error related to VM state in attach_device
+c034f9e Updated freetext regex
+6caffa8 clarified error
+223d21f Made error a little more clear regarding too many or two few return values being used in subsequent calls (previously it said it had more than one value, but it's also true that it may have no values at all)
+4d538d7 Made error in drbd_revert more clear about what went wrong
+02af1b7 Added udevadm settle to drbd_change_role
+17cf14d Worked on perldoc documentation
+e0ebfac * Instantiate Exceptions on the client side and package remote exceptions   as chained exceptions thrown by the client * Update deserialization to exclude Redmirror::API::Client wrapping   for Redmirror::Exception * Created a better error when a function provides a return value with   more-or-less (!= 1) than one value and is subsequently used to call   against.
+2ac501a Add the chained exception to the stringify'd output in Exception.pm
+4140239 Updating documentation on VM.pm
+208d552 Worked on perldoc documentation
+7036d05 Updated usage text for drbd-snapshot
+3ad4faf * Reworked _do_api_call() to pass exceptions up to be thrown by the client.
+dc86c33 Started documenting methods in Redmirror.pm
+052838e Updated TODO
+9d8353f * Implemented vm_detach * Fixed vm_list --failed * Updated vm_revert to take full snapshot names * Made get_snapshots more readable, but we still need to make sure that the caller cannot directly pass regex at some point in the stack.
+fdf6000 updated TODO
+b056e57 Added debug logging on server-side throws
+33e619c Fixed bug related to disconnecting more DRBD volumes than we are reconnecting when disconnecting volumes for safety prior to boot
+06af872 * Added backup_date/tag to drbd_revert and vm_revert
+643c861 * Wrote vm-revert and vm-snapshot shell scripts * Wrote vm_snapshot method in Redmirror * Updated vm_revert to validate the date passed to it in Redmirror * Updated vm_revert to snapshot the VM before reversion * Added drbd->waitfor() to wait for the attached disks to be secondary/secondary before calling drbd_revert
+1a44f68 Updated TODO
+b2a16f7 Changed snapshot() to throw on error instead of returning 0, wrote get_snapshots() method that returns an array of available snapshot
+b5c21a9 Changed ->throw() to throw() and moved timeout setting higher up in waitfor to fix bug related to _sh_status_validate trying to validate timeout, which doesn't exist as an sh-status option
+deff4a5 Rewrote _snapshot_date_ok to have more scrutiny and optionally match a partial date
+fd3a51a * converted $class->throw() to throw() * Removed Fatal and Debug * Moved Backtrace into Redmirror::Exception as _build_stack * Fixed $SIG{__DIE__} to throw Exception objects * Removed logfile hash from Common * Moved locate() into Pacemaker and made vm->locate call Pacemaker's locate
+bbc7f05 Updated TODO
+526a2ea Updated documentation for LVM.pm
+b2ca5fa * Apparently lv-snapshot was saved as lv-list, so fixed that issue. Added   --quiet and --within options to lv-list. * In /usr/libexec/drbd-trigger-snapshot, check for same-tag snapshots   within 120 seconds and skip snapshotting if exists. * Added ability to pass epoch to _snapshot_date in Disk.pm to be used   in localtime() call.
+cd95f46 If --quiet, skip print error about VM not running in vm-locate
+db72716 Added lv-list script and added support for min/max dates in the lv_list method in LVM.pm
+57ae6e6 Moved variable chomp after validating that the variable was populated in vm-attach
+7201a77 Rewrote vm-locate in perl and fixed calls to it with appropriate arguments (from vm-attach and vm-config-sync)
+8818c5b DRBD.pm: Updated perl POD documentation, moved private methods to the bottom
+875d4ff Updated usage verbiage and fixed logic for which error message to display
+5758866 Added -f as an alias for --force
+1019a58 Added force_stop_on_timeout option
+ee0cdf9 Added note to make vm-iso
+ae25825 Updated verbiage for force_stop and added force_stop_on_timeout
+65134d5 Fixed issue related to there only being one location constraint when querying for location constraint information
+0a56a53 Moved methods around for better organization and updated perldoc POD documentation
+c830aac Removed notes on vm_delete, since it's been taken care of, and moved test section for vm_revert lower down
+1cb442e Wrote vm-delete
+377e26f Redmirror: * wrote vm_delete Redmirror::VM * wrote delete and snapshot_xml functions * renamed redefine to libvirt_define * wrote libvirt_undefine
+e2ccee9 Made tag assignment explicit in delete
+99204e2 Checked for empty VM array before reporting error
+38253e9 Fixed logic related to listing VMs that are about to be deleted if --force is not specified
+5cb5821 Added use of Redmirror for API calls
+1a4bcf8 Rewrote vm-cleanup, vm-manage and vm-unmanage in perl, delete vm-ctl and vm-delete, added corresponding vm_* methods in Redmirror and VM to support these changes
+90c60b2 Removed Redmirror::Pacemaker, removed directory fix notes for vm-revert and vm-snapshot, updated git grep note related to usage functions in scripts
+3636d93 Updated debug option in perl scripts to be either --debug or -D, made usage text more consistent between scripts
+8e1276c Fixed issue related to VMs being destroyed after timeout instead of failing
+4463e20 Added support for destroy when calling vm->disable
+66dc735 Fixed typo
+96db1c6 Rewrote vm-start and vm-stop using perl
+4fdbd04 Renamed start/stop to enable/disable, renamed get_uuid to libvirt_get_uuid
+45302f6 Added TODO note for vm_stop
+8dbf3d3 wrote vm_start and vm_stop functions
+fcd84ff Fixed shutdown logic to prevent a destroy if the timeout is reached.
+d969414 Updated TODO
+1787af4 Rewrote vm-migrate in perl
+36c807b * Updated vm_migrate waiting logic and clean up failed migrations * Added Redmirror/Pacemaker/Events.pm for event-based waiting * Updated function call to vm->stop() in vm_assign * Rewrote vm-migrate in perl to use r->vm_migrate();
+1d3e800 * Updated POD documentation * Updated stop, start, and cleanup to use Redmirror::Pacemaker::CIB * Renamed destroy, suspend and resume to libvirt_* * Added dtroy function that calls stop(destroy => 1) * Updated migrate to do event-based waiting and clean up failed migrations and throw
+574d957 Updated TODO
+cbd4bca Updated function calls
+cd9f3b7 Updated vm_migrate to have proper remote node detection, as well as adding logic to wait for all VMs to be running where they are assigned.
+fa8b37d Updated Description of redmirror-lsyncd
+fb81459 * Removed udev rules that detect LVM activation and automatically upped DRBDS. 	* Udev runs before the network is up, and DRBDs won't come up unless the network was available, so the udev rule to up the DRBDs did not work properly. * Added attach/detach functions in DRBD * Refactored drbd-connect-all-slowly to support upping and attaching disks in case it is called before the LVs are active.
+ce38cb8 Fixed up package uses to make the API client lighter weight, fixed issues with status output related to parsing and statefulness
+f8ff2b2 Fixed permissions on redmirror-pcs-alert*, added After=redmirror-pre-pacemaker.service in redmirror-pcs-alertd.service, removed Requires=redmirror.service in redmirror-lsyncd.service, fixed typo in buildscripts/mkspec
+fb5bb78 Updated TODO
+2788f7a Fixed add-pass functionality of luks-gpg
+4baa7f8 Started vm_migrate and renamed get_* functions to be private
+579c3f1 Added $sockdir variable"
+9fb231d Removed try block since it is no longer necessary
+2b580fb Updated permissions on /var/run/redmirror
+e6f89bd Added alert daemon for pacemaker alerts
+9fed608 Added --debug option to redmirror scripts
+99a3493 Changed prio option score to be consistent with pacemaker's termonology, moved INFINITY score logic to Redmirror::Pacemaker in _rsc_location_to_vm_host, wrote resource_attr and _parse_xml functions in Redmirror::Pacemaker::CIB, reworked vm->assign to allow for saving old constraints before replacing them with new ones, as well as logic to apply the highest order constraints, add --clear-all option to vm-assign
+4bcd915 Updated TODO
+1319514 Moved crm_attr into Redmirror::Pacemaker as resource_attr, wrote get_attr in VM that calls resource_attr, fixed scripts that used crm_attr to use get_attr, and renamed crm-attr to vm-attr
+73729fc Moved resource location query from VM to Pacemaker* and refactored vm_list
+f25bad8 Added vm_assign in Redmirror and rewrote vm-assign script in perl
+a9c225c Re-wrote assign to use Redmirror::Pacemaker::CIB and updated migrate and _update_config_date to do the same
+c6c95be Added new function to prevent new from being called from an API object
+0295a6e Added support for Redmirror::Pacemaker* in API.pm
+90c8e83 Added Redmirror::Pacemaker and Redmirror::Pacemaker::CIB
+a2fd000 Updated TODO
+1bd3fdf Updated TODO
+a77fecf Removed REMOTE_HV_FQDN from libexec/redmirror and added support for listing nodes with coro-query
+4de90c6 Updated permissions on vm-split-brain and updated mkspec to make all scripts in /usr/bin executable at packaging time
+f012790 Rewrote vm-split-brain to allow passing multiple VMs
+be72b7f Added responce field for ignored exceptions if ignore_exceptions flag is set to make troubleshooting easier
+02826b9 Fixed bug in pid_find
+87df774 Renamed vm-sb-troubleshoot -> vm-split-brain
+5f883cf Removed rootfs-el[67] and moved old el6 init script to zz-not-packaged
+bb3f605 Moved old vm-sb-* scripts to zz-not-packaged and added new vm-sb-troubleshoot that is written in perl
+2e91d7a Added methods for destroy, suspend, resume, get_uuid and get_start_time
+32e19d7 Added valid_flags to connect() since some options do not have an associated value (i.e. --discard-my-data)
+9f6d2bb Added method pid_find() in common to find the pid given a regex of a commandline
+43e66eb Fixed bug related to define() vs exists()
+748c1e1 Added option to ignore exceptions from API results
+63465a0 Removed synchronization of VM XMLs since there are automated processes to do that
+0f7c62d Updated GPG_KEY_DIR, removed sync to remote host of GPG keys since it is now stored in a shared directory
+14c8291 Removed REMOTE_HV_FQDN from ocf script
+b2117f0 Removed LOCAL_HV_FQDN from vm-sb-recover
+23a8317 Cleaned up zz-not-packaged
+2fad437 Trimmed zz-not-packaged/misc/red-manage to only what was useful
+c129c55 Changed \*_HV_IP to \*_HV_FQDN
+964eda1 Removed LOCAL_HV_FQDN and replaced it with hostname()
+87a1858 Added note to refactore vm-attach/detach
+3c07c17 Pruned unused API function calls
+06f9d1b Refactored LOCAL_HV_FQDN to be $(hostname)
+e673fcd Added scsi template
+08367bb Updated lsyncd to work with groups and templates
+0f0ec41 Updated TODO
+d538a0f Added debugging in shell scripts, fixed undefined (but existing) name variable in drbd-snapshot
+bc561f4 Fixed issue where get_name was being called on undefined VMs
+18afc03 Removed owner/group preservation
+ceea99f Updated TODO
+a862e1c Fixed bug related to calling method on undefined drbd object in Redmirror
+a979907 Fixed issue where name was undefined in snapshot instead of getting a default name if not specified
+42e9d85 Fixed bug related to using vm-list when no pacemaker resources exist
+3de6389 Integrated lsyncd into redmirror --init
+94a786f Updated dependencies for redmirror and redmirror-lsyncd
+b792a26 * Added /usr/libexec/redmirror-lsyncd-rsync as an rsync wrapper for lsyncd * Updated permissions on /var/lib/redmirror/shared and fixed useradd for 'redmirror' * Updated lsyncd.conf to specify the ssh config and identity * updated redmirror and redmirror-api to support generating a key for 'redmirror'
+04bd87d Updated error handling in _crm_mon
+56b7e71 updated TODO
+ace8def redirected getend output to /dev/null
+86735e1 Removed user/group from redmirror-apid
+28ec1aa Added redmirror-lsyncd and associated package changes
+71ea753 Updated stringify in Redmirror::Exception to have different output depending on the debug level, updated drbd-add to have a --debug option
+cf0b8fc Change eval to try/catch in _sysvirt_dom
+251f200 Changed snap_* variable names, in vm_revert, stop VM sooner and added get_snapshot_xml and redefine calls"
+997441f Added _snapshot_date_ok date validation method
+37af628 Updated error message in _deserialize
+3bdd426 Added location checking for attach/detach_device and redefine, added redefine, get_snapshot_xml, _update_config_date methods, renamed get_dom_tree to _get_dom_tree
+703760e Removed /var/lib/redmirror from mkspec
+d415ba6 Changed eval to try/catch in _deserialize
+df3202c Added /var/lib/redmirror in mkspec
+5cc7718 Updated TODO
+4f67634 Deleted pcs-init
+bf2b514 Refactored snapshot functions to take a clone argument rather than assuming it should clone (i.e. create DRBD resource with ->clone), refactored setactivationskip defaults for LV::Thin, added logic to only start a VM after revert if it was started to begin with
+9ef1aca Provided more meaningful error if a disk that is attached to a VM doesn't exist, added note to vm->stop() about future refactor
+84ee5de Added recursive exception reporting
+7a1312e Changed option --setactivationskip|k to take y|n instead of nothing
+4ac9438 Fixed typo
+fc1e165 Fixed issue with udev deadlock during snapshot
+cac7152 Updated perldoc for vm->is_active()
+d60922a Fixed bug related to uninitialized value being piped into bc when logical volume has no extents allocated
+f2d2c4c Deleted Redmirror/Libvirt.pm since it is not used
+103c4a7 for drbd->delete(), dismantle the object and re-bless it as an invalid object so it cannot be mistakenly reused
+36a4087 Updated drbd-connect-all-slowly to have fewer drbdsetup calls, added logic for upping DRBDs that are unconfigured
+bbeb789 Updated pre_start in /usr/libexec/redmirror to no longer wait forever for DRBDs to be configured, updated DRBD remote primary query to use drbd-list, updated redmirror-api to allow remote call of drbd-list
+a138b56 Updated TODO
+412806e Updated TODO
+00eb13f Changed variable name for clarity
+8adec8c Fixed option passing to vm->stop(), chomped return value of vm-locate before returning, added return value to snapshot and refresh_disks
+522172c Added discard-my-data to %valid_opts in connect()
+cb1d230 Fixed typo in drbd_import (@ARGV vs @drbd), added return values to functions
+8761371 Removed erroneous var type Redmirror::Corosync::Member from _class_var_types
+5e18df8 Removed size retrieval from get_lv_by_name, added us of LV and LV::Thin to allow object instantiation
+839b808 Perl pod documentation updates
+3e105eb Updated redmirror.service to prevent redmirror-apid restarts from restarting redmirror
+12b3826 Fixed typo in comment
+df6c315 Reworked vm-add, added import_xml() in VM, changed get_vm_by_name to return undef it not found instead of throwing, added _parse_xml and reworked get_xml to use it, renamed template variables to type in attach_device for consistency
+2c67566 Reworked popen3 to be able to take a filehandle for stdout and stderr
+6a26af5 Updated TODO
+7125ff0 Renamed drbd->snapshot() to drbd->ll_dev_snapshot(), renamed drbd->clone() to drbd->snapshot(), added ability of drbd-clone to clone as <date>_<tag>_<name>, changed error handling from Error() to throw() where possible, updated DRBD perldoc documnation
+a258b85 Changed error handling from Error() function calls to throw()
+970f657 Updated TODO with parallelization needs
+47fa724 Added locate(), attach_device(), detach_device(), is_active() and _hash_to_dots() functions and updated perldoc documentation to Redmirror::VM
+4acef34 Added vm-drbd-perl script to zz-not-packaged
+ab918a1 Updated TODO
+b34d4f7 Updated TODO
+40417f3 Updated TODO
+67263c3 Aded disconnect and no_reconnect options to drbd->snapshot, Return a hash of host => ll_dev in drbd->snapshot, added drbd-clone, exclude host _missinghost when returning from drbd->get_hosts
+9a14470 Track early disconnections and stale hv_servers; kill them when they are busy and disconnected
+f1b744b Updated usage of drbd-snapshot
+c9a2e86 Wrote drbd_clone in Redmirror and rewrote drbd-clone in perl
+aea5e9d Updated TODO
+0df760d Changed FH from 'OUT' to ''
+04b84b5 changed print to throw, fixed up code around throw() calls
+844cd5c Added requires of perl-JSON-XS
+a7ff66e removed Data::Dumper
+c2a11bb Refactored throw()
+0fb1830 Rewrote drbd-resize in perl
+bde5073 Changed _drbd_get_vm_* to drbd_get_vms*
+8921946 Added hashes for VM states and reasons, including plain text version, wrote refresh_disks(), _sysvirt_dom(), state() and state_reason() functions, added pod documentation
+5473486 Added pod documentation
+cbf2992 Added cstate check in resize and changed Error() calls to $self->throw()
+30ff06b Added error checking in getsize64 and changed popen to popen3
+2ba60f3 Updated throw in Common to work around issue of wrong throw being called
+4df1085 Fixed exception handling and worked around NYTProf side effects
+cb76b61 Fixed usage
+c1fa423 Rewrote drbd-get-vm in perl
+c9a4652 Refactored crm-attr to use get_vm_by_name and wrote get_vm_by_name
+81bb37a Refactored map-drbd-to-pcs
+b0b7c73 Updated $drbd->resize and optimized drbdadm calls"
+5606e51 Added resize function
+9ef912c removed Data::Dumper
+4058969 Updated _api_local in Disk and added comment to _api_local in VG
+83c1111 Skip an unusual error case where a VM is stopped, has no assignment, and has no config_last_updated attribute in the cluster
+79ace18 Added Redmirror::VM to _can_deserialize
+2832286 Updated map-drbd-to-pcs to use Redmirror and moved crm-attr into Redmirror::VM
+4916912 Used Error() in favor of print STDERR
+da7144f Default location to LOCAL_HV_FQDN
+1806c22 Fixed --clear option
+3bfd505 Bug fixes related to printing '(undef)' unstead of ''
+1ddb0bb Organized Redmirror.pm since it is getting very large
+1617a49 Fixed up pod framework
+0b366d1 Added perldoc markup for Disk, DM, LUKS, LVM, Thinpool and VG. Updated perldoc markup in DRBD
+9172fda Added error detection on objects returned as an array when one element is expected
+2b58892 Only chomp  if it's defined in _json_receive
+9bacac0 Added vm_revert, added error checking for required arguments in drbd_revert, updated all methods to use %opts instead of %args (for the sake of consistency)
+147a31d Updated TODO
+17f2884 Added/updated perldoc =pod documentation, fixed inconsistency between methods' use of %opts vs %args
+5082aa1 Moved drbd-revert code into Redmirror.PM
+1a0869a Reorganized headers
+8c49f73 Removed use of Redmirror since it created a circular dependency and wasn't used
+57841c0 Moved code from drbd-add, drbd-delete, drbd-import and drbd-snapshot into Redmirror.pm as drbd_*
+77ae14f Updated usage in drbd-revert
+4afd362 Updated TODO
+387c1f0 Moved get_name from Thin.pm to LV.pm, started =pod perldoc for Thin.pm
+2c54e3a Added get_minor function in DRBD.pm to fixed issue with minor being potentially incorrect if an remote API DRBD object is instantiated locally
+c49164e Deleted drbd-attach-all-slowly
+a22fede Added LVM.pm and drbd-revert
+1e43365 Added snapshot function in VM, renamed disks to get_disks
+62d9721 Fixed up logic in rename in LV.pm
+5886f87 Cleaned up delete logic, added get_remote_hosts function
+93283ec Added get_path function to VG.pm
+9553c2e Bug fix in get_name
+6a89139 Pulled LVM class detection out of disk and put it in LVM.pm
+0b215d2 Cleaned up FD logic in popen3
+deb76de Refactored async_send_requests to process the json at the end to prevent deadlocking from broken connections, added function to check for results of request parts
+3f51cd7 Refactored libvirt connection, added negation logic to drbd-list
+da9d899 Updated usage on drbd-list and drbd-snapshot
+2ab03a1 Updated TODO
+748037a Updated requirements for redmirror-zram systemd service
+2aa2fb2 Added Redmirror::Common
+118387a Added eval around libvirt API call and stuck resulting error in throw if applicable
+e228db3 Added logic in _detect_class for detecting DRBD volumes that are secondary
+f6c80cf Uncommented $SIG{__DIE__} block
+211e0d1 Added testing notes
+3989284 Rewrote drbd-delete in perl
+c17dbde Removed Data::Dumper
+4241a58 Added drbd-list filter options passthrough for drbd-snapshot to refine behavior
+964b498 Added argument passing to delete function to allow deletion of local copy only.
+0131b4c Fixed bug related to undefined name being passed to Redmirror::Device::Disk::_snapshot_name, added get_name function
+3831fe5 Fixed typo
+44f7b11 Made error in _snapshot_name easier to track
+490a0f9 Updated TODO
+2b770b3 Updated drbd-add call
+61dec93 Added restart on failure
+d0b8ecd Added logic to detect remote host and changed --no-connect to --connect (as well as inverting behavior)
+379ed1a Only check for existing resource's minor/port if overwrite is specified
+07ac4af Updated drbd-import to be Request driven, changed system calls to use popen in DRBD, added logic to fill out missing hosts in write_res, added logic to get minor/port from existing resources on remote host
+8ac9841 Fixed bug related to ignore_undef_objects skipping response indexes
+3b2d76c Fixed bug related to undefined file handle
+88ab2d6 Added net_options and disk_options methods to DRBD, added options to connect; adjusted disk options and connection options in drbd-add, added host detection in drbd-add
+f785b27 Fixed args reference bug
+f819302 Added get_name function
+5cbe061 Only include the request_ref hash keys that are necessary to prevent recursive request chaining and possible memory leaks; short-circuit async_send_request when the request count is 0 or 1
+458e0ed Resolved minor collisions during drbd-add for minors in use on one host for the other configured host for which the other configured host has no resource
+e86682b Added better description to error
+06fb06b Added message, try and catch functions in Exception
+7465550 Added option ignore_undef_objects to Request
+0f6126e Added sanity checks, updated drbd_get_by_name to return undef if no resources found, short-circuit get_name for API calls
+f181d37 Added support for Redmirror::API::Request options (modifies wire protocol), added protocol versioning, fixed bugs related to re-adding request objects to existing request
+0f81397 Moved instantiation of remote request into if ()
+1c9c907 Updated permissions on drbd-import
+acfaa8e Renamed add to add_res and wrote import_res
+6d35c7d Removed unecessary scoping in drbd-add
+2b0ff58 Fixed host reporting issue
+7a4f68b Added debugging to show the start and finish of remote calls
+840f911 Fixed false deep recursion report
+851c634 Renamed _req_serial to req_serial, added the ability to add existing Parts to requests, added parallelization to drbd-add
+0919826 Added some debugging
+ec33a4a Some code cleanup
+d11bf9d Added new_current_uuid and added asynchronous calls to add
+29228d9 Removed whitespace being sent from get_extent_size_kb
+84a2e22 Fixed issue where tmp directory didn't exist when creating temp file in thinmeta-blk-usage
+1dc1574 Work in progress refactoring drbd->add to work in parallel
+5752b7d Fixed multiple function calls from the same part, added hostname to exception output
+51d640d Added async_send_requests
+ca0327e Changed how results are retrieved from requests, changed the array-based request API to cache objects, added _api_local so that APIs can skip remote requests when possible.
+f233f1f Added API::Request
+b72e0fa Split drbd-add and drbd-import
+bc1ddc3 Renamed sh_status to drbd_info in _drbd_list_match
+37c3347 Bug fixes related to snapshots
+4354741 Rewrote drbd-add as a perl script and removed drbd-import since it was baked into drbd-add
+c85321e Added asynchronous behavior for after-resync-target handlers
+c3697d8 Added resize function, added force option to primary, added function waitfor to wait for specified drbd status states, added _sh_status_validate to validate the status being passed to waitfor
+cee814f Removed get_lvs_by_regex and added get_extent_size_kb
+5ae5915 Updated lvcreate to use popen3 instead of popen
+d227327 Added resize and get_vg functions
+0d5db45 Fixed incorrect function calls to Redmirror::Device::Disk::DRBD::_xml_get_ll_dev and Redmirror::Device::Disk::DRBD::_xml_get_minor, renamed variable in _drbd_list_match for clarity
+d94ea63 Added options to ssh_config
+d82c60d Fixed bug in Disk.pm
+304534e Added get_pool function in Redmirror and refactored drbd-import to use it instead of using redvars
+bc235c3 Refactored Disk::detect to be Disk->detect
+7bac242 Finished drbd-import with options
+0a86ada Updated todo for drbd-import
+839a433 Wrote drbd-import and updated DRBD::add to support overwriting .res files
+9dfbd59 Renamed drbd-import to qcow-import
+a6de857 Added 'add' and 'init' functions for creating DRBDs in the cluster, made get_next_port/minor public methods
+5585cc0 Fixed bug with server throw
+5b7900f throw on errors instead of printing to stderr
+257d4b4 n/a
+af60017 Refactored lvcreate to not instantiate an LV object until after creating the volume
+00ee7fb Rename self->{name} when doing a rename of LV
+4b41c72 throw if stdin/err/out are not references in popen3
+5c86be9 Started perldoc markup
+934b2ff Updated todo
+17b17b9 Added sh_status, dump_xml_all, _get_next_minor, _get_next_port, _xml_get_ll_dev, _xml_get_minor, _xml_get_port, add_res, delete and delete_res functions
+b640a53 Refactored DRBD functions to use dump_xml_all() and sh_status() from DRBD instead of doing the work in the Redmirror package
+5e272f3 Added get_name, _snapshot_date, and _snapshot_name
+4f4cc9e Updated snapshot to use Redmirror::Device::Disk::_snapshot_name instead of doing the work itself
+e6650ad Added rename function and renamed lvchange function to _lvchange
+e084856 Updated error text for randbytes_base64
+bf2dfec Removed extra space
+c26af9a Added default file name 'default'
+4074697 Added Release section in TODO
+d2a8c96 Updated TODO
+3d6eee1 set cleanup-pacemaker-assignments executible
+420adcc Fixed redmirror-apid.service startup issues
+240040a Updated drbd-connect-all-slowly to use 'drbdsetup events' instead of 'drbdsetup events2'
+5f8994f Fixed circular systemd dependency with redmirror.service and redmirror-apid.service
+5b079b7 Changed After/Requires attributes for redmirror-apid.service
+677022e Made redmirror-apid executable
+51fd398 included redmirror-apid in mkspec
+e8c1bb2 Code cleanup and SIGCHLD workarounds for popen
+775c157 moved code below usage
+59b9d60 Added redmirror-apid along with service script, rewrote drbd-snapshot in perl
+91aef7a Moved drbd_snapshot from Redmirror to DRBD->snapshot()
+87a651f Updated comments in Disk.pm
+37288c3 Refactored drbd_sh_status in drbd_list and added caching support
+e0ddb6d Added xml caching in drbd-list, updated disk detection logic (WIP), ll_dev -> path_t in drbd object
+f0fc176 Fixed a couple bugs in Disk.pm
+d7179b6 Fixed typo
+8458cc4 Staged selinux policy update
+cdb1648 Updated udev rule not to re-activate the DRBD volume if already configured on logical volume udev trigger. This caused a refactor of drbd-list to add --ll-dev.
+1bac723 Added drbd-snapshot, added functions get_ll_dev, get_hosts and _get_xml in drbd.pm, fixed API serialization issues related to wrapped API objects, renamed new function in Disk.pm to detect, added localhost detection in redmirror-api, added Redmirror::API::Client
+3972b80 Factored _do_api_call out of Server/HTTPD.pm and put it in Server.pm
+315643d Used Redmirror in API.pm and added note
+aa92ae3 Removed debug line in Redmirror/API.pm and added comment about to_json pretty option
+00c3417 Perl updates for lv-snapshot (should have been committed at 0afd05e3647f8cf0c65a3a57303013514f16e88f)
+21bc5e5 API fixes
+0afd05e rewrote lv-snapshot with Perl using perl-Redmirror and updated calls to lv-snapshot
+2ae6ab0 Create /var/run/redmirror on pre-start
+91cd295 Updated TODO
+4b10b9a Record enviroment variables for DRBD handler to /usr/share/doc/redmirror/drbd-udev-handlers
+d46d892 Updated drbd-connect-all-slowly to sleep instead of using drbdsetup events2, since there is a bug that crashes the kernel
+85182f0 Updated usage for various perl scripts
+7fe40ce Fixed class naming in Disk.pm
+f9b3dd8 Refactored Disk heirarchy for LUKS and LVM
+f4d6abd Added /etc/drbd.d/handlers/after-resync-target.d/cleanup-pacemaker-assignments to mkspec
+aeb9d0a Updated vm-assign to allow for dynamic reasons and priorities, updated OCF script to assign VM to other HV if running with a diskless DRBD and added DRBD handler script to remove assignment after resync target
+693bff5 Updated validate states in usage
+3637601 Updated to pass --host to vm-assign
+c2f79e0 Updated TODO list with ocf script notes, updated possible cstates in drbd-list, updated ocf_exit_reasons in ocf script, added loop to wait for DRBDs to be up in /usr/libexec/redmirror
+2f3a062 Added new files to base mkspec
+a6dd890 Updated usage for a few scripts
+5a36422 Updated usage text for *-list commands
+bf8f929 Added /etc/modules-load.d/redmirror-drbd.conf to mkspec
+3cef2a8 Rewrote drbd-connect-all-slowly in Perl and made it far more efficient
+197fe19 Fixed issue where drbdsetup return values were not being chomped and documented dstate function
+3763de0 Added status report of drbd from drbdsetup status above drbd_list for reference
+de8d51f Added drbd-list and required functions in perl, updated group locations to /etc/redmirror/group/<type>/<group>, fixed bug with the group population function calling the old vm_group population function and recursing on the wrong name which reduced code by deleting an old unused function
+58ee999 Updated usage text
+ea369dd Updated sort to be numeric in thinmeta-blk-usage
+3422871 Updated thinmeta-blk-usage to use less disk space when sorting
+950b452 Refactored DRBD initialization to be handled by udev
+3561819 Redirected output of rm from thinmeta-cleanup into /dev/null
+6311f63 Updated TODO
+0e18042 Updated error text in vm-migrate
+0a9c0a2 Updated error message in vm-assign for clarity
+9e7973f Updated usage and error messages for drbd-add
+d3299ae Updated usage for drbd-snapshot
+7e86949 Added flag to skip autobackup for all lvcreate/lvremove commands
+09a824e Sorted TODO list and added bash completion script (work in progress)
+2d89f5d Updated TODO list and added semaphore documentation in functions
+12cc61e Updated TODO
+fc4e147 Updated TODO list
+bf576a6 Refactored cleanup-pacemaker-resource and drbd-resize to use drbdd-get-vm
+0130d36 Added drbd-get-vm script
+3984681 Updated thinmeta-dump-all start time
+1588b39 Updated TODO
+ca07835 Added handlers to change io priority for DRBD volumes on up/secondary/primary
+39558bd Added bash auto-completion to TODO, updated map-drbd-to-pcs to use DRBD_PCS_CACHE and removed from TODO
+610178c Fixed typo in cron
+f4bd100 Updated thinmeta-blk-usage to include a --quiet|-q option and call it with -q from thinmeta-stats
+a651fc2 Removed scp from redmirror-api, Added error checking for VMs that start with a number in vm-add, Updated pre_start in libexec/redmirror to fail if redmirror=0 is in /proc/cmdline unless hv-start --force is used
+16e7b60 Added tracking for TODO list
+07ae273 added hv-start and hv-stop
+a9541fc Updated model in interface/user, updated parsing logic in vm-attach
+916cdad Added SLiRP network device template, added libvirt function in Redmirror to get Sys::Virt handle, updated help in vm-add and added checking for the existance of a VM beforoe adding
+5c8293c Added vm-add, removed --wait from drbd-add since it was broken, bug fixes for vm-attach, exit early in cleanup-pacemaker-resource if no failed resources
+5c88c29 Fixed syntax error
+3427a42 Refactored redmirror-api to use popen3 instead of logger -t
+77879ea Wrote popen3 and added it to Redmirror/Common.pm
+2610dfb Removed popen/randombytes_base64 from scripts and used Redmirror::Common
+39a02b4 Added hv-manage, which links to hv-standby and hv-unstandby
+2569ca0 Tracked red-manage in zz-not-packaged
+8dad156 Updated vm-clone to use vm-import and moved red-manage to zz-not-packaged
+79c886b Updated drbd-delete
+4e05ce7 Added vm-import
+bc8bfa7 Added defaults for vcpu and arch in kvm template
+092e88e Refactored vm-attach to use parse_template in Redmirror::Template
+d180c3d Refactored emulators heirarchy
+675986c Moved virtualmachine.xml to emulators/kvm
+0f0df90 Added Redmirror::Template
+eacad9c Refactored remaining templates for devices
+119279d Re-wrote vm-attach
+d1fbcc7 Updated default expression
+8cf0c0f redirected output into /dev/null for vm-config-sync
+fada0e0 Updated vm-attach2 to attach on the primary side as well as updating config_last_updated on success
+9dd516a Removed debug line
+5b9552c Fixed issue where create-rpm was tryin to iterate through non-existant scripts in redmirror-perl
+c2f19f3 Refactored popen and redvars to be in Redmirror::Common and exported
+da0056e fixed wait logic in vm-migrate when --host is specified
+39ad9d3 Added thinmeta-stats to thintools cron
+d91ba1a Added /var/lib/redmirror to mkspec for thintools
+7d85ccd Renamed thin_meta* scripts
+d08292d Added thin_metadump-* scripts to redmirror-thintools and removed old thin-volume-usage script
+2423d8e Fixed vm-locate so that it prints the location and updated redmirror cron of vm-config-sync with required arguments
+f467e01 Updated usage to be more readable, added error when --key is not specified
+00ee827 Blocked errors from vgdisplay in pv-init
+b2279b1 Added error handling in Redmirror.pm for crm_mon
+45c86ef Pulled perl modules out of base and put them in perl package. Added perl(Redmirror) requirement to redmirror
+1b40014 Refactored vm-ctl to detect failed VMs and not wait for them to ACTION
+4a7affe Added perl(Sys::Virt) to the dependency list
+f766b6a Refactored vm-migrate to not wait for failed or unmanaged VMs and to report failed/unmanaged VMs after waiting for managed/notfailed VMs to migrate
+9bf1bf6 Added Redmirror Device and Libvirt perl modules
+53b13f9 Fixed usage on vm-migrate and vm-list
+7f42385 Updated mkspec to include /etc/con.d/redmirror
+df0b1a4 Added redmirror cron with vm-config-sync set to run every 10 minutes
+7a52854 Fixed up vm-config-sync
+63d8277 Made ocf_exit_reason clearer when san_regex doesn't match attached disks
+469f98f Added options to vm-list and hv-list, fixed up existing options and fixed up usage
+766d9f1 Added scripts for archival
+d95a23a Added clarifying comment to map-drbd-to-pcs and changed how cleanup-pacemaker-resource detects a failed resource
+3012a92 Added 'notfailed' and 'managed' options to vm-list'
+e1e9275 Pulled changes from hvtest1 for Redmirror perl module
+5feb378 Updated drbd-snapshot to check remote primary in a more consistent way
+099ac8c Added '-An' to all thin snapshots
+ca3665c Fixed up usage function calls for crm-attr and redmirror
+cb6b907 Fixed typo in /etc/redmirror/redmirror.conf.example
+9f73c14 Changed default pool name from data-pool to pool0
+6b510eb Changed sleep from .1 to 1 in stop function, altered exit_reason text for san_regex mismatch
+2ec3a55 Added logic to skip wait on failed VMs in vm-ctl, fixed logic in vm-migrate to continually check for a failed state during wait
+92de2bc Added checks to vm-migrate such as failed/unmanaged VMs and no VMs found
+e9c33c3 Added error message when no VMs result from the the vm-list filter
+9e653f2 Set memballoon virtualmachine.xml to none
+b6e8cba Uncommented line in create-rpm that deleted temporary build directories, deleted temporary build directories
+f172f51 Re-organized the directory structure for easier package maintenance
+546a90d Added --suspend to virsh migrate when migrating VMs with luks volumes
+51b4ce8 Exit 1 when @hvs is empty
+5a82a61 Added timeout in ssh/ssh_config
+5972f19 Added vm-clone
+8b705ca added support for vm-cleanup
+cf28c8d Fixed bug with hv-list
+67182c9 Added log output for when remote is not online
+5d5e88d Added support for importing multiple VMs at once
+db60c6d Added pv-init
+0a62e5e refactored for drbd-clone
+daa3e2c Updated installation logic
+214821e Fixed broken hv-list command
+460e27e Fixed edge case where only 1 resource exists
+accc40d Fixed edge case where only 1 resource exists
+e55d52b Fixed drbd full sync on resize issue
+ff80329 added reworked vm-attach script as vm-attach2
+4d64349 Fixed /usr/bin not being created in tar for creating RPM, added redmirror-api whitelists
+2184047 Updated perl modules for API use
+d4992ed Fixed exit value issue with vm-list and -q
+e29f70e Added Redmirror/Common.pm
+d10fb12 Refactored Redmirror perl module to use an object framework
+24181fa Handled edge case of vm-locate where a VM doesn't exist or is shut down and not assigned to a host
+32c76bd Added HV.pm to the Redmirror perl module, added hv_list to Redmirror.pm, refactored hv-list to use Redmirror->new()->hv_list();
+bca21de refactored vm-list to uses the Redmirror perl module
+2698d0d Added Redmirror perl module
+f80260c Refactored vm-locate and added --locate to vm-list
+7f3759d Changed vm-attach to not use an IP, but rather a hostname
+fc2e7af Updated vm-locate to use vm-list
+5c9ad8c Updated vm-attach to only attach with --persistent
+f1f8f77 Made stopped/started mutually exclusive and made --stopped work with --host
+a3f5273 Updated ocf to use new vm-config-sync
+2ab5ccd Renamed and relocated sync-config
+ffcefe0 Added sync-config script and updated ocf script to call it on start
+2e84cf1 Fixed up use cases and updated usage appropriately
+bf95749 Fixed typo related to discontinued option in usage
+fbd6237 Fixed typo
+a51a249 Fixed typo in function call of get_redvars()
+fc6c93f Updated spec to include /usr/libexec/redmirror-api.virsh
+ba928be Missed addeding ssh_config file to git
+7cd1156 Refactored redmirror-api to use separate SSH config file when connecting to remote host, updated OCF script to call redmirror-api.virsh for its ssh command on migrate to use correct ssh key
+40245c0 Removed vm-resize-vol, since drbd-resize does the same thing basically
+8d109cf Refactored vm-attach to call remote vm-attach instead of SSHing everywhere
+f31583e Disabled ssh logging unless it's an actual error
+545427a Refactored API key installation
+cefe712 Added redmirror --init script, updated redmirror-api to take systemctl ACTION redmirror
+0808b6f Updated systemd script since 'infinity' doesn't seem to work, updated startup logic in pre-start to use coro-query, added coro-query script
+e5ad518 Updated redmirror selinux policy
+5128315 Reduced busy sleeping delay
+dc8c58f Added error handling in crm-attr and fixed popen FH closes everywhere
+52aa685 Added drbdadm check-resize to drbd-resize
+e571ba3 Deleted vm-timeouts, since it didn't work and is not used
+8c5ee0e Convered from XML::Simple to XML::LibXML::Simple
+bb521e7 Added API support for 'virsh detach-disk'
+4af703d Added api support for virsh domblklist
+b81e34f Minor fix-up in vm-list, fixed operator precedence issues with vm-migrate
+4f9abac Deleted vm-migrate-all since it is no longer relevant
+848854a Added support for vm-stop --destroy, fixed XML parsing
+a2f47b1 Added --host to vm-assign for consistency and removed it from vm-migrate since it is unecessary
+2af0514 Rewrote vm-list as a perl script, added perl package dependency to mkspec, updated vm-migrate and vm-assign to use vm-list
+03903fc Updated crm_resource command on powerdown_all
+7b88f45 Committing broken vm-list shell script for archival
+d13c84c Cosmetic cleanup of scripts after testing
+4e4fdb8 Added script vm-ctl for start,stop,manage,unmanage,cleanup,delete and sym-linked it to vm-ACTION for convenience
+50359aa Renamed vm-manage to red-manage
+b0a07b9 Updated default action variables (such as timeout)
+16dc766 Forced redmirror-pre-pacemaker.service to never timeout on start
+ef75079 Fixed big preventing the deletion of temp files
+3149160 Added notes in vm-manage and vm-stop to indicate their dependence of each other
+0dad049 Added logic in powerdown_all to disable DRBD master/slave in the same way as redmirror VM resources since we are powering off the machines
+6787c10 Added support for changing ko-count during migration to avoid DRBDs disconnecting while dual primary
+d94f889 Fixed issue where drbd cleanup script was not properly cleaning up after UpToDate/UpToDate
+1cf1ba2 Updated vm-drbd to give a clearer exit reason on failed primary
+5863797 Added attach-device to virsh allowed API call, made unconfigured VG/thinpool a warning instead of an error/exit
+9dacfbe Added remote option for luks-gpg-open and updated luks-gpg to clean up failed gpg-agent if password was not successfully entered
+69d34f1 Added remote volume unlocking capabilities
+5acfc68 Updated selinux policy
+59fc3e1 Remove parallelization of vm-assign since it was causing issues
+8b6a55d Refactored drbd-delete to use redmirror-api
+e33cae6 Refactored lv-snapshot to change default behaviors. Updated scripts that call lv-snapshot to call with correct options after refactor
+4916589 Redirected STDERR and STDOUT to logs where appropriate, added new functionality
+fc3872f Changed redirects to happen in redmirror-api
+c1a4442 Refactored drbd-add to use the api
+5e3e772 Updated selinux policy for monitor lock
+1ee74af Fixed typo with --allow-discards
+6cd2107 Updated luks-gpg-open to test for a couple more options for cryptsetup and use them if available
+617a340 Bumped version to 1.3 for redmirror-api support
+4dea21c Fixed vm-migrate
+275625f Changed ssh into redmirror-api --host
+9ebd1e8 Moved redmirror-api to bin
+b983a18 Fixed typo in drbd-resize, added 'virsh blockresize' support in redmirror-api
+047e4af Refactored drbd-resize to resize down the stack into the VM if applicable
+2a02c77 Added --key-file support for luks-gpg-open
+d03b8e9 Refactored OCF script for api
+c3936b2 Added socat and 'perl(Sys::Syslog)' as requirements, updated redmirror-api
+a5b50a5 Added start/stop support for virsh in redmirror-api
+93e25c1 Added redmirror-api and adjust the OCF script migration function to work properly with redmirror-api
+572aecb added redmirror-{thintools,luks} as requirements for redmirror, refactored how the virsh XML is transferred to node during migration
+c9451ae Refactored vlan-add to take the interface as an argument, removed default vlan interface from functions
+c1a432f Fixed typo in thin_metadump
+d55e613 Added vm-sb-(recover|troubleshoot) and removed the redmirror dependency from redmirror-zram
+333afb6 Updated thin_metadump - removed block_size since it wasn't used and modified how thin_dump is called for v0.7.0_redmirror
+1a10c40 Added requires for device-mapper-persistent-data => 0.7.0_redmirror, changed hourly snapshots to be every hour instead of just business hours
+13f09c9 Added group support for vm-assign
+a0771ec Add rsyslog as a dependency of pacemaker so that we can get logs when shutting down
+4fd37d2 Refactored map-drbd-to-pcs to check both HVs in order to allow cleanups from DRBDs that are attached remotely
+5f0ca8c Added redmirror-override.conf file for pacemaker
+5e940a2 Standardized echo format in functions, added check for semaphore directory in functions and added mkdir of semapahore dirname in libexec/redmirror
+783ebb0 Reset zram on stop
+6ace2d7 Moved pre-start.d scripts to run before dotting functions
+33ac1a1 Fixed drbd-snapshot to allow snapshotting with specifying new name (dated snapshot default)
+3dabc6e Added comments in libexec/redmirror and dotted /etc/redmirror/functions in the start function since pre-start ensures that corosync has started
+39ec868 Fixed typo in functions where trap was called and removed _no_more_locking function
+370bf7a Added sem_init to startup and sem_down/sem_up to migration in the ocf script to limit simultaneous migrations
+b9b2029 Fixed quotations
+67b2fda Created locking and semaphore functions in /etc/redmirror/functions, updated OCF script to use these functions instead of having them in the script
+12fc9bb Backgrounded locking calls to drbdadm to avoid deadlocks
+ea5f181 modified sleep on drbd-connect-all-slowly
+a63dc95 Updated ocf script to allow migration if connected and uptodate on the migration target
+b0ccb12 Added drbd-attach-all-slowly
+12d8bbe Added gzip of meta to thin_metadump and modified comment in thinrecover
+43a1b6a Fixed typo in ocf script
+77819b0 Added locking to VirtualDomain_Status in the ocf script
+c9bda65 Updated thinrecover to be more flexible
+73ea65d Fixed typos in luks-get-drbd
+e5c9c44 Added luks-get-drbd
+bd341b8 Added --no-reconnect and --remote options for drbd-snapshot
+dd9bd7f Added --disconnect and --local options to drbd-snapshot
+3e62ff4 Made messages from redmirror/functions output to stderr
+f571607 Added --luks option to drbd-add
+19d023c Moved lv-snapshot to base, updated drbd-snapshot to pass args to lv-snapshot and added parallelization
+cece5e6 Updated lv-snapshot to allow you to specify --no-active
+7abfbcd Added comments in redmirror/functions
+67aba4c Moved repo to /usr/src/repos-git/redmirror, fixed typos in vm-attach
+9cee65a Fixed typo in pcs-watch
+4aa5a06 Added FREE_SWAP_DIVISOR variable
+44808b7 Updated redmirror selinux policy
+63017ff Updated verbiage for meta snap being held in drbd-snapshot-all
+33529af Added openssh-clients to dependency list
+cc0644a Fixed typo in usage of drbd-resize
+b52c28e Refactored repo build environment, added zram
+9d765f1 * fsync volumes on shutdown
+5b873fe *removed zram divisor variable
+5479b1a * Removed repo from create-rpm and made repo's own create-rpm
+78321db * Created drbd-delete script
+d0afdde Added cdrom to virtualmachine.xml template
+d98ea97 Updated drbd-add to get lcm of extent size on both sides and added parallelization where it works
+c549b8a Fixed disk-scsi-writeback.xml
+35c6189 Added drbd-snapshot and made drbd-clone use it
+ddf8db0 Fixed timing in redmirror-thintools crond
+228c8d0 Added cleanup for on-stop tags
+8b75961 vm-drbd: snapshot volumes on shutdown
+8ee051d Removed skip of snapshot for Primary/Primary volumes and adjusted verbiage
+777aac4 Fixed typo in drbd-snapshot-all that was preventing a match with SNAPSHOT_IGNORE_REGEX
+6ac3083 Fixed typo in luks-gpg
+c2ac0ea Adjusted starting size in drbd-add, modified luks-gpg to only cleanup failed luks volumes
+f0da67e Fixed typo in vm-resize-vol, reduced sync times when using drbd-add by first creating a small volume and then resizing it to final size and assume clean
+5db1bfc Reworked vm-resize-vol to be non-interactive, updated vm-start to wait forever unless --nowait is specified.
+bf1af0b Fixed issues with luks-gpg-close and close luks volumes when redmirror stops
+cabce81 Fixed typo in example conf
+15fb584 Added available memory check before migrating VMs
+acc033f Updated vm-locate, modified vm-manage to now allow importing a VM whose name starts with a number
+d6d3499 closed luks and secondary volume on remote on failed migration
+a3574f8 Added pcs-watch
+482831f Added fsync script for after-resync-target
+847b47f added scripts disable and reenable of drbd flush on sync target
+a741a38 Added check of domain status on remote host in start function and increased timeouts for migration
+d7f2aee Fixed typo in /etc/redmirror/functions
+cffceb4 Updated vlan-add to use a configured value for VLAN_INTERFACE
+e387da5 Added vlan-add
+124c492 Fixed typo in luks-gpg, added policy to policy-template, changed var name in virtualmachine.xml
+bb80923 Updated virtualmachine.xml variable names
+4de75c0 Added rcm, updated Redmirror and Redmirror::VM
+34aa9ae Updated vm-resize-vol to allow for non-dynamic volume resize
+cdfff8d Perl object module model
+7f1ac51 Fixed spacing in virtualmachine.xml, cleaned up map-drbd-to-pcs
+62f6e23 Updated drbd-add usage, updated vm-manage error message, fixed issue where luks-gpg was cleaning up resources unecessarily
+4854b72 Squelched standard error from luks-gpg-open unless there was actually an issue, fixed up error handling when starting a VM in vm-drbd
+c601396 Removed disk validation from vm-manage-import
+3d9052c Fixed issue where if the drbd snapshot blacklist regex was not set, it matched all volumes and did not snapshot
+565b5f1 Fixed typo in selinux module post install, cleaned up create-rpm a bit
+70f3898 Updated how the selinux module gets built
+4f73d3b Updated vm-attach
+c33021f Added vm-attach and vm-locate, modified disk xml templates, added perl-Switch as a dependency of Redmirror
+ea9b17f Updated selinux policy creation logic, added revars script
+763e704 Updated drbd-snapshot-all
+8570541 Updated lv-snapshot to only echo snapshot if the flag is -kn
+ec22f26 Added SNAPSHOT_IGNORE_REGEX variable for drbd-snapshot-all for redmirror.conf, secondary after drbd-add, removed requires of sshd from systemd service files
+4d91e1a Added sleep to drbd-connect-all-slowly and clearified error from /etc/redmirror/functions
+1882837 Added modprobe.d/kvm.conf
+acd90f8 Added disk-ide.xml template
+1c9a4ee Added xml templates and moved redirect to stderr from the ocf script to luks-gpg-open
+d387db6 Added 10-redmirror-vmm-adjustments.conf to redmirror in lib/sysctl.d
+6782d35 Removed hardcoded node numbers
+902b652 Fixed issue where DRBD volumes were attempted to be set to Secondary before luks was closed
+ae47b6d Updated drbd-snapshot-all to delete metadumps when deleting LVs, updated functions
+4fab67a * Added redmirror-optimizations * Moved drbd-snapshot-all to /usr/libexec and cleaned it up
+f1e1724 Fixed up build scripts
+94dd747 Fixed build scripts for updated drbd handlers
+6149038 Updated which drbd handlers snapshot
+f720ad6 Added sshd as a requires for redmirror-pre-pacemaker.service, updated default thindump_regex
+9c6d9da Refactored drbd handlers to use a directory structure in /etc/drbd.d/handlers
+abd621b added snapshoting before/after drbd resync, renamed drbd-snapshot to lv-snapshot
+011146b Fixed typo in create-rpm and refactored drbd-snapshot-all to not parse from drbd resource file
+3eb3eb9 Fixed typo in create-rpm
+67767ba Moved /etc/redmirror/scripts to /etc/libexec
+9bb82d3 * Moved all scripts out of /etc/redmirror/bin and into /usr/bin * Added thin_metadump * Added cron.d config for snapshots and thin_metadump * Fixed up buildscripts to reflect change
+cdbc9e0 Fixed logic to determine the DRBD volume under luks in the event the volume isn't already unlocked
+6f2bebe Remove unused variable from vm-drbd
+6b92518 Refactored luks volumes to be unlocked per-volume instead of per-VM
+9f297f4 * Moved pre-start.d/99-drbd into libexec/redmirror prestart function * Removed location constraint from vm-start * Removed error redirect on a couple lines in vm-manage
+c1ccc19 Updated startup functions to wait for certain command sets to be available before proceeding.
+8cfa37f * Added perl-XML-Simple as a dependency * Fixed drbd-after-resync script to correctly detect a failed resource * Updated create-rpm and mkspec to include /var/cache/redmirror * Updated map-drbd-to-pcs to support a single resource configuration and 	added an error message in the event that the script failes to open the 	mapping file for writing.
+de95bf1 * Changed vm-drbd to be ocf::redmirror:vm-drbd from ocf::ewheelerinc:vm-drbd * Removed set -e from all functions * Updated vm-manage to support luks volumes on import as well as adding 'on-fail=block' to the migrate_to op * Fixed some verbage for the vm-drbd ocf script on ocf_exit_reason * Fixed typo in redmirror-pre-pacemaker.service script * Fixed up build scripts to reflect changes in file paths
+58cd273 Updated error verbage in functions, updated vm-drbd to give exit reason, minor update to redmirror startup, update to luks-gpg to output which resources are being cleaned up and to refuse unlock when pacemaker is not running unless --force is given
+8b93d4a Updated startup script
+26bacae Updated mkspec, selinux policy and create-rpm
+e21ece1 Refactored systemd scripts, updated selinux policy
+9cabc4b * Updated 99-drbd pre-start script to wait for other HV to be accessible and invalidate all drbd volumes that are primary on the remote side * Updated selinux policy * Fixed typo in /etc/redmirror/functions
+a397bd9 made redmirror depend on corosync instead of starting it itself
+3bd2869 * Cleaned up /etc/redmirror/functions * Changed a couple log output lines in the vm-drbd ocf script to be flagged as debug instead of info * Added pcs-init script
+76465d9 Bug fixes introduced from refactor.
+7e45f90 Excluded redmirror.conf from being packaged
+b63c9b8 * Added /etc/redmirror/functions * Removed /etc/redmirror/redmirror.conf * Refactored all Redmirror scripts to use /etc/redmirror/functions * Removed duplicated scripts * Added example configuration file * Added SELinux module
+b6ca4f6 Added redmirror-repo
+b6d6572 reorganized redmirror-git and removed unused build scripts
+f4b477a Added vm-timeouts script and moved virt-manager_git-diff to virt-manager-git
+eff3ce4 Added output of failed virsh (start|migrate) to log
+3b1e10f Fixed log to validate luks with vm-drbd
+0d8ad66 Suppressed errors when changing drbd role in ocf script
+bbbb399 updated vm-start to accept multiple VMs to start or keyword all. Minor logic change to luks-gpg
+3c07305 Updated luks-gpg-[genkey|open] to reflect what exists on HV1/2
+9be4e99 Refactored init script, removed ubuntu/debian support in scripts
+179a87e Added drbd-connect-all-slowly
+389af93 Updated drbd-after-resync script
+ad20eb2 Added drbd-after-resync script and map-drbd-to-pcs cache script
+a5c8a3a Updated vm-migrate script
+e999f76 Adjusted ocf resource to wait for the VM to be shut off after error checking instead of before
+eff9d6a Updated vm-manage, vm-drbd and luks-gpg-open
+95a52dc Added eval to drbd_change_role to allow quoted code to be run locally if necessary
+9462aa0 Added vm-list script
+53fd723 Updated spec file and vm-manage
+181727e Updated some scripts to improve migration behavior
+0006193 Added domblklist state file so that pacemaker knows which blocks need to be activated when resuming a saved state
+f0d4860 Fixed issue with saving vm state in vm-drbd
+795913a Finalized packaging prodecure
+b6aa19f Added drbd-udev to requires list for redmirror
+decc799 Fixed bug that didn't secondary drbd vols if luks couldn't be validated.
+c47851d Updated vm-drbd script to automatically detect luks volumes
+28e366e Refactoring how spec files are created
+276e146 moved packages around
+648a8d9 Added thintools, made usage text more uniform across all scripts
+afdeb3b Stopped tracking tar files
+af6c69a Changed verbage from cluster to virtual mirror, renamed folders
+2d28f95 Restructured redmirror git for separate packging
+adfec5b Added exit 1 to exit condition on stop function in init script
+b35e446 Fixed logic in luks-gpg, added CONFIG_NOREPLACE in the el6 and el7 spec files, added logic for drbd resource auto-detect for virtual machines
+60344dc Changed how the THINPOOL variable functioned, fixed bug in drbd-add
+b712ec2 Checked if allow-discards is supported with cryptsetup before running with the option
+0a90eac Added el6-spec, added  variable in redmirror.conf, fixed a couple bugs
+4713168 Updated create-tar script, el7-spec, moved drbd-git to a different directory, modified vm-cluster, drbd-add and the vm-drbd ocf script, updated init scripts
+25dcbed Updated systemd service script
+3181d17 Updated init scripts
+321e64a Refined scripts, started working on script to create tar appropriate to distro, added drbd-snapshot, drbd-snapshot-all and luks-gpg* scripts
+304254b Fixed up drbd checking logic and pcs cib staging
+3a3d2eb Made pcs resource definititon atomic with location constraints
+45f5f01 Added ability to specify host to run on for vm-cluster's import functionality
+8737bf5 Added proper locking for shutdown/startup to init script
+0ad29bf Changing logging to use logger
+5589a8d Refactored redmirror init script to use functions and logging
+d74bc64 Fixed tabbing in redmirror init script
+63a8c9e Added timeout to redmirror init script so that it will exit instead of looping forever
+7e6d33f Moved init/redmirror to init/redmirror-systemd and added the standard sysv version as init/redmirror
+a73d3a9 Added logic to always remove allow-two-primaries when not primary/primary and added secondary function call after migration finishes
+8c4436d Added migrate_to timeout on vm being added to cluster
+283bfd7 Added a couple sanity checks to vm-migrate
+09bfb90 added corosync.log excerpt.
+88cecaa Added systemd service scripts
+277d0ed initial
