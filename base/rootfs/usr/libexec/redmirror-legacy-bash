@@ -1,0 +1,14 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Redmirror::Config;
+
+my $h = Redmirror::Config->legacy_bash->{config_hash};
+
+foreach my $key (keys %$h) {
+	$h->{$key} =~ s/'/'\\''/g;
+	print "$key\n";
+	#print "export $key='$h->{$key}'\n";
+}

@@ -18,58 +18,7 @@
 
 # Functions and macros for Redmirror Virtual Infrastructure
 
-if [ -e '/etc/redmirror/redmirror.conf' ]; then
-	. /etc/redmirror/redmirror.conf
-fi
-
-# These three have been moved to redmirror.conf.json's legacy_bash.
-GPG_KEY_DIR='/var/lib/redmirror/shared/key/luks'
-GPG_DAEMON_FILE='/dev/shm/gpg.sh'
-MIGRATION_SEMAPHORE='/var/run/resource-agents/redmirror-migration-limit.sem'
-
-# These are default values that should be defined in redmirror.conf. Do not
-# modify this file as it will be replaced by the package manager on update.
-
-THINMETA_DIR_DEFAULT='/var/lib/redmirror/thinmeta'
-: ${LOCAL_THINMETA_DIR=${THINMETA_DIR_DEFAULT}}
-
-THINDUMP_REGEX_DEFAULT="(^\d{4}(-\d{2}){5})"
-: ${THINDUMP_REGEX=${THINDUMP_REGEX_DEFAULT}}
-
-HV_VG_DEFAULT='data'
-: ${LOCAL_HV_VG=${HV_VG_DEFAULT}}
-: ${REMOTE_HV_VG=${LOCAL_HV_VG}}
-
-HV_THINPOOL_DEFAULT='pool0'
-: ${LOCAL_HV_THINPOOL=${HV_THINPOOL_DEFAULT}}
-: ${REMOTE_HV_THINPOOL=${LOCAL_HV_THINPOOL}}
-
-# Default to half the number of processors
-CONCURRENT_MIGRATIONS_DEFAULT=$(( $(grep -c ^processor /proc/cpuinfo) / 2 ))
-: ${CONCURRENT_MIGRATIONS=${CONCURRENT_MIGRATIONS_DEFAULT}}
-
-# When migrating a machine, we check the remote free memory and include SWAP as
-# a part of that calculation. The amount of swap free is divided by $FREE_SWAP_DIVISOR
-# and only that amount of SWAP is factored in as available.
-# If FREE_SWAP_DIVISOR=1 in redmirror.conf, then 100% of swap will be counted.
-FREE_SWAP_DIVISOR_DEFAULT=3
-: ${FREE_SWAP_DIVISOR=${FREE_SWAP_DIVISOR_DEFAULT}}
-
-## DRBD metadata stripe information: Used for DRBD resizes and creation
-# DRBD_AL_STRIPES: Number of data disks
-DRBD_AL_STRIPES_DEFAULT=1
-: ${DRBD_AL_STRIPES=${DRBD_AL_STRIPES_DEFAULT}}
-# DRBD_AL_STRIP_SIZE_KB: Chunk size of thin pool (should align with your RAID stripe size, too)
-DRBD_AL_STRIPE_SIZE_KB_DEFAULT=64
-: ${DRBD_AL_STRIPE_SIZE_KB=${DRBD_AL_STRIPE_SIZE_KB_DEFAULT}}
-
-LOCAL_MAPPER="${LOCAL_HV_VG//-/--}-${LOCAL_HV_THINPOOL//-/--}"
-if ! [ -e "/dev/mapper/$LOCAL_MAPPER" ]; then
-	echo >&2 "WARNING: VG or thinpool is either misconfigured or failed to parse mapper volume. Please verify configuration:"
-	echo >&2 "  mapper: $LOCAL_MAPPER"
-	echo >&2 "  VG: $LOCAL_HV_VG"
-	echo >&2 "  thinpool: $LOCAL_HV_THINPOOL"
-fi
+eval $(/usr/libexec/redmirror-legacy-bash)
 
 # Locking functions
 

@@ -34,30 +34,13 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(redvars itoa26 randbytes_base64 popen popen3 pid_find Error);
+	@EXPORT = qw(itoa26 randbytes_base64 popen popen3 pid_find Error);
 	@EXPORT_OK = (@EXPORT);
 }
 
 sub Error
 {
 	print STDERR "Error: " . join(' ', @_) . "\n";
-}
-
-sub redvars
-{
-	my $exp = shift;
-	our $cache;
-
-	if (!defined($exp)) {
-		# only get lines with a single '='
-		$exp = '^[^=]+=[^=]+$';
-	}
-
-	if (!defined($cache->{$exp})) {
-		$cache->{$exp} = [ map { split(/=/) } grep { /$exp/ } split(/\n/, popen('/usr/libexec/redvars')) ];
-	}
-
-	return @{ $cache->{$exp} };
 }
 
 sub itoa26
@@ -421,13 +404,6 @@ Redmirror::Common - Common store of helpful methods used through perl-Redmirror.
 Prints an error message in the following format:
 
 print STDERR "Error: " . join(' ', @txt) . "\n";
-
-
-=item my %vars = redvars($regex);
-
-Retrieve a hash of Redmirror variables given an expression. For example,
-redvars('^Local_') will return a hash of all Redmirror variables that
-start with 'LOCAL_'.
 
 
 =item my $alpha = itoa26($int);

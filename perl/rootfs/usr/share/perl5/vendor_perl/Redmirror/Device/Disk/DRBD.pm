@@ -21,7 +21,7 @@ use parent 'Redmirror::Device::Disk';
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen popen3 randbytes_base64 redvars/;
+use Redmirror::Common qw/popen popen3 randbytes_base64/;
 use Redmirror::Exception;
 use Redmirror::Config;
 use Redmirror::API::Request;
