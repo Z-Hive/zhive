@@ -40,11 +40,13 @@ Release:
 		* Save memory state before destroy as a full snapshot
 
 	* vm-snapshot
+		* --delete
+		* --pause: pauses VM during snapshot
+		* Must snapshot where its running or at least have an up-to-date-config
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
 		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
 		* somehow allow snapshot limits to be set per-vm (maybe per-volume?)
 		* create default groups for snapshot types (hourly/daily/etc) defaulted to @all
-		* -l (fix get_snapshots() date/tag parsing. Validate that the incoming values are correctly formatted)
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
@@ -101,16 +103,6 @@ locking:
 	* Per-VM locks
 		* vm-assign
 		* start/stop/migrate
-
-vm-snapshot:
-	* --pause: pauses VM during snapshot
-	* Format for cron:
-		 0  *  *  *  * root drbd-snapshot --tag hourly --local --dstate UpToDate --peer-role Primary \%@all
-		 1  *  *  *  * root drbd-snapshot --tag hourly --local --dstate UpToDate --role Primary --cstate !Connected \%@all
-		10 23  *  *  * root drbd-snapshot --tag daily   --role Primary \%@all
-		30 23  *  *  6 root drbd-snapshot --tag weekly  --role Primary \%@all
-		45 23  1  *  * root drbd-snapshot --tag monthly --role Primary \%@all
-		59 23 31 12  * root drbd-snapshot --tag yearly  --role Primary \%@all
 
 bash auto completion:
 	* Maybe include _redmirror_ in the function name
