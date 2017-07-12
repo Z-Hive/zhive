@@ -1,14 +1,20 @@
 {
-	'gpg': { 
+	"gpg": { 
 	},
-	'drbd': {
+	"drbd": {
 	},
-	'limits': {
-		'migration_concurrency': 5
+	"limits": {
+#		"concurrent_starts"
+#		"concurrent_shutdowns",
+#		"concurrent_migrations",
 	},
-	'legacy_bash': {
-		'MIGRATION_SEMAPHORE': '/var/run/resource-agents/redmirror-migration-limit.sem',
-		'GPG_DAEMON_FILE': '/dev/shm/gpg.sh',
-		'GPG_KEY_DIR': '/var/lib/redmirror/shared/key/luks',
+	"legacy_bash": {
+		"MIGRATION_SEMAPHORE": "/var/run/resource-agents/redmirror-migration-limit.sem",
+		"GPG_DAEMON_FILE": "/dev/shm/gpg.sh",
+		"GPG_KEY_DIR": "/var/lib/redmirror/shared/key/luks",
+		"LOCAL_THINMETA_DIR": "/var/lib/redmirror/thinmeta",
+		"FREE_SWAP_DIVISOR": 3,
+		"CONCURRENT_MIGRATIONS": 4,
+		"THINDUMP_REGEX": "(^\d{4}(-\d{2}){5})"
 	}
 }
