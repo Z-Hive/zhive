@@ -1,3 +1,4 @@
+646941d rpmbuild redmirror-thintools-1.3-17
 4ace17a rpmbuild redmirror-1.3-139
 69044f1 /usr/libexec/redmirror-legacy-bash * Fixed debug content
 6791b68 * Removed /usr/libexec/redvars * Added /usr/libexec/redmirror-legacy-bash * Updated mkspec appropriately
