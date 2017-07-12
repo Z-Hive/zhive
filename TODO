@@ -11,14 +11,16 @@ Release:
 	* Pool refactor:
 		* detect pool in drbd-snapshot-all with lvs -o pool_lv
 		* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
-		* refactor thin_metadump to check that segment1 -> type is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
+		* refactor thin_metadump to check that segment1 -> type
+			is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
 
 	* redmirror --init:
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
+		* Default Corosync with authkeys (corosync-keygen)
 
 	* Config:
+		* Fix dclone: 'CODE' refs
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
-		* Default Corosync with authkeys (corosync-keygen)
 		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
 			# Make it so I can assign ionice granularities per process:
 			* kernel.sched_rt_runtime_us=-1
