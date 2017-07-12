@@ -124,7 +124,7 @@ for i in $DRBDS; do
 
 		for j in $OLD_SNAPSHOTS; do
 			$SNAPSHOT_PRIO lvremove -An -f $j &> /dev/null
-			rm $LOCAL_THINMETA_DIR/${j}.gz &> /dev/null
+			rm $LOCAL_THINMETA_DIR/$(basename $j).gz &> /dev/null
 			sleep 10
 		done
 	fi

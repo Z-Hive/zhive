@@ -32,7 +32,6 @@ MIGRATION_SEMAPHORE='/var/run/resource-agents/redmirror-migration-limit.sem'
 
 THINMETA_DIR_DEFAULT='/var/lib/redmirror/thinmeta'
 : ${LOCAL_THINMETA_DIR=${THINMETA_DIR_DEFAULT}}
-: ${REMOTE_THINMETA_DIR=${LOCAL_THINMETA_DIR}}
 
 THINDUMP_REGEX_DEFAULT="(^\d{4}(-\d{2}){5})"
 : ${THINDUMP_REGEX=${THINDUMP_REGEX_DEFAULT}}
