@@ -21,14 +21,14 @@ use parent 'Redmirror::Object';
 use strict;
 use warnings;
 
-use Redmirror::API::Client;
-use Redmirror::API::Request;
+use Redmirror::Exception;
 use Redmirror::Common;
+use Redmirror::API::Request;
+use Redmirror::API::Client;
 use Redmirror::Device::Disk;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LVM;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
-use Redmirror::Exception;
 use Redmirror::HV;
 use Redmirror::Lock;
 use Redmirror::Pacemaker;
@@ -1148,15 +1148,14 @@ sub vm_snapshot
 	my @snapshots;
 	foreach my $vm (@vms) {
 		if ($opts->{list}) {
-			push @snapshots, Redmirror::VM::get_snapshot_names($vm->get_name(), $opts->{date}, $opts->{tag});
+			push(@snapshots, Redmirror::VM::get_snapshots($vm->get_name(), $opts->{date}, $opts->{tag}));
 		}
 		else {
-			$vm->snapshot(%$opts);
+			push(@snapshots, $vm->snapshot(%$opts));
 		}
 	}
 
-	return sort(@snapshots) if ($opts->{list});
-	return 1;
+	return sort { $a->snapshot_name() cmp $b->snapshot_name() } @snapshots;
 }
 
 sub vm_revert

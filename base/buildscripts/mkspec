@@ -45,6 +45,9 @@ echo 'Requires: perl-JSON-XS'
 echo 'Requires: perl-Types-Serialiser'
 echo 'Requires: perl-XML-LibXML'
 
+# Pulled in from CPAN and rebuilt using cpanspec
+echo 'Requires: perl-JSON-Relaxed'
+
 echo 'Requires(pre): /usr/sbin/useradd, /usr/bin/getent'
 echo 'Requires(post): redmirror, checkpolicy, policycoreutils-python, policycoreutils'
 echo 'AutoReqProv: no'

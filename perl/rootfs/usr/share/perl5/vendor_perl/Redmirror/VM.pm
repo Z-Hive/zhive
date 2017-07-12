@@ -966,7 +966,10 @@ sub snapshot
 		$self->throw("$args{date} is an invalid date.");
 	}
 
-	$self->snapshot_xml(%args);
+	my %new_args;
+	$new_args{xml} = $self->snapshot_xml(%args);
+	$new_args{date} = $args{date};
+	$new_args{tag} = $args{tag};
 
 	foreach my $disk ($self->get_disks()) {
 		my $snap = $disk->snapshot(%args);
@@ -975,7 +978,7 @@ sub snapshot
 		}
 	}
 
-	return 1;
+	return Redmirror::VM::Snapshot->new(%new_args);
 }
 
 sub snapshot_xml
@@ -998,7 +1001,7 @@ sub snapshot_xml
 		close($out);
 	}
 
-	return 1;
+	return $xml;
 }
 
 sub refresh_disks
@@ -1151,6 +1154,13 @@ sub get_snapshot_names
 	my ($vm_name, $date, $tag) = @_;
 
 	return map { s!^.*/!!; s!\.xml$!!; $_ } get_snapshot_paths($vm_name, $date, $tag);
+}
+
+sub get_snapshots
+{
+	my ($vm_name, $date, $tag) = @_;
+
+	return map { Redmirror::VM::Snapshot->get_snapshot($_) } get_snapshot_names($vm_name, $date, $tag);
 }
 
 sub get_snapshot_xml

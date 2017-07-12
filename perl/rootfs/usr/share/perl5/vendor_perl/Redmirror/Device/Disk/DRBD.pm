@@ -23,6 +23,7 @@ use warnings;
 
 use Redmirror::Common qw/popen popen3 randbytes_base64 redvars/;
 use Redmirror::Exception;
+use Redmirror::Config;
 use Redmirror::API::Request;
 use Redmirror::Template;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
@@ -203,8 +204,6 @@ sub init
 {
 	my $self = shift;
 
-	my %vars = redvars('^DRBD_AL');
-
 	my $txt = '';
 	popen3([ qw/drbdadm -- --force wipe-md/, $self->{name} ], undef, \$txt, \$txt);
 
@@ -214,8 +213,8 @@ sub init
 
 	$txt = '';
 	popen3([ qw/drbdadm -- --force --peer-max-bio-size 1M/,
-			'--al-stripes', $vars{DRBD_AL_STRIPES},
-			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
+			'--al-stripes', Redmirror::Config->drbd->al_stripes(),
+			'--al-stripe-size-kB', Redmirror::Config->drbd->al_stripe_size_kb(),
 			'create-md', $self->{name} ],
 		undef, \$txt, \$txt
 	);
@@ -259,12 +258,10 @@ sub resize
 		$self->primary();
 	}
 
-	my %vars = redvars('^DRBD_AL');
-
 	my $txt = '';
 	popen3([ qw/drbdadm --/,
-			'--al-stripes', $vars{DRBD_AL_STRIPES},
-			'--al-stripe-size-kB', $vars{DRBD_AL_STRIPE_SIZE_KB},
+			'--al-stripes', Redmirror::Config->drbd->al_stripes(),
+			'--al-stripe-size-kB', Redmirror::Config->drbd->al_stripe_size_kb(),
 			'--assume-clean', 'resize', $self->{name} ],
 		undef, \$txt, \$txt
 	);

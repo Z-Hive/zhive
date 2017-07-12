@@ -23,18 +23,21 @@ use warnings;
 
 use Redmirror::Exception;
 
-use JSON;
-use Storable 'dclone';
+require JSON::Relaxed;
 
 our $AUTOLOAD;
 
 sub _class_vars
 {
 	return {
-		config	=> 'HASH',
+		config_hash => 'HASH',
 	};
 }
 
+# These are the configuration defaults that Redmirror will used. They
+# can be overridden either by modifying /etc/redmirror/redmirror.conf.json
+# or by creating a configuration object specifying config_file like so:
+#   Redmirror::Config->new(config_file => '/path/to/config.json').
 our $global_config = {
 	lvm =>  {
 			pool_default			=> undef,
@@ -56,7 +59,7 @@ our $global_config = {
 			LOCAL_THINMETA_DIR		=> '/var/lib/redmirror/thinmeta',
 			THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){5})',
 			FREE_SWAP_DIVISOR		=> 3,
-			CONCURRENT_MIGRATIONS	=> sub {},
+			CONCURRENT_MIGRATIONS	=> 4,
 		}
 };
 
@@ -64,12 +67,17 @@ sub new
 {
 	my ($class, %args) = @_;
 
+	# If a config_hash is being passed, use it verbatim.
+	if ($args{config_hash}) {
+		return $class->SUPER::new(%args);
+	}
+
+	# Otherwise, parse the config file and merge it into the global defaults.
 	$args{config_file} //= '/etc/redmirror/redmirror.conf.json';
 
 	my $json;
 	if (open(my $fh, '<', $args{config_file})) {
 		while (defined(my $line = <$fh>)) {
-			next if ($line =~ /^\s*#/);
 			$json .= $line;
 		}
 		close($fh);
@@ -77,16 +85,53 @@ sub new
 	else {
 		throw("Failed to open $args{config_file}: $!");
 	}
+	
+	my $file_conf = JSON::Relaxed::from_rjson($json);
+	if ($JSON::Relaxed::err_id) {
+		throw("$args{config_file}: $JSON::Relaxed::err_id: $JSON::Relaxed::err_msg");
+	}
 
-	my $file_conf = from_json($json);
+	my $conf = _clone_config($global_config);
+	_merge_config($file_conf, $conf);
 
-	my $conf = dclone($global_config);
-	_hash_merge($file_conf, $conf);
-
-	return $class->SUPER::new(config => $conf);
+	return $class->SUPER::new(config_hash => $conf);
 }
 
-sub _hash_merge
+# Recursively clone the passed reference. If the reference is a CODE ref,
+# then run the function and use its result in place of the CODE ref.
+sub _clone_config
+{
+	my $x = shift;
+
+	if (!ref($x)) {
+		return $x;
+	}
+	elsif (ref($x) eq 'HASH') {
+		my %h;
+		foreach my $k (keys %$x) {
+			$h{$k} = _clone_config($x->{$k});
+		}
+		return \%h;
+	}
+	elsif (ref($x) eq 'ARRAY') {
+		my @a;
+		foreach my $e (@$x) {
+			push(@a, _clone_config($e));
+		}
+		return \@a;
+	}
+	elsif (ref($x) eq 'CODE') {
+		return $x->();
+	}
+	else {
+		throw("Unsupported reference for clone: " . ref($x));
+	}
+}
+
+# Merge the configuration defined in $src into $dst. The destination must
+# be populated with default values. Overwrited values from the source will
+# only be used if the (reference) type matches the destination.
+sub _merge_config
 {
 	my ($src, $dst) = @_;
 
@@ -99,7 +144,7 @@ sub _hash_merge
 			if (ref($dst->{$key}) ne 'HASH') {
 				throw("1 Unsupported data type for $key=$src->{$key}");
 			}
-			_hash_merge($src->{$key}, $dst->{$key});
+			_merge_config($src->{$key}, $dst->{$key});
 		}
 		elsif (ref($src->{$key})) {
 			throw("Values cannot be a reference: $key=$src->{$key}");
@@ -114,6 +159,57 @@ sub _hash_merge
 	}
 }
 
+# This is called by the autoloaded, however this could be called by
+# helper functions that bypass the autoloader if that is ever useful
+# for performance. If the element being requested ($x) is in the config,
+# then either return it or new Redmirror::Config reference.
+sub _fetch_config
+{
+	my ($arg0, $x) = @_;
+
+	our $global_self //= Redmirror::Config->new();
+	my $self;
+	if (!ref($arg0)) {
+		$self = $global_self;
+	}
+	else {
+		$self = $arg0;
+	}
+
+	my $config = $self->{config_hash};
+
+	if (! defined($config) || ! defined($config->{$x})) {
+		$self->throw("Cannot find config for $x.");
+	}
+
+	my $ret;
+	my $val = $config->{$x};
+
+	if (ref($val) eq __PACKAGE__) {
+		$ret = $val;
+	}
+	elsif (ref($val) eq 'HASH') {
+		$ret = Redmirror::Config->new(config_hash => $val);
+		$config->{$x} = $ret;
+	}
+	elsif (ref($val) eq 'CODE') {
+		$ret = $val->();
+	}
+	elsif (ref($val) eq 'ARRAY') {
+		$ret = $val;
+	}
+	elsif (ref($val)) {
+		$self->throw("Reference of $val is unsupported.");
+	}
+	else {
+		$ret = $val;
+	}
+
+	return $ret;
+}
+
+# Enable the calling of configuration parameters like so:
+#   Redmirror::Config->drbd->al_stripes
 sub AUTOLOAD {
 	our $depth;	BEGIN { $depth = 0; }
 
@@ -129,29 +225,7 @@ sub AUTOLOAD {
 	my $function = $AUTOLOAD;
 	$function =~ s/.*:://;
 
-	my $config = $self->{config};
-
-	if (! defined($config) || ! defined($config->{$function})) {
-		$self->throw("Cannot find config for $function.");
-	}
-
-	my $ret;
-	my $val = $config->{$function};
-	if (ref($val) eq 'HASH') {
-		$ret = Redmirror::Config->new(config => $val);
-	}
-	elsif (ref($val) eq 'CODE') {
-		$ret = $val->();
-	}
-	elsif (ref($val) eq 'ARRAY') {
-		$ret = $val;
-	}
-	elsif (ref($val)) {
-		$self->throw("Reference of $val is unsupported.");
-	}
-	else {
-		$ret = $val;
-	}
+	my $ret = $self->_fetch_config($function);
 
 	$depth--;
 

@@ -33,37 +33,44 @@ use overload
 
 sub _class_var_types
 {
-	return {
-		int_t			=> qr(^\d+$),
-		path_relative_t	=> qr(^(/?[a-zA-Z0-9._-]+)+/?$),
-		path_t			=> qr(^(/[a-zA-Z0-9._-]+)+/?$),
-		open_path_t		=> qr(^[<>]{0,2}(/[a-zA-Z0-9._-]+)+/?$),
-		# url_t from https://mathiasbynens.be/demo/url-regex using @gruber v1
-		url_t			=> qr(^\b(([\w-]+://?|www[.])[^\s()<>]+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))$)i,
-		name_t			=> qr(^[a-zA-Z0-9_.-]+$),
-		size_t			=> qr(^[1-9][0-9.]*[bBsSkKmMgGtTpPeE]$),
-		hostname_t		=> qr(^[a-zA-Z][a-zA-Z0-9.-]*$),
-		ip4_t			=> qr(^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$),
-		mac_t		 	=> qr(([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}),
-		freetext_t		=> qr(^[\n\t\x20-\x7E]+$),
-		any_t			=> qr(.*), # Only use this if absolutely necessary.
+	our $types;
+	BEGIN {
+		$types = {
+			int_t			=> qr(^\d+$),
+			path_relative_t	=> qr(^(/?[a-zA-Z0-9._-]+)+/?$),
+			path_t			=> qr(^(/[a-zA-Z0-9._-]+)+/?$),
+			open_path_t		=> qr(^[<>]{0,2}(/[a-zA-Z0-9._-]+)+/?$),
+			# url_t from https://mathiasbynens.be/demo/url-regex using @gruber v1
+			url_t			=> qr(^\b(([\w-]+://?|www[.])[^\s()<>]+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))$)i,
+			name_t			=> qr(^[a-zA-Z0-9_.-]+$),
+			size_t			=> qr(^[1-9][0-9.]*[bBsSkKmMgGtTpPeE]$),
+			hostname_t		=> qr(^[a-zA-Z][a-zA-Z0-9.-]*$),
+			ip4_t			=> qr(^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$),
+			mac_t		 	=> qr(^([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}$),
+			snapshot_date_t	=> qr(^\d{4}(-\d{2}){5}$),
+			snapshot_tag_t	=> qr(^[a-zA-Z0-9-]+$),
+			freetext_t		=> qr(^[\n\t\x20-\x7E]+$),
+			any_t			=> qr(.*), # Only use this if absolutely necessary.
 
-		# ref types
-		HASH			=> qr(^HASH$),
-		ARRAY			=> qr(^ARRAY$),
-		redmirror_t		=> qr(^Redmirror:?[a-zA-Z:]*$),
+			# ref types
+			HASH			=> qr(^HASH$),
+			ARRAY			=> qr(^ARRAY$),
+			redmirror_t		=> qr(^Redmirror:?[a-zA-Z:]*$),
 
-		# Direct class mappings need to be at the end for some strange reason. Don't
-		# put anything below this map.
-		map { $_ => qr(^$_$) } (
-			'Redmirror',
-			'Redmirror::Exception',
-			'Redmirror::API::Request',
-			'Redmirror::API::Request::Part',
-			'Redmirror::Device::Disk::DM::LVM::VG',
-			'XML::Twig::Elt'
-		),
-	 };
+			# Direct class mappings need to be at the end for some strange reason. Don't
+			# put anything below this map.
+			map { $_ => qr(^$_$) } (
+				'Redmirror',
+				'Redmirror::Exception',
+				'Redmirror::API::Request',
+				'Redmirror::API::Request::Part',
+				'Redmirror::Device::Disk::DM::LVM::VG',
+				'XML::Twig::Elt'
+			),
+		 };
+	}
+
+	return $types;
 }
 
 sub _class_api_methods

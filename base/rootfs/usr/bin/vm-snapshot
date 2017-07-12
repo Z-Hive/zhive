@@ -41,7 +41,7 @@ my $r = Redmirror->new();
 my @list = $r->vm_snapshot(\%opts, @vm_names);
 
 if ($opts{list} && @list) {
-	print join("\n", @list) . "\n";
+	print join("\n", map { $_->snapshot_name() } @list) . "\n";
 }
 else {
 	exit 1;
