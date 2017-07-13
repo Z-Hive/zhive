@@ -19,7 +19,6 @@ Release:
 		* Default Corosync with authkeys (corosync-keygen)
 
 	* Config:
-		* Fix dclone: 'CODE' refs
 		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
 		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
 			# Make it so I can assign ionice granularities per process:
@@ -223,7 +222,8 @@ ocf:
 		user origin order and snapshot new volumes from origin volumes before syncing them (after syncing origin)
 	* man pages
 	* drbd-connect-all-slowly
-		set simultaneous as an argument or redmirror.conf option
+		* set simultaneous as an argument or redmirror.conf option
+		* prioritize outdated volumes to connect first since they are running on the peer
 	* busy wait sleep backoff (.1, .5, 1, ...)
 	* split brain fencing
 	* live CD
