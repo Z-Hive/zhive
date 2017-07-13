@@ -1,0 +1,18 @@
+#!/bin/bash
+
+SSH_HOST="hvtest2"
+PACKAGES="redmirror:base redmirror-thintools:thintools redmirror-luks:luks perl-Redmirror:perl"
+BASEDIR="/usr/src/redmirror-git/"
+
+for p in $PACKAGES; do
+	RPMPKG=$(echo $p |cut -d : -f1)
+	DIR="$BASEDIR/$(echo $p |cut -d: -f2)/rootfs/"
+
+	BASE64=$(ssh $SSH_HOST "tar -cz \$(rpm -qV $RPMPKG |grep ^..5 |rev |awk '{print $1}' |rev) 2> /dev/null |base64 -w 0")
+	if [ -z "$BASE64" ]; then
+		continue
+	fi
+
+	cd $DIR
+	echo "$BASE64" | base64 -d | tar -xzv
+done
