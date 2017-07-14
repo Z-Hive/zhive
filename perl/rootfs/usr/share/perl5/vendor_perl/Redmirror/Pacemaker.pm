@@ -23,8 +23,6 @@ use warnings;
 use Redmirror::Common;
 use Redmirror::Exception;
 
-use XML::LibXML::Simple;
-
 sub pcs
 {
 	my ($class, @action) = @_;
@@ -47,6 +45,8 @@ sub pcs
 
 sub location_info
 {
+	require XML::LibXML::Simple;
+
 	my $class = shift;
 
 	my ($xml, $err);
@@ -63,7 +63,7 @@ sub location_info
 		$xml = "<xpath-query>$xml</xpath-query>";
 	}
 
-	$xml = XMLin($xml, ForceArray => [ 'rsc_location' ]);
+	$xml = XML::LibXML::Simple::XMLin($xml, ForceArray => [ 'rsc_location' ]);
 
 	return _rsc_location_to_vm_host($xml->{rsc_location});
 }
@@ -85,6 +85,8 @@ sub locate
 
 sub resource_attr
 {
+	require XML::LibXML::Simple;
+
 	my ($class, %opts) = @_;
 
 	my $res = $opts{resource};
@@ -105,7 +107,7 @@ sub resource_attr
 		}
 
 		$xml =~ s/^\s*[^<]+//s;
-		$xml = XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
+		$xml = XML::LibXML::Simple::XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
 	}
 
 	if ($type eq 'meta') {

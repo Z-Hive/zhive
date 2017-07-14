@@ -33,11 +33,11 @@ GetOptions(
 
 	"boot-order|o=s"	=> \$opts{boot_order},
 
-	"memory-max|V=s"	=> \$opts{memory_max},
-	"memory|v=s"		=> \$opts{memory},
+	"memory-max|M=s"	=> \$opts{memory_max},
+	"memory|m=s"		=> \$opts{memory},
 
-	"vcpus-max|V=s"		=> \$opts{vcpus_max},
-	"vcpus|v=s"			=> \$opts{vcpus},
+	"vcpus-max|C=s"		=> \$opts{vcpus_max},
+	"vcpus|c=s"			=> \$opts{vcpus},
 
 	"config-only"		=> \$opts{config_only},
 
@@ -84,8 +84,8 @@ sub usage
 	print STDERR "                           as 'sda' or a MAC address.\n";
 	print STDERR "  --memory-max|-M <mem>    Set the maximum memory (MiB).\n";
 	print STDERR "  --memory|-m     <mem>    Set the memory (MiB).\n";
-	print STDERR "  --vcpus-max|-V  <vcpus>  Set the maxmum number of vcpus.\n";
-	print STDERR "  --vcpus|-v      <vcpus>  Set the number of vcpus.\n";
+	print STDERR "  --vcpus-max|-C  <vcpus>  Set the maxmum number of vcpus.\n";
+	print STDERR "  --vcpus|-c      <vcpus>  Set the number of vcpus.\n";
 	print STDERR "\n";
 	print STDERR "  --config-only            Only update the inactive configuration. Note that\n";
 	print STDERR "                           for --boot-order, --memory-max and --vcpus-max this\n";

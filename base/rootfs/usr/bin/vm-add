@@ -29,18 +29,23 @@ use Getopt::Long qw(:config bundling);
 
 my (%vm_opts, %opts);
 GetOptions(
-	"name|n=s"			=> \$vm_opts{template}->{name},
-	"memory|m=s"		=> \$vm_opts{template}->{mem},
-	"vcpu-count|c=i"	=> \$vm_opts{template}->{vcpu},
-	"type|t=s"			=> \$vm_opts{type},
+	"name|n=s"				=> \$vm_opts{template}->{name},
+	"memory|m=s"			=> \$vm_opts{template}->{memory},
+	"memory-max|M=s"		=> \$vm_opts{template}->{memory_max},
+	"vcpus-count|c=i"		=> \$vm_opts{template}->{vcpus},
+	"vcpus-max-count|C=i"	=> \$vm_opts{template}->{vcpus_max},
+	"type|t=s"				=> \$vm_opts{type},
 
-	"from-snapshot|S"	=> \$opts{from_snapshot},
-	"add-disk|d=s"		=> \@{ $opts{disks} },
-	"iso|i=s"			=> \@{ $opts{isos} },
-	"start|s"			=> \$opts{start},
+	"add-disk|d=s"			=> \@{ $opts{disks} },
+	"iso|i=s"				=> \@{ $opts{isos} },
+	"start|s"				=> \$opts{start},
+	"from-snapshot|S=s"		=> \$opts{from_snapshot},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
+
+# Unless specified, allow memory ballooning up to 4x the allocated memory by default.
+$vm_opts{template}->{memory_max} //= $vm_opts{template}->{memory} * 4;
 
 if (! defined($vm_opts{template}->{name})) {
 	print STDERR "Missing required argument name.\n";
@@ -52,7 +57,7 @@ if ($vm_opts{template}->{name} =~ m/^\d+/) {
 	usage() && exit 1;
 }
 
-if (! defined($vm_opts{template}->{mem})) {
+if (! defined($vm_opts{template}->{memory})) {
 	print STDERR "Missing required argument memory.\n";
 	usage() && exit 1;
 }
@@ -116,15 +121,40 @@ foreach my $device (@ARGV) {
 
 	($device{type}, $opts) = split(/:/, $device);
 
-	my @opts = split(/,/, $opts);
+	my @opts = split(/,/, $opts) if $opts;
 	foreach my $opt (@opts) {
 		my ($var, $val) = split(/=/, $opt);
 		$device{$var} = $val;
 	}
-	push(@devices, \%device);
+	push(@devices, Redmirror::Device->from_template(%device));
 }
 
-my $vm = $r->vm_add(%vm_opts, drbd_disks => \@drbds, devices => \@devices);
+my $vm;
+if ($opts{from_snapshot}) {
+	if (@{ $opts{disks} }) {
+		print STDERR "You cannot specify --add-disk with --from-snapshot.\n";
+		print STDERR "However, if the disk already exists, it can be added\n";
+		print STDERR "as a device by specifying disk:vol=/path/to/device\n";
+		exit 1;
+	}
+	$vm = $r->vm_add_from_snapshot($opts{from_snapshot}, $vm_opts{template}->{name});
+	$r->vm_config($vm_opts{template}, $vm_opts{template}->{name}, @devices);
+	if (@{ $opts{isos} }) {
+		my @isos = @{ $opts{isos} };
+		my @drives = $vm->find_devices('disk', 'disk.device=cdrom');
+		if (@isos <= @drives) {
+			foreach my $iso (@isos) {
+				$r->vm_device_media({ insert => $iso }, $vm_opts{template}->{name});
+			}
+		}
+		else {
+			print STDERR "You specified more ISOs than there are CDROM drives. No ISOs will be attached.\n";
+		}
+	}
+}
+else {
+	$vm = $r->vm_add(%vm_opts, drbd_disks => \@drbds, devices => \@devices);
+}
 
 if ($opts{start}) {
 	$vm->enable();
@@ -136,11 +166,16 @@ exit 0;
 
 sub usage {
 	print STDERR "Usage: vm-add [options] -n name -m memory_mb [device1 [device2 ...]]\n";
-	print STDERR "  --name|-n       name       Virtual machine name\n";
-	print STDERR "  --memory|-m     memory_mb  VM memory in megabytes\n";
-	print STDERR "  --vcpu-count|-c vcpus      Number of virtual CPUs\n";
-	print STDERR "  --iso|-i        iso_file   Path to an ISO to attach to the VM\n";
-	print STDERR "                             This option can be specified twice.\n";
+	print STDERR "  --name|-n            name       Virtual machine name\n";
+	print STDERR "  --memory|-m          memory_mb  VM memory in megabytes\n";
+	print STDERR "  --memory-max|-M      memory_mb  VM maximum memory in megabytes\n";
+	print STDERR "                                  --memory-max defaults to 4x --memory.\n";
+	print STDERR "  --vcpus-count|-c     vcpus      Number of virtual CPUs\n";
+	print STDERR "  --vcpus-max-count|-C vcpus      Maximum number of virtual CPUs\n";
+	print STDERR "  --iso|-i             iso_file   Path to an ISO to attach to the VM\n";
+	print STDERR "                                  This option can be specified twice.\n";
+	print STDERR "  --from-snapshot      snap_name  Add a VM from a snapshot.\n";
+	print STDERR "                                  See vm-snapshot -l for a list of snapshots.\n";
 	print STDERR "  --type|-t       type:var=val,...\n";
 	print STDERR "                  See /etc/redmirror/templates/emulators/.\n";
 	print STDERR "                  Default is 'kvm', but you can create your own templates.\n";

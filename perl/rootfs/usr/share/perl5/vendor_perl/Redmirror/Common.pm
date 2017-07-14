@@ -34,7 +34,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(itoa26 randbytes_base64 popen popen3 pid_find Error);
+	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 popen popen3 pid_find Error);
 	@EXPORT_OK = (@EXPORT);
 }
 
@@ -71,7 +71,7 @@ sub atoi26
 	my $num = 0;
 	my $len = length($s);
 	while ($len > 0) {
-		my $l = substr($s, 0, 1);
+		my $l = substr($s, -$len, 1);
 		my $n = $a{$l};
 		$num += $n * (26 ** ($len - 1));
 		$len--;
@@ -104,6 +104,31 @@ sub lcm
 	return 0 unless $gcd;
 
 	return $a / $gcd * $b;
+}
+
+# Return the number of common prefix characters in the array passed.
+sub gc_prefix
+{
+	my @list = @_;
+
+	my $first = shift(@list);
+	return length($first) if !@list;
+	my $i = 0;
+	my $count;
+	do {
+		$count = 0;
+		foreach my $e (@list) {
+			if (substr($e, $i, 1) eq substr($first, $i, 1)) {
+				$count++;
+			}
+			else {
+				last;
+			}
+		}
+		$i++;
+	} while ($count == @list);
+
+	return $i-1;
 }
 
 sub randbytes_base64

@@ -59,17 +59,25 @@ sub parse_template
 			next unless defined($vars{$1});
 		}
 
-		while ($line =~ /(\$(\w+))/g || $line =~ /(\${(\w+)})/ || $line =~ /(\${(\w+):([^}]+)})/g) {
-			my ($exp, $var, $val);
+		while ($line =~ /(\$(\w+))/g || $line =~ /(\${([\w\|]+)})/ || $line =~ /(\${([\w\|]+):([^}]+)})/g) {
+			my ($exp, $vars, $default_val, $val, $val_set_by);
 			$exp = $1;
-			$var = $2;
-			$val = $3;
+			$vars = $2;
+			$default_val = $3;
 
-			if (defined($vars{$var})) {
-				$val = $vars{$var};
+			my @vars = split(/\|/, $vars);
+			foreach my $var (@vars) {
+				if (defined($vars{$var})) {
+					if (defined($val)) {
+						throw("Cannot use both '$val_set_by' and '$var' to set a value. Only define one.",
+							data => { $val_set_by => $val, $var => $vars{$var} });
+					}
+					$val = $vars{$var};
+					$val_set_by = $var;
+				}
 			}
-			else {
-				$val = $val;
+			if (!defined($val)) {
+				$val = $default_val;
 			}
 
 			if (defined($val)) {

@@ -22,7 +22,6 @@ use warnings;
 
 use Redmirror::Exception;
 
-use JSON;
 use overload
 	'""' => 'stringify';
 
@@ -226,9 +225,11 @@ sub TO_JSON
 
 sub stringify
 {
+	require JSON;
+
 	my ($self) = @_;
 
-	return to_json($self, { convert_blessed => 1 })
+	return JSON::to_json($self, { convert_blessed => 1 })
 }
 
 1;

@@ -1,8 +1,8 @@
 <domain type='kvm'>
   <name>$name</name>
-  <memory unit='MiB'>${mem_max:$mem}</memory>
-  <currentMemory unit='MiB'>$mem</currentMemory>
-  <vcpu placement='static' current='${vcpu:2}'>${vcpu_max:64}</vcpu>
+  <memory unit='MiB'>${memory_max:$memory}</memory>
+  <currentMemory unit='MiB'>$memory</currentMemory>
+  <vcpu placement='static' current='${vcpus:2}'>${vcpus_max:64}</vcpu>
   <os>
     <type arch='${arch:x86_64}' machine='pc'>hvm</type>
     <boot dev='hd'/>

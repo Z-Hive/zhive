@@ -1,0 +1,7 @@
+<disk type='file' device='cdrom'>
+  <driver name='qemu' type='raw'/>
+  <target
+  ?{dev}  dev='$dev'
+    bus='ide'/>
+  <readonly/>
+</disk>

@@ -170,15 +170,17 @@ sub clone {
 	return $self->snapshot(@args, clone => 1);
 }
 
-sub fixup_twig
+sub pre_attach
 {
-	my ($self, $twig) = @_;
+	my ($self, $vm) = @_;
 
-	$self->set_twig($twig);
+	my $twig = $self->get_twig;
+	if (defined($twig)) {
+		my $next_letter = $vm->get_next_disk_letter($self->get_twig_attr('disk.target.bus'));
+		$self->set_twig_attr('disk.target.dev' => $next_letter);
+	}
 
-	_set_twig_path($twig, $self->{path});
-
-	return 1;
+	return $self->SUPER::pre_attach($vm);
 }
 
 sub _get_twig_path
@@ -195,9 +197,13 @@ sub _get_twig_path
 	return $path;
 }
 
-sub _set_twig_path
+# Set the appropriate source.dev or source.file to the device path.
+sub update_disk_path
 {
-	my ($twig, $path) = @_;
+	my ($self) = @_;
+
+	my $path = $self->get_path();
+	my $twig = $self->get_twig();
 
 	my $source = $twig->first_child('source');
 	if ($source) {

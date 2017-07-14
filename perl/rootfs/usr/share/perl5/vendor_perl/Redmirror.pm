@@ -39,7 +39,6 @@ use Redmirror::VM;
 use Sys::Virt;
 use Sys::Hostname;
 use File::Basename;
-use XML::LibXML::Simple;
 
 use constant drbd_pcs_cache => '/var/cache/redmirror/drbd-pacemaker-mapping';
 
@@ -75,11 +74,11 @@ sub get_pool
 {
 	my ($self, $pool_name) = @_;
 
-#	$pool_name //= CONFIG_GET_DEFAULT_POOL;
+	$pool_name //= Redmirror::Config->lvm->pool_default;
 
 	my @pools = $self->get_pools($pool_name);
 	if (@pools > 1) {
-		$self->throw("More than one pool found. Please specify the pool you wish to use.", data => \@pools);
+		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in redmirror.conf.json", data => \@pools);
 	}
 
 	return $pools[0];
@@ -1236,7 +1235,7 @@ sub vm_revert
 # TODO: Come up with a way to get disks from XML
 sub vm_add_from_snapshot
 {
-	my ($self, $snapshot, $new_name) = @_;
+	my ($self, $snapshot, $new_name, @devices) = @_;
 
 	my ($date, $tag, $vmname) = split('_', $snapshot);
 
@@ -1273,10 +1272,69 @@ sub vm_add_from_snapshot
 
 	my @new_drbds = $self->drbd_add({ from_snapshot => 1 }, @drbd_names);
 	for (my $i = 0; $i < @snap_disks; $i++) {
-		$new_drbds[$i]->fixup_twig($snap_disks[$i]->get_twig());
+		# Ordinarily you might want to use get_twig->copy so that the destination
+		# is not modifying the same object. In this case, we don't care because
+		# that object will go out of scope when this function returns. In addition,
+		# we wish to modify the device inside the existing XML twig heirarchy so
+		# in fact copy would break that.
+		$new_drbds[$i]->set_twig($snap_disks[$i]->get_twig());
+
+		# Since we using the snapshot origin twig, the path to the disk must
+		# be updated with the new path.
+		$new_drbds[$i]->update_disk_path();
 	}
 
-	return Redmirror::VM->import_xml($snap->get_twig());
+	return Redmirror::VM->import_xml($snap->get_twig(), @devices);
+}
+
+sub vm_add
+{
+	my ($self, %vm) = @_;
+
+	$vm{type} //= 'kvm';
+
+	my $xml = Redmirror::Template::parse_template('emulators', $vm{type}, %{ $vm{template} });
+
+	my @devices = @{ $vm{devices} };
+
+	my $num = 0;
+	foreach my $drbd_orig (@{ $vm{drbd_disks} }) {
+		my %drbd = %$drbd_orig;
+		my $drbd_name = $drbd{name};
+		$drbd_name //= $vm{template}->{name} . "_$num";
+
+		my ($drbd_obj) = $self->drbd_add({ size => $drbd{size} }, $drbd_name);
+
+		# Prepare to template variables
+		if (defined($drbd{type})) {
+			if ($drbd{type} !~ m!^(disk)?/!) {
+				$drbd{type} = "disk/$drbd{type}";
+			}
+		}
+		else {
+			$drbd{type} = 'disk';
+		}
+
+		$drbd{vol} = $drbd_obj->get_path();
+		delete($drbd{size});
+		delete($drbd{name});
+
+		$drbd_obj->load_template(%drbd);
+
+		push(@devices, $drbd_obj);
+
+		$num++;
+	}
+
+	my $vm = Redmirror::VM->import_xml($xml, @devices);
+
+	return $vm;
+}
+
+sub vm_disk_add
+{
+	my ($self, @disks) = @_;
+
 }
 
 sub vm_import
@@ -1304,52 +1362,6 @@ sub vm_import
 	}
 
 	return @vms;
-}
-
-sub vm_add
-{
-	my ($self, %vm) = @_;
-
-	$vm{type} //= 'kvm';
-
-	my $xml = Redmirror::Template::parse_template('emulators', $vm{type}, %{ $vm{template} });
-
-	my @devices;
-	foreach my $device (@{ $vm{devices} }) {
-		push @devices, Redmirror::Device->from_template(%$device);
-	}
-
-	my $num = 0;
-	foreach my $drbd_orig (@{ $vm{drbd_disks} }) {
-		my %drbd = %$drbd_orig;
-		my $drbd_name = $drbd{name};
-		$drbd_name //= $vm{template}->{name} . "_$num";
-
-		my ($drbd_obj) = $self->drbd_add({ size => $drbd{size} }, $drbd_name);
-
-		delete($drbd{size});
-		delete($drbd{name});
-
-		if (defined($drbd{type})) {
-			if ($drbd{type} !~ m!^(disk)?/!) {
-				$drbd{type} = "disk/$drbd{type}";
-			}
-		}
-		else {
-			$drbd{type} = 'disk';
-		}
-
-		$drbd{dev} = 'sd' . itoa26($num+1);
-		$drbd{vol} = $drbd_obj->get_path();
-
-		push @devices, Redmirror::Device->from_template(%drbd);
-
-		$num++;
-	}
-
-	my $vm = Redmirror::VM->import_xml($xml, @devices);
-
-	return $vm;
 }
 
 sub vm_delete
@@ -1587,11 +1599,11 @@ sub vm_device_update
 			}
 		}
 
-		$device->set_attr(%attributes);
+		$device->set_twig_attr(%attributes);
 	}
 
 	if (@{ $opts->{delete} }) {
-		$device->del_attr(@{ $opts->{delete} });
+		$device->del_twig_attr(@{ $opts->{delete} });
 	}
 
 	my $ret;
@@ -1629,6 +1641,13 @@ sub vm_config
 		return $req->result($ret);
 	}
 
+	if ($opts->{vcpus_max} && !$opts->{config_only} && $vm->is_active()) {
+		$self->throw("vcpus_max can only be updated if config_only or if the VM is stopped");
+	}
+	if ($opts->{memory_max} && !$opts->{config_only} && $vm->is_active()) {
+		$self->throw("memory_max can only be updated if config_only or if the VM is stopped");
+	}
+
 	my %update_opts;
 	$update_opts{config_only} = $opts->{config_only};
 
@@ -1657,22 +1676,40 @@ sub vm_config
 		$commit = 1;
 	}
 
+    # Libvirt updates the config immediately, whereas, our set functions do not update
+    # until a $vm->commit_xml. If both memory and memory_max are being set, they must
+    # be done together, so we don't use libvirt_set_memory, but instead user set_memory.
+    # This is the same for vcpus. This makes the next two sections a bit complicated
+	# but prevents ordering errors.
+	if ($opts->{memory}) {
+		if ($vm->is_active() && ! $opts->{config_only}) {
+			$vm->libvirt_set_memory(\%update_opts, $opts->{memory});
+		}
+		else {
+			$vm->set_memory($opts->{memory});
+			$commit = 1;
+		}
+	}
+
 	if ($opts->{memory_max}) {
 		$vm->set_max_memory($opts->{memory_max});
 		$commit = 1;
 	}
 
-	if ($opts->{memory}) {
-		$vm->libvirt_set_memory(\%update_opts, $opts->{memory});
+	# Same as above but for CPUs.
+	if ($opts->{vcpus}) {
+		if ($vm->is_active() && ! $opts->{config_only}) {
+			$vm->libvirt_set_vcpus(\%update_opts, $opts->{vcpus});
+		}
+		else {
+			$vm->set_vcpus($opts->{vcpus});
+			$commit = 1;
+		}
 	}
 
 	if ($opts->{vcpus_max}) {
 		$vm->set_max_vcpus($opts->{vcpus_max});
 		$commit = 1;
-	}
-
-	if ($opts->{vcpus}) {
-		$vm->libvirt_set_vcpus(\%update_opts, $opts->{vcpus});
 	}
 
 	$vm->commit_xml() if $commit;
@@ -1858,6 +1895,8 @@ sub _vm_list_match
 
 sub _crm_mon
 {
+	require XML::LibXML::Simple;
+
 	my $self = shift;
 
 	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
@@ -1865,7 +1904,7 @@ sub _crm_mon
 		$self->throw("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
 	}
 
-	$self->{_crm_mon_xml} = XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource', 'failure' ]);
+	$self->{_crm_mon_xml} = XML::LibXML::Simple::XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource', 'failure' ]);
 
 	my $xml = $self->{_crm_mon_xml};
 
@@ -1938,7 +1977,7 @@ sub _map_drbd_to_pcs
 
 	my (%requests, %drbds, %vm_reqs);
 	foreach my $vm ($self->vm_list('@all')) {
-		my $attr = $vm->get_attr(type => 'meta', key => 'config_last_updated');
+		my $attr = $vm->get_pcs_attr(type => 'meta', key => 'config_last_updated');
 
 		my ($hv, $update_time) = split (/,/, $attr) if defined $attr;
 		$hv //= $vm->{vm_location};
@@ -2074,7 +2113,7 @@ The remote I<host> to import the DRBD(s) from.
 =item connect => 1
 
 Connect the DRBD(s) after they are imported. See
-L<drbd-connect-all-slowly(8)> if you wish to throttle the connections.
+L<drbd-reconnect(8)> if you wish to throttle the connections.
 
 =item no-peer-connect => 1
 

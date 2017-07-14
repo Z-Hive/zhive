@@ -5,6 +5,8 @@ Release:
 			* Redmirror::Device
 			* Redmirror::Device::Disk
 		* In each shell script, add description of what the script does (for usage printout)
+		* Added section in each perl package for overloaded functions for organizational purposes
+		* Methods intended to be overloaded in base classes should be in their own section of the package
 
 	* RATIONALE
 
@@ -25,18 +27,33 @@ Release:
 
 	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
 
+	* Redmirror
+		* We started framing vm_disk_add - delete this?
+
 	* Redmirror::VM
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
-		* update get_set to validate units for memory
-
-	* Redmirror::Template
-		* Support syntax like ${arg0|dev|foo:bar}
+		* update get/set to validate units for memory
+		* in _attach_devices, the twig is updated via pre_attach => set_twig_attr('disk.target.dev', ...).
+			* The XML is stale at this point. Should set_twig_attr delete $self->{xml}?
+			* Currently I have made set_twig_attr delete($self{xml}) so that _attach_devices works properly
+				when detecting the next driver letter
 
 	* vm-attach
-		* fix multiple disk attach not working with auto-incremented target devices
+		* Remove --type from its help output
 		* profile disk attaching usiny NYT::Prof
+
+	* Redmirror::Template
+		* Supports ?{foo|bar} in template parser
+		* Make sure any device parse (vm-add, vm-device, etc) supports arg0 (if not var=val, assume value and populate arg[0-9] as the var)
+		* Update disk templates to have ?{dev} on its own line
+		* Create pod documentation that demonstrates the functionality and capability of our templates
+		* Added method to take "template:var=val,var=val,..." strings and turns them into a hash
+
+	* vm-device
+		* Support arg[0-9] automatic template population
+		* Update templates with arg[0-9] where appropriate
 
 	* vm-add
 		* --from-snapshot <full snapshot name>

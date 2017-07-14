@@ -32,10 +32,8 @@ use Redmirror::VM::Snapshot;
 use Redmirror::Pacemaker;
 use Redmirror::Pacemaker::CIB;
 
-use JSON;
 use Sys::Virt;
 use Sys::Hostname;
-use XML::LibXML::Simple;
 
 sub _class_api_methods
 {
@@ -219,6 +217,8 @@ our %_sysvirt_vm_state_reason_text = (
 
 sub assign
 {
+	require JSON;
+
 	my ($self, %args) = @_;
 
 	if (! $args{host} && ! $args{clear} && ! $args{'clear-all'}) {
@@ -237,7 +237,7 @@ sub assign
 
 	my $assignments = $cib->resource_attr(type => 'meta', key => 'assignments', resource => $self->{vm_name});
 	if (defined($assignments)) {
-		$assignments = from_json($assignments);
+		$assignments = JSON::from_json($assignments);
 	}
 
 	# Read in the current assignments and merge them into the json assignments,
@@ -633,6 +633,18 @@ sub get_memory
 	return $mem_twig->text() / 1024;
 }
 
+sub set_memory
+{
+	my ($self, $mem) = @_;
+
+	my $twig = $self->get_twig();
+	my $mem_twig = $twig->first_child('currentMemory');
+	$mem_twig->set_att('unit', 'MiB');
+	$mem_twig->set_text($mem);
+
+	return 1;
+}
+
 sub get_max_memory
 {
 	my $self = shift;
@@ -669,6 +681,17 @@ sub get_vcpus
 	return $vcpus;
 }
 
+sub set_vcpus
+{
+	my ($self, $count) = @_;
+
+	my $twig = $self->get_twig();
+	my $vcpu_twig = $twig->first_child('vcpu');
+	$vcpu_twig->set_att('current', $count);
+
+	return 1;
+}
+
 sub get_max_vcpus
 {
 	my $self = shift;
@@ -676,7 +699,7 @@ sub get_max_vcpus
 	my $twig = $self->get_twig();
 	my $vcpu_twig = $twig->first_child('vcpu');
 
-	return  $vcpu_twig->text();
+	return $vcpu_twig->text();
 }
 
 sub set_max_vcpus
@@ -808,16 +831,14 @@ sub _attach_devices
 	my $is_active = $self->is_active();
 
 	foreach my $device (@devices) {
+		$device->pre_attach($self);
 		my $xml = $device->get_xml();
-		if ($is_active) {
-			$device->pre_attach();
-		}
 
 		try {
 			$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		};
 		catch {
-			$device->post_detach();
+			$device->post_detach($self);
 			$self->throw("Failed to attach device to $self->{vm_name}.");
 		};
 
@@ -828,10 +849,14 @@ sub _attach_devices
 			catch {
 				my $e = $@;
 				eval { $dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG); };
-				$device->post_detach();
+				$device->post_detach($self);
 				$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
 			};
 		}
+		# Add the device to the end of the XML device list that is memory resident
+		# in the twig of $self to remain consistent with XML maintained by libvirt.
+		# This prevents us from having to reload the XML from libvirt.
+		$self->add_twig_child('domain.devices', $device->get_twig());
 	}
 
 	return 1
@@ -889,7 +914,7 @@ sub _detach_devices
 			$self->throw("Failed to detach device from $self->{vm_name}.");
 		};
 
-		$device->post_detach();
+		$device->post_detach($self);
 	}
 
 	return 1;
@@ -1038,7 +1063,7 @@ sub get_vm_by_name
 
 	my $config;
 	try {
-		$config = $vm->get_attr(type => 'meta', key => 'config_last_updated');
+		$config = $vm->get_pcs_attr(type => 'meta', key => 'config_last_updated');
 	};
 
 	return undef if ! defined($config);
@@ -1193,11 +1218,47 @@ sub get_snapshot_xml
 	throw("Could not open $files[0]: $!");
 }
 
-sub get_attr
+sub get_pcs_attr
 {
 	my ($self, %opts) = @_;
 
 	return Redmirror::Pacemaker->resource_attr(%opts, resource => $self->{vm_name});
+}
+
+sub get_next_disk_letter
+{
+	my ($self, $bus) = @_;
+
+	if (! defined($bus)) {
+		$self->throw("You must pass a bus for which to get the next disk letter.");
+	}
+
+	my %bus_prefix = (
+		ide		=> 'hd',
+		scsi	=> 'sd',
+		virtio	=> 'vd'
+	);
+
+	my $bus_prefix = $bus_prefix{$bus};
+
+	# Assume SCSI if the bus is unknown
+	$bus_prefix //= 'sd';
+
+	# 1. Find all of the disks with the same bus type.
+	# 2. Get their target dev (e.g. sda).
+	# 3. Cut off the prefix (leaving the suffix "a").
+	# 4. Convert the suffix to an integer and sort.
+	# 5. Get the last element, increment it, and convert back to a string.
+	# 6. Return
+	my @twigs = $self->get_twig()->first_child('devices')->children('disk');
+	my @targets = map { $_->first_child('target')->att('dev') } @twigs;
+	@targets = grep { /^$bus_prefix/ } @targets;
+	@targets = map { atoi26(substr($_, length($bus_prefix))) } @targets;
+	@targets = sort { $a <=> $b } @targets;
+	my $last = pop(@targets);
+	$last //= 0;
+
+	return $bus_prefix . itoa26($last+1);
 }
 
 sub _pcs_resource
@@ -1229,6 +1290,8 @@ sub _assignment_clear_reason
 
 sub _assignment_update
 {
+	require JSON;
+
 	my ($self, $assignments, $cib) = @_;
 
 	my %strongest_reason;
@@ -1263,7 +1326,7 @@ sub _assignment_update
 			"$strongest_reason{$h}_$self->{vm_name}", $self->{vm_name}, $h, $strongest_score{$h});
 	}
 
-	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . to_json($assignments));
+	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . JSON::to_json($assignments));
 }
 
 sub _update_config_date
@@ -1280,7 +1343,7 @@ sub _config_sync
 {
 	my $self = shift;
 
-	my $last_updated = $self->get_attr(type => 'meta', key => 'config_last_updated');
+	my $last_updated = $self->get_pcs_attr(type => 'meta', key => 'config_last_updated');
 	my ($location, $pcs_mod_epoch) = split(',', $last_updated);
 
 	my $force_update = 0;
@@ -1309,7 +1372,7 @@ sub _config_sync
 		$pcs_mod_epoch = time();
 	}
 
-	my $config = $self->get_attr(type => 'instance', key => 'config');
+	my $config = $self->get_pcs_attr(type => 'instance', key => 'config');
 	if (! $config) {
 		$self->throw("Could not determine the Libvirt configuration file for $self->{vm_name}.");
 	}
@@ -1859,7 +1922,7 @@ The tag of the snapshot.
 =back
 
 
-=item my $value = $vm->get_attr(I<%opts>);
+=item my $value = $vm->get_pcs_attr(I<%opts>);
 
 Returns the value of a crm attribute of $vm given a type and key.
 
@@ -1878,7 +1941,7 @@ you choose.
 
 =back
 
-I<Example>: my $config = $vm->get_attr(type => instance, key => config);
+I<Example>: my $config = $vm->get_pcs_attr(type => instance, key => config);
 
 
 =back

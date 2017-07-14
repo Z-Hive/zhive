@@ -23,8 +23,6 @@ use warnings;
 
 use Redmirror::Exception;
 
-use XML::Twig;
-
 sub _class_vars_serializable
 {
 	my $self = shift;
@@ -73,7 +71,13 @@ sub set_xml
 # "xml" and "twig" should not be accessed directly.
 sub get_twig
 {
+	require XML::Twig;
+
 	my $self = shift;
+
+	if (defined($self->{twig}) && defined($self->{xml})) {
+		$self->throw("Twig and XML are mutually exclusive. This should never happen.");
+	}
 
 	if (! defined($self->{twig}) && defined($self->{xml})) {
 		my $twig = XML::Twig->new();
@@ -217,25 +221,61 @@ sub match_dots
 	return 0;
 }
 
-sub set_attr
+sub set_twig_attr
 {
 	my ($self, %attrs) = @_;
 
 	foreach my $dotpath (keys %attrs) {
-		$self->_set_attr($dotpath, $attrs{$dotpath}, $self->get_twig());
+		$self->_set_twig_attr($dotpath, $attrs{$dotpath});
 	}
 }
 
-sub _set_attr
+sub _set_twig_attr
 {
-	my ($self, $dotpath, $value, $twig) = @_;
+	my ($self, $dotpath, $value) = @_;
+
+	my $twig = $self->_get_twig_by_attr_path($dotpath);
 
 	my @dots = split(/\./, $dotpath);
 
-	my $tag = shift(@dots);
+	my $attr = pop(@dots);
 
+	if (defined($value)) {
+		if ($attr eq '#PCDATA') {
+			$twig->set_text($value);
+		}
+		else {
+			$twig->set_att($attr, $value);
+		}
+	}
+	else {
+		$twig->del_att($attr);
+	}
+}
+
+# Given a dotted path to an attribute, return the child-most twig. For example:
+#   disk.address.bus returns the twig for the <address> element
+sub _get_twig_by_attr_path
+{
+	my ($self, $dotpath) = @_;
+
+	my @dots = split(/\./, $dotpath);
+	pop(@dots);
+
+	return $self->_get_twig_by_path(join('.', @dots));
+}
+
+# Given a dotted path to an element, return that element twig. For example:
+#   disk.address returns the twig for the <address> element
+sub _get_twig_by_path
+{
+	my ($self, $dotpath, $twig) = @_;
+	$twig //= $self->get_twig();
+
+	my @dots = split(/\./, $dotpath);
+	my $tag = shift(@dots);
 	if (@dots == 0) {
-		$self->throw("Expecting to recurse, but the path '$dotpath' is too short.");
+		return $twig;
 	}
 
 	my $twig_tag = $twig->tag();
@@ -243,38 +283,50 @@ sub _set_attr
 		$self->throw("tag mismatch ($twig_tag vs $tag)");
 	}
 
-	if (@dots == 1) {
-		if (defined($value)) {
-			if ($dots[0] eq '#PCDATA') {
-				$twig->set_text($value);
-			}
-			else {
-				$twig->set_att($dots[0], $value);
-			}
-		}
-		else {
-			$twig->del_att($dots[0]);
-		}
+	my @children = $twig->children($dots[0]);
+	if (@children > 1) {
+		$self->throw("Finding attributes where there are multiple tags with the same name (tag = <$dots[0]>) is not supported.", data => $twig->sprint());
 	}
-	else {
-		my @children = $twig->children($dots[0]);
-		if (@children > 1) {
-			$self->throw("Setting attributes where there are multiple tags with the same name (tag = '$dots[0]') is not supported.", data => $twig->sprint());
-		}
-		elsif (@children == 0) {
-			$self->throw("Could not find children with tag of '$dots[0]'.", data => $twig->sprint());
-		}
+	elsif (@children == 0) {
+		$self->throw("Could not find child of <$twig_tag> with tag of <$dots[0]>.", data => $twig->sprint());
+	}
 
-		return $self->_set_attr(join('.', @dots), $value, $children[0]);
-	}
+	return $self->_get_twig_by_path(join('.', @dots), $children[0]);
 }
 
-sub del_attr
+# Given a dotted path to an element, add a twig as the last child to that
+# element. For example:
+#   Given domain.devices which contains a list of existing elements, add $twig
+#   to the end of that list.
+sub add_twig_child
+{
+	my ($self, $dotpath, $twig) = @_;
+
+	my $parent = $self->_get_twig_by_path($dotpath);
+	return $twig->paste(last_child => $parent);
+}
+
+sub get_twig_attr
+{
+	my ($self, $dotpath) = @_;
+
+	my $twig = $self->_get_twig_by_attr_path($dotpath);
+	if (!$twig) {
+		return undef;
+	}
+
+	my @dots = split(/\./, $dotpath);
+	my $attr = pop(@dots);
+
+	return $twig->att($attr);
+}
+
+sub del_twig_attr
 {
 	my ($self, @attrs) = @_;
 
 	foreach my $dotpath (@attrs) {
-		$self->_set_attr($dotpath, undef, $self->get_twig());
+		$self->_set_twig_attr($dotpath, undef);
 	}
 }
 
@@ -341,15 +393,30 @@ sub _hash_to_dots
 
 sub TO_JSON
 {
+	require Storable;
+
 	my $self = shift;
 
-	# We serialize the twig by passing the xml.
+	my $ret;
+
+	# We serialize the Twig by passing the xml. We do not want to mess with the existing
+	# twig during serialization, and we cannot dclone a twig. Instead, move the Twig out,
+	# dclone, set the XML, and put the Twig back into $self, then return the clone.
 	if (defined($self->{twig}) && ! defined($self->{xml})) {
-		my $xml = $self->get_xml();
-		$self->{xml} = $xml if (defined($xml));
+		my $twig = $self->{twig};
+		delete($self->{twig});
+
+		$ret = Storable::dclone($self);
+		my $xml = $twig->sprint();
+		$ret->{xml} = $xml if (defined($xml));
+
+		$self->{twig} = $twig;
+	}
+	else {
+		$ret = $self;
 	}
 
-	return $self->SUPER::TO_JSON();
+	return $ret->SUPER::TO_JSON();
 }
 
 1;
@@ -425,7 +492,7 @@ If a match is found for every element of I<@dotstring_list>, returns 1,
 otherwise returns 0.
 
 
-=item $obj->set_attr(I<%attrs>);
+=item $obj->set_twig_attr(I<%attrs>);
 
 Set the specified attributes. If an attribute does not exist, it will be
 added. The key of the hash is the dotted heirarchy of the device's XML
@@ -433,10 +500,10 @@ and the value is what to set that attribute to (e.g. disk.alias.name =>
 'virtio-disk0' would set disk.alias.name to virtio-disk0).
 
 
-=item $obj->del_attr(I<@attrs>);
+=item $obj->del_twig_attr(I<@attrs>);
 
 Delete the specified attributes. Attributes are in the dotted heirarchy
-format as seen in set_attr(), but the value is omitted.
+format as seen in set_twig_attr(), but the value is omitted.
 
 =item @hashes = Redmirror::Object::XML::hash_dedupe(I<@hashes>);
 

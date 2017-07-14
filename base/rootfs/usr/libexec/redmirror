@@ -62,7 +62,7 @@ pre_start()
 		done
 
 		# Attempt to connect DRBDs in parallel
-		drbd-connect-all-slowly &
+		drbd-reconnect &
 	fi
 }
 

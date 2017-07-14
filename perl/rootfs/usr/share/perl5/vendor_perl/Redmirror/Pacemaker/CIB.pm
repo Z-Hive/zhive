@@ -27,7 +27,6 @@ use Redmirror::Common;
 use Redmirror::Exception;
 
 use File::Temp qw/tempfile/;
-use XML::LibXML::Simple;
 
 sub _class_api_methods
 {
@@ -115,10 +114,12 @@ sub resource_attr
 
 sub _parse_xml
 {
+	require XML::LibXML::Simple;
+
 	my $self = shift;
 
 	$self->_init_tmpfile();
-	return XMLin($self->{_tmpfile}, ForceArray => [ 'rsc_location', 'nvpair', 'op' ]);
+	return XML::LibXML::Simple::XMLin($self->{_tmpfile}, ForceArray => [ 'rsc_location', 'nvpair', 'op' ]);
 }
 
 sub _init_tmpfile

@@ -28,7 +28,6 @@ use Redmirror::API::Request;
 use Redmirror::Template;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
-use XML::LibXML::Simple;
 use Sys::Hostname;
 use IO::Select;
 use Socket;
@@ -496,11 +495,15 @@ sub new_current_uuid
 
 sub pre_attach
 {
-	my $self = shift;
+	my ($self, $vm) = @_;
 
-	my $ll_dev = $self->get_ll_dev();
+	if ($vm->is_active()) {
+		my $ll_dev = $self->get_ll_dev();
+		$ll_dev->pre_attach($vm);
+		$self->primary();
+	}
 
-	return $ll_dev->pre_attach() && $self->primary();
+	return $self->SUPER::pre_attach($vm);
 }
 
 sub post_detach
@@ -739,6 +742,8 @@ sub sh_status
 
 sub dump_xml_all
 {
+	require XML::LibXML::Simple;
+
 	open(my $in, 'drbdadm dump-xml|')
 		or throw("Cannot dump DRBD xml: $!");
 
@@ -746,7 +751,7 @@ sub dump_xml_all
 	{ local $/; $xml = <$in>; }
 	close($in);
 
-	my $resources =  XMLin($xml,
+	my $resources = XML::LibXML::Simple::XMLin($xml,
 						ForceArray => 'section',
 							KeyAttr => {
 								section => 'name',
@@ -871,6 +876,8 @@ sub _sh_status_validate
 
 sub _drbd_dump_xml
 {
+	require XML::LibXML::Simple;
+
 	my $self = shift;
 
 	my $err;
@@ -881,7 +888,7 @@ sub _drbd_dump_xml
 		$self->throw("Could not run drbdadm dump-xml $self->{name}: $!: $err");
 	}
 
-	my $xml = XMLin($xml_raw,
+	my $xml = XML::LibXML::Simple::XMLin($xml_raw,
 		ForceArray => 'section',
 		KeyAttr => {
 			section => 'name',

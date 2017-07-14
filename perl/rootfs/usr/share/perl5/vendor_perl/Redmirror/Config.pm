@@ -23,16 +23,7 @@ use warnings;
 
 use Redmirror::Exception;
 
-require JSON::Relaxed;
-
-our $AUTOLOAD;
-
-sub _class_vars
-{
-	return {
-		config_hash => 'HASH',
-	};
-}
+use constant _DEFAULT_CONFIG_FILE => '/etc/redmirror/redmirror.conf.json';
 
 # These are the configuration defaults that Redmirror will used. They
 # can be overridden either by modifying /etc/redmirror/redmirror.conf.json
@@ -63,8 +54,19 @@ our $global_config = {
 		}
 };
 
+our $AUTOLOAD;
+
+sub _class_vars
+{
+	return {
+		config_hash => 'HASH',
+	};
+}
+
 sub new
 {
+	require JSON::Relaxed;
+
 	my ($class, %args) = @_;
 
 	# If a config_hash is being passed, use it verbatim.
@@ -72,27 +74,32 @@ sub new
 		return $class->SUPER::new(%args);
 	}
 
-	# Otherwise, parse the config file and merge it into the global defaults.
-	$args{config_file} //= '/etc/redmirror/redmirror.conf.json';
+	if (defined($args{config_file}) && ! -e $args{config_file}) {
+		throw("Config file $args{config_file} does not exist.");
+	}
 
-	my $json;
-	if (open(my $fh, '<', $args{config_file})) {
-		while (defined(my $line = <$fh>)) {
-			$json .= $line;
-		}
-		close($fh);
-	}
-	else {
-		throw("Failed to open $args{config_file}: $!");
-	}
-	
-	my $file_conf = JSON::Relaxed::from_rjson($json);
-	if ($JSON::Relaxed::err_id) {
-		throw("$args{config_file}: $JSON::Relaxed::err_id: $JSON::Relaxed::err_msg");
-	}
+	# Otherwise, parse the config file and merge it into the global defaults.
+	$args{config_file} //= _DEFAULT_CONFIG_FILE;
 
 	my $conf = _clone_config($global_config);
-	_merge_config($file_conf, $conf);
+	if (-e $args{config_file}) {
+		my $json;
+		if (open(my $fh, '<', $args{config_file})) {
+			local $/;
+			$json = <$fh>;
+			close($fh);
+		}
+		else {
+			throw("Failed to open $args{config_file}: $!");
+		}
+		
+		my $file_conf = JSON::Relaxed::from_rjson($json);
+		if ($JSON::Relaxed::err_id) {
+			throw("$args{config_file}: $JSON::Relaxed::err_id: $JSON::Relaxed::err_msg");
+		}
+
+		_merge_config($file_conf, $conf);
+	}
 
 	return $class->SUPER::new(config_hash => $conf);
 }

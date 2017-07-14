@@ -33,8 +33,19 @@ sub detect
 	return $class->new(%args);
 }
 
+sub from_template
+{
+	my ($class, %vars) = @_;
+
+	my $xml = Redmirror::Template::parse_template('devices', $vars{type}, %vars);
+
+	return Redmirror::Device->from_xml($xml);
+}
+
 sub from_xml
 {
+	require XML::Twig;
+
 	my ($class, $xml) = @_;
 
 	my $twig = XML::Twig->new();
@@ -43,6 +54,8 @@ sub from_xml
 	return $class->from_twig($twig->root());
 }
 
+# from_twig is used by $vm->find_devices() in order to detect the
+# device object from the <device> twig.
 sub from_twig
 {
 	my ($class, $twig) = @_;
@@ -63,13 +76,13 @@ sub from_twig
 	return $device;
 }
 
-sub from_template
+sub load_template
 {
-	my ($class, %vars) = @_;
+	my ($self, %vars) = @_;
 
 	my $xml = Redmirror::Template::parse_template('devices', $vars{type}, %vars);
 
-	return Redmirror::Device->from_xml($xml);
+	return $self->set_xml($xml);
 }
 
 sub get_vm_name
@@ -114,16 +127,13 @@ sub del_boot_order
 
 sub pre_attach
 {
+	my ($self, $vm) = @_;
 	return 1;
 }
 
 sub post_detach
 {
-	return 1;
-}
-
-sub fixup_twig
-{
+	my ($self, $vm) = @_;
 	return 1;
 }
 

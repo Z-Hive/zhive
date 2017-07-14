@@ -45,7 +45,7 @@ if (!defined($vm)) {
 	exit 1;
 }
 
-my $value = $vm->get_attr(%opts);
+my $value = $vm->get_pcs_attr(%opts);
 
 print "$value\n" if defined($value) && !$quiet;
 

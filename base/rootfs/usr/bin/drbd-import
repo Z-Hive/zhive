@@ -56,7 +56,7 @@ sub usage
 	print STDERR "  in a disconnected state unless --connect is specified. The most common use\n";
 	print STDERR "  of drbd-import is after a failed node replacement where all remote DRBDs are\n";
 	print STDERR "  being imported, so generally you do not want to have them connected or it\n";
-	print STDERR "  will cause excessive disk IO. See drbd-connect-all-slowly.\n";
+	print STDERR "  will cause excessive disk IO. See drbd-reconnect.\n";
 
 	return 1;
 }
