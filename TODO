@@ -9,7 +9,6 @@ Release:
 	* RATIONALE
 
 	* Pool refactor:
-		* detect pool in drbd-snapshot-all with lvs -o pool_lv
 		* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
 		* refactor thin_metadump to check that segment1 -> type
 			is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
@@ -19,7 +18,7 @@ Release:
 		* Default Corosync with authkeys (corosync-keygen)
 
 	* Config:
-		* Add options to drbd-connect-all-slowly for timeout, max-tries and parallel
+		* Add options to drbd-reconnect for timeout, max-tries and parallel
 		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
 			# Make it so I can assign ionice granularities per process:
 			* kernel.sched_rt_runtime_us=-1
@@ -27,19 +26,28 @@ Release:
 	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
 
 	* Redmirror::VM
-		* ->snapshot returns Redmirror::VM::Snapshot obj
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
+		* update get_set to validate units for memory
+
+	* Redmirror::Template
+		* Support syntax like ${arg0|dev|foo:bar}
+
+	* vm-attach
+		* fix multiple disk attach not working with auto-incremented target devices
+		* profile disk attaching usiny NYT::Prof
 
 	* vm-add
 		* --from-snapshot <full snapshot name>
+			* Add disks?
 
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
 
 	* vm-snapshot
 		* --delete
+			* remove drbd-snapshot-all
 		* --pause: pauses VM during snapshot
 		* Must snapshot where its running or at least have an up-to-date-config
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
@@ -70,6 +78,7 @@ Release:
 		* Assignment reasons are now delimited by '_' instead of '-'
 			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
+		* redmirror.conf is now JSON. Convert legacy_bash if any.
 
 	* Lsyncd:
 		* Disable delete option for the keys directory
@@ -221,8 +230,7 @@ ocf:
 	* drbd-vol-transfer:
 		user origin order and snapshot new volumes from origin volumes before syncing them (after syncing origin)
 	* man pages
-	* drbd-connect-all-slowly
-		* set simultaneous as an argument or redmirror.conf option
+	* drbd-reconnect
 		* prioritize outdated volumes to connect first since they are running on the peer
 	* busy wait sleep backoff (.1, .5, 1, ...)
 	* split brain fencing
