@@ -275,14 +275,14 @@ sub drbd_add
 
 sub drbd_import
 {
-	my ($self, @drbds) = @_;
+	my ($self, @drbd_names) = @_;
 
 	my $opts = {};
-	if (ref($drbds[0]) eq 'HASH') {
-		$opts = shift(@drbds);
+	if (ref($drbd_names[0]) eq 'HASH') {
+		$opts = shift(@drbd_names);
 	}
 
-	return if !@drbds;
+	return if !@drbd_names;
 
 	my $local_host = hostname();
 	my $remote_host = $opts->{remote_host};
@@ -304,7 +304,7 @@ sub drbd_import
 
 	my $pool_local = $self->get_pool($opts->{local_pool});
 	my $req_remote = Redmirror::API::Request->new(host => $remote_host);
-	my $drbd_list = $req_remote->add($self)->drbd_list(@drbds);
+	my $drbd_list = $req_remote->add($self)->drbd_list(@drbd_names);
 
 	async_send_requests($req_remote);
 
@@ -1331,12 +1331,6 @@ sub vm_add
 	return $vm;
 }
 
-sub vm_disk_add
-{
-	my ($self, @disks) = @_;
-
-}
-
 sub vm_import
 {
 	my ($self, @xml_files) = @_;
@@ -2050,9 +2044,21 @@ L<Redmirror::Object>
 
 =over 4
 
+=item my @pools = $r->get_pools(I<$pool_name>);
+
+Returns an array of L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool>
+objects.
+
+
+I<$pool_name> is optional and can be either the pool name, or
+vg_name/pool_name. Either way, it must define a unique pool.
+
+
 =item my $pool = $r->get_pool(I<$pool_name>);
 
-Returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object.
+Returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object. Throws
+if more than one pool is found. You may define a default pool in
+/etc/redmirror/redmirror.conf.json.
 
 I<$pool_name> is optional and can be either the pool name, or
 vg_name/pool_name. Either way, it must define a unique pool.
@@ -2183,9 +2189,9 @@ Allowed options are:
 
 Disconnect the DRBD prior to cloning it. Default is 1.
 
-=item snap_local => 1
+=item snap_local => 0|1
 
-Only clone locally.
+Only clone locally. Default is 0.
 
 =item date => I<date>
 
@@ -2228,7 +2234,7 @@ Tag of the snapshot(s) to revert from.
 =back
 
 
-=item $r->drbd_delete(\%opts, @drbd_names)
+=item $r->drbd_delete(I<\%opts>, I<@drbd_names>)
 
 Delete the specified DRBD(s). The lower level devices for deleted DRBDs
 are renamed to I<date>_deleted_<name>-drbd. Allowed options are:
@@ -2484,12 +2490,16 @@ reverting. Defaults to C<reverted>.
 =back
 
 
-=item my $vm = $r->vm_add_from_snapshot(I<$snapshot>[, I<$new_name>]);
+=item my $vm = $r->vm_add_from_snapshot(I<$snapshot>[, I<$new_name>[, I<@devices>]]);
 
 Add a VM from a snapshot. If I<$new_name> is not specified, it will use
 the name of the VM from the snapshot. This is useful if you are adding
-a VM from a snapshot of a VM that was deleted. I<$snapshot> is the exact
-name of a VM snapshot in the format C<YYYY-mm-dd-HH-MM-SS_tag_vm-name>.
+a VM from a snapshot of a VM that was deleted.
+
+I<@devices> is an array of L<Redmirror::Device>::* objects. Each device
+will be attached to the new VM after it is created.
+
+I<$snapshot> is the exact name of a VM snapshot in the format C<YYYY-mm-dd-HH-MM-SS_tag_vm-name>.
 
 
 =item my $vm = $r->vm_add(I<%opts>);

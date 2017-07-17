@@ -1693,6 +1693,11 @@ only update the config.
 Returns the currently set memory. Uses the inactive config.
 
 
+=item $vm->set_memory(I<$memory>);
+
+Set the memory to I<$memory>. Units is MiB. Updates the inactive config.
+
+
 =item my $memory_max = $vm->get_max_memory();
 
 Returns the currently set maximum memory. Uses the inactive config.
@@ -1707,6 +1712,11 @@ config.
 =item my $vcpus = $vm->get_vcpus();
 
 Returns the currently set vcpus. Uses the inactive config.
+
+
+=item $vm->set_vcpus(I<$memory>);
+
+Set the vcpus to I<$vcpus>. Updates the inactive config.
 
 
 =item my $vcpus_max = $vm->get_max_vcpus();
@@ -1942,6 +1952,13 @@ you choose.
 =back
 
 I<Example>: my $config = $vm->get_pcs_attr(type => instance, key => config);
+
+
+=item my $disk_letter = $vm->get_next_disk_letter(I<$bus>);
+
+Given I<$bus>, return the next disk letter. For example, if you pass
+C<scsi>, and you have one SCSI disk attached as C<sda>, this method will
+return C<sdb>.
 
 
 =back

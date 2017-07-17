@@ -164,7 +164,8 @@ sub ll_dev_snapshot
 	return $ll_dev->ll_dev_snapshot(@args);
 }
 
-sub clone {
+sub clone
+{
 	my ($self, @args) = @_;
 
 	return $self->snapshot(@args, clone => 1);
@@ -183,24 +184,10 @@ sub pre_attach
 	return $self->SUPER::pre_attach($vm);
 }
 
-sub _get_twig_path
-{
-	my $twig = shift;
-
-	my $path;
-	my $source = $twig->first_child('source');
-	if ($source) {
-		$path = $source->att('dev');
-		$path //= $source->att('file');
-	}
-
-	return $path;
-}
-
 # Set the appropriate source.dev or source.file to the device path.
 sub update_disk_path
 {
-	my ($self) = @_;
+	my $self = shift;
 
 	my $path = $self->get_path();
 	my $twig = $self->get_twig();
@@ -219,6 +206,20 @@ sub update_disk_path
 	}
 	else {
 		throw("Twig has no source, cannot update path", data => $twig);
+	}
+
+	return $path;
+}
+
+sub _get_twig_path
+{
+	my $twig = shift;
+
+	my $path;
+	my $source = $twig->first_child('source');
+	if ($source) {
+		$path = $source->att('dev');
+		$path //= $source->att('file');
 	}
 
 	return $path;
@@ -387,9 +388,11 @@ L<Redmirror::Object>
 
 =over 4
 
-=item my $disk = Redmirror::Device::Disk->detect(%opts);
+=item my $disk = Redmirror::Device::Disk->detect(I<%opts>);
 
-Detects the class of given arguments and returns appropriate disk object. Allowed arguments are:
+Detects the class of given arguments and returns appropriate disk object.
+
+Allowed arguments are:
 
 =over 4
 
@@ -407,24 +410,55 @@ Device path
 
 =back
 
+
 =item my $path = $disk->get_path();
 
-Returns the path of $disk
+Returns the path of $disk.
+
 
 =item my $name = $disk->get_name();
 
-Returns the name of $disk
+Returns the name of $disk.
+
 
 =item my $size = $disk->getsize64();
 
-Returns the size (in bytes) of $disk
+Returns the size (in bytes) of $disk.
+
 
 =item my $ll_dev = $disk->get_ll_dev();
 
-Returns lower level device of $disk. This function is only useful for disk objects that have a lower level device, such as DRBD and LUKS.
+Returns lower level device of $disk. This function is only useful for
+disk objects that have a lower level device, such as DRBD and LUKS.
+
 
 =item my $minor = $disk->get_minor();
 
 Returns the minor of $disk
+
+
+=item $disk->ll_dev_snapshot(I<@args>);
+
+Snapshots $disk's lower level device, if one can be found, otherwise
+returns undef. Arguments for this method depend on the lower level device.
+
+
+=item my $clone = $disk->clone(I<@args>);
+
+Clone $disk into a new L<Redmirror::Device::Disk> of the same
+time. I<@args> varies depending on the type of L<Redmirror::Device::Disk>
+object you are working with.
+
+
+=item $disk->pre_attach(I<$vm>);
+
+Get the next disk letter for $disk for the purpose of attaching it to I<$vm>.
+
+
+=item $disk->update_disk_path();
+
+Updates the disk path set in the twig of $disk to the one configured in
+the object.
+
 
 =back

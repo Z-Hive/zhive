@@ -167,6 +167,12 @@ Detect the Redmirror::Device class and returns it. Since this method is
 in the base class, it will return a generic Redmirror::Device object.
 
 
+=item my $dev = Redmirror::Device->from_template(I<$type>, I<%vars>);
+
+Returns a device object of I<$type> from the template variables I<%vars>. See
+L<Redmirror::Template> for more information.
+
+
 =item my $dev = Redmirror::Device->from_xml(I<$xml>);
 
 Returns a device object from I<$xml>. This method detects the appropriate
@@ -185,20 +191,26 @@ path in I<$twig> determine that it is an LVM thin device and return a
 L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
 
 
-=item my $dev = Redmirror::Device->from_template(I<$type>, I<%vars>);
+=item $dev->load_template(I<%vars>);
 
-Returns a device object of I<$type> from the template variables I<%vars>. See
-L<Redmirror::Template> for more information.
+Load an XML template for $dev. See templates in /etc/redmirror/templates/
+for template variables.
+
+
+=item my $vm_name = $dev->get_vm_name();
+
+Get the name of the VM that $dev is attached to. This method only works
+if $dev was retrieved from $vm->find_devices().
 
 
 =item $dev->set_boot_order(I<$order>);
 
-
+Set the boot order to I<$order> for $dev.
 
 
 =item $dev->del_boot_order();
 
-
+Clear the boot order for $dev.
 
 
 =item $dev->pre_attach();

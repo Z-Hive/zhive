@@ -424,57 +424,62 @@ Redmirror::Common - Common store of helpful methods used through perl-Redmirror.
 
 =over 4
 
-=item Error(@txt);
+=item Error(I<@txt>);
 
 Prints an error message in the following format:
 
 print STDERR "Error: " . join(' ', @txt) . "\n";
 
 
-=item my $alpha = itoa26($int);
+=item my $alpha = itoa26(I<$int>);
 
 Returns a base-26 string given an integer, where 1 = a, .., 26 = z, 27 =
 aa, etc. Returns an empty string if a number less than 1 is passed.
 
 
-=item my $int = atoi26($alpha);
+=item my $int = atoi26(I<$alpha>);
 
 Returns a base-10 number given a base-26 string, where a = 1, ..., z =
 26, aa = 27, etc.
 
 
-=item my $gcd = gcd($int1, $int2);
+=item my $gcd = gcd(I<$int1>, I<$int2>);
 
-Returns the greatest common denominator of $int1 and $int2.
-
-
-=item my $lcm = lcm($int1, $int2);
-
-Returns the least common multiple of $int1 and $int2.
+Returns the greatest common denominator of I<$int1> and I<$int2>.
 
 
-=item my $rand = randbytes_base64($bytes, $eol);
+=item my $lcm = lcm(I<$int1>, I<$int2>);
+
+Returns the least common multiple of I<$int1> and I<$int2>.
+
+
+=item my $gc_prefix = gc_prefix(I<@strings>);
+
+Takes an array of strings and returns the greatest common prefix. For example, the greatest common prefix of sda, C<sdb>, and C<sdc> is C<sd>.
+
+
+=item my $rand = randbytes_base64(I<$bytes>[, I<$eol>]);
 
 Returns base64-encoded random bytes given the number of bytes to retrieve
 and optionally an end of line character. See L<MIME::Base64> for the
 behavior of $eol.
 
 
-=item my $output = popen(@cmd);
+=item my $output = popen(I<@cmd>);
 
 Retrieve the output of a command and comma separated list of
 arguments. STDERR is not redirected. As with most forking calls, $? can
 provide process information.
 
 
-=item my $output = popen3([ @cmd ], \$stdin, \$stdout, \$stderr);
+=item my $output = popen3([ I<@cmd> ], I<\$stdin>, I<\$stdout>, I<\$stderr>);
 
-Execute @cmd, send to it $stdin via STDIN, and collect STDOUT and STDERR
-to $stdout and $stderr respectively. As a convenience, popen3() returns
+Execute I<@cmd>, send to it $stdin via STDIN, and collect STDOUT and STDERR
+to I<$stdout> and I<$stderr> respectively. As a convenience, popen3() returns
 STDOUT that was collected from the command even if undef is passed as
-\$stdout. Note that any of STDIO variables can be passed as undef. If
-\$stdout or \$stderr are filehandles, then the output which @cmd provided
-will be written to those file handles. At this time, \$stdin does not
+I<\$stdout>. Note that any of STDIO variables can be passed as undef. If
+I<\$stdout> or \$stderr are filehandles, then the output which I<@cmd> provided
+will be written to those file handles. At this time, I<\$stdin> does not
 support a filehandle as an input. As with most forking calls, $? can
 provide process information.
 

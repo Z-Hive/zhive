@@ -500,6 +500,15 @@ and the value is what to set that attribute to (e.g. disk.alias.name =>
 'virtio-disk0' would set disk.alias.name to virtio-disk0).
 
 
+=item $obj->add_twig_child(I<$dotpath>, I<$twig>);
+
+Add I<$twig> to $obj's twig at I<$dotpath>.
+
+=item my $attr = $obj->get_twig_attr(I<$dotpath>);
+
+Returns the attribute defined at I<$dotpath> of $obj's twig.
+
+
 =item $obj->del_twig_attr(I<@attrs>);
 
 Delete the specified attributes. Attributes are in the dotted heirarchy
