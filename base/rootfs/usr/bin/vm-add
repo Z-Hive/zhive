@@ -85,8 +85,14 @@ if ($opts{type}) {
 		my $opts = $2;
 		my @opts = split(/,/, $opts) if defined $opts;
 
+		my $arg_num = 0;
 		foreach my $opt (@opts) {
 			my ($var, $val) = split(/=/, $opt);
+			if (!defined($val)) {
+				$val = $var;
+				$var = "arg$arg_num";
+				$arg_num++;
+			}
 			if (defined($vm_opts{template}->{$var}) && $vm_opts{template}->{$var} ne $val) {
 				print STDERR "WARNING: Replacing VM option $var $vm_opts{template}->{$var} with $val.\n";
 			}
@@ -106,8 +112,14 @@ foreach my $disk_opts (@{ $opts{disks} }) {
 	my @opts = split(/,/, $disk_opts);
 	$drbd{size} = shift @opts;
 
+	my $arg_num = 0;
 	foreach my $opt (@opts) {
 		my ($var, $val) = split(/=/, $opt);
+		if (!defined($val)) {
+			$val = $var;
+			$var = "arg$arg_num";
+			$arg_num++;
+		}
 		$drbd{$var} = $val;
 	}
 
@@ -122,8 +134,15 @@ foreach my $device (@ARGV) {
 	($device{type}, $opts) = split(/:/, $device);
 
 	my @opts = split(/,/, $opts) if $opts;
+
+	my $arg_num = 0;
 	foreach my $opt (@opts) {
 		my ($var, $val) = split(/=/, $opt);
+		if (!defined($val)) {
+			$val = $var;
+			$var = "arg$arg_num";
+			$arg_num++;
+		}
 		$device{$var} = $val;
 	}
 	push(@devices, Redmirror::Device->from_template(%device));

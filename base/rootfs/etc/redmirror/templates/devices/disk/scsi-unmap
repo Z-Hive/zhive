@@ -2,8 +2,8 @@
   <driver name='qemu' type='raw' cache='none' io='native' discard='unmap'/>
   <source dev='${vol|arg0}'/>
   <target
-  ?{dev}  dev='$dev'
-    bus='scsi'/>
+  ?{dev|arg1}  dev='${dev|arg1}'
+  bus='scsi'/>
   ?{serial}  <serial>$serial</serial>
   ?{unit}  <address type='drive' controller='${controller:0}' bus='${bus:0}' target='${target:0}' unit='$unit'/>
 </disk>

@@ -55,8 +55,17 @@ sub parse_template
 	while (my $line = <$fh>) {
 		# Enable the syntax of omitting lines by placing ?{var} at the beginning of the line.
 		# If the var is undefined, skip the line.
-		if ($line =~ s/^\s*\?{(\w+)}//) {
-			next unless defined($vars{$1});
+		if ($line =~ s/^\s*\?{([\w\|]+)}//) {
+			my @keys = split(/\|/, $1);
+			my $next = 1;
+			foreach my $key (@keys) {
+				# If we were passed $key, we do not want to skip the line.
+				if (defined($vars{$key})) {
+					$next = 0;
+					last;
+				}
+			}
+			next if $next;
 		}
 
 		while ($line =~ /(\$(\w+))/g || $line =~ /(\${([\w\|]+)})/ || $line =~ /(\${([\w\|]+):([^}]+)})/g) {

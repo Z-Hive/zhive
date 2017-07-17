@@ -159,8 +159,14 @@ sub attach
 		my %vars;
 		$vars{type} = $template;
 
+		my $arg_num = 0;
 		foreach my $opt (@opts) {
 			my ($var, $val) = split(/=/, $opt);
+			if (!defined($val)) {
+				$val = $var;
+				$var = "arg$arg_num";
+				$arg_num++;
+			}
 			$vars{$var} = $val;
 		}
 
