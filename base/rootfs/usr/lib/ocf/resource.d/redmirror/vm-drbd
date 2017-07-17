@@ -1108,10 +1108,10 @@ EMULATOR_STATE="${HA_RSCTMP}/VirtualDomain-${DOMAIN_NAME}-emu.state"
 
 # Retrieve the drbd volumes attached to the $DOMAIN_NAME.
 if [ -n "$OCF_RESKEY_snapshot" ] && [ -e "$OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist" ]; then
-	DRBD_RESOURCES="`cat $OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5`"
+	DRBD_RESOURCES="`cat $OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5 |sort -u`"
 	LUKSVOLS=`cat $OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`
 else
-	DRBD_RESOURCES="`virsh domblklist $DOMAIN_NAME |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5`"
+	DRBD_RESOURCES="`virsh domblklist $DOMAIN_NAME |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5 |sort -u`"
 	LUKSVOLS=`virsh domblklist $DOMAIN_NAME |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`
 fi
 
