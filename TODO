@@ -47,9 +47,6 @@ Release:
 		* profile disk attaching usiny NYT::Prof
 
 	* Redmirror::Template
-		* Supports ?{foo|bar} in template parser
-		* Make sure any device parse (vm-add, vm-device, etc) supports arg0 (if not var=val, assume value and populate arg[0-9] as the var)
-		* Update disk templates to have ?{dev} on its own line
 		* Create pod documentation that demonstrates the functionality and capability of our templates
 		* Added method to take "template:var=val,var=val,..." strings and turns them into a hash
 
