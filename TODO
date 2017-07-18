@@ -16,13 +16,10 @@ Release:
 
 	* Redmirror
 		* vm_snapshot_delete
-			* get_disk_paths
-			* construct name from above
 			* use lvm->lv-List to get objects
 			* $lv->delete()
 
 	* Redmirror::VM
-		* add get_disk_paths
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
