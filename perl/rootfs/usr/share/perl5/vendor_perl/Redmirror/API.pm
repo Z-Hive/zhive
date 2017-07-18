@@ -50,7 +50,7 @@ sub _can_deserialize
 	my $ok = [
 		qr/^Redmirror::Device::[a-zA-Z:]*$/,
 		qr/^Redmirror::Exception$/,
-		qr/^Redmirror::VM$/,
+		qr/^Redmirror::VM(::Snapshot)?$/,
 		qr/^Redmirror$/
 	];
 
@@ -58,10 +58,7 @@ sub _can_deserialize
 		return 1 if $class =~ $regex;
 	}
 
-	print STDERR "$class cannot deserialize\n";
-
-	return 1;
-	return 0;
+	$self->throw("$class cannot deserialize");
 }
 
 sub api_wrap_obj

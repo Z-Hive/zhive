@@ -121,7 +121,7 @@ sub get_vg
 	return $self->{vg};
 }
 
-sub _lvremove
+sub delete
 {
 	my $self = shift;
 
@@ -130,6 +130,10 @@ sub _lvremove
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	# Do our best to invalidate this object since it was deleted:
+	delete($self->{$_}) foreach keys %$self;
+	bless($self, 'LV_DELETED_OBJECT');
 
 	return 1;
 }

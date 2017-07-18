@@ -32,38 +32,53 @@ sub _class_api_methods
 	];
 }
 
+sub _api_local
+{
+	my $self = shift;
+
+	return {
+			%{ $self->SUPER::_api_local() },
+			snapshot_name => 1
+		};
+}
+
 sub _class_vars_serializable
 {
-my $self = shift;
+	my $self = shift;
 
-return {
-		%{ $self->SUPER::_class_vars_serializable() },
-		tag		=> 'snapshot_tag_t',
-		date	=> 'snapshot_date_t',
-	};
+	return {
+			%{ $self->SUPER::_class_vars_serializable() },
+			tag		=> 'snapshot_tag_t',
+			date	=> 'snapshot_date_t',
+		};
 }
 
 sub new
 {
+	require XML::Twig;
+
 	my ($class, %args) = @_;
 
-	if (! defined($args{xml})) {
-		throw("Redmirror::VM::Snapsot: 'xml' is a required attribute");
+	if (!defined($args{xml}) && !defined($args{vm_name})) {
+		throw("Redmirror::VM::Snapshot: Either 'xml' or 'vm_name' is a required attribute");
 	}
 	if (! defined($args{tag})) {
-		throw("Redmirror::VM::Snapsot: 'tag' is a required attribute");
+		throw("Redmirror::VM::Snapshot: 'tag' is a required attribute");
 	}
 	if (! defined($args{date})) {
-		throw("Redmirror::VM::Snapsot: 'date' is a required attribute");
+		throw("Redmirror::VM::Snapshot: 'date' is a required attribute");
 	}
 
-	# We need to parse the twig to get the name:
-	my $twig = XML::Twig->new();
-	$twig->parse($args{xml});
-	$twig = $twig->root();
+	my $twig;
+	if (defined($args{xml})) {
+		# We need to parse the twig to get the name:
+		$twig = XML::Twig->new();
+		$twig->parse($args{xml});
+		$twig = $twig->root();
 
-	delete($args{xml});
-	$args{vm_name} = $twig->first_child_text('name');
+		delete($args{xml});
+		$args{vm_name} = $twig->first_child_text('name');
+	}
 
 	return $class->SUPER::new(%args, twig => $twig);
 }
@@ -89,6 +104,20 @@ sub snapshot_name
 	return "$self->{date}_$self->{tag}_$self->{vm_name}";
 }
 
+sub snapshot_date
+{
+	my $self = shift;
+
+	return $self->{date};
+}
+
+sub snapshot_tag
+{
+	my $self = shift;
+
+	return $self->{tag};
+}
+
 sub get_snapshot
 {
 	my ($class, $snapshot_name) = @_;
@@ -98,6 +127,15 @@ sub get_snapshot
 	my $xml = Redmirror::VM::get_snapshot_xml($name, $date, $tag);
 
 	return Redmirror::VM::Snapshot->new(xml => $xml, tag => $tag, date => $date);
+}
+
+# This is overloaded because a snapshot does not have libvirt access, but
+# it does have an XML which is needed by many functions in the parent class.
+sub libvirt_get_xml
+{
+	my $self = shift;
+
+	return Redmirror::VM::get_snapshot_xml($self->{vm_name}, $self->{date}, $self->{tag});
 }
 
 1;

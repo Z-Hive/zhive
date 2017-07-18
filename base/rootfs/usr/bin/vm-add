@@ -44,9 +44,6 @@ GetOptions(
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
-# Unless specified, allow memory ballooning up to 4x the allocated memory by default.
-$vm_opts{template}->{memory_max} //= $vm_opts{template}->{memory} * 4;
-
 if (! defined($vm_opts{template}->{name})) {
 	print STDERR "Missing required argument name.\n";
 	usage() && exit 1;
@@ -55,16 +52,6 @@ if (! defined($vm_opts{template}->{name})) {
 if ($vm_opts{template}->{name} =~ m/^\d+/) {
 	print STDERR "VM name cannot start with a number. Aborting.\n";
 	usage() && exit 1;
-}
-
-if (! defined($vm_opts{template}->{memory})) {
-	print STDERR "Missing required argument memory.\n";
-	usage() && exit 1;
-}
-
-if (@{ $opts{isos} } > 2) {
-	print STDERR "You can only specify --iso up to two times.\n";
-	exit 1;
 }
 
 my $index = 1;
@@ -79,51 +66,36 @@ if ($r->vm_list($vm_opts{template}->{name})) {
 	exit 1;
 }
 
-if ($opts{type}) {
-	if ($opts{type} =~ m/^([^:]+):?(.*)$/) {
-		my $type = $1;
-		my $opts = $2;
-		my @opts = split(/,/, $opts) if defined $opts;
-
-		my $arg_num = 0;
-		foreach my $opt (@opts) {
-			my ($var, $val) = split(/=/, $opt);
-			if (!defined($val)) {
-				$val = $var;
-				$var = "arg$arg_num";
-				$arg_num++;
-			}
-			if (defined($vm_opts{template}->{$var}) && $vm_opts{template}->{$var} ne $val) {
-				print STDERR "WARNING: Replacing VM option $var $vm_opts{template}->{$var} with $val.\n";
-			}
-			$vm_opts{template}->{$var} = $val;
+if ($vm_opts{type}) {
+	my $vars = Redmirror::Template::parse_type_options($vm_opts{type});
+	foreach my $var (keys $vars) {
+		if (defined($vm_opts{template}->{$var}) && $vm_opts{template}->{$var} ne $vars->{$var}) {
+			print STDERR "WARNING: Replacing VM option $var $vm_opts{template}->{$var} with $vars->{$var}.\n";
 		}
+		$vm_opts{template}->{$var} = $vars->{$var};
 	}
-	else {
-		print STDERR "Malformed expression for --type ($vm_opts{type}).\n";
-		exit 1;
-	}
+	$vm_opts{type} = $vars->{type};
 }
+
+if (! defined($vm_opts{template}->{memory})) {
+	print STDERR "Missing required argument memory.\n";
+	usage() && exit 1;
+}
+
+if (@{ $opts{isos} } > 2) {
+	print STDERR "You can only specify --iso up to two times.\n";
+	exit 1;
+}
+
+# Unless specified, allow memory ballooning up to 4x the allocated memory by default.
+$vm_opts{template}->{memory_max} //= $vm_opts{template}->{memory} * 4;
 
 my @drbds;
 foreach my $disk_opts (@{ $opts{disks} }) {
-	my %drbd;
+	my $vars = Redmirror::Template::parse_options($disk_opts);
+	$vars->{size} = delete($vars->{arg0});
 
-	my @opts = split(/,/, $disk_opts);
-	$drbd{size} = shift @opts;
-
-	my $arg_num = 0;
-	foreach my $opt (@opts) {
-		my ($var, $val) = split(/=/, $opt);
-		if (!defined($val)) {
-			$val = $var;
-			$var = "arg$arg_num";
-			$arg_num++;
-		}
-		$drbd{$var} = $val;
-	}
-
-	push(@drbds, \%drbd);
+	push(@drbds, $vars);
 }
 
 my @devices;

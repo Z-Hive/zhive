@@ -113,5 +113,68 @@ sub parse_template
 	return $ret;
 }
 
+sub parse_type_options
+{
+	my $dev_string = shift;
+
+	return undef unless defined($dev_string);
+
+	my ($vars, $opts_string);
+
+	if ($dev_string !~ m/^([^:]+):?([^:]*)$/) {
+		throw("Invalid format ($dev_string)");
+	}
+
+	if ($dev_string =~ m/^([^:]+):([^:]+)$/) {
+		my $idx = index($dev_string, ':');
+		if ($idx < 0) {
+			$vars->{type} = $dev_string;
+		}
+		else {
+			$vars->{type} = substr($dev_string, 0, index($dev_string, ':'));
+			$opts_string = substr($dev_string, index($dev_string, ':') + 1);
+		}
+	}
+	elsif ($dev_string !~ m/,/) {
+		$vars->{type} = $dev_string;
+	}
+	else {
+		$opts_string = $dev_string;
+	}
+
+	return parse_options($opts_string, $vars);
+}
+
+sub parse_options
+{
+	my ($opts_string, $vars) = @_;
+
+	return $vars unless defined($opts_string);
+
+	my @opts = split(/,/, $opts_string);
+
+	my $arg_num = 0;
+	foreach my $opt (@opts) {
+		my ($var, $val) = split(/=/, $opt);
+		if (!defined($val)) {
+			$val = $var;
+			$var = "arg$arg_num";
+			$arg_num++;
+		}
+		if (defined($vars->{$var}) && $vars->{$var} ne $val) {
+			throw("'$var' is already assigned as '$vars->{$var}', but trying to assign to '$val'.");
+		}
+		$vars->{$var} = $val;
+	}
+
+	return $vars;
+}
+
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::Template - Manage Redmirror templates
+
+=head1 SYNOPSIS

@@ -94,8 +94,7 @@ sub usage
 	else {
 		print STDERR "Usage: vm-device [options] vm_name param1 [param2 ...]\n";
 	}
-	print STDERR "  --type|-t <type>  Type of device you wish to work with.\n";
-	print STDERR "\n";
+	print STDERR "  --type|-t <type>  Type of device you wish to work with.\n\n" unless $0 =~ /attach/;
 	print STDERR "  --list|-l         List the attached devices. If --list is specified, --attach\n";
 	print STDERR "                    and --detach are ignored.\n";
 	if ($0 =~ /device$/) {
@@ -145,32 +144,8 @@ sub attach
 
 	my @devices;
 	foreach my $device (@device_strings) {
-		my ($template, @opts);
-		my $idx = index($device, ':');
-		if ($idx < 0) {
-			$template = $device;
-		}
-		else {
-			$template = substr($device, 0, index($device, ':'));
-			my $opts = substr($device, index($device, ':') + 1);
-			@opts = split(/,/, $opts) if defined $opts;
-		}
-
-		my %vars;
-		$vars{type} = $template;
-
-		my $arg_num = 0;
-		foreach my $opt (@opts) {
-			my ($var, $val) = split(/=/, $opt);
-			if (!defined($val)) {
-				$val = $var;
-				$var = "arg$arg_num";
-				$arg_num++;
-			}
-			$vars{$var} = $val;
-		}
-
-		push(@devices, Redmirror::Device->from_template(%vars));
+		my $vars = Redmirror::Template::parse_type_options($device);
+		push(@devices, Redmirror::Device->from_template(%$vars));
 	}
 
 	return $r->vm_device_attach($vm_name, @devices);

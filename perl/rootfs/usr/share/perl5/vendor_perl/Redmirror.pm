@@ -1144,17 +1144,90 @@ sub vm_snapshot
 		$self->throw("No VMs found for the given names.");
 	}
 
+	my %reqs;
+
 	my @snapshots;
 	foreach my $vm (@vms) {
 		if ($opts->{list}) {
 			push(@snapshots, Redmirror::VM::get_snapshots($vm->get_name(), $opts->{date}, $opts->{tag}));
 		}
 		else {
+			my $location = $vm->{vm_location};
+			$reqs{$location} //= Redmirror::API::Request->new(host => $location);
+			my $req = $reqs{$location};
+			$vm = $req->add($vm);
 			push(@snapshots, $vm->snapshot(%$opts));
 		}
 	}
 
+	if (%reqs) {
+		async_send_requests(values(%reqs));
+		@snapshots = map { Redmirror::API::Request->result($_) } @snapshots;
+	}
+
 	return sort { $a->snapshot_name() cmp $b->snapshot_name() } @snapshots;
+}
+
+sub vm_snapshot_delete
+{
+	my ($self, @vm_names) = @_;
+
+	my $opts = {};
+	if (ref($vm_names[0]) eq 'HASH') {
+		$opts = shift(@vm_names);
+	}
+
+	return 0 if !@vm_names;
+
+	my @vms = $self->vm_list(@vm_names);
+
+	if (!@vms) {
+		$self->throw("No VMs found for the given names.");
+	}
+
+	if (! defined($opts->{tag})) {
+		$self->throw("Missing required argument 'tag'.");
+	}
+
+	my @to_delete;
+	foreach my $vm (@vms) {
+		my @snapshots = Redmirror::VM::get_snapshots($vm->get_name(), undef, $opts->{tag});
+		@snapshots = sort { $a->snapshot_name() cmp $b->snapshot_name() } @snapshots;
+
+		if ($opts->{keep_newest}) {
+			@to_delete = @snapshots[ 0 .. $#snapshots - $opts->{keep_newest} ];
+		}
+		elsif ($opts->{min_date} || $opts->{max_date}) {
+			if ($opts->{min_date}) {
+				my $count = 0;
+				foreach my $snapshot (@snapshots) {
+					if ($snapshot->snapshot_date() le $opts->{min_date}) {
+						$count++;
+					}
+				}
+				splice(@snapshots, 0, $count);
+			}
+
+			if ($opts->{max_date}) {
+				foreach my $snapshot (@snapshots) {
+					if (substr($snapshot->snapshot_date(), 0, length($opts->{max_date})) le $opts->{max_date}) {
+						push(@to_delete, $snapshot);
+					}
+					else {
+						last;
+					}
+				}
+			}
+		}
+		elsif ($opts->{force}) {
+			push(@to_delete, @snapshots);
+		}
+		else {
+			$self->throw("No option passed to limit how many snapshots are deleted. Specify 'force' if you are sure this is what you want.");
+		}
+	}
+
+	return @to_delete;
 }
 
 sub vm_revert

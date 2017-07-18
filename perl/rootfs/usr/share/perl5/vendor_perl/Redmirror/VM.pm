@@ -922,6 +922,8 @@ sub _detach_devices
 
 sub import_xml
 {
+	require XML::Twig;
+
 	my ($class, $xml, @devices) = @_;
 
 	my ($twig, $name);
