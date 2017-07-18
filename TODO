@@ -9,13 +9,40 @@ Release:
 		* Methods intended to be overloaded in base classes should be in their own section of the package
 		* Redmirror
 			* Perldoc missing starting at vm_device_detach
+		* Redmirror::Template
+			* Create pod documentation that demonstrates the functionality and capability of our templates
 
 	* RATIONALE
 
-	* Pool refactor:
-		* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
-		* refactor thin_metadump to check that segment1 -> type
-			is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
+	* Redmirror
+		* vm_snapshot_delete
+			* get_disk_paths
+			* construct name from above
+			* use lvm->lv-List to get objects
+			* $lv->delete()
+
+	* Redmirror::VM
+		* add get_disk_paths
+		* remove -drbd from everything.
+		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
+		* Remove deep dereference to prevent null pointer dereference in get_twig_path
+		* update get/set to validate units for memory
+		* snapshot
+			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
+
+	* vm-snapshot
+		* Add support for options such as min-date/max-date/(--delete --keep-newest 30)
+			* remove drbd-snapshot-all
+		* --pause: pauses VM during snapshot
+		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
+		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
+
+	* Redmirror::Template
+		* Added method to take "template:var=val,var=val,..." strings and turns them into a hash
+
+	* vm-attach
+		* Remove --type from its help output
+		* profile disk attaching usiny NYT::Prof
 
 	* redmirror --init:
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
@@ -29,47 +56,8 @@ Release:
 
 	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
 
-	* Redmirror
-		* We started framing vm_disk_add - delete this?
-
-	* Redmirror::VM
-		* remove -drbd from everything.
-		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
-		* Remove deep dereference to prevent null pointer dereference in get_twig_path
-		* update get/set to validate units for memory
-		* in _attach_devices, the twig is updated via pre_attach => set_twig_attr('disk.target.dev', ...).
-			* The XML is stale at this point. Should set_twig_attr delete $self->{xml}?
-			* Currently I have made set_twig_attr delete($self{xml}) so that _attach_devices works properly
-				when detecting the next driver letter
-
-	* vm-attach
-		* Remove --type from its help output
-		* profile disk attaching usiny NYT::Prof
-
-	* Redmirror::Template
-		* Create pod documentation that demonstrates the functionality and capability of our templates
-		* Added method to take "template:var=val,var=val,..." strings and turns them into a hash
-
-	* vm-device
-		* Support arg[0-9] automatic template population
-		* Update templates with arg[0-9] where appropriate
-
-	* vm-add
-		* --from-snapshot <full snapshot name>
-			* Add disks?
-
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
-
-	* vm-snapshot
-		* --delete
-			* remove drbd-snapshot-all
-		* --pause: pauses VM during snapshot
-		* Must snapshot where its running or at least have an up-to-date-config
-		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
-		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
-		* somehow allow snapshot limits to be set per-vm (maybe per-volume?)
-		* create default groups for snapshot types (hourly/daily/etc) defaulted to @all
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
@@ -79,7 +67,7 @@ Release:
 		* VM save to disk
 		* VM revert including memory snapshot
 		* periodic VM revert from none good master state
-		* Enable adding tag + date to add from snapshot of existing vm (like vm-revert but new name)
+		* Support cloning a VM snapshot into multiple new destinations (vm_add_from_snapshot)
 
 	* vm-rename
 		* implement as clone and delete
@@ -234,9 +222,8 @@ ocf:
 
 
 ===== Future =====
-	* /etc/redmirror/templates
-		* Support automatic population of variables during $vm->attach
-		* For example: vm-attach ertz disk:/dev/drbd/by-res/blksize-test[,sdb]
+	* /usr/libexec/drbd-trigger-snapshot
+		* Convert to perl and benchmark
 	* parallelization
 		* drbd->{delete,ll_dev_snapshot}
 	* reduce DRBD console verbosity
@@ -279,6 +266,11 @@ drbd-rename:
 vm-bisect?
 
 iso torrent list
+
+	* Pool refactor:
+		* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
+		* refactor thin_metadump to check that segment1 -> type
+			is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
 
 ===== Known Bugs =====
 * Tools using hash_dedupe (vm-device, vm-config, vm-media) will deduplicate common XML paths which may exclude important information. For example, if all CDROMs have the same ISOs attached, it will exclude disk.source.file .
