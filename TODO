@@ -27,6 +27,18 @@ Release:
 		* snapshot
 			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
 
+	* vm-stop
+		* --reboot
+		* --power-cycle
+		* --reset
+
+	* vm-disk
+		* --add
+		* --delete
+		* --resize
+		* --list
+		* @dev_filters
+
 	* vm-snapshot
 		* Add support for options such as min-date/max-date/(--delete --keep-newest 30)
 			* remove drbd-snapshot-all
@@ -68,6 +80,7 @@ Release:
 
 	* vm-rename
 		* implement as clone and delete
+		* (args) old new
 
 	* drbd-add
 		* Lock the next_minor/next_port methods
@@ -103,39 +116,36 @@ Release:
 			# Fix up deep deferences that could null dereference
 		* eval
 
-convert to perl
-	drbd-watch
+	* convert to perl
+		* drbd-watch
 
-locking: 
-	* Per-host locks
-		* drbd->get_next_minor/port
-	* Per-VM locks
-		* vm-assign
-		* start/stop/migrate
+	* locking: 
+		* Per-host locks
+			* drbd->get_next_minor/port
+		* Per-VM locks
+			* vm-assign
+			* start/stop/migrate
 
-bash auto completion:
-	* Maybe include _redmirror_ in the function name
-	* try to get everything in bin to work with bash completion
-		complete -F _comp_vm_start vm-start
-		_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
-	* fix vm-assign/migrate completion
-	* support date and tag completion
+	* bash auto completion:
+		* Maybe include _redmirror_ in the function name
+		* try to get everything in bin to work with bash completion
+			complete -F _comp_vm_start vm-start
+			_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
+		* fix vm-assign/migrate completion
+		* support date and tag completion
 
-vm-rename:
-	* (args) old new
-
-redmirror --check
-	* redmirror --check is run on prestart and outputs to stderr
-		* warnings:
-			* check for GRUB_DISABLE_OS_PROBER (not defined or false)
-			* global_filter = [] must be in lvm.conf
-			* lvm.conf: Increase activation/reserved_memory?
-		* recommendations:
-			* lvm.conf
-				* reserved_memory = 131072
-				* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
-			* corosync.conf
-				* disable log-to-file (sp?)
+	* redmirror --check
+		* redmirror --check is run on prestart and outputs to stderr
+			* warnings:
+				* check for GRUB_DISABLE_OS_PROBER (not defined or false)
+				* global_filter = [] must be in lvm.conf
+				* lvm.conf: Increase activation/reserved_memory?
+			* recommendations:
+				* lvm.conf
+					* reserved_memory = 131072
+					* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
+				* corosync.conf
+					* disable log-to-file (sp?)
 
 Documentation:
 	* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
