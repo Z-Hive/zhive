@@ -27,6 +27,7 @@ my %opts;
 GetOptions(
 	"date|d=s"	=> \$opts{date},
 	"tag|t=s"	=> \$opts{tag},
+	"pause|p"	=> \$opts{pause},
 	"list|l"	=> sub { $opts{list} = $_[0] },
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
@@ -54,6 +55,7 @@ sub usage
 	print STDERR "Usage: vm-snapshot [options] (vm|\@group) [...]\n";
 	print STDERR "  --date|-d <date>  Date to use for the snapshot(s).\n";
 	print STDERR "  --tag|-t  <tag>   Tag to use for the snapshot(s).\n";
+	print STDERR "  --pause|-p        Pause each VM while it is being snapshot.\n";
 	print STDERR "  --list|-l         List snapshots rather than creating them.\n";
 	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
 	return 1;

@@ -987,6 +987,9 @@ sub snapshot
 {
 	my ($self, %args) = @_;
 
+	my $pause = $args{pause};
+	delete($args{pause});
+
 	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
 	$args{tag} //= 'manual';
 	if (! Redmirror::Device::Disk::_snapshot_date_ok($args{date})) {
@@ -998,12 +1001,19 @@ sub snapshot
 	$new_args{date} = $args{date};
 	$new_args{tag} = $args{tag};
 
+	$self->libvirt_suspend() if $pause;
+
 	foreach my $disk ($self->get_disks()) {
-		my $snap = $disk->snapshot(%args);
-		if (! defined($snap)) {
+		try {
+			$disk->snapshot(%args);
+		};
+		catch {
+			$self->libvirt_resume() if $pause;
 			$self->throw("$self->{vm_name}: Failed to snapshot attached disk " . $disk->get_name());
 		}
-	}
+	};
+
+	$self->libvirt_resume() if $pause;
 
 	return Redmirror::VM::Snapshot->new(%new_args);
 }
@@ -1261,6 +1271,23 @@ sub get_next_disk_letter
 	$last //= 0;
 
 	return $bus_prefix . itoa26($last+1);
+}
+
+sub get_disk_paths
+{
+	my $self = shift;
+
+	my @paths;
+	my @twigs = $self->get_twig()->first_child('devices')->children('disk');
+	foreach my $twig (@twigs) {
+		my $source_twig = $twig->first_child('source');
+		if ($source_twig) {
+			my $path = $source_twig->att('dev');
+			push(@paths, $path) if $path;
+		}
+	}
+
+	return @paths;
 }
 
 sub _pcs_resource
@@ -1823,6 +1850,10 @@ Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-H
 
 Tag to use for the snapshots. Default is C<manual>.
 
+=item pause => 0|1
+
+Pause the VM during snapshot. Default is 1.
+
 =back
 
 
@@ -1962,5 +1993,9 @@ Given I<$bus>, return the next disk letter. For example, if you pass
 C<scsi>, and you have one SCSI disk attached as C<sda>, this method will
 return C<sdb>.
 
+
+=item my @paths = $vm->get_disk_paths();
+
+Returns a list of the disk paths attached to $vm.
 
 =back
