@@ -177,4 +177,109 @@ __END__
 
 Redmirror::Template - Manage Redmirror templates
 
+
 =head1 SYNOPSIS
+
+    use Redmirror::Template;
+
+    my $xml = Redmirror::Template::parse_template(I<$type>, I<$filename>, I<%vars>);
+
+
+=head2 Parent
+
+None
+
+
+=head2 Methods
+
+=over 4
+
+=item my $xml = Redmirror::Template::parse_template(I<$type>, I<$filename>, I<%vars>);
+
+Parse an XML template and do variable replacement using I<%vars>.
+
+Options:
+
+=over 4
+
+=item I<$type>
+
+Type of template. Supported types: devices, drbd and emulators
+
+
+=item I<$filename>
+
+Name of the template file to use (e.g. disk/scsi-unmap). If you were
+to specify only C<disk>, then the default template C<disk/default>
+will be used.
+
+
+=item I<%vars>
+
+Variables within the template to replace. The names and expected values of the variables depends on which template you use. See /etc/redmirror/templates/ to view current templates or to make your own.
+
+=item Template Features
+
+Templates have features that allow for flexibility.
+
+Current features:
+
+=over 4
+
+=item Variables
+
+There are a few different formats that variables can take, but the
+most basic format is I<$var> and I<${var}>. See below for more advanced
+formats.
+
+
+=item Variable Defaults
+
+If you want a variable to have a default value so one doesn't always need
+to be specified, you can do so like this: ${var:0}. In this example,
+the variable C<var> can be optionally specified, or a default value of
+0 will be used.
+
+
+=item Multiple Variable Names
+
+If you wish to allow for multiple variable names to be specified for
+a particular value, you can do so like this: ${var1|var2}. In this
+example, you can either specify I<var1> or I<var2> to issue a variable
+replacement. If, however, you specify both I<var1> and I<var2> at the
+same time, the parse will fail. Note that if you name your alternate
+variables arg#, where # is a sequence starting at 0, you can ommit
+the variable names when using commandline tools that parse templates
+(e.g. L<vm-attach(8)>). If you do this, you must specify the variables
+in the correct order.
+
+
+=item Optional Varaibles
+
+If a line in your template should only exist if a specific variable is
+specified, then you can do the following:
+
+?{var}  <foo bar="$var"/>
+
+In the above example, the entire line will be omitted unless I<var>
+was passed.
+
+=back
+
+=back
+
+
+=item my $vars = parse_type_options(I<$string>);
+
+Parses a string in the format of foo:var1=val1[,var2=val2[,...]] and
+stores the results in a hash ({ type => 'foo', var1 => 'val1', var2 =>
+'val2' }). Returns a reference to a hash.
+
+
+=item my $vars = parse_options(I<$string>);
+
+Parses a string in the format var1=val1[,var2=val2[,...]] and stores
+the results in a hash ({ var1 => 'val1', var2 => 'val2' }). Returns a
+reference to a hash.
+
+=back
