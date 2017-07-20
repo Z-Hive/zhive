@@ -27,27 +27,11 @@ Release:
 		* snapshot
 			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
 
-	* vm-stop
-		* --reboot
-		* --power-cycle
-		* --reset
-
-	* vm-disk
-		* --add
-		* --delete
-		* --resize
-		* --list
-		* @dev_filters
-
 	* vm-snapshot
 		* Add support for options such as min-date/max-date/(--delete --keep-newest 30)
 			* remove drbd-snapshot-all
-		* --pause: pauses VM during snapshot
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
 		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
-
-	* Redmirror::Template
-		* Added method to take "template:var=val,var=val,..." strings and turns them into a hash
 
 	* vm-attach
 		* Remove --type from its help output
@@ -67,6 +51,18 @@ Release:
 
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
+
+	* vm-stop
+		* --reboot
+		* --power-cycle
+		* --reset
+
+	* vm-disk
+		* --add
+		* --delete
+		* --resize
+		* --list
+		* @dev_filters
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
