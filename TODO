@@ -1,23 +1,59 @@
 Release:
 	* Documentation:
 		* Redmirror::VM detach/attach and related methods. Note that list can support undef $type
-		* Maybe:
-			* Redmirror::Device
-			* Redmirror::Device::Disk
 		* In each shell script, add description of what the script does (for usage printout)
 		* Added section in each perl package for overloaded functions for organizational purposes
 		* Methods intended to be overloaded in base classes should be in their own section of the package
-		* Redmirror
-			* Perldoc missing starting at vm_device_detach
-		* Redmirror::Template
-			* Create pod documentation that demonstrates the functionality and capability of our templates
+		* Perldoc todo:
+			* Redmirror
+				* Perldoc missing starting at vm_device_detach
+			* Redmirror::API
+			* Redmirror::API::Client
+			* Redmirror::API::Client::Socket
+			* Redmirror::API::Request
+			* Redmirror::API::Request::Part
+			* Redmirror::API::Server
+			* Redmirror::API::Server::HTTPD
+			* Redmirror::Exception
+			* Redmirror::VM
+			* Redmirror::VM::Snapshot
+			* Redmirror::Exception
+			* Redmirror::Device::Disk::DM::LVM
+				* Updated new calling conventionf or lv_list (lv_name => [ name1, name2, ... ] or hash)
+		* Perldoc up to date:
+			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
+			* Redmirror::Device::Disk::DM::LVM::LV::Thin
+			* Redmirror::Device::Disk::DM::LVM::LV
+			* Redmirror::Device::Disk::DM
+			* Redmirror::Device::Disk::Removable
+			* Redmirror::Device::Disk
+			* Redmirror::Device::Interface
+			* Redmirror::Device
+			* Redmirror::Pacemaker::Events
+			* Redmirror::Pacemaker::CIB
+			* Redmirror::Pacemaker
+			* Redmirror::Template
+			* Redmirror::Common
+			* Redmirror::Config
+			* Redmirror::Object::XML
+			* Redmirror::Object
+			* Redmirror::Lock
+			* Redmirror::HV
 
 	* RATIONALE
 
 	* Redmirror
 		* vm_snapshot_delete
-			* use lvm->lv-List to get objects
+			* use lvm->lv_list to get objects
 			* $lv->delete()
+			* LVM->lv_list(lv_name => snap_name (add -drbd)
+		* vm_snapshot
+			* ignore_exceptions in API call
+			* has_ignore_exception and throw at end
+
+	* Redmirror::Pacemaker
+		* resource_attr
+			* Should 'op' be a valid type? Its structure isn't the same as the other 3 typse.
 
 	* Redmirror::VM
 		* remove -drbd from everything.
@@ -26,6 +62,7 @@ Release:
 		* update get/set to validate units for memory
 		* snapshot
 			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
+			* snapshot XML after disks
 
 	* vm-snapshot
 		* Add support for options such as min-date/max-date/(--delete --keep-newest 30)
