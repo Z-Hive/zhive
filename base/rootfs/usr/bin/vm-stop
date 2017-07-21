@@ -39,9 +39,14 @@ if (!@vm_names) {
 	usage() && exit 1;
 }
 
-my @actions = grep { defined($opts{$_}) && $_ !~ m/force|debug/ } keys %opts;
+my @actions = grep { defined($opts{$_}) && $_ =~ m/power_cycle|reboot|reset/ } keys %opts;
 if (@actions > 1) {
 	print STDERR "Only one action can be specified at a time.\n";
+	exit 1;
+}
+
+if ($opts{destroy} && ($opts{reset} || $opts{reboot})) {
+	print STDERR "--destroy cannot be used with --reboot or --reset.\n";
 	exit 1;
 }
 
@@ -51,7 +56,10 @@ if ($opts{force} && !$opts{destroy}) {
 	exit 1;
 }
 elsif ($opts{destroy} || $opts{reset}) {
-	my $action = $actions[0];
+	my $action;
+	$action = 'destroy' if $opts{destroy};
+	$action = 'reset' if $opts{reset};
+
 	my @vms = $r->vm_list({ started => 1 }, @vm_names);
 	if (!@vms) {
 		print STDERR "None of the VMs you passed are started.\n";
@@ -77,8 +85,15 @@ exit 0;
 sub usage
 {
 	print STDERR "Usage: vm-stop [options] (vm|\@group) [...]\n";
-	print STDERR "  --destroy|-d  Force-stop the VM(s) instead of shutting them down.\n";
-	print STDERR "  --force|-f    Used in conjunction with --destroy to skip prompt.\n";
-	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
+	print STDERR "  --reboot|-r       Reboot each VM.\n";
+	print STDERR "  --reset|-R        Reset each VM\n";
+	print STDERR "  --power-cycle|-c  Power Cycle each VM.\n";
+	print STDERR "  Note that --reboot, --reset and --power-cycle return immediately and\n";
+	print STDERR "  do not wait for the action to complete.\n";
+	print STDERR "\n";
+	print STDERR "  --destroy|-d      Force-stop the VM(s) instead of shutting them down.\n";
+	print STDERR "  --force|-f        Used in conjunction with --destroy or --reset\n";
+	print STDERR "                    to skip prompt.\n";
+	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
 	return 1;
 }

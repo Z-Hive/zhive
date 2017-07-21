@@ -569,11 +569,18 @@ VirtualDomain_Stop() {
 					$OCF_NOT_RUNNING)
 						# This was a graceful shutdown. Clean
 						# up and return.
-						if ocf_is_true $LUKS; then
-							luks_close $LUKSVOLS
+						if ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key power_cycle_once); then
+							pcs resource enable ${DOMAIN_NAME}
+							$VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME}
+							pcs resource meta $DOMAIN_NAME power_cycle_once=
+							lv_snapshot_vols "power-cycle"
+						else
+							if ocf_is_true $LUKS; then
+								luks_close $LUKSVOLS
+							fi
+							drbd_change_role secondary
+							lv_snapshot_vols "on-stop"
 						fi
-						drbd_change_role secondary
-						lv_snapshot_vols "on-stop"
 						return $OCF_SUCCESS
 						;;
 					$OCF_SUCCESS)
@@ -626,12 +633,6 @@ VirtualDomain_Stop() {
 	ex=$?
 	echo >&2 "$out"
 
-	if ocf_is_true $LUKS; then
-		luks_close $LUKSVOLS
-	fi
-	drbd_change_role secondary
-	lv_snapshot_vols "on-destroy"
-
 	case $ex$out in
 		*"error:"*"domain is not running"*)
 			: ;; # unexpected path to the intended outcome, all is well
@@ -643,6 +644,18 @@ VirtualDomain_Stop() {
 				status=$?
 			done ;;
 	esac
+
+	if ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key power_cycle_once); then
+		pcs resource enable ${DOMAIN_NAME}
+		$VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME}
+		pcs resource meta $DOMAIN_NAME power_cycle_once=
+	else
+		if ocf_is_true $LUKS; then
+			luks_close $LUKSVOLS
+		fi
+		drbd_change_role secondary
+	fi
+	lv_snapshot_vols "on-destroy"
 
 	return $OCF_SUCCESS
 }

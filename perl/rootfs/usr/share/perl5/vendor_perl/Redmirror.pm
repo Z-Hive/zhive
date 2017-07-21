@@ -928,18 +928,16 @@ sub vm_stop
 
 	my $cib = Redmirror::Pacemaker::CIB->new();
 
+	# TODO: Parallelize reboot/reset by using libvirt_reset/reboot over API
 	foreach my $vm (@vms) {
 		if ($opts->{reboot}) {
 			$vm->reboot();
-		}
-		elsif ($opts->{power_cycle}) {
-			$vm->power_cycle(destroy => $opts->{destroy}, cib => $cib);
 		}
 		elsif ($opts->{reset}) {
 			$vm->reset();
 		}
 		else {
-			$vm->disable(destroy => $opts->{destroy}, cib => $cib);
+			$vm->disable(power_cycle => $opts->{power_cycle}, destroy => $opts->{destroy}, cib => $cib);
 		}
 	}
 

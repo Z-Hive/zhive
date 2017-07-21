@@ -295,6 +295,9 @@ sub disable
 	if ($args{destroy}) {
 		$cib->pcs(qw/resource meta/, $self->{vm_name}, 'force_stop_once=true');
 	}
+	if ($args{power_cycle}) {
+		$cib->pcs(qw/resource meta/, $self->{vm_name}, 'power_cycle_once=true');
+	}
 
 	$cib->pcs(qw/resource disable/, $self->{vm_name});
 
@@ -328,24 +331,6 @@ sub reboot
 	}
 
 	return $self->libvirt_reboot();
-}
-
-# TODO: waitfor needs to be run on the host where $self is running.
-sub power_cycle
-{
-	my ($self, %args) = @_;
-
-	$self->disable(%args);
-
-	# waitfor is useless of we don't commit the disable.
-	if ($args{cib}) {
-		$args{cib}->commit();
-	}
-
-	my $events = Redmirror::Pacemaker::Events->new();
-	$events->waitfor(alert_rsc => $self->{vm_name}, alert_task => 'stop');
-
-	$self->enable(%args);
 }
 
 sub reset
