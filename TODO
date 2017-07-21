@@ -18,12 +18,11 @@ Release:
 			* Redmirror::VM
 			* Redmirror::VM::Snapshot
 			* Redmirror::Exception
-			* Redmirror::Device::Disk::DM::LVM
-				* Updated new calling conventionf or lv_list (lv_name => [ name1, name2, ... ] or hash)
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
 			* Redmirror::Device::Disk::DM::LVM::LV
+			* Redmirror::Device::Disk::DM::LVM
 			* Redmirror::Device::Disk::DM
 			* Redmirror::Device::Disk::Removable
 			* Redmirror::Device::Disk
@@ -67,7 +66,6 @@ Release:
 		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
 
 	* vm-attach
-		* Remove --type from its help output
 		* profile disk attaching usiny NYT::Prof
 
 	* redmirror --init:
@@ -86,9 +84,9 @@ Release:
 		* Save memory state before destroy as a full snapshot
 
 	* vm-stop
-		* --reboot
-		* --power-cycle
-		* --reset
+		* --power-cycle needs to wait for the VM to stop, but
+		waitfor only checks locally. This causes issues when
+		the VM is running remotely.
 
 	* vm-disk
 		* --add
