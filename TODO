@@ -42,11 +42,10 @@ Release:
 
 	* RATIONALE
 
+	* drbd-snapshot-all
+		* Still being used to clean up handler snapshots, which are not issue with vm-snapshot
+
 	* Redmirror
-		* vm_snapshot_delete
-			* use lvm->lv_list to get objects
-			* $lv->delete()
-			* LVM->lv_list(lv_name => snap_name (add -drbd)
 		* vm_snapshot
 			* ignore_exceptions in API call
 			* has_ignore_exception and throw at end
@@ -62,11 +61,8 @@ Release:
 		* update get/set to validate units for memory
 		* snapshot
 			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
-			* snapshot XML after disks
 
 	* vm-snapshot
-		* Add support for options such as min-date/max-date/(--delete --keep-newest 30)
-			* remove drbd-snapshot-all
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
 		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
 
