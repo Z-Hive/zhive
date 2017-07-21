@@ -1178,25 +1178,30 @@ sub vm_snapshot
 		}
 	}
 
+	my @return;
 	if (%reqs) {
 		async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
 
 		my @exceptions;
-		foreach my $vm_name (keys %vm_parts) {
-			my $req = $vm_parts{$vm_name}->{request};
-			if ($req->has_result()) {
-				my $e = $req->result_ignored_exception($vm_parts{$vm_name}->{part});
-				push(@exceptions, $e) if $e;
+		foreach my $snap (@snapshots) {
+			my $e = Redmirror::API::Request->result_ignored_exception($snap);
+			if ($e) {
+				push(@exceptions, $e);
+			}
+			else {
+				push(@return, Redmirror::API::Request->result($snap));
 			}
 		}
+
 		if (@exceptions) {
 			$self->throw("Exceptions found while snapshotting VMs", exception_list => \@exceptions);
 		}
-
-		@snapshots = map { Redmirror::API::Request->result($_) } @snapshots;
+	}
+	else {
+		@return = @snapshots;
 	}
 
-	return sort { $a->snapshot_name() cmp $b->snapshot_name() } @snapshots;
+	return sort { $a->snapshot_name() cmp $b->snapshot_name() } @return;
 }
 
 sub vm_snapshot_delete

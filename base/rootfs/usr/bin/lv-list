@@ -27,39 +27,25 @@ use Getopt::Long qw(:config bundling);
 my %list_opts;
 my $quiet;
 GetOptions(
+	"name|n=s"		=> \$list_opts{name},
 	"tag|t=s"		=> \$list_opts{tag},
 	"date|d=s"		=> \$list_opts{date},
 	"date-min|m=s"	=> \$list_opts{date_min},
 	"date-max|M=s"	=> \$list_opts{date_max},
 	"within|w=s"	=> sub { $list_opts{date_min} = Redmirror::Device::Disk::_snapshot_date(time() - $_[1]) },
 	"quiet|q"		=> \$quiet,
+	"help|h"		=> sub { usage() && exit 1 },
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
-
-if (!defined($ARGV[0])) {
-	usage() && exit 1;
-}
 
 if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
 	print STDERR "Tags are not allowed to contain underscores.\n";
 	exit 1;
 }
 
-my @lvs;
-foreach my $vol (@ARGV) {
-	my ($vg, $name);
-	if ($vol =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
-		$vg = $2;
-		$name = $3;
-	}
-	else {
-		print STDERR "Malformed volume \"$vol\".\n";
-		exit 1;
-	}
-
-	push @lvs, Redmirror::Device::Disk::DM::LVM->lv_list(name => $name, vg_name => $vg, %list_opts);
-}
+$list_opts{vg_name} = \@ARGV if @ARGV;
+my @lvs = Redmirror::Device::Disk::DM::LVM->lv_list(%list_opts);
 
 if (! @lvs) {
 	exit 1;
@@ -76,13 +62,15 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: lv-list [options] [/dev/]<vg>/<volume> [[/dev/]<vg>/<volume> ...]\n";
+	print STDERR "Usage: lv-list [options] [vg1 [vg2 ...]]\n";
+	print STDERR "  --name|-n      <name>  List the snapshots of the LV <name>.\n";
 	print STDERR "  --tag|-t        <tag>  Tag of snapshots to list.\n";
 	print STDERR "  --date|-d      <date>  Date of snapshots to list.\n";
 	print STDERR "  --date-min|-m  <date>  Minimum date of snapshots to list.\n";
 	print STDERR "  --date-max|-M  <date>  Maximum date of snapshots to list.\n";
 	print STDERR "  --within|-w <seconds>  Sets --date-min to <seconds> ago.\n";
 	print STDERR "  --quiet|-q             Supress output on success.\n";
+	print STDERR "  --help|-h              Display this help menu.\n";
 	print STDERR "  --debug|-D             Add additional debugging information for errors.\n";
 	print STDERR "  Note that the standard date format is yyyy-mm-dd-HH-MM-SS. All date\n";
 	print STDERR "  options can be substrings of this format, e.g. yyyy-mm-dd is acceptable.\n";
