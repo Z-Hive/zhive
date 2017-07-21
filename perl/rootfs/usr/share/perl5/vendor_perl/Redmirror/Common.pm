@@ -455,7 +455,8 @@ Returns the least common multiple of I<$int1> and I<$int2>.
 
 =item my $gc_prefix = gc_prefix(I<@strings>);
 
-Takes an array of strings and returns the greatest common prefix. For example, the greatest common prefix of sda, C<sdb>, and C<sdc> is C<sd>.
+Takes an array of strings and returns the greatest common prefix. For
+example, the greatest common prefix of sda, C<sdb>, and C<sdc> is C<sd>.
 
 
 =item my $rand = randbytes_base64(I<$bytes>[, I<$eol>]);
@@ -483,5 +484,9 @@ will be written to those file handles. At this time, I<\$stdin> does not
 support a filehandle as an input. As with most forking calls, $? can
 provide process information.
 
+
+=item my @pids = pid_find(I<$regex>);
+
+Returns a list of process IDs given I<$regex>.
 
 =back

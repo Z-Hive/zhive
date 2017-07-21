@@ -252,4 +252,9 @@ Return the name of $lv.
 
 Return the volume group of $lv. $vg is a L<Redmirror::Device::Disk::DM::LVM::VG> object.
 
+
+=item $lv->delete();
+
+Delete $lv and invalidate the object.
+
 =back

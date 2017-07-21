@@ -66,3 +66,41 @@ sub delete_mac
 
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::Device::Interface - Manage interface objects
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Device::Interface;
+
+    my $interface = Redmirror::Device::Interface->from_template(I<@args>);
+    my $mac = $interface->get_mac();
+
+
+=head2 Parent
+
+L<Redmirror::Device>
+
+
+=head2 Methods
+
+=over 4
+
+=item $interface->set_mac(I<$mac>);
+
+Set the MAC address of $interface to I<$mac>.
+
+
+=item my $mac = $interface->get_mac();
+
+Returns the MAC address of $interface.
+
+
+=item $interface->delete_mac();
+
+Delete the MAC address of $interface.
+
+=back

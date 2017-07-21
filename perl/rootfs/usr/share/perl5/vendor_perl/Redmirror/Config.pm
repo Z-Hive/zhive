@@ -243,3 +243,63 @@ sub DESTROY { }
 
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::Config - Manage Redmirror's configuration
+
+=head1 SYNOPSIS
+
+    use Redmirror::Config;
+
+    my $concurrent_starts = Redmirror::Config->limits->concurrent_starts();
+
+=head2 Parent
+
+L<Redmirror::Object>
+
+=head2 Methods
+
+=over 4
+
+=item AUTOLOAD
+
+The way that Redmirror::Config works is by using AUTOLOAD to decend
+Redmirror's configuration. Each configuration item is autoloaded as a
+method and can be chained to go deeper in the configuration tree. For
+example, to get { lvm => { pool_default => 'default_pool_name' } },
+you would issue Redmirror::Config->lvm->pool_default().
+
+Currently the configuration tree, including default values, looks
+likes this:
+
+=begin text
+
+{
+  lvm =>  {
+    pool_default           => undef
+  },
+  gpg => {},
+  drbd => {
+    al_stripes             => 1,
+    al_stripe_size_kb      => 64
+  },
+  limits => {
+    concurrent_starts      => 4,
+    concurrent_shutdowns   => 4,
+    concurrent_migrations  => 4
+  },
+  legacy_bash => {
+    MIGRATION_SEMAPHORE    => '/var/run/resource-agents/redmirror-migration-limit.sem',
+    GPG_DAEMON_FILE        => '/dev/shm/gpg.sh',
+    GPG_KEY_DIR            => '/var/lib/redmirror/shared/key/luks',
+    LOCAL_THINMETA_DIR     => '/var/lib/redmirror/thinmeta',
+    THINDUMP_REGEX         => '(^\d{4}(-\d{2}){5})',
+    FREE_SWAP_DIVISOR      => 3,
+    CONCURRENT_MIGRATIONS  => 4
+  }
+}
+
+=end text
+
+=back

@@ -196,6 +196,7 @@ Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
 
 Execute pcs @action and return its stdout
 
+
 =item $h = Redmirror::Pacemaker->location_info();
 
 Returns the following hash:
@@ -204,8 +205,32 @@ $h->{vmname}->{nodename}->{ node => nodename, score => 100, id => constraint_id 
 
 The above hash is populated for each location constraint.
 
+
 =item $location = Redmirror::Pacemaker->locate($resource_name);
 
 Returns the node where it is running or undef if stopped; throws on error.
+
+
+=item my $attr = Redmirror::Pacemaker->resource_attr(I<%args>);
+
+Returns the attribute of a resource given the arguments.
+
+Allowed arguments:
+
+=over 4
+
+=item resource => I<resource>
+
+Name of the resource for which to obtain an attribute.
+
+=item type => I<instance>|I<meta>|I<util>|I<op>
+
+Type of attribute to obtain.
+
+=item key => I<key>
+
+The name of the attribute to obtain.
+
+=back
 
 =back

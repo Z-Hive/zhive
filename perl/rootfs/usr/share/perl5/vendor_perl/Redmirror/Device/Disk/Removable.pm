@@ -111,4 +111,9 @@ Remove the source media from the XML of $dev.
 
 Returns the path of the media or undefined if none exists.
 
+
+=item my $bool = $dev->has_media();
+
+Returns 1 if $dev has media in it, otherwise returns 0.
+
 =back

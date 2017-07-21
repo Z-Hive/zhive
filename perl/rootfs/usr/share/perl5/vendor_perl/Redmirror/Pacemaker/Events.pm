@@ -38,7 +38,7 @@ sub new
 	return $self;
 }
 
-# This functions takes a list of filters that match the keys coming in from the alert socket.
+# This method takes a list of filters that match the keys coming in from the alert socket.
 # If any key matches any filter, it will return the event.
 # TODO: Refactor this to support conjunctive so it only returns if all filters match any
 # key in the filter list for each filter key:
@@ -135,8 +135,59 @@ sub DESTROY
 1;
 __END__
 
+=head1 NAME
+
+Redmirror::Pacemaker::Events - Manage Pacemaker events.
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Pacemaker::Events;
+
+    my $events = Redmirror::Pacemaker::Events->new();
+    my $event = $events->waitfor(alert_rsc => { virtual_machine_1 }, alert_task => 'stop');
+
+
+=head2 Methods
+
+=over 4
+
 =item my $events = Redmirror::Events->new();
 
 Note that you must instantiate the object (connect) before any Pacemaker
 operations that you will be waiting for so that they are not missed in
-a race.
+a race. The C<new> method does this.
+
+
+=item my $event = $events->waitfor([I<\%opts>, ]I<%args>);
+
+Waits for an event given the specified arguments. As soon as any event
+specified is found, this method returns the output from that event.
+
+Allowed options:
+
+=over 4
+
+=item timeout => I<timeout>
+
+Specify how long (in seconds) to wait for an event.
+
+=back
+
+Allowed arguments:
+
+=over 4
+
+=item alert_rsc => { res1 => 1[, res2 => 1[, ...]] }
+
+A map of the resources you wish to wait for events to happen to.
+
+=item alert_task => I<alert_regex>
+
+A regular expression of events to wait for. For example,
+(migrate_(to_from)|stop) will wait for either a migrate_to, migrate_from
+or stop event to happen.
+
+=back
+
+=back

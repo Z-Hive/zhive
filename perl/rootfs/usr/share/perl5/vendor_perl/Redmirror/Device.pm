@@ -125,6 +125,11 @@ sub del_boot_order
 	return 1;
 }
 
+
+#####################################
+##### Intended to be Overloaded #####
+#####################################
+
 sub pre_attach
 {
 	my ($self, $vm) = @_;
@@ -136,6 +141,10 @@ sub post_detach
 	my ($self, $vm) = @_;
 	return 1;
 }
+
+#####################################
+#####################################
+#####################################
 
 1;
 __END__
@@ -193,8 +202,8 @@ L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
 
 =item $dev->load_template(I<%vars>);
 
-Load an XML template for $dev. See templates in /etc/redmirror/templates/
-for template variables.
+Load an XML template for $dev. See L<Redmirror::Template> for more
+information.
 
 
 =item my $vm_name = $dev->get_vm_name();

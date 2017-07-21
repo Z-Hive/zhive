@@ -106,6 +106,10 @@ sub resource_attr
 
 	my $res = $opts{resource};
 
+	if (!defined($res)) {
+		$self->throw("Missing required argument 'resource'.");
+	}
+
 	my $xml = $self->_parse_xml();
 	my $attrs = $xml->{configuration}->{resources}->{primitive}->{$res};
 
@@ -206,5 +210,28 @@ The above hash is populated for each location constraint.
 Note: Unlike the call of Redmirror::Pacemaker->location_info(), this
 call gives the location info from the file that was created. That data
 may be stale.
+
+
+=item my $attr = $cib->resource_attr(I<%args>);
+
+Returns the attribute of a resource given the arguments.
+
+Allowed arguments:
+
+=over 4
+
+=item resource => I<resource>
+
+Name of the resource for which to obtain an attribute.
+
+=item type => I<instance>|I<meta>|I<util>|I<op>
+
+Type of attribute to obtain.
+
+=item key => I<key>
+
+The name of the attribute to obtain.
+
+=back
 
 =back

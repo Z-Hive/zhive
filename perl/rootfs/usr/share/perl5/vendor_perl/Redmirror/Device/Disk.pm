@@ -442,19 +442,21 @@ Returns the minor of $disk
 =item $disk->ll_dev_snapshot(I<@args>);
 
 Snapshots $disk's lower level device, if one can be found, otherwise
-returns undef. Arguments for this method depend on the lower level device.
+returns undef. For arguments, see the snapshot method in the class of
+$disk's lower level device.
 
 
 =item my $clone = $disk->clone(I<@args>);
 
-Clone $disk into a new L<Redmirror::Device::Disk> of the same
-time. I<@args> varies depending on the type of L<Redmirror::Device::Disk>
-object you are working with.
+Clone $disk into a new L<Redmirror::Device::Disk>::* of the same
+time. For arguments, see the snapshot method in the class of
+$disk's lower level device.
 
 
 =item $disk->pre_attach(I<$vm>);
 
-Get the next disk letter for $disk for the purpose of attaching it to I<$vm>.
+Get the next disk letter for $disk for the purpose of attaching it
+to I<$vm>.
 
 
 =item $disk->update_disk_path();

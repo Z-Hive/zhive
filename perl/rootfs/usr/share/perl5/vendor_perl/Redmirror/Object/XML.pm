@@ -522,5 +522,4 @@ hashes. For example, if every hashref in I<@hashes> has the entry
 from every hash. If only one hash is passed, then it is returned
 unaltered. Note that the hashrefs in I<@hashes> are modified directly.
 
-
 =back

@@ -234,3 +234,28 @@ sub stringify
 
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::Object - Base class for Redmirror objects. If an object
+has a concept of its own XML, Redmirror::Object::XML will be its base
+class instead.
+
+=head1 SYNOPSIS
+
+    This class is not intended to be used directly.
+
+=head2 Parent
+
+None
+
+=head2 Methods
+
+=over 4
+
+=item my $obj = $class->new(I<%args>);
+
+Obtain an object of type $class. Arguments to this method depend on the
+class of the object.
+
+=back
