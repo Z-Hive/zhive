@@ -7,6 +7,7 @@ Release:
 		* Perldoc todo:
 			* Redmirror
 				* Perldoc missing starting at vm_device_detach
+				* vm_stop documentation update for reboot/reset/power_cycle
 			* Redmirror::API
 			* Redmirror::API::Client
 			* Redmirror::API::Client::Socket
@@ -18,6 +19,8 @@ Release:
 			* Redmirror::VM
 			* Redmirror::VM::Snapshot
 			* Redmirror::Exception
+			* Redmirror::Pacemaker
+				* Updated --key as supporting syntax like (--key stop,interval)
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
@@ -30,7 +33,6 @@ Release:
 			* Redmirror::Device
 			* Redmirror::Pacemaker::Events
 			* Redmirror::Pacemaker::CIB
-			* Redmirror::Pacemaker
 			* Redmirror::Template
 			* Redmirror::Common
 			* Redmirror::Config
@@ -43,17 +45,6 @@ Release:
 
 	* drbd-snapshot-all
 		* Still being used to clean up handler snapshots, which are not issue with vm-snapshot
-
-	* Redmirror
-		* vm_snapshot
-			* ignore_exceptions in API call
-			* has_ignore_exception and throw at end
-		* vm_stop
-			* parallelize reboot/reset
-
-	* Redmirror::Pacemaker
-		* resource_attr
-			* Should 'op' be a valid type? Its structure isn't the same as the other 3 typse.
 
 	* Redmirror::VM
 		* remove -drbd from everything.
@@ -263,6 +254,8 @@ ocf:
 		* Convert to perl and benchmark
 	* parallelization
 		* drbd->{delete,ll_dev_snapshot}
+		* vm_stop
+			* parallelize reboot/reset
 	* reduce DRBD console verbosity
 	* prevent kmod-drbd from removing older versions when installing for new kernel
 		(should be able to boot previous kernels without issue)
