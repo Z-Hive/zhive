@@ -48,6 +48,8 @@ Release:
 		* vm_snapshot
 			* ignore_exceptions in API call
 			* has_ignore_exception and throw at end
+		* vm_stop
+			* parallelize reboot/reset
 
 	* Redmirror::Pacemaker
 		* resource_attr
@@ -136,7 +138,8 @@ Release:
 		* API::Client
 		* TODO:
 		* Error: convert to STDERR
-		* sub popen
+		* popen
+			* Catch STDERR for throw
 		* get_disks (need to support get_drbds)
 		* virsh
 		* \\-\>.*\\-\>
