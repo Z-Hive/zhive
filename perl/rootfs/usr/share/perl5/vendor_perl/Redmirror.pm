@@ -929,13 +929,27 @@ sub vm_stop
 	my $cib = Redmirror::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
-		$vm->disable(destroy => $opts->{destroy}, cib => $cib);
+		if ($opts->{reboot}) {
+			$vm->reboot();
+		}
+		elsif ($opts->{power_cycle}) {
+			$vm->power_cycle(destroy => $opts->{destroy}, cib => $cib);
+		}
+		elsif ($opts->{reset}) {
+			$vm->reset();
+		}
+		else {
+			$vm->disable(destroy => $opts->{destroy}, cib => $cib);
+		}
 	}
 
 	#my $events = Redmirror::Pacemaker::Events->new();
 
 	eval { $cib->commit() };
 
+	return 1 if ($opts->{reboot});
+	return 1 if ($opts->{power_cycle});
+	return 1 if ($opts->{reset});
 	return 1 if ($opts->{nowait});
 
 	my %vms = map { $_->get_name() => 1 } @vms;

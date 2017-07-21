@@ -243,7 +243,11 @@ Tag of snapshots.
 =item I<filter> => I<value>
 
 You may also pass I<filter>s that must match the output of a field from
-lvs -o lv_all. For I<filter> options, see `lvs -o help`.
+lvs -o lv_all. I<value> can also be in the form of an hashref
+( I<filter> => { I<value1> => 1, I<value2> => 1 } ) or an array 
+( I<filter> => [ I<value1>, <value2> ] ).
+
+For I<filter> options, see --options in L<lvs(8)>.
 
 =back
 

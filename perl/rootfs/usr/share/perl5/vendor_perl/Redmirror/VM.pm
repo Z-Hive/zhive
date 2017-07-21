@@ -314,6 +314,56 @@ sub destroy
 	return $self->disable(%args);
 }
 
+sub reboot
+{
+	my $self = shift;
+
+	my $location = $self->locate();
+	if ($location ne hostname()) {
+		my $req = Redmirror::API::Request->new(host => $location);
+		my $r_vm = $req->add($self);
+		my $result = $r_vm->reboot();
+		async_send_requests($req);
+		return $req->result($result);
+	}
+
+	return $self->libvirt_reboot();
+}
+
+# TODO: waitfor needs to be run on the host where $self is running.
+sub power_cycle
+{
+	my ($self, %args) = @_;
+
+	$self->disable(%args);
+
+	# waitfor is useless of we don't commit the disable.
+	if ($args{cib}) {
+		$args{cib}->commit();
+	}
+
+	my $events = Redmirror::Pacemaker::Events->new();
+	$events->waitfor(alert_rsc => $self->{vm_name}, alert_task => 'stop');
+
+	$self->enable(%args);
+}
+
+sub reset
+{
+	my $self = shift;
+
+	my $location = $self->locate();
+	if ($location ne hostname()) {
+		my $req = Redmirror::API::Request->new(host => $location);
+		my $r_vm = $req->add($self);
+		my $result = $r_vm->reset();
+		async_send_requests($req);
+		return $req->result($result);
+	}
+
+	return $self->libvirt_reset();
+}
+
 sub manage
 {
 	my ($self, %args) = @_;
@@ -439,6 +489,38 @@ sub libvirt_resume
 	};
 	catch {
 		$self->throw("Failed to resume $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
+sub libvirt_reboot
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->reboot();
+	};
+	catch {
+		$self->throw("Failed to reboot $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
+sub libvirt_reset
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->reset();
+	};
+	catch {
+		$self->throw("Failed to reboot $self->{vm_name}.");
 	};
 
 	return 1;
