@@ -1145,23 +1145,42 @@ sub vm_snapshot
 	}
 
 	my %reqs;
+	my %vm_parts;
 
 	my @snapshots;
 	foreach my $vm (@vms) {
+		my $vm_name = $vm->get_name();
 		if ($opts->{list}) {
-			push(@snapshots, Redmirror::VM::get_snapshots($vm->get_name(), $opts->{date}, $opts->{tag}));
+			push(@snapshots, Redmirror::VM::get_snapshots($vm_name, $opts->{date}, $opts->{tag}));
 		}
 		else {
 			my $location = $vm->{vm_location};
 			$reqs{$location} //= Redmirror::API::Request->new(host => $location);
 			my $req = $reqs{$location};
 			$vm = $req->add($vm);
+
+			$vm_parts{$vm_name}->{part} = $vm;
+			$vm_parts{$vm_name}->{request} = $req;
+
 			push(@snapshots, $vm->snapshot(%$opts));
 		}
 	}
 
 	if (%reqs) {
-		async_send_requests(values(%reqs));
+		async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
+
+		my @exceptions;
+		foreach my $vm_name (keys %vm_parts) {
+			my $req = $vm_parts{$vm_name}->{request};
+			if ($req->has_result()) {
+				my $e = $req->result_ignored_exception($vm_parts{$vm_name}->{part});
+				push(@exceptions, $e) if $e;
+			}
+		}
+		if (@exceptions) {
+			$self->throw("Exceptions found while snapshotting VMs", exception_list => \@exceptions);
+		}
+
 		@snapshots = map { Redmirror::API::Request->result($_) } @snapshots;
 	}
 
@@ -1177,10 +1196,13 @@ sub vm_snapshot_delete
 		$opts = shift(@vm_names);
 	}
 
+	if (!$opts->{keep_newest} && !$opts->{min_date} && !$opts->{max_date} && !$opts->{force}) {
+		$self->throw("No option passed to limit how many snapshots are deleted. Specify 'force' if you are sure this is what you want.");
+	}
+
 	return 0 if !@vm_names;
 
 	my @vms = $self->vm_list(@vm_names);
-
 	if (!@vms) {
 		$self->throw("No VMs found for the given names.");
 	}
@@ -1195,7 +1217,7 @@ sub vm_snapshot_delete
 		@snapshots = sort { $a->snapshot_name() cmp $b->snapshot_name() } @snapshots;
 
 		if ($opts->{keep_newest}) {
-			@to_delete = @snapshots[ 0 .. $#snapshots - $opts->{keep_newest} ];
+			@to_delete = @snapshots[ 0 .. ($#snapshots - $opts->{keep_newest}) ];
 		}
 		elsif ($opts->{min_date} || $opts->{max_date}) {
 			if ($opts->{min_date}) {
@@ -1222,12 +1244,27 @@ sub vm_snapshot_delete
 		elsif ($opts->{force}) {
 			push(@to_delete, @snapshots);
 		}
-		else {
-			$self->throw("No option passed to limit how many snapshots are deleted. Specify 'force' if you are sure this is what you want.");
-		}
 	}
 
-	return @to_delete;
+	# Get the name of all LVs for all VMs.
+	my @names;
+	foreach my $snapshot (@to_delete) {
+		my $date = $snapshot->snapshot_date();
+		my @paths = $snapshot->get_disk_paths();
+		push(@names, map { $_ =~ s!.*/!!; "${date}_$opts->{tag}_$_-drbd" } @paths);
+	}
+
+	# Once we have all of the names of all of the LVs, we can do a single cal to `lvs`.
+	my @lvs = Redmirror::Device::Disk::DM::LVM->lv_list(lv_name => \@names);
+	foreach my $lv (@lvs) {
+		$lv->delete();
+	}
+
+	foreach my $snapshot (@to_delete) {
+		$snapshot->delete_xml();
+	}
+
+	return 1;
 }
 
 sub vm_revert

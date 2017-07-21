@@ -97,6 +97,14 @@ sub delete_uuid
 	$self->get_twig()->first_child('uuid')->delete();
 }
 
+sub delete_xml
+{
+	my $self = shift;
+
+	my ($path) = Redmirror::VM::get_snapshot_paths($self->{vm_name}, $self->{date}, $self->{tag});
+	unlink($path);
+}
+
 sub snapshot_name
 {
 	my $self = shift;

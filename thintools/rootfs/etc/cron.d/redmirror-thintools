@@ -42,11 +42,11 @@ MAILTO=root
 59 23 31 12  * root vm-snapshot --tag yearly  $(vm-list --started --host $(hostname) @snapshot_yearly)
 
 # DRBD cleanup snapshots
- 5  1  *  *  * root /usr/libexec/drbd-snapshot-all hourly 36
-10  1  *  *  * root /usr/libexec/drbd-snapshot-all daily 8
-20  1  *  *  * root /usr/libexec/drbd-snapshot-all weekly 5
-30  1  1  *  * root /usr/libexec/drbd-snapshot-all monthly 13
-40  1 31 12  * root /usr/libexec/drbd-snapshot-all yearly 3
+ 5  1  *  *  * root vm-snapshot --delete --keep-newest 36 --tag hourly  $(vm-list --started --host $(hostname) @snapshot_hourly)
+10  1  *  *  * root vm-snapshot --delete --keep-newest  8 --tag daily   $(vm-list --started --host $(hostname) @snapshot_daily)
+20  1  *  *  * root vm-snapshot --delete --keep-newest  5 --tag weekly  $(vm-list --started --host $(hostname) @snapshot_weekly)
+30  1  1  *  * root vm-snapshot --delete --keep-newest 13 --tag monthly $(vm-list --started --host $(hostname) @snapshot_monthly)
+40  1 31 12  * root vm-snapshot --delete --keep-newest  3 --tag yearly  $(vm-list --started --host $(hostname) @snapshot_yearly)
 
 # DRBD handler cleanup
 50  1  *  *  * root /usr/libexec/drbd-snapshot-all after-resync-target 3

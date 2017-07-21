@@ -23,12 +23,19 @@ use Redmirror;
 
 use Getopt::Long qw(:config bundling);
 
-my %opts;
+my (%opts, %del_opts);
 GetOptions(
-	"date|d=s"	=> \$opts{date},
-	"tag|t=s"	=> \$opts{tag},
-	"pause|p"	=> \$opts{pause},
-	"list|l"	=> sub { $opts{list} = $_[0] },
+	"date|d=s"			=> \$opts{date},
+	"tag|t=s"			=> \$opts{tag},
+	"pause|p"			=> \$opts{pause},
+	"list|l"			=> sub { $opts{list} = $_[0] },
+
+	# Options exclusive to --delete
+	"delete"			=> \$del_opts{delete},
+	"keep-newest|k=s"	=> \$del_opts{keep_newest},
+	"min-date|m=s"		=> \$del_opts{min_date},
+	"max-date|M=s"		=> \$del_opts{max_date},
+	"force|f"			=> \$del_opts{force},
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
@@ -38,25 +45,48 @@ if (!@vm_names) {
 	usage() && exit 1;
 }
 
-my $r = Redmirror->new();
-my @list = $r->vm_snapshot(\%opts, @vm_names);
+my $exit = 0;
 
-if ($opts{list} && @list) {
-	print join("\n", map { $_->snapshot_name() } @list) . "\n";
+my $r = Redmirror->new();
+if ($del_opts{delete}) {
+	if (!$r->vm_snapshot_delete({ %opts, %del_opts }, @vm_names)) {
+		$exit = 1;
+	}
 }
 else {
-	exit 1;
+	my @list = $r->vm_snapshot(\%opts, @vm_names);
+
+	if ($opts{list}) {
+		if (@list) {
+			print join("\n", map { $_->snapshot_name() } @list) . "\n";
+		}
+		else {
+			$exit = 1;
+		}
+	}
 }
 
-exit 0;
+exit $exit;
 
 sub usage
 {
 	print STDERR "Usage: vm-snapshot [options] (vm|\@group) [...]\n";
-	print STDERR "  --date|-d <date>  Date to use for the snapshot(s).\n";
-	print STDERR "  --tag|-t  <tag>   Tag to use for the snapshot(s).\n";
-	print STDERR "  --pause|-p        Pause each VM while it is being snapshot.\n";
-	print STDERR "  --list|-l         List snapshots rather than creating them.\n";
-	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
+	print STDERR "  --date|-d         <date>  Date to use for the snapshot(s).\n";
+	print STDERR "  --tag|-t          <tag>   Tag to use for the snapshot(s).\n";
+	print STDERR "  --pause|-p                Pause each VM while it is being snapshot.\n";
+	print STDERR "  --list|-l                 List snapshots rather than creating them.\n";
+	print STDERR "\n";
+	print STDERR "  --delete                  Delete snapshots rather than create them.\n";
+	print STDERR "  --keep-newest|-k  <num>   Delete all but the newest <num> snapshots.\n";
+	print STDERR "  --min-date|-m     <date>  Early snapshot date to delete.\n";
+	print STDERR "  --max-date|-M     <date>  Latest snapshot date to delete.\n";
+	print STDERR "  --force|-f                If none of the above limits are used,\n";
+	print STDERR "                            then --force must be specified.\n";
+	print STDERR "  If --keep-newest is specified with --min-date or --max-date, it will\n";
+	print STDERR "  take precedence and the other option(s) will be ignored. <date> can\n";
+	print STDERR "  be a partial date (e.g. 2017-07-21 is acceptable). Note that --tag is\n";
+	print STDERR "  required when specifying --delete.\n";
+	print STDERR "\n";
+	print STDERR "  --debug|-D                Add additional debugging information for errors.\n";
 	return 1;
 }

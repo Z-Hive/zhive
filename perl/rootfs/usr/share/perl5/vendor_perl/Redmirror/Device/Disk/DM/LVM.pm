@@ -69,14 +69,30 @@ sub lv_list
 	foreach my $lv (sort(@$lv_list)) {
 		my $matched = 1;
 		foreach my $key (keys(%args)) {
-			if (defined($lv->{$key})) {
+			if (!defined($lv->{$key})) {
+				throw("$key is not defined in the result of the lvs query.");
+			}
+
+			if (!ref($args{$key})) {
 				if ($args{$key} ne $lv->{$key}) {
 					$matched = 0;
 					last;
 				}
 			}
+			elsif (ref($args{$key}) eq 'HASH' || ref($args{$key}) eq 'ARRAY') {
+				# If an array, convert to a hash.
+				if (ref($args{$key}) eq 'ARRAY') {
+					$args{$key} = { map { $_ => 1 } @{ $args{$key} } };
+				}
+
+				# If the hash does not set the key of $lv true, then it does not match.
+				if (! $args{$key}->{$lv->{$key}}) {
+					$matched = 0;
+					last;
+				}
+			}
 			else {
-				throw("$key is not defined in the result of the lvs query.");
+				throw("Unhandled reference $key=" . ref($args{$key}));
 			}
 		}
 
@@ -233,9 +249,18 @@ lvs -o lv_all. For I<filter> options, see `lvs -o help`.
 
 =item my $class = Redmirror::Device::Disk::DM::LVM::detect_class($path);
 
-Returns the class of the logical volume $path. Currently
-supported classes are L<Redmirror::Device::Disk::DM::LVM::LV>,
-L<Redmirror::Device::Disk::DM::LVM::LV::Thin>, and
-L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool>
+Returns the class of the logical volume $path.
+
+Currently supported classes are:
+
+=over 4
+
+=item L<Redmirror::Device::Disk::DM::LVM::LV>
+
+=item L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
+
+=item L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool>
+
+=back
 
 =back

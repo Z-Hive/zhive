@@ -996,11 +996,6 @@ sub snapshot
 		$self->throw("$args{date} is an invalid date.");
 	}
 
-	my %new_args;
-	$new_args{xml} = $self->snapshot_xml(%args);
-	$new_args{date} = $args{date};
-	$new_args{tag} = $args{tag};
-
 	$self->libvirt_suspend() if $pause;
 
 	foreach my $disk ($self->get_disks()) {
@@ -1014,6 +1009,11 @@ sub snapshot
 	};
 
 	$self->libvirt_resume() if $pause;
+
+	my %new_args;
+	$new_args{xml} = $self->snapshot_xml(%args);
+	$new_args{date} = $args{date};
+	$new_args{tag} = $args{tag};
 
 	return Redmirror::VM::Snapshot->new(%new_args);
 }
