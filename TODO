@@ -21,14 +21,16 @@ Release:
 			* Redmirror::Exception
 			* Redmirror::Pacemaker
 				* Updated --key as supporting syntax like (--key stop,interval)
+			* Redmirror::Device::Disk::DM::LVM
+				* Update lv_list for 'path' and 'vg_name'
+			* Redmirror::Device::Disk
+				* _snapshot_name_parse
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
 			* Redmirror::Device::Disk::DM::LVM::LV
-			* Redmirror::Device::Disk::DM::LVM
 			* Redmirror::Device::Disk::DM
 			* Redmirror::Device::Disk::Removable
-			* Redmirror::Device::Disk
 			* Redmirror::Device::Interface
 			* Redmirror::Device
 			* Redmirror::Pacemaker::Events
