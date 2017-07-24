@@ -49,10 +49,10 @@ MAILTO=root
 40  1 31 12  * root vm-snapshot --delete --keep-newest  3 --tag yearly  $(vm-list --host $(hostname) @snapshot_yearly)
 
 # DRBD handler cleanup
-50  1  *  *  * root lvremove --force -An $(lv-list --exclude-newest 3 --tag after-resync-target) &> /dev/null
- 0  2  *  *  * root lvremove --force -An $(lv-list --exclude-newest 3 --tag before-resync-target) &> /dev/null
-10  2  *  *  * root lvremove --force -An $(lv-list --exclude-newest 3 --tag before-resync-source) &> /dev/null
-20  2  *  *  * root lvremove --force -An $(lv-list --exclude-newest 3 --tag split-brain) &> /dev/null
-30  2  *  *  * root lvremove --force -An $(lv-list --exclude-newest 3 --tag pri-lost) &> /dev/null
-40  2  *  *  * root lvremove --force -An $(lv-list --exclude-newest 3 --tag pri-lost-after-sb) &> /dev/null
-50  2  *  *  * root lvremove --force -An $(lv-list --exclude-newest 3 --tag on-stop) &> /dev/null
+50  1  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag after-resync-target) &> /dev/null
+ 0  2  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag before-resync-target) &> /dev/null
+10  2  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag before-resync-source) &> /dev/null
+20  2  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag split-brain) &> /dev/null
+30  2  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag pri-lost) &> /dev/null
+40  2  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag pri-lost-after-sb) &> /dev/null
+50  2  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag on-stop) &> /dev/null

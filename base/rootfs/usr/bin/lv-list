@@ -25,7 +25,7 @@ use Redmirror::Device::Disk::DM::LVM;
 use Getopt::Long qw(:config bundling);
 
 my %list_opts;
-my ($quiet, $exclude_newest);
+my ($quiet, $exclude_newest, $show_all);
 GetOptions(
 	"name|n=s"			=> \$list_opts{name},
 	"tag|t=s"			=> \$list_opts{tag},
@@ -34,11 +34,15 @@ GetOptions(
 	"date-max|M=s"		=> \$list_opts{date_max},
 	"within|w=s"		=> sub { $list_opts{date_min} = Redmirror::Device::Disk::_snapshot_date(time() - $_[1]) },
 	"exclude-newest|e=i"	=> \$exclude_newest,
+	"all|a"				=> \$show_all,
 	"quiet|q"			=> \$quiet,
-	"help|h"			=> sub { usage() && exit 1 },
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
+
+if (!@ARGV && !$show_all) {
+	usage() && exit 1;
+}
 
 if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
 	print STDERR "Tags are not allowed to contain underscores.\n";
@@ -96,8 +100,8 @@ sub usage
 	print STDERR "  --date-max|-M      <date>  Maximum date of snapshots to list.\n";
 	print STDERR "  --within|-w     <seconds>  Sets --date-min to <seconds> ago.\n";
 	print STDERR "  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.\n";
+	print STDERR "  --all|-a                   List all LVs in all VGs.\n";
 	print STDERR "  --quiet|-q                 Supress output on success.\n";
-	print STDERR "  --help|-h                  Display this help menu.\n";
 	print STDERR "  --debug|-D                 Add additional debugging information for errors.\n";
 	print STDERR "  Note that the standard date format is yyyy-mm-dd-HH-MM-SS. All date\n";
 	print STDERR "  options can be substrings of this format, e.g. yyyy-mm-dd is acceptable.\n";
