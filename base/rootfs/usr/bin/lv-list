@@ -25,16 +25,17 @@ use Redmirror::Device::Disk::DM::LVM;
 use Getopt::Long qw(:config bundling);
 
 my %list_opts;
-my $quiet;
+my ($quiet, $exclude_newest);
 GetOptions(
-	"name|n=s"		=> \$list_opts{name},
-	"tag|t=s"		=> \$list_opts{tag},
-	"date|d=s"		=> \$list_opts{date},
-	"date-min|m=s"	=> \$list_opts{date_min},
-	"date-max|M=s"	=> \$list_opts{date_max},
-	"within|w=s"	=> sub { $list_opts{date_min} = Redmirror::Device::Disk::_snapshot_date(time() - $_[1]) },
-	"quiet|q"		=> \$quiet,
-	"help|h"		=> sub { usage() && exit 1 },
+	"name|n=s"			=> \$list_opts{name},
+	"tag|t=s"			=> \$list_opts{tag},
+	"date|d=s"			=> \$list_opts{date},
+	"date-min|m=s"		=> \$list_opts{date_min},
+	"date-max|M=s"		=> \$list_opts{date_max},
+	"within|w=s"		=> sub { $list_opts{date_min} = Redmirror::Device::Disk::_snapshot_date(time() - $_[1]) },
+	"exclude-newest|e=i"	=> \$exclude_newest,
+	"quiet|q"			=> \$quiet,
+	"help|h"			=> sub { usage() && exit 1 },
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
@@ -44,8 +45,33 @@ if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
 	exit 1;
 }
 
-$list_opts{vg_name} = \@ARGV if @ARGV;
+if ($exclude_newest &&
+		! ($list_opts{tag}
+		|| $list_opts{name}
+		|| $list_opts{date}
+		|| $list_opts{date_min}
+		|| $list_opts{date_max})) {
+	print STDERR "--exclude-newest can only be used if another list option is used as well.\n\n";
+	usage() && exit 1;
+}
+
+$list_opts{path} = \@ARGV if @ARGV;
 my @lvs = Redmirror::Device::Disk::DM::LVM->lv_list(%list_opts);
+
+if ($exclude_newest) {
+	my %h;
+	foreach my $lv (@lvs) {
+		my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($lv->get_name());
+		push(@{ $h{$name} }, $lv);
+	}
+	foreach my $name (keys %h) {
+		my $x = $exclude_newest;
+		while (@{ $h{$name} } && $x--) {
+			pop(@{ $h{$name} });
+		}
+	}
+	@lvs = sort { $a->get_name() cmp $b->get_name() } map { @$_ } values(%h);
+}
 
 if (! @lvs) {
 	exit 1;
@@ -62,16 +88,17 @@ exit 0;
 
 sub usage
 {
-	print STDERR "Usage: lv-list [options] [vg1 [vg2 ...]]\n";
-	print STDERR "  --name|-n      <name>  List the snapshots of the LV <name>.\n";
-	print STDERR "  --tag|-t        <tag>  Tag of snapshots to list.\n";
-	print STDERR "  --date|-d      <date>  Date of snapshots to list.\n";
-	print STDERR "  --date-min|-m  <date>  Minimum date of snapshots to list.\n";
-	print STDERR "  --date-max|-M  <date>  Maximum date of snapshots to list.\n";
-	print STDERR "  --within|-w <seconds>  Sets --date-min to <seconds> ago.\n";
-	print STDERR "  --quiet|-q             Supress output on success.\n";
-	print STDERR "  --help|-h              Display this help menu.\n";
-	print STDERR "  --debug|-D             Add additional debugging information for errors.\n";
+	print STDERR "Usage: lv-list [options] [[/dev/]vg1[/vol1] [[/dev/]vg2[/vol2] ...]]\n";
+	print STDERR "  --name|-n          <name>  List the snapshots of the LV <name>.\n";
+	print STDERR "  --tag|-t            <tag>  Tag of snapshots to list.\n";
+	print STDERR "  --date|-d          <date>  Date of snapshots to list.\n";
+	print STDERR "  --date-min|-m      <date>  Minimum date of snapshots to list.\n";
+	print STDERR "  --date-max|-M      <date>  Maximum date of snapshots to list.\n";
+	print STDERR "  --within|-w     <seconds>  Sets --date-min to <seconds> ago.\n";
+	print STDERR "  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.\n";
+	print STDERR "  --quiet|-q                 Supress output on success.\n";
+	print STDERR "  --help|-h                  Display this help menu.\n";
+	print STDERR "  --debug|-D                 Add additional debugging information for errors.\n";
 	print STDERR "  Note that the standard date format is yyyy-mm-dd-HH-MM-SS. All date\n";
 	print STDERR "  options can be substrings of this format, e.g. yyyy-mm-dd is acceptable.\n";
 	print STDERR "  If no date or tag option is given, all snapshots for <volume> will be listed.\n";

@@ -32,14 +32,26 @@ sub lv_list
 {
 	my ($class, %args) = @_;
 
+	$args{path} //= $args{vg_name};
+
 	my $snap_name = $args{name};
 	my $snap_date = $args{date};
 	my $snap_tag = $args{tag};
 	my $date_min = $args{date_min};
 	my $date_max = $args{date_max};
 
-	my $path = $args{path};
-	$path = $path->get_path() if ref($path);
+	my @paths;
+	if (defined($args{path})) {
+		if (! ref($args{path})) {
+			push(@paths, $args{path});
+		}
+		elsif (ref($args{path}) eq 'ARRAY') {
+			@paths = @{ $args{path} };
+		}
+		else {
+			throw("Unsupported data type in variable 'path': " . ref($args{path}), data => $args{path});
+		}
+	}
 
 	delete($args{name});
 	delete($args{date});
@@ -47,8 +59,6 @@ sub lv_list
 	delete($args{date_min});
 	delete($args{date_max});
 	delete($args{path});
-
-	$path //= $args{vg_name};
 
 	my $lv_name_regex;
 	if (defined($snap_date) || defined($snap_tag) || defined($snap_name)) {
@@ -61,12 +71,12 @@ sub lv_list
 	my $lvs_fields = "lv_name,lv_layout,vg_name," . join(",", keys %args);
 
 	my $json = _lvs(defined($lvs_fields) ? ('-o', $lvs_fields) : (),
-					defined($path) ? $path : ());
+					@paths);
 
 	my $lv_list = $json->{report}[0]->{lv};
 
 	my @ret;
-	foreach my $lv (sort(@$lv_list)) {
+	foreach my $lv (@$lv_list) {
 		my $matched = 1;
 		foreach my $key (keys(%args)) {
 			if (!defined($lv->{$key})) {
@@ -120,9 +130,11 @@ sub lv_list
 			}
 
 			my $class = detect_class($lv);
-			push @ret, $class->new(name => $lv->{lv_name}, vg => $lv->{vg_name});
+			push(@ret, $class->new(name => $lv->{lv_name}, vg => $lv->{vg_name}));
 		}
 	}
+
+	@ret = sort { $a->{name} cmp $b->{name} } @ret;
 
 	if (wantarray) {
 		return @ret;

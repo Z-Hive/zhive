@@ -164,8 +164,8 @@ sub drbd_add
 			# 	2017-06-07-07-00-03_hourly_test-1_0-drbd -> test-1_0
 			my ($snapshot, $destname) = split(':', $name);
 			if (! defined($destname)) {
-				my ($date, $tag, @lvname) = split ('_', $snapshot);
-				my $lvname = join('_', @lvname);
+				my ($date, $tag, $lvname) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot);
+
 				$lvname =~ s/-drbd$//;
 				$name = $lvname;
 			}
@@ -1213,7 +1213,7 @@ sub vm_snapshot_delete
 		$opts = shift(@vm_names);
 	}
 
-	if (!$opts->{keep_newest} && !$opts->{min_date} && !$opts->{max_date} && !$opts->{force}) {
+	if (!$opts->{keep_newest} && !$opts->{date_min} && !$opts->{date_max} && !$opts->{force}) {
 		$self->throw("No option passed to limit how many snapshots are deleted. Specify 'force' if you are sure this is what you want.");
 	}
 
@@ -1236,20 +1236,20 @@ sub vm_snapshot_delete
 		if ($opts->{keep_newest}) {
 			@to_delete = @snapshots[ 0 .. ($#snapshots - $opts->{keep_newest}) ];
 		}
-		elsif ($opts->{min_date} || $opts->{max_date}) {
-			if ($opts->{min_date}) {
+		elsif ($opts->{date_min} || $opts->{date_max}) {
+			if ($opts->{date_min}) {
 				my $count = 0;
 				foreach my $snapshot (@snapshots) {
-					if ($snapshot->snapshot_date() le $opts->{min_date}) {
+					if ($snapshot->snapshot_date() le $opts->{date_min}) {
 						$count++;
 					}
 				}
 				splice(@snapshots, 0, $count);
 			}
 
-			if ($opts->{max_date}) {
+			if ($opts->{date_max}) {
 				foreach my $snapshot (@snapshots) {
-					if (substr($snapshot->snapshot_date(), 0, length($opts->{max_date})) le $opts->{max_date}) {
+					if (substr($snapshot->snapshot_date(), 0, length($opts->{date_max})) le $opts->{date_max}) {
 						push(@to_delete, $snapshot);
 					}
 					else {

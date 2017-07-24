@@ -33,8 +33,8 @@ GetOptions(
 	# Options exclusive to --delete
 	"delete"			=> \$del_opts{delete},
 	"keep-newest|k=s"	=> \$del_opts{keep_newest},
-	"min-date|m=s"		=> \$del_opts{min_date},
-	"max-date|M=s"		=> \$del_opts{max_date},
+	"date-min|m=s"		=> \$del_opts{date_min},
+	"date-max|M=s"		=> \$del_opts{date_max},
 	"force|f"			=> \$del_opts{force},
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
@@ -78,11 +78,11 @@ sub usage
 	print STDERR "\n";
 	print STDERR "  --delete                  Delete snapshots rather than create them.\n";
 	print STDERR "  --keep-newest|-k  <num>   Delete all but the newest <num> snapshots.\n";
-	print STDERR "  --min-date|-m     <date>  Early snapshot date to delete.\n";
-	print STDERR "  --max-date|-M     <date>  Latest snapshot date to delete.\n";
+	print STDERR "  --date-min|-m     <date>  Early snapshot date to delete.\n";
+	print STDERR "  --date-max|-M     <date>  Latest snapshot date to delete.\n";
 	print STDERR "  --force|-f                If none of the above limits are used,\n";
 	print STDERR "                            then --force must be specified.\n";
-	print STDERR "  If --keep-newest is specified with --min-date or --max-date, it will\n";
+	print STDERR "  If --keep-newest is specified with --date-min or --date-max, it will\n";
 	print STDERR "  take precedence and the other option(s) will be ignored. <date> can\n";
 	print STDERR "  be a partial date (e.g. 2017-07-21 is acceptable). Note that --tag is\n";
 	print STDERR "  required when specifying --delete.\n";

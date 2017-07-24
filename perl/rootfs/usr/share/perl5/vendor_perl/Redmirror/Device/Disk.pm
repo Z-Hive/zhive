@@ -287,6 +287,26 @@ sub _snapshot_name
 	return "$args{date}_$args{tag}_$args{name}";
 }
 
+sub _snapshot_name_parse
+{
+	my $snap_name = shift;
+
+	my ($date, $tag, @name) = split ('_', $snap_name);
+	my $name = join('_', @name);
+	
+	if (!_snapshot_date_ok($date)) {
+		throw("Invalid snapshot date: $snap_name");
+	}
+	if (!defined($name) || !length($name)) {
+		throw("Invalid snapshot name: $snap_name");
+	}
+	if (!defined($tag) || !length($tag)) {
+		throw("Invalid snapshot tag: $snap_name");
+	}
+
+	return ($date, $tag, $name);
+}
+
 sub _get_major
 {
 	my $path = shift;
