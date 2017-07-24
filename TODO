@@ -45,9 +45,6 @@ Release:
 
 	* RATIONALE
 
-	* drbd-snapshot-all
-		* Still being used to clean up handler snapshots, which are not issue with vm-snapshot
-
 	* Redmirror::VM
 		* remove -drbd from everything.
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot

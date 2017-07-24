@@ -41,7 +41,6 @@ echo '/var/log/redmirror/thinmeta'
 echo '/usr/libexec/thinmeta-dump-all'
 echo '/usr/libexec/thinmeta-cleanup'
 echo '/usr/libexec/drbd-trigger-snapshot'
-echo '/usr/libexec/drbd-snapshot-all'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
 done
