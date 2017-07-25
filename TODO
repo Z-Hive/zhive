@@ -45,13 +45,16 @@ Release:
 
 	* RATIONALE
 
+	* Review redmirror-api
+
+	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
+
 	* Redmirror::VM
-		* remove -drbd from everything.
-		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
-		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 		* update get/set to validate units for memory
 		* snapshot
 			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
+		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
+		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 
 	* vm-snapshot
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
@@ -70,22 +73,8 @@ Release:
 			# Make it so I can assign ionice granularities per process:
 			* kernel.sched_rt_runtime_us=-1
 
-	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
-
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
-
-	* vm-stop
-		* --power-cycle needs to wait for the VM to stop, but
-		waitfor only checks locally. This causes issues when
-		the VM is running remotely.
-
-	* vm-disk
-		* --add
-		* --delete
-		* --resize
-		* --list
-		* @dev_filters
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
@@ -116,29 +105,6 @@ Release:
 	* Lsyncd:
 		* Disable delete option for the keys directory
 
-	* git grep fixes
-		* $@->message inside of catch is unecessary with chaining (maybe ->message())
-		* -drbd
-		* redvars
-			LOCAL_HV_VG
-			LOCAL_HV_THINPOOL
-			DRBD_AL_STRIPES
-			DRBD_AL_STRIPE_SIZE_KB
-		* redmirror-api
-		* API::Client
-		* TODO:
-		* Error: convert to STDERR
-		* popen
-			* Catch STDERR for throw
-		* get_disks (need to support get_drbds)
-		* virsh
-		* \\-\>.*\\-\>
-			# Fix up deep deferences that could null dereference
-		* eval
-
-	* convert to perl
-		* drbd-watch
-
 	* locking: 
 		* Per-host locks
 			* drbd->get_next_minor/port
@@ -166,6 +132,20 @@ Release:
 					* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
 				* corosync.conf
 					* disable log-to-file (sp?)
+
+	* git grep fixes
+		* $@->message inside of catch is unecessary with chaining (maybe ->message())
+		* redmirror-api
+		* API::Client
+		* TODO:
+		* Error: convert to STDERR
+		* popen
+			* Catch STDERR for throw
+		* get_disks (need to support get_drbds)
+		* virsh
+		* \\-\>.*\\-\>
+			# Fix up deep deferences that could null dereference
+		* eval
 
 Documentation:
 	* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
@@ -249,6 +229,14 @@ ocf:
 
 
 ===== Future =====
+	* convert to perl
+		* drbd-watch
+	* vm-disk
+		* --add
+		* --delete
+		* --resize
+		* --list
+		* @dev_filters
 	* /usr/libexec/drbd-trigger-snapshot
 		* Convert to perl and benchmark
 	* parallelization
