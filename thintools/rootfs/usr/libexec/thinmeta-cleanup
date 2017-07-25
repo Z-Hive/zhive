@@ -21,7 +21,7 @@
 LVS_FILE=$(mktemp)
 lvs --noheadings -o lv_name > $LVS_FILE
 
-for i in $LOCAL_THINMETA_DIR/*-drbd.gz; do
+for i in $LOCAL_THINMETA_DIR/*.gz; do
 	NAME=$(basename $i .gz)
 
 	if ! grep -qP "^\s*$NAME\s*$" $LVS_FILE; then

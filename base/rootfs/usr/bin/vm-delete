@@ -81,7 +81,7 @@ sub usage
 	print STDERR "  --force|-f    Skip prompt prior to deletion.\n";
 	print STDERR "  --destroy|-d  Force-stop the VM(s) prior to deleting them.\n";
 	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
-	print STDERR "  DRBD disks are renamed to \"<date>_deleted_<drbdname>-drbd\".\n";
+	print STDERR "  DRBD disks are renamed to \"<date>_deleted_<drbdname>\".\n";
 	print STDERR "  The libvirt XML definitions are backed up here:\n";
 	print STDERR "    /var/lib/redmirror/shared/snapshots/xml/<date>_deleted_<vmname>.xml\n";
 	return 1;

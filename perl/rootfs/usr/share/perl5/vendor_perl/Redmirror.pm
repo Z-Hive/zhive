@@ -161,12 +161,10 @@ sub drbd_add
 			# tag and rejoin on any underscores that might be
 			# in the name since name can contain underscores.
 			# For example:
-			# 	2017-06-07-07-00-03_hourly_test-1_0-drbd -> test-1_0
+			# 	2017-06-07-07-00-03_hourly_test-1_0 -> test-1_0
 			my ($snapshot, $destname) = split(':', $name);
 			if (! defined($destname)) {
 				my ($date, $tag, $lvname) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot);
-
-				$lvname =~ s/-drbd$//;
 				$name = $lvname;
 			}
 			else {
@@ -175,20 +173,20 @@ sub drbd_add
 
 			my $vg_local = $req_local->add($pool_local)->get_vg();
 			$snapshot_local = $vg_local->get_lv_by_name($snapshot);
-			$ll_dev_local = $snapshot_local->snapshot(name => "$name-drbd");
+			$ll_dev_local = $snapshot_local->snapshot(name => $name);
 
 			if ($remote_host) {
 				my $vg_remote = $req_remote->add($pool_remote)->get_vg();
 				$snapshot_remote = $vg_remote->get_lv_by_name($snapshot);
-				$ll_dev_remote = $snapshot_remote->snapshot(name => "$name-drbd");
+				$ll_dev_remote = $snapshot_remote->snapshot(name => $name);
 			}
 
 		}
 		else {
-			$ll_dev_local = $req_local->add($pool_local)->lvcreate(name => "$name-drbd", size => $opts->{size});
+			$ll_dev_local = $req_local->add($pool_local)->lvcreate(name => $name, size => $opts->{size});
 
 			if ($remote_host) {
-				$ll_dev_remote = $req_remote->add($pool_remote)->lvcreate(name => "$name-drbd", size => $opts->{size});
+				$ll_dev_remote = $req_remote->add($pool_remote)->lvcreate(name => $name, size => $opts->{size});
 			}
 		}
 
@@ -201,7 +199,7 @@ sub drbd_add
 					$self->throw("Unable to find a logical volume on $local_host as snapshot origin $orig_name.");
 				}
 				if (! $req_local->has_result($ll_dev_local) || ! defined($req_local->result($ll_dev_local))) {
-					$self->throw("Unable to snapshot $orig_name into $name-drbd");
+					$self->throw("Unable to snapshot $orig_name into $name");
 				}
 
 				if ($remote_host) {
@@ -209,7 +207,7 @@ sub drbd_add
 						$self->throw("Unable to find a logical volume on $remote_host as snapshot origin $orig_name.");
 					}
 					if (! $req_remote->has_result($ll_dev_remote) || ! defined($req_remote->result($ll_dev_remote))) {
-						$self->throw("Unable to snapshot $orig_name into $name-drbd");
+						$self->throw("Unable to snapshot $orig_name into $name");
 					}
 				}
 			}
@@ -360,7 +358,7 @@ sub drbd_import
 
 		async_send_requests($req_remote);
 
-		my $ll_dev_local = $pool_local->lvcreate(name => "$name-drbd", size => $req_remote->result($size) . 'B');
+		my $ll_dev_local = $pool_local->lvcreate(name => $name, size => $req_remote->result($size) . 'B');
 
 		my $drbd = Redmirror::Device::Disk::DRBD->add_res(
 			overwrite	=> 1,
@@ -519,7 +517,7 @@ sub drbd_revert
 		}
 
 		# Somehow assert that $lv_local is defined before issuing the rename.
-		my $lv_local = $req_local->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => "$name-drbd", %lv_list_opts);
+		my $lv_local = $req_local->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
 
 		my $drbd_local = $req_local->add($drbd);
 		my $ll_dev_local = $drbd_local->get_ll_dev();
@@ -528,7 +526,7 @@ sub drbd_revert
 
 		$ll_dev_local->rename(date => $backup_date, tag => $backup_tag);
 
-		$lv_local->snapshot(setactivationskip => 'n', name => "$name-drbd");
+		$lv_local->snapshot(setactivationskip => 'n', name => $name);
 
 		$drbd_local->up_noconnect();
 		$drbd_local->connect();
@@ -544,8 +542,8 @@ sub drbd_revert
 			$ll_dev_remote = $drbd_remote->get_ll_dev();
 			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
 
-			$lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => "$name-drbd", %lv_list_opts);
-			$lv_remote->snapshot(setactivationskip => 'n', name => "$name-drbd");
+			$lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
+			$lv_remote->snapshot(setactivationskip => 'n', name => $name);
 
 			$drbd_remote->up_noconnect();
 			$drbd_remote->connect();
@@ -563,7 +561,7 @@ sub drbd_revert
 		};
 		catch {
 			if (! $req_local->has_result($lv_local) || ! defined($req_local->result($lv_local))) {
-				$self->throw("Unable to find a logical volume on $local_host to revert using name=$name-drbd, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
+				$self->throw("Unable to find a logical volume on $local_host to revert using name=$name, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
 			}
 			if (! $req_local->has_result($ll_dev_local) || ! defined($req_local->result($ll_dev_local))) {
 				$self->throw("Unable to find lower level device for $name");
@@ -572,7 +570,7 @@ sub drbd_revert
 			if (! $opts->{local_only}) {
 				my $req_remote = $req_remote{$remote_host};
 				if (! $req_remote->has_result($lv_remote) || ! defined($req_remote->result($lv_remote))) {
-					$self->throw("Unable to find a logical volume on $remote_host to revert using name=$name-drbd, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
+					$self->throw("Unable to find a logical volume on $remote_host to revert using name=$name, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
 				}
 				if (! $req_remote->has_result($ll_dev_remote) || ! defined($req_remote->result($ll_dev_remote))) {
 					$self->throw("Unable to find lower level device for $name");
@@ -1268,7 +1266,7 @@ sub vm_snapshot_delete
 	foreach my $snapshot (@to_delete) {
 		my $date = $snapshot->snapshot_date();
 		my @paths = $snapshot->get_disk_paths();
-		push(@names, map { $_ =~ s!.*/!!; "${date}_$opts->{tag}_$_-drbd" } @paths);
+		push(@names, map { $_ =~ s!.*/!!; "${date}_$opts->{tag}_$_" } @paths);
 	}
 
 	# Once we have all of the names of all of the LVs, we can do a single cal to `lvs`.
@@ -1381,7 +1379,7 @@ sub vm_add_from_snapshot
 	# If the VM being imported is not getting a new name, then don't make any changes
 	# such as UUID and MAC addresses.
 	if ($vmname eq $new_name) {
-		@drbd_names = map { "${date}_${tag}_" . $_->get_name() . '-drbd' } @snap_disks;
+		@drbd_names = map { "${date}_${tag}_" . $_->get_name() } @snap_disks;
 	}
 	else {
 		$snap->set_name($new_name);
@@ -1391,7 +1389,7 @@ sub vm_add_from_snapshot
 
 		my $i = 0;
 		foreach my $snap_disk (@snap_disks) {
-			push(@drbd_names, "${date}_${tag}_" . $snap_disk->get_name() . "-drbd:${new_name}_$i");
+			push(@drbd_names, "${date}_${tag}_" . $snap_disk->get_name() . ":${new_name}_$i");
 			$i++;
 		}
 
@@ -2364,7 +2362,7 @@ Tag of the snapshot(s) to revert from.
 =item $r->drbd_delete(I<\%opts>, I<@drbd_names>)
 
 Delete the specified DRBD(s). The lower level devices for deleted DRBDs
-are renamed to I<date>_deleted_<name>-drbd. Allowed options are:
+are renamed to I<date>_deleted_<name>. Allowed options are:
 
 =over 4
 

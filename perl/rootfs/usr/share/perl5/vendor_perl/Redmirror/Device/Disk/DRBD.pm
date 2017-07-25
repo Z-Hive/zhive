@@ -318,11 +318,9 @@ sub snapshot
 
 	my $name;
 	if (defined($opts{name})) {
-		# By convention, lower level devices end in -drbd so we add it here during clone.
 		# The "name" that is passed as an option to $self->ll_dev_snapshot() is passed to
 		# $ll_dev->snapshot() directly.
 		$name = $opts{name};
-		$opts{name} .= '-drbd';
 	}
 	else {
 		# If no name is defined, create a resource with a date.

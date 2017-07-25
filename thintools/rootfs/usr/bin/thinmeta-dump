@@ -57,8 +57,6 @@ my $file = "/etc/lvm/backup/$vol_grp";
 
 system("vgcfgbackup $vol_grp > /dev/null");
 
-system( strftime("gzip $file -c > $dir/%F-%H-%M-%S_$vol_grp.vgmeta.gz", localtime) );
-
 open(my $fh, '<', $file);
 
 while (defined ($line = <$fh>)) {

@@ -1,0 +1,8 @@
+#!/bin/bash
+# Only run this script on one host at a time.
+
+for i in `lv-list -a`; do
+	lvrename -An "$i" "$(echo $i |sed 's/-drbd$//')"
+done
+perl -i -p -e 's/-drbd\s*;/;/' /etc/drbd.d/*.res
+drbdadm adjust all

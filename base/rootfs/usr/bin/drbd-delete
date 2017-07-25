@@ -59,7 +59,7 @@ sub usage
 	print STDERR "  --local|-l  Delete local only.\n";
 	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";
 	print STDERR "\n";
-	print STDERR "  Logical volumes will be renamed to <date>_deleted_<name>-drbd.\n";
+	print STDERR "  Logical volumes will be renamed to <date>_deleted_<name>.\n";
 
 	return 1;
 }

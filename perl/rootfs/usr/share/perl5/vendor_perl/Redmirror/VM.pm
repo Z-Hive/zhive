@@ -1709,7 +1709,7 @@ a detailed textual description.
 Delete $vm. When a VM is deleted, its XML is back up to
 /var/lib/redmirror/shared/snapshots/xml/<date>_deleted_<vm_name>.xml
 and each attached DRBD lower-level device is renamed to
-<date>_deleted_<name>-drbd.
+<date>_deleted_<name>.
 
 Options include:
 
