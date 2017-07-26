@@ -1441,24 +1441,26 @@ sub _config_sync
 	if (! $config) {
 		$self->throw("Could not determine the Libvirt configuration file for $self->{vm_name}.");
 	}
-	my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($config);
-	my $config_mod_epoch = $mtime;
 
-	if ($pcs_mod_epoch <= $config_mod_epoch) {
-		return 2;
+	my $config_mod_epoch;
+	if (-e $config) {
+		my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,$atime,$mtime,$ctime,$blksize,$blocks) = stat($config);
+		$config_mod_epoch = $mtime;
+
+		if ($pcs_mod_epoch <= $config_mod_epoch) {
+			return 2;
+		}
 	}
 
 	my $r = Redmirror->new();
-	if ($location ne hostname() 
-		&& $r->hv_list({ online => 'true' }, $location)
-		&& $pcs_mod_epoch > $config_mod_epoch) {
+	if ($location ne hostname() && $r->hv_list({ online => 'true' }, $location)) {
 			my $req = Redmirror::API::Request->new(host => $location);
 			my $r_vm = $req->add($self);
 			my $xml = $r_vm->libvirt_get_xml();
 			async_send_requests($req);
 			$xml = $req->result($xml);
 
-			# Tweak the mtime for redmirror-inotify-watch
+			# Indicate to redmirror-configd that it should not update config_last_updated.
 			if (open(my $fh, '>', "/etc/libvirt/qemu/$self->{vm_name}.xml.config_sync")) {
 				close($fh);
 			}

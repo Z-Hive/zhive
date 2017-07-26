@@ -28,7 +28,5 @@ WantedBy=multi-user.target
 StandardOutput=journal
 StandardError=journal
 Restart=on-failure
-User=redmirror
-Group=haclient
 
 ExecStart=/usr/libexec/redmirror-configd

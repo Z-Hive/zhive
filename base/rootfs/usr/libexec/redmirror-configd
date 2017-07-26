@@ -35,6 +35,10 @@ while (1) {
 	if ($s->can_read(0)) {
 		my $event = <$inotify>;
 
+		if (!defined($event)) {
+			die "Unexpected exit of inotifywait";
+		}
+
 		if ($event =~ m!/etc/libvirt/qemu/ MOVED_TO ([^\.]+)\.xml!) {
 			$vms_to_update{$1}++ unless skip_vm_update($1);
 		}
