@@ -34,3 +34,22 @@ it should be a drop-in replacement with minimal changes necessary to
 support DRBDs connected to more than 2 hosts.
 
 ===========================================================================
+Libvirt XML configuration replication
+
+The Pacemaker meta value config_last_updated announces the host that
+is the current authority for that VM's configuration. Every minute,
+each host checks to see if the local configuration is older than the
+current authority and downloads from that authority if necessary.
+
+The service redmirror-configd uses inotify to watch /etc/libvirt/qemu/
+for changes and updates config_last_updated when there is a configuration
+change after a short delay (3 seconds). In order to prevent looping,
+the vm-config-sync cron job (Redmirror::VM::_config_sync) will create
+/etc/libvirt/qemu/<vm_name>.xml.config_sync so that redmirror-configd
+can ignore that particular Libvirt XML update caused by Libvirt define.
+
+Because we are using inotify to propagate the configuration,
+configurations remain in sync whether a user uses `virsh edit` or any
+of the built-in Redmirror tools.
+
+===========================================================================
