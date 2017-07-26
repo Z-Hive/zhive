@@ -1,12 +1,11 @@
 Release:
 	* Documentation:
-		* Redmirror::VM detach/attach and related methods. Note that list can support undef $type
 		* In each shell script, add description of what the script does (for usage printout)
 		* Added section in each perl package for overloaded functions for organizational purposes
 		* Methods intended to be overloaded in base classes should be in their own section of the package
 		* Perldoc todo:
 			* Redmirror
-				* Perldoc missing starting at vm_device_detach
+				* Perldoc missing after vm_device_detach
 			* Redmirror::API
 			* Redmirror::API::Client
 			* Redmirror::API::Client::Socket
@@ -47,7 +46,6 @@ Release:
 	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
 
 	* Redmirror::VM
-		* update get/set to validate units for memory
 		* snapshot
 			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
