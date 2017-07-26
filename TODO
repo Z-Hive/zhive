@@ -7,7 +7,6 @@ Release:
 		* Perldoc todo:
 			* Redmirror
 				* Perldoc missing starting at vm_device_detach
-				* vm_stop documentation update for reboot/reset/power_cycle
 			* Redmirror::API
 			* Redmirror::API::Client
 			* Redmirror::API::Client::Socket
@@ -19,22 +18,20 @@ Release:
 			* Redmirror::VM
 			* Redmirror::VM::Snapshot
 			* Redmirror::Exception
-			* Redmirror::Pacemaker
-				* Updated --key as supporting syntax like (--key stop,interval)
-			* Redmirror::Device::Disk::DM::LVM
-				* Update lv_list for 'path' and 'vg_name'
 			* Redmirror::Device::Disk
 				* _snapshot_name_parse
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
 			* Redmirror::Device::Disk::DM::LVM::LV
+			* Redmirror::Device::Disk::DM::LVM
 			* Redmirror::Device::Disk::DM
 			* Redmirror::Device::Disk::Removable
 			* Redmirror::Device::Interface
 			* Redmirror::Device
 			* Redmirror::Pacemaker::Events
 			* Redmirror::Pacemaker::CIB
+			* Redmirror::Pacemaker
 			* Redmirror::Template
 			* Redmirror::Common
 			* Redmirror::Config
@@ -59,13 +56,27 @@ Release:
 	* vm-snapshot
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
 		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
+		* save memory
 
 	* vm-attach
-		* profile disk attaching usiny NYT::Prof
+		* profile disk attaching using NYT::Prof
 
 	* redmirror --init:
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
 		* Default Corosync with authkeys (corosync-keygen)
+
+	* redmirror --check
+		* redmirror --check is run on prestart and outputs to stderr
+			* warnings:
+				* check for GRUB_DISABLE_OS_PROBER (not defined or false)
+				* global_filter = [] must be in lvm.conf
+				* lvm.conf: Increase activation/reserved_memory?
+			* recommendations:
+				* lvm.conf
+					* reserved_memory = 131072
+					* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
+				* corosync.conf
+					* disable log-to-file (sp?)
 
 	* Config:
 		* Add options to drbd-reconnect for timeout, max-tries and parallel
@@ -79,6 +90,7 @@ Release:
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
 	* vm-clone
+		* convert to perl
 		* hot clone into destination VMs with new disk snapshots/networks
 		* clone VM and shutdown clone for clean filesystem snapshots
 		* VM save to disk
@@ -119,19 +131,6 @@ Release:
 			_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
 		* fix vm-assign/migrate completion
 		* support date and tag completion
-
-	* redmirror --check
-		* redmirror --check is run on prestart and outputs to stderr
-			* warnings:
-				* check for GRUB_DISABLE_OS_PROBER (not defined or false)
-				* global_filter = [] must be in lvm.conf
-				* lvm.conf: Increase activation/reserved_memory?
-			* recommendations:
-				* lvm.conf
-					* reserved_memory = 131072
-					* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
-				* corosync.conf
-					* disable log-to-file (sp?)
 
 	* git grep fixes
 		* $@->message inside of catch is unecessary with chaining (maybe ->message())
