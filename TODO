@@ -41,11 +41,7 @@ Release:
 
 	* RATIONALE
 
-	* resign and package inotify-tools
-
 	* Review redmirror-api
-
-	* Use inotify to update config_last_updated if a local XML changes (someone uses virsh edit)
 
 	* Redmirror::VM
 		* snapshot
