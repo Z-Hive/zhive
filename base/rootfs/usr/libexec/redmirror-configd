@@ -1,0 +1,78 @@
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
+#
+# This file is part of Redmirror.
+#
+# Redmirror is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Redmirror is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use Redmirror::VM;
+use Redmirror::Pacemaker::CIB;
+
+use IO::Select;
+
+open(my $inotify, "inotifywait -m /etc/libvirt/qemu -e MOVED_TO |")
+	or die "Failed to run command: $!";
+
+my $s = IO::Select->new();
+$s->add($inotify);
+
+my %vms_to_update;
+while (1) {
+	if ($s->can_read(0)) {
+		my $event = <$inotify>;
+
+		if ($event =~ m!/etc/libvirt/qemu/ MOVED_TO ([^\.]+)\.xml!) {
+			$vms_to_update{$1}++ unless skip_vm_update($1);
+		}
+	}
+
+	# If we timeout waiting for inotify, then it is a good time to announce any recent updates.
+	if (!$s->can_read(3) && keys %vms_to_update) {
+		my $cib = Redmirror::Pacemaker::CIB->new();
+
+		foreach my $vm_name (keys %vms_to_update) {
+			my $vm = eval { Redmirror::VM->get_vm_by_name($vm_name) };
+			if (defined($vm)) {
+				print STDERR "Announcing VM configuration update: $vm_name\n";
+				$vm->_update_config_date(cib => $cib);
+			}
+			else {
+				print STDERR "Configuration update detected, but '$vm_name' is not a member of Pacemaker.\n";
+			}
+			delete($vms_to_update{$vm_name});
+		}
+
+		$cib->commit();
+	}
+}
+
+close($inotify);
+
+exit 0;
+
+sub skip_vm_update
+{
+	my $vm_name = shift;
+
+	my $filename = "/etc/libvirt/qemu/$vm_name.xml.config_sync";
+	if (-e $filename) {
+		unlink($filename);
+		return 1;
+	}
+
+	return 0;
+}

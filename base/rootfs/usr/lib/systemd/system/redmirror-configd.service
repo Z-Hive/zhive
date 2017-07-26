@@ -1,0 +1,34 @@
+# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
+#
+# This file is part of Redmirror.
+#
+# Redmirror is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Redmirror is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+
+[Unit]
+Description=Redmirror Libvirt XML Update Announcement Service
+
+Before=pacemaker.service
+After=redmirror-pre-pacemaker.service
+
+[Install]
+WantedBy=multi-user.target
+
+[Service]
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+User=redmirror
+Group=haclient
+
+ExecStart=/usr/libexec/redmirror-configd

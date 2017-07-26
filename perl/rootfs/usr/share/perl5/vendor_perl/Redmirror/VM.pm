@@ -528,16 +528,6 @@ sub libvirt_undefine
 
 sub libvirt_define
 {
-	my ($self, @args) = @_;
-
-	$self->_libvirt_define(@args);
-	$self->_update_config_date();
-
-	return 1;
-}
-
-sub _libvirt_define
-{
 	my ($self, $xml) = @_;
 
 	my $virt = Redmirror::libvirt();
@@ -568,8 +558,6 @@ sub libvirt_update_device
 	catch {
 		$self->throw("Failed to modify device for $self->{vm_name}.");
 	};
-
-	$self->_update_config_date();
 
 	if (!$opts->{config_only} && $self->is_active()) {
 		try {
@@ -650,8 +638,6 @@ sub libvirt_set_vcpus
 		};
 	}
 
-	$self->_update_config_date();
-
 	return 1;
 }
 
@@ -684,8 +670,6 @@ sub libvirt_set_memory
 			$self->throw("Failed to update memory for $self->{vm_name}.");
 		};
 	}
-
-	$self->_update_config_date();
 
 	return 1;
 }
@@ -894,18 +878,6 @@ sub attach_devices
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
-	if ($self->_attach_devices(@devices)) {
-		$self->_update_config_date();
-		return 1;
-	}
-
-	return 0;
-}
-
-sub _attach_devices
-{
-	my ($self, @devices) = @_;
-
 	my $dom = $self->_sysvirt_dom();
 	my $is_active = $self->is_active();
 
@@ -941,9 +913,6 @@ sub _attach_devices
 	return 1
 }
 
-# The only difference between detach_device and _detach_device is
-# that detach_device first calls _detach_device and then updates the
-# configuration date for the VM so that XML will propagate.
 sub detach_device
 {
 	my ($self, @devices) = @_;
@@ -959,18 +928,6 @@ sub detach_devices
 	if (defined($location) && $location ne hostname()) {
 		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot detach device.");
 	}
-
-	if ($self->_detach_devices(@devices)) {
-		$self->_update_config_date();
-		return 1;
-	}
-
-	return 0;
-}
-
-sub _detach_devices
-{
-	my ($self, @devices) = @_;
 
 	my $dom = $self->_sysvirt_dom();
 	my $is_active = $self->is_active();
@@ -1030,7 +987,7 @@ sub import_xml
 
 	# Note that $vm must exist as an object even though it does not yet exist in the cluster nor libvirt.
 	my $vm = Redmirror::VM->new(vm_name => $name);
-	$vm->_libvirt_define($xml);
+	$vm->libvirt_define($xml);
 
 	my $cib = Redmirror::Pacemaker::CIB->new();
 	$cib->add(qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
@@ -1049,7 +1006,7 @@ sub import_xml
 	# Attach any devices that were passed. We do this here so that config_last_updated
 	# does not get updated for every device. The XML does not get published until
 	# after the $cib->commit() below.
-	$vm->_attach_devices(@devices);
+	$vm->attach_devices(@devices);
 
 	$cib->commit();
 
@@ -1500,7 +1457,12 @@ sub _config_sync
 			my $xml = $r_vm->libvirt_get_xml();
 			async_send_requests($req);
 			$xml = $req->result($xml);
-			$self->_libvirt_define($xml);
+
+			# Tweak the mtime for redmirror-inotify-watch
+			if (open(my $fh, '>', "/etc/libvirt/qemu/$self->{vm_name}.xml.config_sync")) {
+				close($fh);
+			}
+			$self->libvirt_define($xml);
 	}
 
 	return 1;
@@ -1881,13 +1843,6 @@ of L<Redmirror::Device>::* objects.
 Alias for $vm->attach_devices(I<@devices>);
 
 
-=item $vm->_attach_devices(I<@devices>);
-
-The only difference between attach_devices and _attach_devices is
-that attach_devices first calls _attach_devices and then updates the
-configuration date for $vm so that the XML will propagate.
-
-
 =item $vm->detach_devices(I<@devices>);
 
 Detach each device in I<@devices> from $vm. I<@devices> is an array of
@@ -1897,13 +1852,6 @@ L<Redmirror::Device>::* objects.
 =item $vm->detach_device(I<@devices>);
 
 Alias for $vm->detach_devices(<@devices>);
-
-
-=item $vm->_detach_devices(I<@devices>);
-
-The only difference between detach_devices and _detach_devices is
-that detach_devices first calls _detach_devices and then updates the
-configuration date for the VM so that XML will propagate.
 
 
 =item my $vm = Redmirror::VM->import_xml(I<$xml>, I<@devices>);
