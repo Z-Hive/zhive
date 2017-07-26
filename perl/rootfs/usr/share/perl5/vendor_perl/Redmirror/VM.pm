@@ -697,6 +697,12 @@ sub get_memory
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('currentMemory');
 
+	# We assume that the units are MiB, so throw if they are not.
+	my $unit = $mem_twig->att('unit');
+	if ($unit ne 'MiB') {
+		$self->throw("Unexpected unit for memory: $unit");
+	}
+
 	return $mem_twig->text() / 1024;
 }
 
@@ -718,6 +724,12 @@ sub get_max_memory
 
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('memory');
+
+	# We assume that the units are MiB, so throw if they are not.
+	my $unit = $mem_twig->att('unit');
+	if ($unit ne 'MiB') {
+		$self->throw("Unexpected unit for memory: $unit");
+	}
 
 	return $mem_twig->text() / 1024;
 }
@@ -1843,7 +1855,7 @@ devices using $vm->find_devices() will be commited using this method.
 Returns a list of L<Redmirror::Device>::* objects of I<$type> filtered
 by I<@filters>. I<$type> is the type of device, such as disk or
 interface. If you wish to find devices of all types, I<$type> can be
-set to undef.
+set to undef. I<@filters> is in the format [I<dot_hash>=]I<value>.
 
 
 =item $vm->update_devices([{ config_only => 1 }, ]I<@devices>);

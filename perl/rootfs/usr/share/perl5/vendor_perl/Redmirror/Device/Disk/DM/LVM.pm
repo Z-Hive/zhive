@@ -223,11 +223,15 @@ Returns a list of LV objects given search parameters. Allowed arguments are:
 
 =over 4
 
-=item path => I<path>
+=item path => I<$path>|I<@paths>
 
-Path of the logical volume. This argument is passed directly to lvs and
-may specify a single volume, or volume group. You may also use vg_name
-to specify volume group.
+Path or array ref of paths to get from lvs. The format for 'path' is
+[/dev/]vg_name[/lv_name].
+
+=item vg_name => I<$vg_name>|I<@vg_names>
+
+This option is identical to path. Note that if you define both 'vg_name'
+and 'path', 'vg_name' will be ignored.
 
 =item name => I<name>
 

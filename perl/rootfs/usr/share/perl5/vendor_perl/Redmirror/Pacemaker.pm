@@ -227,9 +227,11 @@ Name of the resource for which to obtain an attribute.
 
 Type of attribute to obtain.
 
-=item key => I<key>
+=item key => I<key1>[,I<key2>[,...]]
 
-The name of the attribute to obtain.
+The name of the attribute or attribute chain to obtain. For example, if
+you have an I<op> called C<start> with an attribute called C<timeout>,
+then you would do the following: type => 'op', key => 'start,timeout'
 
 =back
 

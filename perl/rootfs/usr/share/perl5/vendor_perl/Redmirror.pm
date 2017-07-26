@@ -1561,7 +1561,7 @@ sub vm_device_attach
 
 sub vm_device_detach
 {
-	my ($self, $vm_name, $type, @match_list) = @_;
+	my ($self, $vm_name, $devtype, @match_list) = @_;
 
 	if ($vm_name =~ m/^\@/) {
 		$self->throw("Attaching to a group of VMs is not supported.");
@@ -1579,13 +1579,13 @@ sub vm_device_detach
 	if (defined($location) && $location ne hostname()) {
 		my $req = Redmirror::API::Request->new(host => $location);
 		my $remote = $req->add($self);
-		$ret = $remote->vm_device_detach($vm_name, $type, @match_list);
+		$ret = $remote->vm_device_detach($vm_name, $devtype, @match_list);
 		async_send_requests($req);
 
 		$ret = $req->result($ret);
 	}
 	else {
-		my @devices = $vm->find_devices($type, @match_list);
+		my @devices = $vm->find_devices($devtype, @match_list);
 		if (@devices == 0) {
 			$self->throw("No devices matched your removal specification.");
 		}
@@ -2492,6 +2492,20 @@ Allowed options are:
 
 =over 4
 
+=item reboot => 1
+
+Instead of stopping I<$vm_name>, reboot it.
+
+=item reset => 1
+
+Instead of stopping I<$vm_name>, reset it.
+
+=item power_cycle => 1
+
+Instead of stopping I<$vm_name>, power cycle it. This is effectively a
+shutdown and start up. If used with C<destroy>, then I<$vm_name> will
+be destroyed and then started up.
+
 =item destroy => 1
 
 If specified, destroy the VM instead of issuing a graceful shutdown.
@@ -2651,6 +2665,12 @@ is a hash whose keys depend on the template being used. The template is
 specified by the key I<type>.
 
 
-=item $r->vm_device_detach(I<$vm_name>, I<$type>, I<@match_list>);
+=item $r->vm_device_detach(I<$vm_name>, I<$devtype>, I<@match_list>);
+
+Given I<$devtype> and I<@match_list>, detach a device from I<$vm_name>. If
+more than one device is matched, the method will throw. Note that
+I<$devtype> can be undef. I<@match_list> is in the format
+[I<dot_hash>=]I<value>. See the method get_dot_hash in
+L<Redmirror::Object::XML> for more information on the dot hash format.
 
 =back

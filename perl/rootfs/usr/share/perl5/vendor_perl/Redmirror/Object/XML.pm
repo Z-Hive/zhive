@@ -473,8 +473,8 @@ the next time get_xml is called it uses $obj->{twig}.
 =item my $hashref = $obj->get_dot_hash();
 
 Returns a hashref of the dot formatted attributes extracted from
-$obj->{twig}. For example, one hash entry would be
-$hashref->{'disk.target.bus'} == 'scsi' for a SCSI disk.
+$obj->{twig}. For example, one hash entry for a SCSI disk would be
+$hashref->{'disk.target.bus'} == 'scsi'.
 
 
 =item my $hashref = $obj->get_hash();
