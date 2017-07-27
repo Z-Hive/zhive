@@ -1211,11 +1211,11 @@ sub vm_snapshot_delete
 		$opts = shift(@vm_names);
 	}
 
-	if (!$opts->{keep_newest} && !$opts->{date_min} && !$opts->{date_max} && !$opts->{force}) {
+	return 0 if !@vm_names;
+
+	if (!$opts->{keep_newest} && !$opts->{date} && !$opts->{date_min} && !$opts->{date_max} && !$opts->{force}) {
 		$self->throw("No option passed to limit how many snapshots are deleted. Specify 'force' if you are sure this is what you want.");
 	}
-
-	return 0 if !@vm_names;
 
 	my @vms = $self->vm_list(@vm_names);
 	if (!@vms) {
@@ -1228,7 +1228,7 @@ sub vm_snapshot_delete
 
 	my @to_delete;
 	foreach my $vm (@vms) {
-		my @snapshots = Redmirror::VM::get_snapshots($vm->get_name(), undef, $opts->{tag});
+		my @snapshots = Redmirror::VM::get_snapshots($vm->get_name(), $opts->{date}, $opts->{tag});
 		@snapshots = sort { $a->snapshot_name() cmp $b->snapshot_name() } @snapshots;
 
 		if ($opts->{keep_newest}) {
@@ -1238,7 +1238,7 @@ sub vm_snapshot_delete
 			if ($opts->{date_min}) {
 				my $count = 0;
 				foreach my $snapshot (@snapshots) {
-					if ($snapshot->snapshot_date() le $opts->{date_min}) {
+					if ($snapshot->snapshot_date() lt $opts->{date_min}) {
 						$count++;
 					}
 				}
@@ -1256,25 +1256,42 @@ sub vm_snapshot_delete
 				}
 			}
 		}
-		elsif ($opts->{force}) {
+		elsif ($opts->{date} || $opts->{force}) {
 			push(@to_delete, @snapshots);
 		}
 	}
 
-	# Get the name of all LVs for all VMs.
-	my @names;
+	# Get the names and hosts of all LVs for all VMs.
+	my %lv_names_by_host;
 	foreach my $snapshot (@to_delete) {
+		my $disk_hosts = $snapshot->get_disk_hosts();
 		my $date = $snapshot->snapshot_date();
-		my @paths = $snapshot->get_disk_paths();
-		push(@names, map { $_ =~ s!.*/!!; "${date}_$opts->{tag}_$_" } @paths);
+		foreach my $lv_name (keys %$disk_hosts) {
+			foreach my $host (@{ $disk_hosts->{$lv_name} }) {
+				push(@{ $lv_names_by_host{$host} }, "${date}_$opts->{tag}_$lv_name");
+			}
+		}
 	}
 
-	# Once we have all of the names of all of the LVs, we can do a single cal to `lvs`.
-	my @lvs = Redmirror::Device::Disk::DM::LVM->lv_list(lv_name => \@names);
-	foreach my $lv (@lvs) {
-		$lv->delete();
+	# Get the list of LVs for each Snapshot object on each host
+	my %lvs_results;
+	my %requests;
+	foreach my $host (keys %lv_names_by_host) {
+		$requests{$host} = Redmirror::API::Request->new(host => $host);
+		$lvs_results{$host} = $requests{$host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(lv_name => $lv_names_by_host{$host});
 	}
+	async_send_requests(values(%requests));
 
+	# Delete the LVs for each Snapshot object on each host
+	foreach my $host (keys %lv_names_by_host) {
+		my @lvs = $requests{$host}->result($lvs_results{$host});
+		foreach my $lv (@lvs) {
+			$requests{$host}->add($lv)->delete();
+		}
+	}
+	async_send_requests(values(%requests));
+
+	# lsyncd will handle remote deletions of XML, so just do it locally.
 	foreach my $snapshot (@to_delete) {
 		$snapshot->delete_xml();
 	}

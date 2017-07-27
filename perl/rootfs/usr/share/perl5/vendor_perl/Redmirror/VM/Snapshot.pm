@@ -127,6 +127,28 @@ sub snapshot_tag
 	return $self->{tag};
 }
 
+sub get_disk_hosts
+{
+	require JSON;
+
+	my $self = shift;
+
+	my ($path) = Redmirror::VM::get_snapshot_paths($self->{vm_name}, $self->{date}, $self->{tag});
+	$path = "$path.json";
+
+	if (open(my $fh, '<', $path)) {
+		local $/;
+		my $json = <$fh>;
+		close($fh);
+
+		my $hash = JSON::from_json($json);
+		return $hash->{disk_hosts};
+	}
+	else {
+		$self->throw("Unable to open $path: $!");
+	}
+}
+
 sub get_snapshot
 {
 	my ($class, $snapshot_name) = @_;
