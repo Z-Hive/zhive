@@ -129,61 +129,11 @@ sub getsize64
 	return $size;
 }
 
-# TODO: Fall back to /sys/block/*/slaves/*/dev
-sub get_ll_dev
-{
-	my $self = shift;
-
-	return undef;
-}
-
 sub get_minor
 {
 	my $self = shift;
 
 	return $self->{minor};
-}
-
-# The default case tries to get the ll_dev of whatever device is $self and calls its ll_dev_snapshot.
-sub ll_dev_snapshot
-{
-	my ($self, @args) = @_;
-
-	my @ll_dev = $self->get_ll_dev();
-
-	if (@ll_dev > 1) {
-		$self->throw("Snappshotting devices with multiple lower level devices is not implemented.");
-	}
-
-	my $ll_dev = shift(@ll_dev);
-
-	if (!defined($ll_dev)) {
-		return undef;
-	}
-
-	return $ll_dev->ll_dev_snapshot(@args);
-}
-
-sub clone
-{
-	my ($self, @args) = @_;
-
-	return $self->snapshot(@args, clone => 1);
-}
-
-sub pre_attach
-{
-	my ($self, $vm) = @_;
-
-	my $twig = $self->get_twig;
-	if (defined($twig)) {
-		if (!$self->get_twig_attr('disk.target.dev')) {
-			my $next_letter = $vm->get_next_disk_letter($self->get_twig_attr('disk.target.bus'));
-			$self->set_twig_attr('disk.target.dev' => $next_letter);
-		}
-	}
-
-	return $self->SUPER::pre_attach($vm);
 }
 
 # Set the appropriate source.dev or source.file to the device path.
@@ -383,6 +333,71 @@ sub _detect_class
 	return 'Redmirror::Device::Disk' if (-b $args{path});
 
 	throw("$args{path} is an unknown disk type.");
+}
+
+
+#################################################################################
+#### Functions intended to get overloaded by child classes ######################
+#################################################################################
+
+sub get_hosts
+{
+	my $self = shift;
+	return hostname();
+}
+
+# TODO: Fall back to /sys/block/*/slaves/*/dev
+sub get_ll_dev
+{
+	my $self = shift;
+
+	return undef;
+}
+
+# The default case tries to get the ll_dev of whatever device is $self and calls its ll_dev_snapshot.
+sub ll_dev_snapshot
+{
+	my ($self, @args) = @_;
+
+	my @ll_dev = $self->get_ll_dev();
+
+	if (@ll_dev > 1) {
+		$self->throw("Snappshotting devices with multiple lower level devices is not implemented.");
+	}
+
+	my $ll_dev = shift(@ll_dev);
+
+	if (!defined($ll_dev)) {
+		return undef;
+	}
+
+	return $ll_dev->ll_dev_snapshot(@args);
+}
+
+sub clone
+{
+	my ($self, @args) = @_;
+
+	return $self->snapshot(@args, clone => 1);
+}
+
+#################################################################################
+#### Functions overloaded by this class #########################################
+#################################################################################
+
+sub pre_attach
+{
+	my ($self, $vm) = @_;
+
+	my $twig = $self->get_twig;
+	if (defined($twig)) {
+		if (!$self->get_twig_attr('disk.target.dev')) {
+			my $next_letter = $vm->get_next_disk_letter($self->get_twig_attr('disk.target.bus'));
+			$self->set_twig_attr('disk.target.dev' => $next_letter);
+		}
+	}
+
+	return $self->SUPER::pre_attach($vm);
 }
 
 1;

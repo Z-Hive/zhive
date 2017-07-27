@@ -103,6 +103,7 @@ sub delete_xml
 
 	my ($path) = Redmirror::VM::get_snapshot_paths($self->{vm_name}, $self->{date}, $self->{tag});
 	unlink($path);
+	unlink("$path.json");
 }
 
 sub snapshot_name

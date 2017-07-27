@@ -1021,6 +1021,8 @@ sub import_xml
 
 sub snapshot
 {
+	require JSON;
+
 	my ($self, %args) = @_;
 
 	my $pause = $args{pause};
@@ -1034,9 +1036,12 @@ sub snapshot
 
 	$self->libvirt_suspend() if $pause;
 
+	my %disk_hosts;
+
 	foreach my $disk ($self->get_disks()) {
 		try {
 			$disk->snapshot(%args);
+			$disk_hosts{$disk->get_name()} = [ $disk->get_hosts() ];
 		};
 		catch {
 			$self->libvirt_resume() if $pause;
@@ -1050,6 +1055,15 @@ sub snapshot
 	$new_args{xml} = $self->snapshot_xml(%args);
 	$new_args{date} = $args{date};
 	$new_args{tag} = $args{tag};
+
+	my ($path) = Redmirror::VM::get_snapshot_paths($self->{vm_name}, $args{date}, $args{tag});
+	if (open(my $fh, '>', "$path.json")) {
+		print $fh JSON::to_json({ disk_hosts => \%disk_hosts });
+		close($fh);
+	}
+	else {
+		$self->throw("Unable to create metafile $path.json: $!");
+	}
 
 	return Redmirror::VM::Snapshot->new(%new_args);
 }
