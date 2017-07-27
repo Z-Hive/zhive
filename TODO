@@ -43,9 +43,13 @@ Release:
 
 	* Review redmirror-api
 
+	* Redmirror
+		* vm_snapshot_delete
+			* Check .json file to iterate hosts to delete disks on all hosts
+
 	* Redmirror::VM
 		* snapshot
-			* Added <vm_name>.json to snapshot for metadata like an array of disk hosts
+			* Check JSON functionality for metadata to decide if we want to change how it works
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 
