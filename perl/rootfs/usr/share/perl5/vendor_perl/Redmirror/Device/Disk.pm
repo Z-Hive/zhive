@@ -178,43 +178,6 @@ sub _get_twig_path
 	return $path;
 }
 
-sub _snapshot_name
-{
-	my %args = @_;
-
-	throw("Redmirror::Device::Disk::_snapshot_name: 'name' must be specified") unless defined $args{name};
-
-	$args{date} //= Redmirror::Date->new();
-	$args{tag} //= 'manual';
-
-	return "$args{date}_$args{tag}_$args{name}";
-}
-
-sub _snapshot_name_valid
-{
-	my $snap_name = shift;
-	return $snap_name =~ m/^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z0-9_.-]+$/;
-}
-
-sub _snapshot_name_parse
-{
-	my $snap_name = shift;
-
-	my ($date, $time, $tag, @name) = split ('_', $snap_name);
-	my $name = join('_', @name);
-	
-	$date = Redmirror::Date->new(date => "${date}_$time");
-
-	if (!defined($name) || !length($name)) {
-		throw("Invalid snapshot name: $snap_name");
-	}
-	if (!defined($tag) || !length($tag)) {
-		throw("Invalid snapshot tag: $snap_name");
-	}
-
-	return ($date, $tag, $name);
-}
-
 sub _get_major
 {
 	my $path = shift;
@@ -293,6 +256,46 @@ sub _detect_class
 	throw("$args{path} is an unknown disk type.");
 }
 
+#################################################################################
+#### Functions that do not belong here ##########################################
+#################################################################################
+
+sub _snapshot_name
+{
+	my %args = @_;
+
+	throw("Redmirror::Device::Disk::_snapshot_name: 'name' must be specified") unless defined $args{name};
+
+	$args{date} //= Redmirror::Date->new();
+	$args{tag} //= 'manual';
+
+	return "$args{date}_$args{tag}_$args{name}";
+}
+
+sub _snapshot_name_valid
+{
+	my $snap_name = shift;
+	return $snap_name =~ m/^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z0-9_.-]+$/;
+}
+
+sub _snapshot_name_parse
+{
+	my $snap_name = shift;
+
+	my ($date, $time, $tag, @name) = split ('_', $snap_name);
+	my $name = join('_', @name);
+	
+	$date = Redmirror::Date->new(date => "${date}_$time");
+
+	if (!defined($name) || !length($name)) {
+		throw("Invalid snapshot name: $snap_name");
+	}
+	if (!defined($tag) || !length($tag)) {
+		throw("Invalid snapshot tag: $snap_name");
+	}
+
+	return ($date, $tag, $name);
+}
 
 #################################################################################
 #### Functions intended to get overloaded by child classes ######################
@@ -358,6 +361,8 @@ sub pre_attach
 	return $self->SUPER::pre_attach($vm);
 }
 
+#################################################################################
+
 1;
 __END__
 
@@ -421,15 +426,27 @@ Returns the name of $disk.
 Returns the size (in bytes) of $disk.
 
 
+=item my $minor = $disk->get_minor();
+
+Returns the minor of $disk
+
+
+=item $disk->update_disk_path();
+
+Updates the disk path set in the twig of $disk to the one configured in
+the object.
+
+
+=item my $host = $disk->get_hosts();
+
+Returns the host of $disk. This function is intended to be overloaded
+by child objects with multiple hosts.
+
+
 =item my $ll_dev = $disk->get_ll_dev();
 
 Returns lower level device of $disk. This function is only useful for
 disk objects that have a lower level device, such as DRBD and LUKS.
-
-
-=item my $minor = $disk->get_minor();
-
-Returns the minor of $disk
 
 
 =item $disk->ll_dev_snapshot(I<@args>);
@@ -450,12 +467,5 @@ $disk's lower level device.
 
 Get the next disk letter for $disk for the purpose of attaching it
 to I<$vm>.
-
-
-=item $disk->update_disk_path();
-
-Updates the disk path set in the twig of $disk to the one configured in
-the object.
-
 
 =back

@@ -262,12 +262,12 @@ sub _get_twig_by_attr_path
 	my @dots = split(/\./, $dotpath);
 	pop(@dots);
 
-	return $self->_get_twig_by_path(join('.', @dots));
+	return $self->get_twig_by_path(join('.', @dots));
 }
 
 # Given a dotted path to an element, return that element twig. For example:
 #   disk.address returns the twig for the <address> element
-sub _get_twig_by_path
+sub get_twig_by_path
 {
 	my ($self, $dotpath, $twig) = @_;
 	$twig //= $self->get_twig();
@@ -291,7 +291,7 @@ sub _get_twig_by_path
 		$self->throw("Could not find child of <$twig_tag> with tag of <$dots[0]>.", data => $twig->sprint());
 	}
 
-	return $self->_get_twig_by_path(join('.', @dots), $children[0]);
+	return $self->get_twig_by_path(join('.', @dots), $children[0]);
 }
 
 # Given a dotted path to an element, add a twig as the last child to that
@@ -302,7 +302,7 @@ sub add_twig_child
 {
 	my ($self, $dotpath, $twig) = @_;
 
-	my $parent = $self->_get_twig_by_path($dotpath);
+	my $parent = $self->get_twig_by_path($dotpath);
 	return $twig->paste(last_child => $parent);
 }
 
@@ -328,6 +328,21 @@ sub del_twig_attr
 	foreach my $dotpath (@attrs) {
 		$self->_set_twig_attr($dotpath, undef);
 	}
+}
+
+sub delete_xml
+{
+	my $self = shift;
+	delete($self->{twig});
+	delete($self->{_twig_root});
+	delete($self->{xml});
+}
+
+sub has_twig
+{
+	my $self = shift;
+	return 1 if ($self->{xml} || $self->{twig});
+	return 0;
 }
 
 # Note that this function modifies the incoming references by deleting the
@@ -506,6 +521,7 @@ and the value is what to set that attribute to (e.g. disk.alias.name =>
 =item $obj->add_twig_child(I<$dotpath>, I<$twig>);
 
 Add I<$twig> to $obj's twig at I<$dotpath>.
+
 
 =item my $attr = $obj->get_twig_attr(I<$dotpath>);
 

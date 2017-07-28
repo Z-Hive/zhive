@@ -914,8 +914,12 @@ sub _attach_devices
 		}
 		# Add the device to the end of the XML device list that is memory resident
 		# in the twig of $self to remain consistent with XML maintained by libvirt.
-		# This prevents us from having to reload the XML from libvirt.
-		$self->add_twig_child('domain.devices', $device->get_twig());
+		# This prevents us from having to reload the XML from libvirt. If there is
+		# no twig, then there is nothing to do because it will grab it form libvirt
+		# if it needs it.
+		if ($self->has_twig()) {
+			$self->add_twig_child('domain.devices', $device->get_twig());
+		}
 	}
 
 	return 1
@@ -939,6 +943,7 @@ sub detach_devices
 
 	my $dom = $self->_sysvirt_dom();
 	my $is_active = $self->is_active();
+	my $refresh_xml = 0;
 	foreach my $device (@devices) {
 		my $xml = $device->get_xml();
 
@@ -947,6 +952,8 @@ sub detach_devices
 				$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
 			};
 			catch {
+				# The XML state is inconsistent so delete it from the class object.
+				$self->delete_xml();
 				$self->throw("Failed to detach device from $self->{vm_name}.");
 			};
 		}
@@ -955,13 +962,25 @@ sub detach_devices
 			$dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		};
 		catch {
+			$self->delete_xml();
 			$self->throw("Failed to detach device from $self->{vm_name}.");
 		};
 
 		$device->post_detach($self);
+
+		# If the device is already a member of the existing virtual machine XML twig,
+		# then just delete it. Otherwise, refresh the XML for the VM after detaching
+		# the list of devices.
+		my $parent = $device->get_twig()->parent();
+		if (defined($parent) && $parent eq $self->get_twig_by_path('domain.devices')) {
+			$device->get_twig()->delete();
+		}
+		else {
+			$refresh_xml = 1;
+		}
 	}
 
-	$self->libvirt_get_xml();
+	$self->libvirt_get_xml() if $refresh_xml && $self->has_twig();
 
 	return 1;
 }
