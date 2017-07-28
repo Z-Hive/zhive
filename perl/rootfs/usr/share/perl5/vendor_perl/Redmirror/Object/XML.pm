@@ -265,8 +265,6 @@ sub _get_twig_by_attr_path
 	return $self->get_twig_by_path(join('.', @dots));
 }
 
-# Given a dotted path to an element, return that element twig. For example:
-#   disk.address returns the twig for the <address> element
 sub get_twig_by_path
 {
 	my ($self, $dotpath, $twig) = @_;
@@ -518,6 +516,13 @@ and the value is what to set that attribute to (e.g. disk.alias.name =>
 'virtio-disk0' would set disk.alias.name to virtio-disk0).
 
 
+=item my $twig = $obj->get_twig_by_path(I<$dotpath>[, I<$twig>]);
+
+Given a dotted path to an element, return that element twig.
+
+For example: disk.address returns the twig for the <address> element.
+
+
 =item $obj->add_twig_child(I<$dotpath>, I<$twig>);
 
 Add I<$twig> to $obj's twig at I<$dotpath>.
@@ -532,6 +537,17 @@ Returns the attribute defined at I<$dotpath> of $obj's twig.
 
 Delete the specified attributes. Attributes are in the dotted heirarchy
 format as seen in set_twig_attr(), but the value is omitted.
+
+
+=item $obj->delete_xml();
+
+Delete $obj's twig and xml elements.
+
+
+=item $obj->has_twig();
+
+Returns 1 if $obj has a twig or xml, otherwise returns 0.
+
 
 =item @hashes = Redmirror::Object::XML::hash_dedupe(I<@hashes>);
 
