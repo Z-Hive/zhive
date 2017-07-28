@@ -38,16 +38,26 @@ Release:
 			* Redmirror::Object
 			* Redmirror::Lock
 			* Redmirror::HV
+		* git grep
+			* -i YYYY-mm-dd-
 
 	* RATIONALE
+
+	* mkspec
+		* require Time::Local
 
 	* Review redmirror-api
 
 	* Redmirror
-		* vm_snapshot_delete
-			* Check .json file to iterate hosts to delete disks on all hosts
+		* vm_delete
+			* Continue on failure of missing libvirt xml or missing disks
 
 	* Redmirror::VM
+		* Refactor get_snapshot_paths and move into Redmirror::Snapshot
+			* Use snapshot_name_parse when iterating the XML snapshot directory
+		* Use directory hierachy for snapshots
+		* detach_devices needs to remove the twig for each device.
+			* Create del_twig_child
 		* snapshot
 			* Check JSON functionality for metadata to decide if we want to change how it works
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
