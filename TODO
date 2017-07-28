@@ -17,8 +17,8 @@ Release:
 			* Redmirror::VM
 			* Redmirror::VM::Snapshot
 			* Redmirror::Exception
-			* Redmirror::Device::Disk
-				* _snapshot_name_parse
+			* Redmirror::Object::XML
+				* get_twig_by_path
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
@@ -26,6 +26,7 @@ Release:
 			* Redmirror::Device::Disk::DM::LVM
 			* Redmirror::Device::Disk::DM
 			* Redmirror::Device::Disk::Removable
+			* Redmirror::Device::Disk
 			* Redmirror::Device::Interface
 			* Redmirror::Device
 			* Redmirror::Pacemaker::Events
@@ -34,7 +35,6 @@ Release:
 			* Redmirror::Template
 			* Redmirror::Common
 			* Redmirror::Config
-			* Redmirror::Object::XML
 			* Redmirror::Object
 			* Redmirror::Lock
 			* Redmirror::HV
@@ -42,9 +42,6 @@ Release:
 			* -i YYYY-mm-dd-
 
 	* RATIONALE
-
-	* mkspec
-		* require Time::Local
 
 	* Review redmirror-api
 
@@ -56,8 +53,6 @@ Release:
 		* Refactor get_snapshot_paths and move into Redmirror::Snapshot
 			* Use snapshot_name_parse when iterating the XML snapshot directory
 		* Use directory hierachy for snapshots
-		* detach_devices needs to remove the twig for each device.
-			* Create del_twig_child
 		* snapshot
 			* Check JSON functionality for metadata to decide if we want to change how it works
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
@@ -155,6 +150,7 @@ Release:
 		* \\-\>.*\\-\>
 			# Fix up deep deferences that could null dereference
 		* eval
+		* function/method (should be consistent)
 
 Documentation:
 	* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
