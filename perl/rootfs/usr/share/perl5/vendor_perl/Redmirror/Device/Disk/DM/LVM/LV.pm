@@ -220,7 +220,7 @@ Rename $lv. Allowed arguments are:
 
 =item I<date>
 
-Override the date. Format is C<YY-mm-dd-HH-MM-SS>
+Override the date with a L<Redmirror::Date> object.
 
 =item I<tag>
 

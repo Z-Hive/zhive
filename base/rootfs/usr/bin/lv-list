@@ -19,6 +19,8 @@
 use strict;
 use warnings;
 
+use Redmirror::Date;
+use Redmirror::Date::Partial;
 use Redmirror::Device::Disk;
 use Redmirror::Device::Disk::DM::LVM;
 
@@ -29,10 +31,10 @@ my ($quiet, $exclude_newest, $show_all);
 GetOptions(
 	"name|n=s"			=> \$list_opts{name},
 	"tag|t=s"			=> \$list_opts{tag},
-	"date|d=s"			=> \$list_opts{date},
-	"date-min|m=s"		=> \$list_opts{date_min},
-	"date-max|M=s"		=> \$list_opts{date_max},
-	"within|w=s"		=> sub { $list_opts{date_min} = Redmirror::Device::Disk::_snapshot_date(time() - $_[1]) },
+	"date|d=s"			=> sub { $list_opts{date} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"date-min|m=s"		=> sub { $list_opts{date_min} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"date-max|M=s"		=> sub { $list_opts{date_max} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"within|w=s"		=> sub { $list_opts{date_min} = Redmirror::Date->new(epoch => time() - $_[1]) },
 	"exclude-newest|e=i"	=> \$exclude_newest,
 	"all|a"				=> \$show_all,
 	"quiet|q"			=> \$quiet,

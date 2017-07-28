@@ -25,6 +25,7 @@ use Redmirror::Exception;
 use Redmirror::Common;
 use Redmirror::API::Request;
 use Redmirror::API::Client;
+use Redmirror::Date;
 use Redmirror::Device::Disk;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LVM;
@@ -161,7 +162,7 @@ sub drbd_add
 			# tag and rejoin on any underscores that might be
 			# in the name since name can contain underscores.
 			# For example:
-			# 	2017-06-07-07-00-03_hourly_test-1_0 -> test-1_0
+			# 	2017-06-07_07-00-03_hourly_test-1_0 -> test-1_0
 			my ($snapshot, $destname) = split(':', $name);
 			if (! defined($destname)) {
 				my ($date, $tag, $lvname) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot);
@@ -505,7 +506,7 @@ sub drbd_revert
 
 		# Unless the date is passed, we want the date as close to the moment of snapshot
 		# as possible, so do it in the loop.
-		my $backup_date = $opts->{backup_date} // Redmirror::Device::Disk::_snapshot_date();
+		my $backup_date = $opts->{backup_date} // Redmirror::Date->new();
 		my $backup_tag = $opts->{backup_tag} // 'reverted';
 
 		if (! $opts->{local_only} && $status->{cstate} !~ /Connected|Sync[ST]|Verify[ST]/) {
@@ -1204,71 +1205,29 @@ sub vm_snapshot
 
 sub vm_snapshot_delete
 {
-	my ($self, @vm_names) = @_;
+	my ($self, @vm_snapshot_names) = @_;
 
 	my $opts = {};
-	if (ref($vm_names[0]) eq 'HASH') {
-		$opts = shift(@vm_names);
+	if (ref($vm_snapshot_names[0]) eq 'HASH') {
+		$opts = shift(@vm_snapshot_names);
 	}
 
-	return 0 if !@vm_names;
+	return 0 if !@vm_snapshot_names;
 
-	if (!$opts->{keep_newest} && !$opts->{date} && !$opts->{date_min} && !$opts->{date_max} && !$opts->{force}) {
-		$self->throw("No option passed to limit how many snapshots are deleted. Specify 'force' if you are sure this is what you want.");
-	}
-
-	my @vms = $self->vm_list(@vm_names);
-	if (!@vms) {
-		$self->throw("No VMs found for the given names.");
-	}
-
-	if (! defined($opts->{tag})) {
-		$self->throw("Missing required argument 'tag'.");
-	}
-
-	my @to_delete;
-	foreach my $vm (@vms) {
-		my @snapshots = Redmirror::VM::get_snapshots($vm->get_name(), $opts->{date}, $opts->{tag});
-		@snapshots = sort { $a->snapshot_name() cmp $b->snapshot_name() } @snapshots;
-
-		if ($opts->{keep_newest}) {
-			@to_delete = @snapshots[ 0 .. ($#snapshots - $opts->{keep_newest}) ];
-		}
-		elsif ($opts->{date_min} || $opts->{date_max}) {
-			if ($opts->{date_min}) {
-				my $count = 0;
-				foreach my $snapshot (@snapshots) {
-					if ($snapshot->snapshot_date() lt $opts->{date_min}) {
-						$count++;
-					}
-				}
-				splice(@snapshots, 0, $count);
-			}
-
-			if ($opts->{date_max}) {
-				foreach my $snapshot (@snapshots) {
-					if (substr($snapshot->snapshot_date(), 0, length($opts->{date_max})) le $opts->{date_max}) {
-						push(@to_delete, $snapshot);
-					}
-					else {
-						last;
-					}
-				}
-			}
-		}
-		elsif ($opts->{date} || $opts->{force}) {
-			push(@to_delete, @snapshots);
-		}
+	my @snapshots;
+	foreach my $snap_name (@vm_snapshot_names) {
+		push(@snapshots, Redmirror::VM::Snapshot->get_snapshot($snap_name));
 	}
 
 	# Get the names and hosts of all LVs for all VMs.
 	my %lv_names_by_host;
-	foreach my $snapshot (@to_delete) {
+	foreach my $snapshot (@snapshots) {
 		my $disk_hosts = $snapshot->get_disk_hosts();
 		my $date = $snapshot->snapshot_date();
+		my $tag = $snapshot->snapshot_tag();
 		foreach my $lv_name (keys %$disk_hosts) {
 			foreach my $host (@{ $disk_hosts->{$lv_name} }) {
-				push(@{ $lv_names_by_host{$host} }, "${date}_$opts->{tag}_$lv_name");
+				push(@{ $lv_names_by_host{$host} }, "${date}_${tag}_$lv_name");
 			}
 		}
 	}
@@ -1292,7 +1251,7 @@ sub vm_snapshot_delete
 	async_send_requests(values(%requests));
 
 	# lsyncd will handle remote deletions of XML, so just do it locally.
-	foreach my $snapshot (@to_delete) {
+	foreach my $snapshot (@snapshots) {
 		$snapshot->delete_xml();
 	}
 
@@ -1310,8 +1269,12 @@ sub vm_revert
 
 	return 0 if !@vm_names;
 
-	my @revert_to_names = grep { /^([^_]+)_/ && Redmirror::Device::Disk::_snapshot_date_ok($1) } @vm_names;
-	my %revert_to_vms = map { my %h; @h{qw/date tag vm_name/} = split('_', $_); ($h{vm_name} => \%h) } @revert_to_names;
+	my @revert_to_names = grep { Redmirror::Device::Disk::_snapshot_name_valid($_) } @vm_names;
+	my %revert_to_vms = map {
+			my %h;
+			@h{qw/date tag vm_name/} = Redmirror::Device::Disk::_snapshot_name_parse($_);
+			($h{vm_name} => \%h)
+		} @revert_to_names;
 
 	@vm_names = grep { ! /_/ } @vm_names;
 	my @vms = $self->vm_list(@vm_names, keys(%revert_to_vms));
@@ -1326,13 +1289,8 @@ sub vm_revert
 		$self->throw("No VMs found for the given names.");
 	}
 
-	if (@vm_names) {
-		if (! defined($opts->{date})) {
-			$self->throw("Date must be specified.");
-		}
-		if (! Redmirror::Device::Disk::_snapshot_date_ok($opts->{date})) {
-			$self->throw("Malformed date $opts->{date}");
-		}
+	if (@vm_names && !defined($opts->{date})) {
+		$self->throw("Date must be specified.");
 	}
 
 	foreach my $vm (@vms) {
@@ -1342,7 +1300,7 @@ sub vm_revert
 			$self->throw($vm_name . " is running, will not revert without unless destroy is specified.");
 		}
 
-		my $backup_date = $opts->{backup_date} // Redmirror::Device::Disk::_snapshot_date();
+		my $backup_date = $opts->{backup_date} // Redmirror::Date->new();
 		my $backup_tag = $opts->{backup_tag} // 'reverted';
 
 		$vm->snapshot_xml(tag => $backup_tag, date => $backup_date);
@@ -1379,14 +1337,16 @@ sub vm_add_from_snapshot
 {
 	my ($self, $snapshot, $new_name, @devices) = @_;
 
-	my ($date, $tag, $vmname) = split('_', $snapshot);
+	my $snap = Redmirror::VM::Snapshot->get_snapshot($snapshot);
+
+	my $date = $snap->snapshot_date();
+	my $tag = $snap->snapshot_tag();
+	my $vmname = $snap->get_name();
 
 	$new_name //= $vmname;
 	if ($self->vm_list($new_name)) {
 		$self->throw("$new_name already exists. aborting.");
 	}
-
-	my $snap = Redmirror::VM::Snapshot->get_snapshot($snapshot);
 
 	my @interfaces = $snap->find_devices('interface');
 	my @snap_disks = grep { ref($_) !~ /Removable/ } $snap->find_devices('disk');
@@ -1526,7 +1486,7 @@ sub vm_delete
 		my $vmname = $vm->get_name();
 		my @disks = $vm->get_disks();
 
-		my $date = Redmirror::Device::Disk::_snapshot_date();
+		my $date = Redmirror::Date->new();
 		foreach my $disk (@disks) {
 			$disk->delete(date => $date);
 		}
@@ -2157,6 +2117,8 @@ sub _map_drbd_to_pcs
 	if (@exceptions) {
 		$self->throw("Exceptions found while processing _map_drbd_to_pcs ^", exception_list => \@exceptions);
 	}
+
+	return 1;
 }
 
 1;
@@ -2309,7 +2271,7 @@ if snapshotting a single DRBD's lower level device.
 
 =item date => I<date>
 
-Set the date of the snapshot(s) to I<date>. Format is B<YY-mm-dd-HH-MM-SS>.
+Set the date of the snapshot(s) to I<date>, which is a L<Redmirror::Date> object.
 
 =item tag => I<tag>
 
@@ -2337,7 +2299,7 @@ Only clone locally. Default is 0.
 
 =item date => I<date>
 
-Set the date of the clone(s) to I<date>. Format is B<YY-mm-dd-HH-MM-SS>.
+Set the date of the clone(s) to I<date>, which is a L<Redmirror::Date> object.
 
 =item tag => I<tag>
 
@@ -2367,7 +2329,7 @@ reverting locally but need the DRBD(s) to be resynced.
 
 =item date => I<date>
 
-Date of the snapshot(s) to revert from. Format is B<YY-mm-dd-HH-MM-SS>.
+Date of the snapshot(s) to revert from, which is a L<Redmirror::Date> object.
 
 =item tag => I<tag>
 
@@ -2600,8 +2562,7 @@ Allowed options are:
 
 =item date => I<$date>
 
-Specify the date for the snapshots. Format is
-I<YYYY-mm-dd-HH-MM-SS>. Default is `date +%F-%H-%M-%S`.
+Specify the date for the snapshots, which is a L<Redmirror::Date> object.
 
 =item tag => I<$tag>
 
@@ -2626,8 +2587,8 @@ this method will throw.
 
 =item date => I<$date>
 
-Specify the date of the snapshot to revert from. Format is
-I<YYYY-mm-dd-HH-MM-SS>.
+Specify the date of the snapshot to revert from. I<$date> is a
+L<Redmirror::Date> object.
 
 =item tag => I<$tag>
 
@@ -2636,7 +2597,7 @@ Specify the tag for the snapshot to revert from.
 =item backup_date => I<$backup_date>
 
 Specify the date to use for the backup snapshot prior to
-reverting. Defaults to the current date.
+reverting. I<$backup_date> is a L<Redmirror::Date> object.
 
 =item backup_tag => I<$backup_tag>
 

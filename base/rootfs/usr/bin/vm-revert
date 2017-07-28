@@ -20,14 +20,15 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Date;
 
 use Getopt::Long qw(:config bundling);
 
 my %opts;
 GetOptions(
-	"date|d=s"			=> \$opts{date},
+	"date|d=s"			=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
 	"tag|t=s"			=> \$opts{tag},
-	"backup-date=s"		=> \$opts{backup_date},
+	"backup-date=s"		=> sub { $opts{backup_date} = Redmirror::Date->new(date => $_[1]) },
 	"backup-tag=s"		=> \$opts{backup_tag},
 	"destroy"			=> \$opts{destroy},
 
@@ -49,12 +50,12 @@ exit 1;
 sub usage
 {
 	print STDERR "Usage: vm-revert [options] (vm|\@group|<date>_<tag>_<name>) [...]\n";
-	print STDERR "  --date|-d         Date of the snapshot to revert from.\n";
-	print STDERR "  --tag|-t          Tag of the snapshot to revert from.\n";
-	print STDERR "  --backup-date     Date of the saved backup snapshot. Default: <now>.\n";
-	print STDERR "  --backup-tag      Tag of the saved backup snapshot. Default: reverted.\n";
-	print STDERR "  --destroy         Destroy the VM(s) if running prior to reversion.\n";
-	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
+	print STDERR "  --date|-d     <date>  Date of the snapshot to revert from.\n";
+	print STDERR "  --tag|-t      <tag>   Tag of the snapshot to revert from.\n";
+	print STDERR "  --backup-date <date>  Date of the saved backup snapshot. Default: <now>.\n";
+	print STDERR "  --backup-tag  <tag>   Tag of the saved backup snapshot. Default: reverted.\n";
+	print STDERR "  --destroy             Destroy the VM(s) if running prior to reversion.\n";
+	print STDERR "  --debug|-D            Add additional debugging information for errors.\n";
 	print STDERR "  If the name format of vm or \@group is used, then both --tag and --date\n";
 	print STDERR "  are required.\n";
 	return 1;

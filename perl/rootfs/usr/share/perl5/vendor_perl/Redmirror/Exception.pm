@@ -20,8 +20,13 @@ use parent 'Redmirror::Object';
 
 use strict;
 use warnings;
+
+# Exceptions are never equal and they are always not equal to anything
+# else. These objects are always unique.
 use overload
-	'""' => 'stringify';
+	'ne' => sub { return 1 },
+	'eq' => sub { return 0 },
+	'""' => \&stringify;
 
 use Sys::Hostname;
 use Data::Dumper;

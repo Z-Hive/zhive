@@ -21,6 +21,7 @@ use strict;
 
 use Redmirror;
 use Redmirror::Common;
+use Redmirror::Date;
 
 use Getopt::Long qw(:config bundling);
 
@@ -30,7 +31,7 @@ GetOptions(
 	"local|l"		=> \$opts{snap_local},
 
 	"tag|t=s"		=> \$opts{tag},
-	"date|d=s"		=> \$opts{date},
+	"date|d=s"		=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
@@ -55,7 +56,7 @@ sub usage
 	print STDERR "  If no destination is specified, you may use these options to automatically\n";
 	print STDERR "  name as <date>_<tag>_<src>\n";
 	print STDERR "  --tag|-t  <tag>                Snapshot tag (default is 'clone').\n";
-	print STDERR "  --date|-d <YY-mm-dd-HH-MM-SS>  Snapshot date (default is \`date +\%F-\%H-\%M-\%S\`)\n";
+	print STDERR "  --date|-d <YY-mm-dd_HH-MM-SS>  Snapshot date (default is \`date +\%F_\%H-\%M-\%S\`)\n";
 	print STDERR "  --debug|-D                     Add additional debugging information.\n";
 	return 1;
 }

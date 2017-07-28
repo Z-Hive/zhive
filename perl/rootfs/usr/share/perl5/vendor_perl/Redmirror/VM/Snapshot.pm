@@ -49,7 +49,7 @@ sub _class_vars_serializable
 	return {
 			%{ $self->SUPER::_class_vars_serializable() },
 			tag		=> 'snapshot_tag_t',
-			date	=> 'snapshot_date_t',
+			date	=> 'Redmirror::Date',
 		};
 }
 
@@ -153,7 +153,7 @@ sub get_snapshot
 {
 	my ($class, $snapshot_name) = @_;
 
-	my ($date, $tag, $name) = split('_', $snapshot_name);
+	my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot_name);
 
 	my $xml = Redmirror::VM::get_snapshot_xml($name, $date, $tag);
 

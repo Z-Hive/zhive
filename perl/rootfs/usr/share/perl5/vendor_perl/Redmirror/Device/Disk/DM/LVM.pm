@@ -37,8 +37,8 @@ sub lv_list
 	my $snap_name = $args{name};
 	my $snap_date = $args{date};
 	my $snap_tag = $args{tag};
-	my $date_min = $args{date_min};
-	my $date_max = $args{date_max};
+	my $snap_date_min = $args{date_min};
+	my $snap_date_max = $args{date_max};
 
 	my @paths;
 	if (defined($args{path})) {
@@ -59,14 +59,6 @@ sub lv_list
 	delete($args{date_min});
 	delete($args{date_max});
 	delete($args{path});
-
-	my $lv_name_regex;
-	if (defined($snap_date) || defined($snap_tag) || defined($snap_name)) {
-		$snap_date //= qr(\d{4}(-\d{2}){5});
-		$snap_tag //= qr([a-zA-Z0-9]+);
-		$snap_name //= qr([a-zA-Z0-9.-]+);
-		$lv_name_regex = qr(^${snap_date}[^_]*_${snap_tag}_$snap_name$);
-	}
 
 	my $lvs_fields = "lv_name,lv_layout,vg_name," . join(",", keys %args);
 
@@ -106,29 +98,20 @@ sub lv_list
 			}
 		}
 
-		if (defined($lv_name_regex) && $lv->{lv_name} !~ /$lv_name_regex/) {
+		if (Redmirror::Device::Disk::_snapshot_name_valid($lv->{lv_name})) {
+			my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($lv->{lv_name});
+			$matched = 0 if (defined($snap_date) && !$date->begins_with($snap_date));
+			$matched = 0 if (defined($snap_tag) && $snap_tag ne $tag);
+			$matched = 0 if (defined($snap_name) && $snap_name ne $name);
+
+			$matched = 0 if (defined($snap_date_min) && $date lt $snap_date_min);
+			$matched = 0 if (defined($snap_date_max) && $date gt $snap_date_max);
+		}
+		elsif ($snap_date // $snap_date_min // $snap_date_max // $snap_tag // $snap_name) {
 			$matched = 0;
 		}
 
 		if ($matched) {
-			my $lv_date = $lv->{lv_name};
-			$lv_date =~ s/(-|_.+)//g;
-
-			if (defined($date_min)) {
-				$date_min =~ s/-//g;
-				my $lv_date = substr($lv_date, 0, length($date_min));
-				if ($lv_date < $date_min) {
-					next;
-				}
-			}
-			if (defined($date_max)) {
-				$date_max =~ s/-//g;
-				my $lv_date = substr($lv_date, 0, length($date_max));
-				if ($lv_date > $date_max) {
-					next;
-				}
-			}
-
 			my $class = detect_class($lv);
 			push(@ret, $class->new(name => $lv->{lv_name}, vg => $lv->{vg_name}));
 		}
@@ -237,6 +220,12 @@ and 'path', 'vg_name' will be ignored.
 
 Name of snapshots.
 
+=back
+
+All I<date> values below are L<Redmirror::Date> objects.
+
+=over 4
+
 =item date => I<date>
 
 Date of snapshots.
@@ -248,9 +237,6 @@ Minimum date of snapshots to be returned.
 =item date_max => I<date>
 
 Maximum date of snapshots to be returned.
-
-All I<date> values are in the format C<YYYY-mm-dd-HH-MM-SS>.
-Substrings reduced from the right-hand side work as well (e.g. YYYY-mm-dd).
 
 =item tag => I<tag>
 

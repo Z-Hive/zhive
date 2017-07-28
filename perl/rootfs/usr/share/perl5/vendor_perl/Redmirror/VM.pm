@@ -26,6 +26,7 @@ use Redmirror::Common;
 use Redmirror::Exception;
 use Redmirror::API::Request;
 use Redmirror::Template;
+use Redmirror::Date;
 use Redmirror::Device;
 use Redmirror::Device::Disk;
 use Redmirror::VM::Snapshot;
@@ -878,6 +879,13 @@ sub attach_devices
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
+	return $self->_attach_devices(@devices);
+}
+
+sub _attach_devices
+{
+	my ($self, @devices) = @_;
+
 	my $dom = $self->_sysvirt_dom();
 	my $is_active = $self->is_active();
 
@@ -953,6 +961,8 @@ sub detach_devices
 		$device->post_detach($self);
 	}
 
+	$self->libvirt_get_xml();
+
 	return 1;
 }
 
@@ -1006,7 +1016,7 @@ sub import_xml
 	# Attach any devices that were passed. We do this here so that config_last_updated
 	# does not get updated for every device. The XML does not get published until
 	# after the $cib->commit() below.
-	$vm->attach_devices(@devices);
+	$vm->_attach_devices(@devices);
 
 	$cib->commit();
 
@@ -1028,11 +1038,8 @@ sub snapshot
 	my $pause = $args{pause};
 	delete($args{pause});
 
-	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
+	$args{date} //= Redmirror::Date->new();
 	$args{tag} //= 'manual';
-	if (! Redmirror::Device::Disk::_snapshot_date_ok($args{date})) {
-		$self->throw("$args{date} is an invalid date.");
-	}
 
 	$self->libvirt_suspend() if $pause;
 
@@ -1074,11 +1081,8 @@ sub snapshot_xml
 
 	my $xml = $self->libvirt_get_xml();
 
-	$args{date} //= Redmirror::Device::Disk::_snapshot_date();
+	$args{date} //= Redmirror::Date->new();
 	$args{tag} //= 'manual';
-	if (! Redmirror::Device::Disk::_snapshot_date_ok($args{date})) {
-		$self->throw("$args{date} is an invalid date.");
-	}
 
 	my $path = "/var/lib/redmirror/shared/snapshots/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
 	open(my $out, '>', $path) ||  $self->throw("Cannot save VM XML to $path: $!");
@@ -1217,19 +1221,19 @@ sub get_twig
 
 sub get_snapshot_paths
 {
-	my ($vm_name, $date, $tag) = @_;
+	my ($vm_name, $date_regex, $tag) = @_;
 
 	if (! defined($vm_name)) {
 		throw("Name is required.");
 	}
 
-	$date //= qr/\d{4}(-\d{2}){5}/;
-	$tag //= qr/\w+/;
+	$date_regex //= qr(\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2});
+	$tag //= qr([a-zA-Z0-9-]+);
 
 	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
-	my @snapshots = map { "$dir/$_" } grep { /^$date.*_${tag}_\Q$vm_name.xml\E$/ } readdir($dh);
+	my @snapshots = map { "$dir/$_" } grep { /^$date_regex.*_${tag}_\Q$vm_name.xml\E$/ } readdir($dh);
 
 	closedir($dh);
 
@@ -1238,36 +1242,36 @@ sub get_snapshot_paths
 
 sub get_snapshot_names
 {
-	my ($vm_name, $date, $tag) = @_;
+	my ($vm_name, $date_regex, $tag) = @_;
 
-	return map { s!^.*/!!; s!\.xml$!!; $_ } get_snapshot_paths($vm_name, $date, $tag);
+	return map { s!^.*/!!; s!\.xml$!!; $_ } get_snapshot_paths($vm_name, $date_regex, $tag);
 }
 
 sub get_snapshots
 {
-	my ($vm_name, $date, $tag) = @_;
+	my ($vm_name, $date_regex, $tag) = @_;
 
-	return map { Redmirror::VM::Snapshot->get_snapshot($_) } get_snapshot_names($vm_name, $date, $tag);
+	return map { Redmirror::VM::Snapshot->get_snapshot($_) } get_snapshot_names($vm_name, $date_regex, $tag);
 }
 
 sub get_snapshot_xml
 {
-	my ($vm_name, $date, $tag) = @_;
+	my ($vm_name, $date_regex, $tag) = @_;
 
-	if (! defined($date)) {
+	if (! defined($date_regex)) {
 		throw("Date is required.");
 	}
 	if (! defined($tag)) {
 		throw("Tag is required.");
 	}
 
-	my @files = get_snapshot_paths($vm_name, $date, $tag);
+	my @files = get_snapshot_paths($vm_name, $date_regex, $tag);
 
 	if (!@files) {
-		throw("Could not find snapshot with date $date for $vm_name.");
+		throw("Could not find snapshot with date $date_regex for $vm_name.");
 	}
 	elsif (@files > 1) {
-		throw("Your date specification of $date is too broad and returns " . @files . " results for $vm_name.");
+		throw("Your date specification of $date_regex is too broad and returns " . @files . " results for $vm_name.");
 	}
 
 	if (open(my $in, '<', "$files[0]")) {
@@ -1887,7 +1891,7 @@ Allowed options are:
 
 =item date => I<date>
 
-Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-HH-MM-SS>.
+Date used for the snapshot, must be a L<Redmirror::Date> object if defined.
 
 =item tag => I<tag>
 
@@ -1910,7 +1914,7 @@ Allowed options are:
 
 =item date => I<date>
 
-Date used for the snapshot. Defaults to localtime() in the format I<YYYY-mm-dd-HH-MM-SS>.
+Date used for the snapshot, must be a L<Redmirror::Date> object if defined.
 
 =item tag => I<tag>
 
@@ -1969,21 +1973,21 @@ no cache, retrieves the XML from libvirt_get_xml and then gets the
 L<XML::Twig::Elt>.
 
 
-=item my @paths = Redmirror::VM::get_snapshot_paths(I<$name>, I<$date>, I<$tag>);
+=item my @paths = Redmirror::VM::get_snapshot_paths(I<$name>, I<$date_regex>, I<$tag>);
 
-Returns a list of snapshots paths given I<name> I<$date> and I<$tag>. Both
-I<$date> and I<$tag> are optional and may be omitted or passed as
-undef. The format of I<$date> is the same as for get_snapshot_xml.
-
-
-=item my @names = Redmirror::VM::get_snapshot_names(I<$name>, I<$date>, I<$tag>);
-
-Returns a list of snapshots names given I<name> I<$date> and I<$tag>. Both
-I<$date> and I<$tag> are optional and may be omitted or passed as
-undef. The format of I<$date> is the same as for get_snapshot_xml.
+Returns a list of snapshots paths given I<name> I<$date_regex> and I<$tag>. Both
+I<$date_regex> and I<$tag> are optional and may be omitted or passed as
+undef. The format of I<$date_regex> is the same as for get_snapshot_xml.
 
 
-=item my $xml = Redmirror::VM::get_snapshot_xml(I<$name>, I<$date>, I<$tag>);
+=item my @names = Redmirror::VM::get_snapshot_names(I<$name>, I<$date_regex>, I<$tag>);
+
+Returns a list of snapshots names given I<name> I<$date_regex> and I<$tag>. Both
+I<$date_regex> and I<$tag> are optional and may be omitted or passed as
+undef. The format of I<$date_regex> is the same as for get_snapshot_xml.
+
+
+=item my $xml = Redmirror::VM::get_snapshot_xml(I<$name>, I<$date_regex>, I<$tag>);
 
 Returns the libvirt XML definition of a snapshot of snapshot found with
 the given arguments.
@@ -1996,10 +2000,10 @@ Required options are:
 
 The name of the VM to get the snapshot XML for.
 
-=item I<$date>
+=item I<$date_regex>
 
 The date of the snapshot. This can be a substring of the stanard date
-format I<YYYY-mm-dd-HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
+format I<YYYY-mm-dd_HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
 
 =item I<$tag>
 

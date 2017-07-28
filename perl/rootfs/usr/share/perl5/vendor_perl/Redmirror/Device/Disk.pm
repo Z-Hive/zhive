@@ -23,6 +23,7 @@ use warnings;
 
 use Redmirror::Common qw/popen popen3/;
 use Redmirror::Exception;
+use Redmirror::Date;
 use Redmirror::Device::Disk::Removable;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Device::Disk::DM::LUKS;
@@ -177,76 +178,33 @@ sub _get_twig_path
 	return $path;
 }
 
-sub _snapshot_date
-{
-	my $epoch = shift;
-
-	return strftime('%Y-%0m-%0d-%0H-%0M-%0S', localtime($epoch // time()));
-}
-
-sub _snapshot_date_ok
-{
-	my ($date, $opts) = @_;
-
-	return 0 unless defined($date);
-
-	# If a full snapshot name was passed, discard everything after the date:
-	$date =~ s/_.+//g;
-
-	my $regex;
-	if ($opts->{partial}) {
-		$regex = qr(\d{4}(-\d{2}){0,5});
-	}
-	else {
-		$regex = qr(\d{4}(-\d{2}){5});
-	}
-
-	return unless ($date =~ m/^$regex$/);
-
-	my ($Y, $m, $d, $H, $M, $S) = split(/-/, $date);
-
-	return 0 unless ($Y > 0);
-	if (defined($m)) {
-		return 0 unless ($m >= 1 && $m <= 12);
-	}
-	if (defined($d)) {
-		return 0 unless ($d >= 1 && $d <= 31);
-	}
-	if (defined($H)) {
-		return 0 unless ($H >= 0 && $H <= 23);
-	}
-	if (defined($M)) {
-		return 0 unless ($M >= 0 && $M <= 59);
-	}
-	if (defined($S)) {
-		return 0 unless ($S >= 0 && $S <= 59);
-	}
-
-	return 1;
-}
-
 sub _snapshot_name
 {
 	my %args = @_;
 
 	throw("Redmirror::Device::Disk::_snapshot_name: 'name' must be specified") unless defined $args{name};
 
-	$args{date} //= _snapshot_date();
+	$args{date} //= Redmirror::Date->new();
 	$args{tag} //= 'manual';
 
 	return "$args{date}_$args{tag}_$args{name}";
+}
+
+sub _snapshot_name_valid
+{
+	my $snap_name = shift;
+	return $snap_name =~ m/^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z0-9_.-]+$/;
 }
 
 sub _snapshot_name_parse
 {
 	my $snap_name = shift;
 
-	my ($date, $tag, @name) = split ('_', $snap_name);
+	my ($date, $time, $tag, @name) = split ('_', $snap_name);
 	my $name = join('_', @name);
 	
-	if (!_snapshot_date_ok($date)) {
-		throw("Invalid snapshot date: $snap_name");
-	}
+	$date = Redmirror::Date->new(date => "${date}_$time");
+
 	if (!defined($name) || !length($name)) {
 		throw("Invalid snapshot name: $snap_name");
 	}

@@ -51,6 +51,7 @@ sub _can_deserialize
 		qr/^Redmirror::Device::[a-zA-Z:]*$/,
 		qr/^Redmirror::Exception$/,
 		qr/^Redmirror::VM(::Snapshot)?$/,
+		qr/^Redmirror::Date(::Partial)?$/,
 		qr/^Redmirror$/
 	];
 

@@ -19,6 +19,7 @@
 use strict;
 use warnings;
 
+use Redmirror::Date;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
 use Getopt::Long qw(:config bundling);
@@ -35,7 +36,7 @@ GetOptions(
 	"noudevsync"			=> sub { $snap_opts{noudevsync} = undef },
 	"name|n=s"				=> sub { $snap_opts{name} = $_[1] },
 	"tag|t=s"				=> sub { $snap_opts{tag} = $_[1] },
-	"date|d=s"				=> sub { $snap_opts{date} = $_[1] },
+	"date|d=s"				=> sub { $snap_opts{date} = Redmirror::Date->new(date => $_[1]) },
 
 	"debug|D"				=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
@@ -56,12 +57,6 @@ if (defined($snap_opts{name}) && @ARGV > 1) {
 
 if ($snap_opts{tag} && $snap_opts{tag} =~ m/_/) {
 	print STDERR "Tags are not allowed to contain underscores.\n";
-	exit 1;
-}
-
-if (defined($snap_opts{date}) && $snap_opts{date} !~ m/\d{4}(-\d{2}){5}/) {
-	print STDERR "Date format must be yyyy-mm-dd-HH-MM-SS\n";
-	print STDERR "Use --name if you wish to have a different format.\n";
 	exit 1;
 }
 

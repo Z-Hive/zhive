@@ -20,22 +20,23 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Date::Partial;
 
 use Getopt::Long qw(:config bundling);
 
 my (%opts, %del_opts);
 GetOptions(
-	"date|d=s"			=> \$opts{date},
-	"tag|t=s"			=> \$opts{tag},
-	"pause|p"			=> \$opts{pause},
-	"list|l"			=> sub { $opts{list} = $_[0] },
+	"date|d=s"				=> sub { $opts{date} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"date-min|m=s"			=> sub { $opts{date_min} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"date-max|M=s"			=> sub { $opts{date_max} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"exclude-newest|k=s"	=> \$del_opts{exclude_newest},
+	"tag|t=s"				=> \$opts{tag},
+	"pause|p"				=> \$opts{pause},
+	"list|l"				=> sub { $opts{list} = $_[0] },
 
 	# Options exclusive to --delete
-	"delete"			=> \$del_opts{delete},
-	"keep-newest|k=s"	=> \$del_opts{keep_newest},
-	"date-min|m=s"		=> \$del_opts{date_min},
-	"date-max|M=s"		=> \$del_opts{date_max},
-	"force|f"			=> \$del_opts{force},
+	"delete"				=> \$del_opts{delete},
+	"force|f"				=> \$del_opts{force},
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;

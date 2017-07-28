@@ -25,6 +25,7 @@ use Redmirror::Common qw/popen popen3 randbytes_base64/;
 use Redmirror::Exception;
 use Redmirror::Config;
 use Redmirror::API::Request;
+use Redmirror::Date;
 use Redmirror::Template;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
@@ -281,7 +282,7 @@ sub ll_dev_snapshot
 {
 	my ($self, %opts) = @_;
 
-	$opts{date} //= Redmirror::Device::Disk::_snapshot_date();
+	$opts{date} //= Redmirror::Date->new();
 
 	my $snap_local = $opts{snap_local};
 	my $snap_remote = $opts{snap_remote};
@@ -324,7 +325,7 @@ sub snapshot
 	}
 	else {
 		# If no name is defined, create a resource with a date.
-		$opts{date} //= Redmirror::Device::Disk::_snapshot_date();
+		$opts{date} //= Redmirror::Date->new();
 		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->get_name());
 	}
 
@@ -1032,7 +1033,7 @@ Snapshot remotely only
 
 =item date => I<date>
 
-Override the date. Format is C<YY-mm-dd-HH-MM-SS>
+Override the date with a L<Redmirror::Date> object.
 
 =item tag => I<tag>
 
