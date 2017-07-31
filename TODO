@@ -48,6 +48,18 @@ Release:
 		* vm_delete
 			* Continue on failure of missing libvirt xml or missing disks
 
+	* Redmirror::Snapshot
+		* Redmirror
+				* vm_snapshot
+				* get_snapshots
+
+
+		* Redmirror::VM
+			* get_snapshots
+				* get_snapshot_names
+					* get_snapshot_paths
+
+
 	* Redmirror::VM
 		* Refactor get_snapshot_paths and move into Redmirror::Snapshot
 			* Use snapshot_name_parse when iterating the XML snapshot directory
