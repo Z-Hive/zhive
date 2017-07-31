@@ -27,6 +27,8 @@ Release:
 			* Redmirror::Device::Disk
 			* Redmirror::Device::Interface
 			* Redmirror::Device
+			* Redmirror::Date::Partial
+			* Redmirror::Date
 			* Redmirror::Pacemaker::Events
 			* Redmirror::Pacemaker::CIB
 			* Redmirror::Pacemaker
@@ -37,8 +39,6 @@ Release:
 			* Redmirror::Object
 			* Redmirror::Lock
 			* Redmirror::HV
-		* git grep
-			* -i YYYY-mm-dd-
 
 	* RATIONALE
 
