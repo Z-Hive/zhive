@@ -147,3 +147,37 @@ sub _date_format
 
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::Date
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Date;
+    my $date = Redmirror::Date->new();
+
+
+=head2 Parent
+
+Redmirror::Object
+
+
+=head2 Methods
+
+=over 4
+
+=item my $date = Redmirror::Date->new([ date => C<YYYY-mm-dd_HH-MM-SS> ]);
+
+Creates a new date object. if C<date> is not specified, the date of
+object instantiation will be used.
+
+
+=item my $bool = $date->begins_with(I<$date2>);
+
+Compares $date with I<$date2> and returns if $date begins with
+I<$date2>. I<$date2> is a L<Redmirror::Date::Partial> object. See
+L<Redmirror::Date::Partial> for more information.
+
+=back

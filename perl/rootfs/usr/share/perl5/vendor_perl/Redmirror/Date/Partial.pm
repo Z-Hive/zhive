@@ -35,3 +35,32 @@ sub _class_vars_serializable
 
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::Date::Partial
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::Date::Partial;
+    my $date = Redmirror::Date::Partial->new('2017-07-31');
+
+
+=head2 Parent
+
+Redmirror::Date
+
+
+=head2 Methods
+
+=over 4
+
+=item my $date = Redmirror::Date->new([ date => C<YYYY[-mm-dd_HH-MM-SS]> ]);
+
+Creates a new date object. if C<date> is not specified, the date of
+object instantiation will be used. Note that the date can be partial. Partial dates cannot have partial fields (i.e. C<YY-mm> is not acceptable since the year field is not complete).
+
+See L<Redmirror::Date> for other valid methods.
+
+=back

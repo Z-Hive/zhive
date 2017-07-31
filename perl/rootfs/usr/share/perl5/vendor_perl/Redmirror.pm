@@ -2638,7 +2638,7 @@ a VM from a snapshot of a VM that was deleted.
 I<@devices> is an array of L<Redmirror::Device>::* objects. Each device
 will be attached to the new VM after it is created.
 
-I<$snapshot> is the exact name of a VM snapshot in the format C<YYYY-mm-dd-HH-MM-SS_tag_vm-name>.
+I<$snapshot> is the exact name of a VM snapshot in the format C<YYYY-mm-dd_HH-MM-SS_tag_vm-name>.
 
 
 =item my $vm = $r->vm_add(I<%opts>);

@@ -110,7 +110,7 @@ sub usage
 	print STDERR "  --all|-a                   List all LVs in all VGs.\n";
 	print STDERR "  --quiet|-q                 Supress output on success.\n";
 	print STDERR "  --debug|-D                 Add additional debugging information for errors.\n";
-	print STDERR "  Note that the standard date format is yyyy-mm-dd-HH-MM-SS. All date\n";
+	print STDERR "  Note that the standard date format is YYYY-mm-dd_HH-MM-SS. All date\n";
 	print STDERR "  options can be substrings of this format, e.g. yyyy-mm-dd is acceptable.\n";
 	print STDERR "  If no date or tag option is given, all snapshots for <volume> will be listed.\n";
 	print STDERR "  Exits 1 if no volumes were found.\n";
