@@ -1050,48 +1050,16 @@ sub import_xml
 
 sub snapshot
 {
-	require JSON;
-
 	my ($self, %args) = @_;
 
-	my $pause = $args{pause};
-	delete($args{pause});
-
-	$args{date} //= Redmirror::Date->new();
-	$args{tag} //= 'manual';
-
+	my $pause = delete($args{pause});
 	$self->libvirt_suspend() if $pause;
 
-	my %disk_hosts;
-
-	foreach my $disk ($self->get_disks()) {
-		try {
-			$disk->snapshot(%args);
-			$disk_hosts{$disk->get_name()} = [ $disk->get_hosts() ];
-		};
-		catch {
-			$self->libvirt_resume() if $pause;
-			$self->throw("$self->{vm_name}: Failed to snapshot attached disk " . $disk->get_name());
-		}
-	};
+	my $snap = Redmirror::VM::Snapshot->from_vm($self, %args);
 
 	$self->libvirt_resume() if $pause;
 
-	my %new_args;
-	$new_args{xml} = $self->snapshot_xml(%args);
-	$new_args{date} = $args{date};
-	$new_args{tag} = $args{tag};
-
-	my ($path) = Redmirror::VM::get_snapshot_paths($self->{vm_name}, $args{date}, $args{tag});
-	if (open(my $fh, '>', "$path.json")) {
-		print $fh JSON::to_json({ disk_hosts => \%disk_hosts });
-		close($fh);
-	}
-	else {
-		$self->throw("Unable to create metafile $path.json: $!");
-	}
-
-	return Redmirror::VM::Snapshot->new(%new_args);
+	return $snap;
 }
 
 sub snapshot_xml
@@ -1271,36 +1239,6 @@ sub get_snapshots
 	my ($vm_name, $date_regex, $tag) = @_;
 
 	return map { Redmirror::VM::Snapshot->get_snapshot($_) } get_snapshot_names($vm_name, $date_regex, $tag);
-}
-
-sub get_snapshot_xml
-{
-	my ($vm_name, $date_regex, $tag) = @_;
-
-	if (! defined($date_regex)) {
-		throw("Date is required.");
-	}
-	if (! defined($tag)) {
-		throw("Tag is required.");
-	}
-
-	my @files = get_snapshot_paths($vm_name, $date_regex, $tag);
-
-	if (!@files) {
-		throw("Could not find snapshot with date $date_regex for $vm_name.");
-	}
-	elsif (@files > 1) {
-		throw("Your date specification of $date_regex is too broad and returns " . @files . " results for $vm_name.");
-	}
-
-	if (open(my $in, '<', "$files[0]")) {
-		local $/;
-		my $xml = <$in>;
-		close($in);
-		return $xml;
-	}
-
-	throw("Could not open $files[0]: $!");
 }
 
 sub get_pcs_attr
@@ -1522,6 +1460,16 @@ sub _device_twig_list
 	}
 
 	return @devices;
+}
+
+sub libvirt_disconnect
+{
+	my $self = shift;
+
+	if ($self->{_dom}) {
+		$self->{_dom}->DESTROY();
+		delete($self->{_dom});
+	}
 }
 
 sub _sysvirt_dom
@@ -1996,39 +1944,16 @@ L<XML::Twig::Elt>.
 
 Returns a list of snapshots paths given I<name> I<$date_regex> and I<$tag>. Both
 I<$date_regex> and I<$tag> are optional and may be omitted or passed as
-undef. The format of I<$date_regex> is the same as for get_snapshot_xml.
+undef. I<$date_regex> can be a substring of the stanard date format
+I<YYYY-mm-dd_HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
+
 
 
 =item my @names = Redmirror::VM::get_snapshot_names(I<$name>, I<$date_regex>, I<$tag>);
 
 Returns a list of snapshots names given I<name> I<$date_regex> and I<$tag>. Both
 I<$date_regex> and I<$tag> are optional and may be omitted or passed as
-undef. The format of I<$date_regex> is the same as for get_snapshot_xml.
-
-
-=item my $xml = Redmirror::VM::get_snapshot_xml(I<$name>, I<$date_regex>, I<$tag>);
-
-Returns the libvirt XML definition of a snapshot of snapshot found with
-the given arguments.
-
-Required options are:
-
-=over 4
-
-=item I<$name>
-
-The name of the VM to get the snapshot XML for.
-
-=item I<$date_regex>
-
-The date of the snapshot. This can be a substring of the stanard date
-format I<YYYY-mm-dd_HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
-
-=item I<$tag>
-
-The tag of the snapshot.
-
-=back
+undef. The format of I<$date_regex> is the same as for get_snapshot_paths.
 
 
 =item my $value = $vm->get_pcs_attr(I<%opts>);

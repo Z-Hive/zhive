@@ -1297,22 +1297,32 @@ sub vm_revert
 		my $vm_name = $vm->get_name();
 
 		if ($vm->{vm_running}) {
-			$self->throw($vm_name . " is running, will not revert without unless destroy is specified.");
+			$self->throw($vm_name . " is running, will not revert unless destroy is specified.");
 		}
 
 		my $backup_date = $opts->{backup_date} // Redmirror::Date->new();
 		my $backup_tag = $opts->{backup_tag} // 'reverted';
 
-		$vm->snapshot_xml(tag => $backup_tag, date => $backup_date);
+		# We skip the disk snapshots because drbd_revert renames the lower level devices
+		# to their backup tag/date. This creates a backup snapshot of the VM that is not
+		# used again in this function.
+		Redmirror::VM::Snapshot->from_vm($vm,
+			tag => $backup_tag,
+			date => $backup_date,
+			skip_disk_snapshots => 1);
 
-		my %revert_opts = %$opts;
+		my %revert_opts;
 		if (defined($revert_to_vms{$vm_name})) {
 			$revert_opts{date} = $revert_to_vms{$vm_name}->{date};
 			$revert_opts{tag} = $revert_to_vms{$vm_name}->{tag};
 		}
+		else {
+			$revert_opts{date} = $opts->{date};
+			$revert_opts{tag} = $opts->{tag};
+		}
 
-		my $xml = Redmirror::VM::get_snapshot_xml($vm->get_name(), $revert_opts{date}, $revert_opts{tag});
-		$vm->libvirt_define($xml);
+		my $snap = Redmirror::VM::Snapshot->new(%revert_opts, vm_name => $vm->get_name);
+		$vm->libvirt_define($snap->get_xml());
 
 		my @disks = $vm->get_disks();
 		foreach my $disk (@disks) {
@@ -1483,15 +1493,20 @@ sub vm_delete
 
 	my %req;
 	foreach my $vm (@vms) {
-		my $vmname = $vm->get_name();
-		my @disks = $vm->get_disks();
-
 		my $date = Redmirror::Date->new();
-		foreach my $disk (@disks) {
+
+		# Skip disks because they are deleted below.
+		Redmirror::VM::Snapshot->from_vm($vm,
+			date => $date,
+			tag => 'deleted',
+			skip_disk_snapshots => 1);
+
+		foreach my $disk ($vm->get_disks()) {
 			$disk->delete(date => $date);
 		}
 
-		$vm->snapshot_xml(date => $date, tag => 'deleted');
+		# We must disconnect our handle to libvirt since another process will undefine it.
+		$vm->libvirt_disconnect();
 
 		foreach my $hv (@hvs) {
 			my $hv_name = $hv->get_name();

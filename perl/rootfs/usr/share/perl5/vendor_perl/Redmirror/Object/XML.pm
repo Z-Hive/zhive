@@ -63,7 +63,7 @@ sub set_xml
 	delete($self->{twig});
 	delete($self->{_twig_root});
 
-	$self->{xml} = $xml;
+	return $self->{xml} = $xml;
 }
 
 # The "xml" attribute is not deserialized into a Twig, but calling get_twig

@@ -59,14 +59,11 @@ sub new
 
 	my ($class, %args) = @_;
 
+	$args{date} //= Redmirror::Date->new();
+	$args{tag} //= 'manual';
+
 	if (!defined($args{xml}) && !defined($args{vm_name})) {
 		throw("Redmirror::VM::Snapshot: Either 'xml' or 'vm_name' is a required attribute");
-	}
-	if (! defined($args{tag})) {
-		throw("Redmirror::VM::Snapshot: 'tag' is a required attribute");
-	}
-	if (! defined($args{date})) {
-		throw("Redmirror::VM::Snapshot: 'date' is a required attribute");
 	}
 
 	my $twig;
@@ -81,6 +78,76 @@ sub new
 	}
 
 	return $class->SUPER::new(%args, twig => $twig);
+}
+
+sub from_vm
+{
+	my ($class, $vm, %args) = @_;
+
+	my $vm_name = $vm->get_name();
+	my $skip = delete($args{skip_disk_snapshots});
+	my $snap = Redmirror::VM::Snapshot->new(%args, vm_name => $vm_name);
+
+	my %disk_hosts;
+	foreach my $disk ($vm->get_disks()) {
+		try {
+			if (! $skip) {
+				$disk->snapshot(%args);
+			}
+			$disk_hosts{$disk->get_name()} = [ $disk->get_hosts() ];
+		};
+		catch {
+			$vm->throw("$vm_name: Failed to snapshot attached disk " . $disk->get_name());
+		};
+	}
+
+	$snap->_save_xml($vm->libvirt_get_xml());
+	$snap->_save_json({ disk_hosts => \%disk_hosts });
+
+	return $snap;
+}
+
+sub list
+{
+	my ($class, %args) = @_;
+
+	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
+	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
+
+	my @snapshot_names = map { s!\.xml$!!; [ Redmirror::Device::Disk::_snapshot_name_parse($_) ] }
+		grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z][a-zA-Z0-9.-]*$/ } readdir($dh);
+	closedir($dh);
+
+	use Data::Dumper;
+	print Dumper \@snapshot_names;
+}
+
+sub _save_xml
+{
+	my ($self, $xml) = @_;
+
+	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
+	open(my $out, '>', $path) || $self->throw("Cannot save VM XML to $path: $!");
+
+	print $out $xml;
+	close($out);
+
+	return 1;
+}
+
+sub _save_json
+{
+	require JSON;
+
+	my ($self, $hash) = @_;
+
+	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
+	open(my $out, '>', $path) || $self->throw("Unable to create metafile $path: $!");
+
+	print $out JSON::to_json($hash);
+	close($out);
+
+	return 1;
 }
 
 sub set_name
@@ -101,7 +168,7 @@ sub delete_xml
 {
 	my $self = shift;
 
-	my ($path) = Redmirror::VM::get_snapshot_paths($self->{vm_name}, $self->{date}, $self->{tag});
+	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
 	unlink($path);
 	unlink("$path.json");
 }
@@ -133,8 +200,7 @@ sub get_disk_hosts
 
 	my $self = shift;
 
-	my ($path) = Redmirror::VM::get_snapshot_paths($self->{vm_name}, $self->{date}, $self->{tag});
-	$path = "$path.json";
+	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;
@@ -155,9 +221,21 @@ sub get_snapshot
 
 	my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot_name);
 
-	my $xml = Redmirror::VM::get_snapshot_xml($name, $date, $tag);
+	return Redmirror::VM::Snapshot->new(vm_name => $name, tag => $tag, date => $date);
+}
 
-	return Redmirror::VM::Snapshot->new(xml => $xml, tag => $tag, date => $date);
+sub get_twig
+{
+	my $self = shift;
+
+	my $twig = $self->SUPER::get_twig();
+
+	if (! defined($twig)) {
+		$self->libvirt_get_xml();
+		$twig = $self->SUPER::get_twig();
+	}
+
+	return $twig;
 }
 
 # This is overloaded because a snapshot does not have libvirt access, but
@@ -166,8 +244,94 @@ sub libvirt_get_xml
 {
 	my $self = shift;
 
-	return Redmirror::VM::get_snapshot_xml($self->{vm_name}, $self->{date}, $self->{tag});
+	return $self->set_xml($self->_read_xml());
+}
+
+sub _read_xml
+{
+	my $self = shift;
+
+	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
+
+	if (open(my $fh, '<', $path)) {
+		local $/;
+		my $xml = <$fh>;
+		close($fh);
+
+		return $xml;
+	}
+	else {
+		$self->throw("Unable to open $path: $!");
+	}
 }
 
 1;
 __END__
+
+=head1 NAME
+
+Redmirror::VM::Snapshot - Manage virtual machine snapshot objects
+
+
+=head1 SYNOPSIS
+
+    use Redmirror::VM::Snapshot;
+
+    $vm = Redmirror::VM::Snapshot->from_vm($vm_name, %args);
+
+
+=head2 Parent
+
+L<Redmirror::VM>
+
+
+=head2 Methods
+
+=over 4
+
+
+=item my $snapshot = Redmirror::VM::Snapshot->new(I<%args>);
+
+Create a new snapshot object.
+
+Allowed arguments are:
+
+=over 4
+
+=item vm_name => I<name>
+
+Name of the VM from which the snapshot was created. Required unless C<xml>
+is specified.
+
+
+=item xml => I<xml>
+
+The XML of a VM from which the snapshot was crated. Required unless
+C<vm_name> is specified.
+
+
+=item date => I<date>
+
+A L<Redmirror::Date> object with the date of the snapshot.
+
+
+=item tag => I<tag>
+
+The tag of the snapshot.
+
+=back
+
+
+=item my $snapshot = Redmirror::VM::Snapshot->from_vm(I<$vm>, I<%args>);
+
+Create a snapshot of I<$vm>. The arguments are the same as from C<new>
+but C<vm_name> is obtained from I<$vm> so is not required (and in fact
+will be overwritten if specified). Note that I<$vm> is a L<Redmirror::VM>
+object.
+
+
+=item $snapshot->set_name(I<$name>);
+
+Set the name within the XML of $snapshot to I<$name>
+
+=back

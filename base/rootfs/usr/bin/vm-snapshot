@@ -72,17 +72,17 @@ exit $exit;
 sub usage
 {
 	print STDERR "Usage: vm-snapshot [options] (vm|\@group) [...]\n";
-	print STDERR "  --date|-d         <date>  Date to use for the snapshot(s).\n";
-	print STDERR "  --tag|-t          <tag>   Tag to use for the snapshot(s).\n";
-	print STDERR "  --pause|-p                Pause each VM while it is being snapshot.\n";
-	print STDERR "  --list|-l                 List snapshots rather than creating them.\n";
+	print STDERR "  --tag|-t             <tag> Tag to use for the snapshot(s).\n";
+	print STDERR "  --exclude-newest|-k  <num> Delete all but the newest <num> snapshots.\n";
+	print STDERR "  --date|-d           <date> Date to use for the snapshot(s).\n";
+	print STDERR "  --date-min|-m       <date> Early snapshot date to delete.\n";
+	print STDERR "  --date-max|-M       <date> Latest snapshot date to delete.\n";
+	print STDERR "  --pause|-p                 Pause each VM while it is being snapshot.\n";
+	print STDERR "  --list|-l                  List snapshots rather than creating them.\n";
 	print STDERR "\n";
-	print STDERR "  --delete                  Delete snapshots rather than create them.\n";
-	print STDERR "  --keep-newest|-k  <num>   Delete all but the newest <num> snapshots.\n";
-	print STDERR "  --date-min|-m     <date>  Early snapshot date to delete.\n";
-	print STDERR "  --date-max|-M     <date>  Latest snapshot date to delete.\n";
-	print STDERR "  --force|-f                If none of the above limits are used,\n";
-	print STDERR "                            then --force must be specified.\n";
+	print STDERR "  --delete                   Delete snapshots rather than create them.\n";
+	print STDERR "  --force|-f                 If none of the above limits are used,\n";
+	print STDERR "                             then --force must be specified.\n";
 	print STDERR "  If --keep-newest is specified with --date-min or --date-max, it will\n";
 	print STDERR "  take precedence and the other option(s) will be ignored. <date> can\n";
 	print STDERR "  be a partial date (e.g. 2017-07-21 is acceptable). Note that --tag is\n";

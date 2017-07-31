@@ -75,7 +75,7 @@ foreach my $vol (@ARGV) {
 	my $snapshot = $lv->snapshot(%snap_opts);
 
 	if (! $opts{quiet} && $snap_opts{setactivationskip} ne 'y') {
-		print "$snapshot->{dev}\n";
+		print $snapshot->get_path() . "\n";
 	}
 }
 
