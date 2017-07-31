@@ -1,3 +1,21 @@
+c55cfc4 /usr/bin/lv-list * Fixed date example format
+593136f Updated TODO
+c98d079 /usr/bin/lv-list * Added error when --exclude-newest is specified without --tag
+9bce2ce * Added Redmirror::Date and Redmirror::Date::Partial to manage dates
+343ee35 Updated TODO
+2c259ad Redmirror::Object::XML * Updated perldoc documentation
+eeb2110 Updated TODO
+aa8dc1d base/buildscripts/mkspec * Added requirement of perl(Time::Local)
+a320c2d Updated TODO
+7d329a9 * Refactored 'date' to be either a Redmirror::Date or   Redmirror::Date::Partial object and changed the format to   <YY-mm-dd_HH-MM-SS>.
+b56d6c5 Updated TODO
+dd0c6c6 Redmirror::VM::Snapshot * Added method get_disk_hosts
+9356fde Redmirror::Device::Disk * Organized methods intended to be overloaded and methods that are   overloaded into their own sections.
+c549eee Updated TODO
+0caa4a1 /etc/redmirror/templates/devices/disk/cdrom * Added ability to use arg0 instead of dev for variable replacement
+486d951 Updated RATIONALE
+3cf7d6c Updated TODO
+daec109 rpmbuild redmirror-1.3-140
 8b1e66f rpmbuild redmirror-perl-1.3-73
 6943757 base/buildscripts/mkspec * Added rquires for inotify-tools * Added /usr/lib/systemd/system/redmirror-configd.service * Added /usr/libexec/redmirror-configd
 2680569 Updated TODO
