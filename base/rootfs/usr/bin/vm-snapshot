@@ -24,45 +24,62 @@ use Redmirror::Date::Partial;
 
 use Getopt::Long qw(:config bundling);
 
-my (%opts, %del_opts);
+my (%opts, %list_opts, $delete, $list, $quiet);
 GetOptions(
-	"date|d=s"				=> sub { $opts{date} = Redmirror::Date::Partial->new(date => $_[1]) },
-	"date-min|m=s"			=> sub { $opts{date_min} = Redmirror::Date::Partial->new(date => $_[1]) },
-	"date-max|M=s"			=> sub { $opts{date_max} = Redmirror::Date::Partial->new(date => $_[1]) },
-	"exclude-newest|k=s"	=> \$del_opts{exclude_newest},
+	"date|d=s"				=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
 	"tag|t=s"				=> \$opts{tag},
 	"pause|p"				=> \$opts{pause},
-	"list|l"				=> sub { $opts{list} = $_[0] },
 
-	# Options exclusive to --delete
-	"delete"				=> \$del_opts{delete},
-	"force|f"				=> \$del_opts{force},
+	# These options are intended for Redmirror::VM::Snapshot->list() only.
+	# Note that date and tag are also used with list.
+	"date-min|m=s"			=> sub { $list_opts{date_min} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"date-max|M=s"			=> sub { $list_opts{date_max} = Redmirror::Date::Partial->new(date => $_[1]) },
+	"exclude-newest|k=s"	=> \$list_opts{exclude_newest},
+	"name|n=s"				=> \$list_opts{name},
+
+	"list|l"				=> \$list,
+	"quiet|q"				=> \$quiet,
+	"delete"				=> \$delete,
+
+	"help|h"				=> sub { usage() && exit 0 },
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or usage() && exit 1;
 
-my @vm_names = @ARGV;
-if (!@vm_names) {
-	usage() && exit 1;
-}
-
 my $exit = 0;
 
+if ($delete && !$opts{tag}) {
+	print STDERR "You must specify --tag when using --delete.\n";
+	exit 1;
+}
+
+my @snapshots = Redmirror::VM::Snapshot->list(%list_opts, %opts);
+
 my $r = Redmirror->new();
-if ($del_opts{delete}) {
-	if (!$r->vm_snapshot_delete({ %opts, %del_opts }, @vm_names)) {
+if ($list) {
+	print join ("\n", @snapshots) . "\n";
+}
+elsif ($delete) {
+	if (!$r->vm_snapshot_delete(@snapshots)) {
 		$exit = 1;
 	}
 }
 else {
-	my @list = $r->vm_snapshot(\%opts, @vm_names);
+	my @vm_names = @ARGV;
+	if (!@vm_names) {
+		print STDERR "You must specify a list of VMs to snapshot.\n";
+		$exit = 1;
+	}
+	else {
+		my @list = $r->vm_snapshot(\%opts, @vm_names);
 
-	if ($opts{list}) {
-		if (@list) {
-			print join("\n", map { $_->snapshot_name() } @list) . "\n";
-		}
-		else {
-			$exit = 1;
+		if (!$quiet) {
+			if (@list) {
+				print join("\n", map { $_->snapshot_name() } @list) . "\n";
+			}
+			else {
+				$exit = 1;
+			}
 		}
 	}
 }
@@ -73,21 +90,19 @@ sub usage
 {
 	print STDERR "Usage: vm-snapshot [options] (vm|\@group) [...]\n";
 	print STDERR "  --tag|-t             <tag> Tag to use for the snapshot(s).\n";
-	print STDERR "  --exclude-newest|-k  <num> Delete all but the newest <num> snapshots.\n";
+	print STDERR "  --exclude-newest|-e  <num> List all but the newest <num> snapshots.\n";
 	print STDERR "  --date|-d           <date> Date to use for the snapshot(s).\n";
-	print STDERR "  --date-min|-m       <date> Early snapshot date to delete.\n";
-	print STDERR "  --date-max|-M       <date> Latest snapshot date to delete.\n";
+	print STDERR "  --date-min|-m       <date> Early snapshot date to list.\n";
+	print STDERR "  --date-max|-M       <date> Latest snapshot date to list.\n";
 	print STDERR "  --pause|-p                 Pause each VM while it is being snapshot.\n";
 	print STDERR "  --list|-l                  List snapshots rather than creating them.\n";
 	print STDERR "\n";
 	print STDERR "  --delete                   Delete snapshots rather than create them.\n";
-	print STDERR "  --force|-f                 If none of the above limits are used,\n";
-	print STDERR "                             then --force must be specified.\n";
-	print STDERR "  If --keep-newest is specified with --date-min or --date-max, it will\n";
-	print STDERR "  take precedence and the other option(s) will be ignored. <date> can\n";
-	print STDERR "  be a partial date (e.g. 2017-07-21 is acceptable). Note that --tag is\n";
-	print STDERR "  required when specifying --delete.\n";
+	print STDERR "  Note that --date-min and --date-max can be partial dates (e.g. 2017-07-21 is\n";
+	print STDERR "  acceptable). Also note that --tag is required when specifying --delete or\n";
+	print STDERR "  --exclude-newest.\n";
 	print STDERR "\n";
-	print STDERR "  --debug|-D                Add additional debugging information for errors.\n";
+	print STDERR "  --help|-h                  Print this help menu.\n";
+	print STDERR "  --debug|-D                 Add additional debugging information for errors.\n";
 	return 1;
 }

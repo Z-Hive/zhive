@@ -23,6 +23,17 @@ use warnings;
 
 use Redmirror::Exception;
 
+use overload
+	'cmp' => sub { my ($self, $other, $swap) = @_;
+		if (!$swap) {
+			return "$self" cmp "$other";
+		}
+		else {
+			return "$other" cmp "$self";
+		}
+	},
+	'""' => sub { my $self = shift; return "$self->{date}_$self->{tag}_$self->{vm_name}" };
+
 # Don't inheret VM's API methods
 sub _class_api_methods
 {
@@ -111,15 +122,43 @@ sub list
 {
 	my ($class, %args) = @_;
 
+	if ($args{exclude_newest} && !$args{tag}) {
+		throw("tag is required when using exclude_newest");
+	}
+
 	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
-	my @snapshot_names = map { s!\.xml$!!; [ Redmirror::Device::Disk::_snapshot_name_parse($_) ] }
-		grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z][a-zA-Z0-9.-]*$/ } readdir($dh);
+	my @snapshots = map { s!\.xml$!!; [ Redmirror::Device::Disk::_snapshot_name_parse($_) ] }
+		grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z][a-zA-Z0-9.-]*\.xml$/ } readdir($dh);
 	closedir($dh);
 
-	use Data::Dumper;
-	print Dumper \@snapshot_names;
+	my %snapshots;
+	foreach my $snapshot (@snapshots) {
+		my ($date, $tag, $name) = @$snapshot;
+		my $matched = 1;
+
+		$matched = 0 if (defined($args{date}) && !$date->begins_with($args{date}));
+		$matched = 0 if (defined($args{tag}) && $args{tag} ne $tag);
+		$matched = 0 if (defined($args{name}) && $args{name} ne $name);
+		$matched = 0 if (defined($args{date_min}) && $date le $args{date_min});
+		$matched = 0 if (defined($args{date_max}) && $date ge $args{date_max});
+
+		push(@{ $snapshots{$name} },
+			Redmirror::VM::Snapshot->new(date => $date, tag => $tag, vm_name => $name)) if $matched;
+	}
+
+	my @ret;
+	foreach my $snap_name (keys %snapshots) {
+		my $exclude_newest = $args{exclude_newest};
+		@{ $snapshots{$snap_name} } = sort(@{ $snapshots{$snap_name} });
+		while (defined($exclude_newest) && $exclude_newest--) {
+			pop(@{ $snapshots{$snap_name} });
+		}
+		push(@ret, @{ $snapshots{$snap_name} });
+	}
+
+	return sort(@ret);
 }
 
 sub _save_xml
@@ -177,7 +216,7 @@ sub snapshot_name
 {
 	my $self = shift;
 
-	return "$self->{date}_$self->{tag}_$self->{vm_name}";
+	return $self->{date}->_date_format() . "_$self->{tag}_$self->{vm_name}";
 }
 
 sub snapshot_date

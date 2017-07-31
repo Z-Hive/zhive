@@ -1216,7 +1216,14 @@ sub vm_snapshot_delete
 
 	my @snapshots;
 	foreach my $snap_name (@vm_snapshot_names) {
-		push(@snapshots, Redmirror::VM::Snapshot->get_snapshot($snap_name));
+		my $snap;
+		if (ref($snap_name) eq 'Redmirror::VM::Snapshot') {
+			$snap = $snap_name;
+		}
+		else {
+			$snap = Redmirror::VM::Snapshot->get_snapshot($snap_name);
+		}
+		push(@snapshots, $snap);
 	}
 
 	# Get the names and hosts of all LVs for all VMs.

@@ -51,6 +51,11 @@ if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
 	exit 1;
 }
 
+if ($exclude_newest && !$list_opts{tag}) {
+	print STDERR "--tag is required when using --exclude-newest.\n";
+	exit 1;
+}
+
 if ($exclude_newest &&
 		! ($list_opts{tag}
 		|| $list_opts{name}
