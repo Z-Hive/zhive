@@ -15,7 +15,6 @@ Release:
 			* Redmirror::API::Server::HTTPD
 			* Redmirror::Exception
 			* Redmirror::VM
-			* Redmirror::VM::Snapshot
 			* Redmirror::Exception
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
@@ -29,6 +28,7 @@ Release:
 			* Redmirror::Device
 			* Redmirror::Date::Partial
 			* Redmirror::Date
+			* Redmirror::VM::Snapshot
 			* Redmirror::Pacemaker::Events
 			* Redmirror::Pacemaker::CIB
 			* Redmirror::Pacemaker
@@ -41,6 +41,16 @@ Release:
 			* Redmirror::HV
 
 	* RATIONALE
+
+	* Fix permissions on snapshot->_save_xml/json
+
+	* Deadlock postmortum
+		* bcache detection in udev
+		* pacemaker logging - how to disable except for /var/log/messages
+		* troubleshoot sec/pri update/inconsistent disconnect, followed by any other command
+		* review DRBD handler snapshots
+		* review outdate logic: Do not outdate pri/pri
+		* check DRBD kernel module updates
 
 	* Review redmirror-api
 
