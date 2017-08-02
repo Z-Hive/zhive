@@ -21,6 +21,7 @@ use parent 'Redmirror::VM';
 use strict;
 use warnings;
 
+use Redmirror::Config;
 use Redmirror::Exception;
 
 use overload
@@ -180,11 +181,21 @@ sub _save_xml
 {
 	my ($self, $xml) = @_;
 
-	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
-	open(my $out, '>', $path) || $self->throw("Cannot save VM XML to $path: $!");
+	my $path = Redmirror::Config->paths->snapshots() .
+		"/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
+
+	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
+
+	open(my $out, '>', $path) ||
+		$self->throw("Cannot save VM XML to $path: $!");
 
 	print $out $xml;
+
+	_chown(Redmirror::Config->perms->snapshot_user(), Redmirror::Config->perms->snapshot_group(), $path);
+
 	close($out);
+
+	umask($prev_umask);
 
 	return 1;
 }
@@ -195,13 +206,44 @@ sub _save_json
 
 	my ($self, $hash) = @_;
 
-	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
-	open(my $out, '>', $path) || $self->throw("Unable to create metafile $path: $!");
+	my $path = Redmirror::Config->paths->snapshots() .
+		"/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
+
+	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
+
+	open(my $out, '>', $path) ||
+		$self->throw("Unable to create metafile $path: $!");
 
 	print $out JSON::to_json($hash);
+
+	_chown(Redmirror::Config->perms->snapshot_user(), Redmirror::Config->perms->snapshot_group(), $path);
+
 	close($out);
 
+	umask($prev_umask);
+
 	return 1;
+}
+
+sub _chown
+{
+	my ($user, $group, @files) = @_;
+
+	my $uid = getpwnam($user);
+	if (!defined($uid)) {
+		throw("Cannot find user: " . $user);
+	}
+	my $gid = getgrnam($group);
+	if (!defined($gid)) {
+		throw("Cannot find group: " . $group);
+	}
+
+	my $ret = chown($uid, $gid, @files);
+	if ($ret != @files) {
+		throw("Unable to change ownership of " . @files - $ret . " files, possibly $files[0]: $!", data => \@files);
+	}
+
+	return $ret;
 }
 
 sub set_name

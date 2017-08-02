@@ -23,6 +23,11 @@ use warnings;
 
 use Redmirror::Exception;
 
+# Do not $self->throw() in this class. If it throws remotely, then
+# the config will need to serialize in order to return the response to
+# the client. Since configs are mostly global, a simple classless throw
+# is sufficient.
+
 use constant _DEFAULT_CONFIG_FILE => '/etc/redmirror/redmirror.conf.json';
 
 # These are the configuration defaults that Redmirror will used. They
@@ -43,6 +48,22 @@ our $global_config = {
 			concurrent_shutdowns	=> 4,
 			concurrent_migrations	=> 4,
 		},
+	paths => {
+			etc						=> '/etc/redmirror/',
+			groups					=> '/etc/redmirror/groups/',
+			templates				=> '/etc/redmirror/templates/',
+			varlib					=> '/var/lib/redmirror/',
+			varrun					=> '/var/run/redmirror/',
+			shared					=> '/var/lib/redmirror/shared/',
+			snapshots				=> '/var/lib/redmirror/shared/snapshots/',
+			cache					=> '/var/cache/redmirror/',
+			logs					=> '/var/log/redmirror/',
+	},
+	perms => {
+			snapshot_user			=> 'redmirror',
+			snapshot_group			=> 'redmirror',
+			snapshot_umask			=> 007,
+	},
 	legacy_bash => {
 			MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/redmirror-migration-limit.sem',
 			GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
@@ -186,7 +207,7 @@ sub _fetch_config
 	my $config = $self->{config_hash};
 
 	if (! defined($config) || ! defined($config->{$x})) {
-		$self->throw("Cannot find config for $x.");
+		throw("Cannot find config for $x.");
 	}
 
 	my $ret;
@@ -206,7 +227,7 @@ sub _fetch_config
 		$ret = $val;
 	}
 	elsif (ref($val)) {
-		$self->throw("Reference of $val is unsupported.");
+		throw("Reference of $val is unsupported.");
 	}
 	else {
 		$ret = $val;
