@@ -42,7 +42,16 @@ Release:
 
 	* RATIONALE
 
-	* Fix permissions on snapshot->_save_xml/json
+	* vm-list
+		* Added --enabled even if stopped
+
+	* Get tests into git
+
+	* Go through all paths and fix up paths to use Redmirror::Config->paths()->foo()
+	* Support configurable paths in lsyncd.conf
+
+	* Verify redmirror-lsyncd comes up on boot
+	* Verify ALL redmirror services come up on boot
 
 	* Deadlock postmortum
 		* bcache detection in udev
