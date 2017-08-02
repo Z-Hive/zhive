@@ -41,7 +41,6 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		name	=> 'name_t',
-		ll_dev	=> 'path_t',
 		hosts	=> 'ARRAY',
 	};
 }
@@ -50,8 +49,8 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if ( !defined($args{name}) && defined($args{path}) && -b $args{path} && defined($args{minor})) {
-		$args{name} = popen('drbdadm', 'sh-resource', "minor-$args{minor}");
+	if (!defined($args{name}) && defined($args{path}) && -b $args{path} && defined($args{minor})) {
+		$args{name} = _drbdadm('sh-resource', "minor-$args{minor}");
 		chomp($args{name});
 	}
 
@@ -68,10 +67,10 @@ sub new
 
 	$args{major} = 147;
 
-	if (! defined($args{minor})) {
-		$args{minor} = popen3([ 'drbdadm', 'sh-minor', $name ]);
-		chomp($args{minor}) if defined($args{minor});
-	}
+#	if (! defined($args{minor})) {
+#		$args{minor} = _drbdadm('sh-minor', $name);
+#		chomp($args{minor}) if defined($args{minor});
+#	}
 
 	$class->SUPER::new(path => "/dev/drbd/by-res/$name", %args);
 }
@@ -180,18 +179,21 @@ sub delete
 
 	my $localhost = hostname();
 
+	my %reqs;
 	foreach my $host ($self->get_hosts()) {
 		next if $opts{local} && $host ne $localhost;
 
-		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
-
+		$reqs{$host} //= Redmirror::API::Request->new(host => $host);
+		my $drbd_api = $reqs{$host}->add($self);
 		my $ll_dev_api = $drbd_api->get_ll_dev();
 
-		$drbd_api->down() || $self->throw("Unable to down $self->{name} on $host, see logs.");
+		$drbd_api->down();
 
 		$ll_dev_api->rename(%opts);
 		$drbd_api->_delete_res();
 	}
+
+	async_send_requests(values(%reqs));
 
 	# Do our best to invalidate this object since it was deleted:
 	delete($self->{$_}) foreach keys %$self;
@@ -204,24 +206,15 @@ sub init
 {
 	my $self = shift;
 
-	my $txt = '';
-	popen3([ qw/drbdadm -- --force wipe-md/, $self->{name} ], undef, \$txt, \$txt);
+	_drbdadm(qw/-- --force wipe-md/, $self->{name});
 
-	if (($? >> 8) != 0) {
-		$self->throw($txt);
-	}
-
-	$txt = '';
-	popen3([ qw/drbdadm -- --force --peer-max-bio-size 1M/,
+	_drbdadm(qw/-- --force --peer-max-bio-size 1M/,
 			'--al-stripes', Redmirror::Config->drbd->al_stripes(),
 			'--al-stripe-size-kB', Redmirror::Config->drbd->al_stripe_size_kb(),
-			'create-md', $self->{name} ],
-		undef, \$txt, \$txt
+			'create-md', $self->{name},
 	);
 
-	if (($? >> 8) != 0) {
-		$self->throw($txt);
-	}
+	return 1;
 }
 
 sub resize
@@ -258,21 +251,24 @@ sub resize
 		$self->primary();
 	}
 
-	my $txt = '';
-	popen3([ qw/drbdadm --/,
-			'--al-stripes', Redmirror::Config->drbd->al_stripes(),
-			'--al-stripe-size-kB', Redmirror::Config->drbd->al_stripe_size_kb(),
-			'--assume-clean', 'resize', $self->{name} ],
-		undef, \$txt, \$txt
-	);
-	my $ret = ($? >> 8);
+	my $error = 0;
+	try {
+		_drbdadm('--',
+				'--al-stripes', Redmirror::Config->drbd->al_stripes(),
+				'--al-stripe-size-kB', Redmirror::Config->drbd->al_stripe_size_kb(),
+				'--assume-clean', 'resize', $self->{name},
+		);
+	};
+	catch {
+		$error = $@;
+	};
 
 	if ($secondary) {
 		$self->secondary();
 	}
 
-	if ($ret != 0) {
-		$self->throw($txt);
+	if ($error) {
+		$error->throw();
 	}
 
 	return 1;
@@ -299,16 +295,24 @@ sub ll_dev_snapshot
 	my $localhost = hostname();
 
 	my %ll_devs;
+	my %reqs;
 	foreach my $host ($self->get_hosts()) {
 		next if $snap_local && $host ne $localhost;
 		next if $snap_remote && $host eq $localhost;
 
-		my $drbd_api = Redmirror::API::Client->new(host => $host, obj => $self);
-		my $ll_dev_api = $drbd_api->get_ll_dev();
+		$reqs{$host} //= Redmirror::API::Request->new(host => $host);
+
+		my $ll_dev_api = $reqs{$host}->add($self)->get_ll_dev();
 		$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
 	}
 
+	async_send_requests(values(%reqs));
+
 	$self->connect() if $disconnect && ! $no_reconnect;
+
+	foreach my $key (keys %ll_devs) {
+		$ll_devs{$key} = Redmirror::API::Request->result($ll_devs{$key});
+	}
 
 	return \%ll_devs;
 }
@@ -385,33 +389,38 @@ sub up_noconnect
 {
 	my $self = shift;
 
-	my $ret = 1;
 	foreach my $action (qw/new-resource new-minor attach/) {
-		popen('drbdadm', $action, $self->{name});
-		$ret = ($? >> 8) == 0;
-		last if !$ret;
+		_drbdadm($action, $self->{name});
 	}
 
-	return $ret;
+	return 1;
 }
 
 sub up
 {
 	my $self = shift;
 
-	popen('drbdadm', 'up', $self->{name});
-	return ($? >> 8) == 0;
+	_drbdadm('up', $self->{name});
+	return 1;
 }
 
 sub down
 {
 	my $self = shift;
 
-	popen('drbdadm', 'down', $self->{name});
-	my $ret = ($? >> 8);
-	popen('udevadm', 'settle');
+	# There is a race where a disk is freshly UpToDate on one side but its
+	# UpToDate state has not propagate to the other. In this case, down (which
+	# was called by delete) will throw and fail. This is an unusual use case. It
+	# is unlikely that someone will delete immediately after a completed resync,
+	# but we are unable to handle that case here without knowledge of both sides.
+	# In the event of the errors noted below, this function will throw:
+	#
+	#   Requested state change failed by peer: Concurrent state changes detected and aborted (-19)
+	#   State change failed: (-10) State change was refused by peer node
+	_drbdadm('down', $self->{name});
+	system('udevadm', 'settle');
 
-	return $ret == 0;
+	return 1;
 }
 
 sub connect
@@ -431,65 +440,65 @@ sub connect
 	push @opts, map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 	push @opts, map { "--$_" } grep { defined($valid_flags->{$_}) } keys %opts;
 
-	popen('drbdadm', 'connect', $self->{name}, @opts);
-	return ($? >> 8) == 0;
+	_drbdadm('connect', $self->{name}, @opts);
+	return 1;
 }
 
 sub disconnect
 {
 	my $self = shift;
 
-	popen('drbdadm', 'disconnect', $self->{name});
-	return ($? >> 8) == 0;
+	_drbdadm('disconnect', $self->{name});
+	return 1;
 }
 
 sub primary
 {
 	my ($self, $force) = @_;
 
-	popen('drbdadm', 'primary', $force ? '--force' : (), $self->{name});
-	return ($? >> 8) == 0;
+	_drbdadm('primary', $force ? '--force' : (), $self->{name});
+	return 1;
 }
 
 sub secondary
 {
 	my $self = shift;
 
-	popen('udevadm', 'settle');
-	popen('drbdadm', 'secondary', $self->{name});
-	return ($? >> 8) == 0;
+	system('udevadm', 'settle');
+	_drbdadm('secondary', $self->{name});
+	return 1;
 }
 
 sub attach
 {
 	my $self = shift;
 
-	popen('drbdadm', 'attach', $self->{name});
-	return ($? >> 8) == 0;
+	_drbdadm('attach', $self->{name});
+	return 1;
 }
 
 sub detach
 {
 	my $self = shift;
 
-	popen('drbdadm', 'detach', $self->{name});
-	return ($? >> 8) == 0;
+	_drbdadm('detach', $self->{name});
+	return 1;
 }
 
 sub adjust
 {
 	my $self = shift;
 
-	popen('drbdadm', 'adjust', $self->{name});
-	return ($? >> 8) == 0;
+	_drbdadm('adjust', $self->{name});
+	return 1;
 }
 
 sub new_current_uuid
 {
 	my $self = shift;
 
-	popen('drbdadm', '--clear-bitmap', 'new-current-uuid', $self->{name});
-	return ($? >> 8) == 0;
+	_drbdadm('--clear-bitmap', 'new-current-uuid', $self->{name});
+	return 1;
 }
 
 sub pre_attach
@@ -518,12 +527,12 @@ sub get_ll_dev
 {
 	my $self = shift;
 
-	my $ll_dev = popen(qw/drbdadm sh-ll-dev/, $self->{name});
-	chomp($ll_dev);
+	if (! defined($self->{ll_dev})) {
+		$self->{ll_dev} = _drbdadm('sh-ll-dev', $self->{name});
+		chomp($self->{ll_dev});
+	}
 
-	$self->{ll_dev} = $ll_dev;
-
-	return Redmirror::Device::Disk->detect(path => $ll_dev);
+	return Redmirror::Device::Disk->detect(path => $self->{ll_dev});
 }
 
 sub get_hosts
@@ -582,6 +591,8 @@ sub get_drbd_by_name
 {
 	my ($class, $name) = @_;
 
+	# get_drbd_by_name is used to test the existence of DRBDS, so we
+	# do not use _drbdadm() since it throws.
 	my $minor = popen('drbdadm', 'sh-minor', $name);
 
 	if (($? >> 8) != 0) {
@@ -609,7 +620,7 @@ sub waitfor
 		$done = 0 if lc($status->{$arg}) ne lc($opts{$arg});
 	}
 
-	return if $done;
+	return $status if $done;
 
 	open(my $event, '-|', qw/drbdsetup events/, $self->{name})
 		or $self->throw($!);
@@ -618,23 +629,48 @@ sub waitfor
 
 	my $start_time = time();
 
+	my $prev_status;
+	my %handlers;
 	do {
 		while ($s->can_read(0)) {
 			my $line = <$event>;
 			$self->throw("Unexpected close of events file descriptor") if ! defined $line;
+
+			# If a handler is running, wait for it to finish before we exit the loop.
+			if ($line =~ m/ UH \S+ ([\w-]+)/) {
+				$handlers{$1}++;
+			}
+			elsif ($line =~ m/ UH-post \S+ ([\w-]+)/) {
+				delete($handlers{$1});
+			}
 		}
 
 		IO::Select::select($s, undef, undef, 1);
 
 		$status = $self->status();
 
+		#my %status_diff;
+		#foreach my $key (keys %$status) {
+		#	$status_diff{$key} = $status->{$key} if (defined($prev_status->{$key}) && $status->{$key} ne $prev_status->{$key});
+		#}
+		#print STDERR Dumper \%status_diff if (keys %status_diff);
+
 		$done = 1;
 		foreach my $arg (keys %opts) {
 			$done = 0 if lc($status->{$arg}) ne lc($opts{$arg});
 		}
+
+		# If a handler is running, wait for it to finish before we exit the loop.
+		$done = 0 if (keys %handlers);
+
+		$prev_status = $status;
 	} while (!$done && ($timeout == 0 || (time() - $start_time) < $timeout));
 
+	#use Data::Dumper; print STDERR Dumper $status;
+
 	close($event);
+
+	return $status;
 }
 
 sub disk_options
@@ -664,8 +700,8 @@ sub disk_options
 
 	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
-	popen('drbdadm', 'disk-options', $self->{name}, @opts);
-	return ($? >> 8) == 0;
+	_drbdadm('disk-options', $self->{name}, @opts);
+	return 1;
 }
 
 sub net_options
@@ -706,8 +742,8 @@ sub net_options
 
 	my @opts = map { "--$_=$opts{$_}" } grep { defined($valid_opts->{$_}) } keys %opts;
 
-	popen('drbdadm', 'net-options', $self->{name}, @opts);
-	return ($? >> 8) == 0;
+	_drbdadm('net-options', $self->{name}, @opts);
+	return 1;
 }
 
 sub sh_status
@@ -743,12 +779,7 @@ sub dump_xml_all
 {
 	require XML::LibXML::Simple;
 
-	open(my $in, 'drbdadm dump-xml|')
-		or throw("Cannot dump DRBD xml: $!");
-
-	my $xml;
-	{ local $/; $xml = <$in>; }
-	close($in);
+	my $xml = _drbdadm('dump-xml');
 
 	my $resources = XML::LibXML::Simple::XMLin($xml,
 						ForceArray => 'section',
@@ -795,6 +826,20 @@ sub get_next_port
 	}
 
 	return $next_port + 1;
+}
+
+sub _drbdadm
+{
+	my @args = @_;
+
+	my ($stdout, $stderr) = ('', '');
+	popen3([ 'drbdadm', @args ], undef, \$stdout, \$stderr);
+
+	if (($? >> 8) != 0) {
+		throw("'drbdadm " . join(' ', @args) . "' failed: $stderr $stdout");
+	}
+
+	return $stdout;
 }
 
 # Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->_write_res();)
@@ -879,14 +924,7 @@ sub _drbd_dump_xml
 
 	my $self = shift;
 
-	my $err;
-	my $xml_raw = popen3([ qw/drbdadm dump-xml/, $self->{name} ],
-		undef, undef, \$err);
-
-	if (($? >> 8) != 0) {
-		$self->throw("Could not run drbdadm dump-xml $self->{name}: $!: $err");
-	}
-
+	my $xml_raw = _drbdadm( 'dump-xml', $self->{name});
 	my $xml = XML::LibXML::Simple::XMLin($xml_raw,
 		ForceArray => 'section',
 		KeyAttr => {

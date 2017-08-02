@@ -85,7 +85,13 @@ sub new
 		$twig = $twig->root();
 
 		delete($args{xml});
-		$args{vm_name} = $twig->first_child_text('name');
+
+		my $name = $twig->first_child_text('name');
+		if (defined($args{vm_name}) && $name ne $args{vm_name}) {
+			throw("vm_name must match the name in XML or provide one or the other but not both.");
+		}
+
+		$args{vm_name} = $name;
 	}
 
 	return $class->SUPER::new(%args, twig => $twig);
@@ -116,6 +122,15 @@ sub from_vm
 	$snap->_save_json({ disk_hosts => \%disk_hosts });
 
 	return $snap;
+}
+
+sub get_snapshot
+{
+	my ($class, $snapshot_name) = @_;
+
+	my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot_name);
+
+	return Redmirror::VM::Snapshot->new(vm_name => $name, tag => $tag, date => $date);
 }
 
 sub list
@@ -254,15 +269,6 @@ sub get_disk_hosts
 	}
 }
 
-sub get_snapshot
-{
-	my ($class, $snapshot_name) = @_;
-
-	my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot_name);
-
-	return Redmirror::VM::Snapshot->new(vm_name => $name, tag => $tag, date => $date);
-}
-
 sub get_twig
 {
 	my $self = shift;
@@ -369,8 +375,98 @@ will be overwritten if specified). Note that I<$vm> is a L<Redmirror::VM>
 object.
 
 
+=item my $snapshot = Redmirror::VM::Snapshot->get_snapshot(I<$snapshot_name>);
+
+Returns a Redmirror::VM::Snapshot object given a snapshot name in the
+format <date>_<tag>_<vm_name>.
+
+
+=item my @snapshot_list = Redmirror::VM::Snapshot->list(I<%args>);
+
+Returns an list of L<Redmirror::VM::Snapshot> objects filtered by the arguments in I<%args>.
+
+Allowed arguments are:
+
+=over 4
+
+=item date => I<date>
+
+A specific date to filter snapshots with. I<date> is a L<Redmirror::Date>
+object.
+
+=item date_min => I<date>
+
+A minimum date to filter snapshots with. I<date> is a
+L<Redmirror::Date::Partial> object.
+
+=item date_max => I<date>
+
+A maximum date to filter snapshots with. I<date> is a
+L<Redmirror::Date::Partial> object.
+
+=item tag => I<tag>
+
+The tag to filter snapshots with.
+
+=item name => I<name>
+
+The name to filter snapshots with. Note that this is the VM name, not
+snapshot name.
+
+=item exclude_newest => I<num>
+
+The number of newest snapshots to exclude. Note that this option works
+on a per-name basis. In other words, this option will exclude the newest
+I<num> snapshots per I<name>. Requires that you specify I<tag>.
+
+=back
+
+
 =item $snapshot->set_name(I<$name>);
 
 Set the name within the XML of $snapshot to I<$name>
+
+
+=item $snapshot->delete_uuid();
+
+Delete the UUID from the XML of $snapshot.
+
+
+=item $snapshot->delete_xml();
+
+Delete the XML file and JSON metadata file from the filesystem.
+
+
+=item my $snapshot_name = $snapshot->snapshot_name();
+
+Returns the snapshot name in the format <date>_<tag>_<name>.
+
+
+=item my $snapshot_name = $snapshot->snapshot_date();
+
+Returns the L<Redmirror::Date> object of $snapshot.
+
+
+=item my $snapshot_name = $snapshot->snapshot_tag();
+
+Returns the tag of $snapshot.
+
+
+=item my $disk_hosts = $snapshot->get_disk_hosts();
+
+Returns a hashref of the disks and associated hosts of $snapshot in the format { disk1_name => \@hosts, ... }
+
+
+=item my $twig = $snapshot->get_twig();
+
+Returns the twig of $snapshot.
+
+
+=item my $xml = $snapshot->libvirt_get_xml();
+
+This method is an overload of the Redmirror::VM method of the same
+name. Since a Redmirror::VM::Snapshot object does not have an associated
+libvirt object, it acquires its XML from its snapshot XML instead
+of libvirt.
 
 =back

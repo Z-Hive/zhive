@@ -1593,6 +1593,16 @@ Disable and force-stop $vm. Same as $vm->disable(destroy => 1). I<%opts>
 is passed to $vm->disable(I<%opts>).
 
 
+=item $vm->reboot();
+
+Reboot $vm.
+
+
+=item $vm->reset();
+
+Reset $vm.
+
+
 =item $vm->manage(I<%opts>);
 
 Set $vm to be managed by Pacemaker.
@@ -1699,6 +1709,18 @@ success, otherwise throws.
 =item $vm->libvirt_resume();
 
 Resume execution of $vm. Connects to libvirt directly. Returns 1 on
+success, otherwise throws.
+
+
+=item $vm->libvirt_reboot();
+
+Reboot $vm. Connects to libvirt directly. Returns 1 on
+success, otherwise throws.
+
+
+=item $vm->libvirt_reset();
+
+Reset $vm. Connects to libvirt directly. Returns 1 on
 success, otherwise throws.
 
 
@@ -1951,9 +1973,17 @@ I<YYYY-mm-dd_HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
 
 =item my @names = Redmirror::VM::get_snapshot_names(I<$name>, I<$date_regex>, I<$tag>);
 
-Returns a list of snapshots names given I<name> I<$date_regex> and I<$tag>. Both
+Returns a list of snapshots names given I<name>, I<$date_regex> and I<$tag>. Both
 I<$date_regex> and I<$tag> are optional and may be omitted or passed as
 undef. The format of I<$date_regex> is the same as for get_snapshot_paths.
+
+
+=item my @snapshots = Redmirror::VM::get_snapshots(I<$name>, I<$date_regex>, I<$tag>);
+
+Returns a list of snapshot objects given I<name>, I<$date_regex>
+and I<$tag>. Both I<$date_regex> and I<$tag> are optional and may be
+omitted or passed as undef. The format of I<$date_regex> is the same as
+for get_snapshot_paths.
 
 
 =item my $value = $vm->get_pcs_attr(I<%opts>);

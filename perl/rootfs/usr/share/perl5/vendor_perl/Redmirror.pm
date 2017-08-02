@@ -673,11 +673,9 @@ sub drbd_list
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $drbd = $xml->{$drbd_name};
 		my $obj = $drbd->{obj} = {};
-		my $ll_dev = Redmirror::Device::Disk::DRBD::_xml_get_ll_dev($xml->{$drbd_name});
 
 		$obj->{name} = $drbd_name;
 		$obj->{minor} = Redmirror::Device::Disk::DRBD::_xml_get_minor($xml->{$drbd_name});
-		$obj->{ll_dev} = $ll_dev;
 		$obj->{hosts} = [ keys($drbd->{host}) ];
 	}
 
@@ -1147,7 +1145,7 @@ sub vm_snapshot
 		$opts = shift(@vm_names);
 	}
 
-	return 0 if !@vm_names;
+	return () if !@vm_names;
 
 	my @vms = $self->vm_list(@vm_names);
 
@@ -1156,48 +1154,34 @@ sub vm_snapshot
 	}
 
 	my %reqs;
-	my %vm_parts;
 
 	my @snapshots;
 	foreach my $vm (@vms) {
 		my $vm_name = $vm->get_name();
-		if ($opts->{list}) {
-			push(@snapshots, Redmirror::VM::get_snapshots($vm_name, $opts->{date}, $opts->{tag}));
-		}
-		else {
-			my $location = $vm->{vm_location};
-			$reqs{$location} //= Redmirror::API::Request->new(host => $location);
-			my $req = $reqs{$location};
-			$vm = $req->add($vm);
+		my $location = $vm->{vm_location};
+		$reqs{$location} //= Redmirror::API::Request->new(host => $location);
+		my $req = $reqs{$location};
+		$vm = $req->add($vm);
 
-			$vm_parts{$vm_name}->{part} = $vm;
-			$vm_parts{$vm_name}->{request} = $req;
-
-			push(@snapshots, $vm->snapshot(%$opts));
-		}
+		push(@snapshots, $vm->snapshot(%$opts));
 	}
+
+	async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
 
 	my @return;
-	if (%reqs) {
-		async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
-
-		my @exceptions;
-		foreach my $snap (@snapshots) {
-			my $e = Redmirror::API::Request->result_ignored_exception($snap);
-			if ($e) {
-				push(@exceptions, $e);
-			}
-			else {
-				push(@return, Redmirror::API::Request->result($snap));
-			}
+	my @exceptions;
+	foreach my $snap (@snapshots) {
+		my $e = Redmirror::API::Request->result_ignored_exception($snap);
+		if ($e) {
+			push(@exceptions, $e);
 		}
-
-		if (@exceptions) {
-			$self->throw("Exceptions found while snapshotting VMs", exception_list => \@exceptions);
+		else {
+			push(@return, Redmirror::API::Request->result($snap));
 		}
 	}
-	else {
-		@return = @snapshots;
+
+	if (@exceptions) {
+		$self->throw("Exceptions found while snapshotting VMs", exception_list => \@exceptions);
 	}
 
 	return sort { $a->snapshot_name() cmp $b->snapshot_name() } @return;
@@ -2576,7 +2560,11 @@ bans.
 =item $r->vm_snapshot([I<\%opts>, ]I<@vm_names>);
 
 Snapshot each VM in I<@vm_names>. Snapshotting a VM will save its XML
-as well as issuing a snapshot to each of the attached disks.
+as well as issuing a snapshot to each of the attached disks. This
+method will snapshot each VM where it is running (or assigned if not
+running). The lsyncd service (or some other service that replicates
+/var/lib/redmirror/shared/) is responsible for transfering metadata on
+that host to other hypervisors.
 
 Allowed options are:
 
