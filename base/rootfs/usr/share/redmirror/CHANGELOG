@@ -1,3 +1,4 @@
+64d6bfd added testing/.release and updated CHANGELOG
 61bef14 Added redmirror-testing package
 612a87a Updated TODO
 bd6c40d Redmirror::Config * Added paths and perms in $global_config * Converted throws to classless throws due to serialization issues
@@ -866,4 +867,64 @@ de95bf1 * Changed vm-drbd to be ocf::redmirror:vm-drbd from ocf::ewheelerinc:vm-
 8b93d4a Updated startup script
 26bacae Updated mkspec, selinux policy and create-rpm
 e21ece1 Refactored systemd scripts, updated selinux policy
-9cabc4b * Updated 99-drbd pre-start script to wait for other HV to be accessible and invalidate all drbd volumes tha
+9cabc4b * Updated 99-drbd pre-start script to wait for other HV to be accessible and invalidate all drbd volumes that are primary on the remote side * Updated selinux policy * Fixed typo in /etc/redmirror/functions
+a397bd9 made redmirror depend on corosync instead of starting it itself
+3bd2869 * Cleaned up /etc/redmirror/functions * Changed a couple log output lines in the vm-drbd ocf script to be flagged as debug instead of info * Added pcs-init script
+76465d9 Bug fixes introduced from refactor.
+7e45f90 Excluded redmirror.conf from being packaged
+b63c9b8 * Added /etc/redmirror/functions * Removed /etc/redmirror/redmirror.conf * Refactored all Redmirror scripts to use /etc/redmirror/functions * Removed duplicated scripts * Added example configuration file * Added SELinux module
+b6ca4f6 Added redmirror-repo
+b6d6572 reorganized redmirror-git and removed unused build scripts
+f4b477a Added vm-timeouts script and moved virt-manager_git-diff to virt-manager-git
+eff3ce4 Added output of failed virsh (start|migrate) to log
+3b1e10f Fixed log to validate luks with vm-drbd
+0d8ad66 Suppressed errors when changing drbd role in ocf script
+bbbb399 updated vm-start to accept multiple VMs to start or keyword all. Minor logic change to luks-gpg
+3c07305 Updated luks-gpg-[genkey|open] to reflect what exists on HV1/2
+9be4e99 Refactored init script, removed ubuntu/debian support in scripts
+179a87e Added drbd-connect-all-slowly
+389af93 Updated drbd-after-resync script
+ad20eb2 Added drbd-after-resync script and map-drbd-to-pcs cache script
+a5c8a3a Updated vm-migrate script
+e999f76 Adjusted ocf resource to wait for the VM to be shut off after error checking instead of before
+eff9d6a Updated vm-manage, vm-drbd and luks-gpg-open
+95a52dc Added eval to drbd_change_role to allow quoted code to be run locally if necessary
+9462aa0 Added vm-list script
+53fd723 Updated spec file and vm-manage
+181727e Updated some scripts to improve migration behavior
+0006193 Added domblklist state file so that pacemaker knows which blocks need to be activated when resuming a saved state
+f0d4860 Fixed issue with saving vm state in vm-drbd
+795913a Finalized packaging prodecure
+b6aa19f Added drbd-udev to requires list for redmirror
+decc799 Fixed bug that didn't secondary drbd vols if luks couldn't be validated.
+c47851d Updated vm-drbd script to automatically detect luks volumes
+28e366e Refactoring how spec files are created
+276e146 moved packages around
+648a8d9 Added thintools, made usage text more uniform across all scripts
+afdeb3b Stopped tracking tar files
+af6c69a Changed verbage from cluster to virtual mirror, renamed folders
+2d28f95 Restructured redmirror git for separate packging
+adfec5b Added exit 1 to exit condition on stop function in init script
+b35e446 Fixed logic in luks-gpg, added CONFIG_NOREPLACE in the el6 and el7 spec files, added logic for drbd resource auto-detect for virtual machines
+60344dc Changed how the THINPOOL variable functioned, fixed bug in drbd-add
+b712ec2 Checked if allow-discards is supported with cryptsetup before running with the option
+0a90eac Added el6-spec, added  variable in redmirror.conf, fixed a couple bugs
+4713168 Updated create-tar script, el7-spec, moved drbd-git to a different directory, modified vm-cluster, drbd-add and the vm-drbd ocf script, updated init scripts
+25dcbed Updated systemd service script
+3181d17 Updated init scripts
+321e64a Refined scripts, started working on script to create tar appropriate to distro, added drbd-snapshot, drbd-snapshot-all and luks-gpg* scripts
+304254b Fixed up drbd checking logic and pcs cib staging
+3a3d2eb Made pcs resource definititon atomic with location constraints
+45f5f01 Added ability to specify host to run on for vm-cluster's import functionality
+8737bf5 Added proper locking for shutdown/startup to init script
+0ad29bf Changing logging to use logger
+5589a8d Refactored redmirror init script to use functions and logging
+d74bc64 Fixed tabbing in redmirror init script
+63a8c9e Added timeout to redmirror init script so that it will exit instead of looping forever
+7e6d33f Moved init/redmirror to init/redmirror-systemd and added the standard sysv version as init/redmirror
+a73d3a9 Added logic to always remove allow-two-primaries when not primary/primary and added secondary function call after migration finishes
+8c4436d Added migrate_to timeout on vm being added to cluster
+283bfd7 Added a couple sanity checks to vm-migrate
+09bfb90 added corosync.log excerpt.
+88cecaa Added systemd service scripts
+277d0ed initial
