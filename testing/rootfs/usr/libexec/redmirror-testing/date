@@ -13,7 +13,6 @@ my $date2 = Redmirror::Date->new(date => '2017-07-27_12-21-03');
 my $date3 = Redmirror::Date::Partial->new(date => '2017-08-12');
 my $date4 = Redmirror::Date::Partial->new(date => '2017-07-27');
 
-
 ok($date1->begins_with($date4), "begins_with");
 
 ok("$date1" eq "$date2", "Stringify date compare");

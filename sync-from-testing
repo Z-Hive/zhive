@@ -1,7 +1,7 @@
 #!/bin/bash
 
 SSH_HOST="hvtest2"
-PACKAGES="redmirror:base redmirror-thintools:thintools redmirror-luks:luks perl-Redmirror:perl"
+PACKAGES="redmirror:base redmirror-thintools:thintools redmirror-luks:luks redmirror-testing:testing perl-Redmirror:perl"
 BASEDIR="/usr/src/redmirror-git/"
 
 for p in $PACKAGES; do
