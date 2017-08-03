@@ -142,7 +142,7 @@ sub list
 		throw("tag is required when using exclude_newest");
 	}
 
-	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
+	my $dir = Redmirror::Config->paths->snapshots() . '/xml';
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
 	my @snapshots = map { s!\.xml$!!; [ Redmirror::Device::Disk::_snapshot_name_parse($_) ] }
@@ -264,7 +264,7 @@ sub delete_xml
 {
 	my $self = shift;
 
-	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
+	my $path = Redmirror::Config->paths->snapshots() . "/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
 	unlink($path);
 	unlink("$path.json");
 }
@@ -296,7 +296,7 @@ sub get_disk_hosts
 
 	my $self = shift;
 
-	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
+	my $path = Redmirror::Config->paths->snapshots() . "/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;
@@ -338,7 +338,7 @@ sub _read_xml
 {
 	my $self = shift;
 
-	my $path = "/var/lib/redmirror/shared/snapshots/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
+	my $path = Redmirror::Config->paths->snapshots() . "/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;

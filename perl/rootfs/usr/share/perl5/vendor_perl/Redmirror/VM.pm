@@ -22,6 +22,7 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Config;
 use Redmirror::Common;
 use Redmirror::Exception;
 use Redmirror::API::Request;
@@ -1020,7 +1021,7 @@ sub import_xml
 
 	my $cib = Redmirror::Pacemaker::CIB->new();
 	$cib->add(qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
-			"config=/etc/libvirt/qemu/$name.xml",
+			'config=' . Redmirror::Config->paths->libvirt->qemu() . "/$name.xml",
 			'hypervisor=qemu:///system',
 			'migration_transport=ssh',
 			'meta',
@@ -1071,7 +1072,7 @@ sub snapshot_xml
 	$args{date} //= Redmirror::Date->new();
 	$args{tag} //= 'manual';
 
-	my $path = "/var/lib/redmirror/shared/snapshots/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
+	my $path = Redmirror::Config->paths->snapshots() . "/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
 	open(my $out, '>', $path) ||  $self->throw("Cannot save VM XML to $path: $!");
 
 	if (defined($out)) {
@@ -1217,7 +1218,7 @@ sub get_snapshot_paths
 	$date_regex //= qr(\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2});
 	$tag //= qr([a-zA-Z0-9-]+);
 
-	my $dir = '/var/lib/redmirror/shared/snapshots/xml';
+	my $dir = Redmirror::Config->paths->snapshots() . '/xml';
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
 	my @snapshots = map { "$dir/$_" } grep { /^$date_regex.*_${tag}_\Q$vm_name.xml\E$/ } readdir($dh);
@@ -1436,7 +1437,7 @@ sub _config_sync
 			$xml = $req->result($xml);
 
 			# Indicate to redmirror-configd that it should not update config_last_updated.
-			if (open(my $fh, '>', "/etc/libvirt/qemu/$self->{vm_name}.xml.config_sync")) {
+			if (open(my $fh, '>', Redmirror::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml.config_sync")) {
 				close($fh);
 			}
 			$self->libvirt_define($xml);

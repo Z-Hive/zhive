@@ -20,6 +20,8 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Config;
+
 use IO::Socket::UNIX;
 use IO::Select;
 use POSIX;
@@ -52,15 +54,17 @@ my $r = Redmirror->new();
 my @hvs = $r->hv_list('@all');
 my $s = IO::Select->new();
 
+my $api_dir = Redmirror::Config->paths->varrun() . '/api/';
+
 umask(077);
-mkdir('/var/run/redmirror/api');
+mkdir($api_dir);
 
 # Prepare a listening socket for each hypervisor by name and add it to the IO::Select.
 foreach my $hv (@hvs) {
-	unlink "/var/run/redmirror/api/$hv->{hv_name}.sock";
+	unlink "$api_dir/$hv->{hv_name}.sock";
 	my $server = IO::Socket::UNIX->new(
 		Type => SOCK_STREAM(),
-		Local => "/var/run/redmirror/api/$hv->{hv_name}.sock",
+		Local => "$api_dir/$hv->{hv_name}.sock",
 		Listen => 10,
 	) or die $!;
 

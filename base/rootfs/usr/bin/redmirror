@@ -21,6 +21,7 @@ use warnings;
 
 use Getopt::Long qw(:config bundling);
 
+use Redmirror::Config;
 use Redmirror::Common;
 
 my %opts;
@@ -131,11 +132,13 @@ if (defined($opts{add})) {
 	system(qw/systemctl is-enabled redmirror-lsyncd/);
 	my $lsyncd_enabled = ($? >> 8) == 0;
 
+	my $ssh_dir = Redmirror::Config->paths->varlib() . '/.ssh/';
+
 	foreach my $hoststring (@ARGV) {
 		my @rings = split(/,/, $hoststring);
 		my $host = $rings[0];
 
-		if (open(PWD,'|-', 'ssh', $host, "chpasswd; redmirror --authorize-ssh-apikey '$pubkey'; redmirror --authorize-ssh-redmirror '$pubkey_redmirror' /var/lib/redmirror/.ssh/authorized_keys")) {
+		if (open(PWD,'|-', 'ssh', $host, "chpasswd; redmirror --authorize-ssh-apikey '$pubkey'; redmirror --authorize-ssh-redmirror '$pubkey_redmirror' $ssh_dir/authorized_keys")) {
 			print PWD "hacluster:$password\n";
 			close(PWD);
 		}
@@ -151,13 +154,13 @@ if (defined($opts{add})) {
 				popen(qw/redmirror-api --host/, $host, 'get_pubkey'),
 				'redmirror-api $SSH_ORIGINAL_COMMAND'
 			);
-		authorize_ssh_apikey('/var/lib/redmirror/.ssh/authorized_keys',
+		authorize_ssh_apikey("$ssh_dir/authorized_keys",
 				popen(qw/redmirror-api --host/, $host, 'get_pubkey_redmirror'),
-				'/usr/libexec/redmirror-lsyncd-rsync'
+				"/usr/libexec/redmirror-lsyncd-rsync"
 			);
-		chmod(0640, '/var/lib/redmirror/.ssh/authorized_keys');
-		my $gid = getgrnam('redmirror');
-		chown(0, $gid, '/var/lib/redmirror/.ssh/authorized_keys');
+		chmod(0640, "$ssh_dir/authorized_keys");
+		my $gid = getgrnam("redmirror");
+		chown(0, $gid, "$ssh_dir/authorized_keys");
 
 		system(qw/redmirror-api --host/, $host, qw/systemctl is-active pcsd/);
 		my $pcsd_started = !($? >> 8);

@@ -21,6 +21,7 @@ use parent 'Redmirror::Object';
 use strict;
 use warnings;
 
+use Redmirror::Config;
 use Redmirror::Exception;
 
 use IO::Socket::UNIX;
@@ -110,7 +111,7 @@ sub _get_event_fd
 		return $self->{_sock};
 	}
 
-	my $socket = "/var/run/redmirror/pcs-alertd/server.sock";
+	my $socket = Redmirror::Config->paths->varrun() . '/pcs-alertd/server.sock';
 	if (! -S $socket) {
 		$self->throw("$socket does not exist.");
 	}

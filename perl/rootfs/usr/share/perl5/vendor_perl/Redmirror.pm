@@ -23,6 +23,7 @@ use warnings;
 
 use Redmirror::Exception;
 use Redmirror::Common;
+use Redmirror::Config;
 use Redmirror::API::Request;
 use Redmirror::API::Client;
 use Redmirror::Date;
@@ -41,7 +42,7 @@ use Sys::Virt;
 use Sys::Hostname;
 use File::Basename;
 
-use constant drbd_pcs_cache => '/var/cache/redmirror/drbd-pacemaker-mapping';
+use constant drbd_pcs_cache => Redmirror::Config->paths->cache() . '/drbd-pacemaker-mapping';
 
 our $libvirt_connection;
 
@@ -733,7 +734,7 @@ sub _get_drbds
 {
 	my ($self, @drbds) = @_;
 
-	return $self->_group_buildlist('/etc/redmirror/groups/drbd', $self->{_drbd_xml}, {}, @drbds);
+	return $self->_group_buildlist(Redmirror::Config->paths->groups() . '/drbd', $self->{_drbd_xml}, {}, @drbds);
 }
 
 sub _drbd_sh_status
@@ -820,7 +821,7 @@ sub _get_hvs
 {
 	my ($self, @hvs) = @_;
 
-	return $self->_group_buildlist('/etc/redmirror/groups/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
+	return $self->_group_buildlist(Redmirror::Config->paths->groups() . '/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
 }
 
 sub _hv_list_match
@@ -1968,7 +1969,7 @@ sub _get_vms
 {
 	my ($self, @res) = @_;
 
-	return $self->_group_buildlist('/etc/redmirror/groups/vm', $self->{_crm_mon_xml_resources}, {}, @res);
+	return $self->_group_buildlist(Redmirror::Config->paths->groups() . '/vm', $self->{_crm_mon_xml_resources}, {}, @res);
 }
 
 sub _vm_list_match

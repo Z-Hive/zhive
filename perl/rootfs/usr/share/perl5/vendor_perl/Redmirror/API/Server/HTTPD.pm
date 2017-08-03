@@ -15,7 +15,6 @@
 # You should have received a copy of the GNU General Public License
 # along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
 
-#!/usr/bin/perl
 
 # This class instantiates HTTP::Daemon->new() from its local Package call to $class->new()
 # but encapsulates the HTTP::Daemon object as $self->{_daemon} in a Redmirror::Object class.

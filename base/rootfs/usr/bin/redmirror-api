@@ -22,6 +22,7 @@ use warnings;
 use Sys::Hostname;
 use Sys::Syslog qw(:standard :macros);
 use Redmirror;
+use Redmirror::Config;
 use Redmirror::Common;
 use Redmirror::Exception;
 use Redmirror::API::Server;
@@ -41,7 +42,7 @@ my $ARGS;
 if ($ARGV[0] eq '--host') {
 	shift @ARGV;
 	if ($ARGV[0] ne hostname()) {
-		exec('ssh', '-F', '/etc/redmirror/ssh/ssh_config', @ARGV);
+		exec('ssh', '-F', Redmirror::Config->paths->etc() . '/ssh/ssh_config', @ARGV);
 	}
 	else {
 		shift @ARGV;
@@ -181,13 +182,16 @@ sub unsafe_exec
 	exec(@_);
 }
 
-sub get_pubkey {
-	if (! -f '/etc/redmirror/ssh/id_ed25519') {
-		system(q!ssh-keygen -f /etc/redmirror/ssh/id_ed25519 -t ed25519 -N '' -q!);
+sub get_pubkey
+{
+	my $key_dir = Redmirror::Config->paths->etc() . '/ssh/';
+
+	if (! -f "$key_dir/id_ed25519") {
+		system(q!ssh-keygen -f!, "$key_dir/id_ed25519", q!-t ed25519 -N '' -q!);
 	}
 
-	if (!open(FH, '<', '/etc/redmirror/ssh/id_ed25519.pub')) {
-		syslog(LOG_ERR, "Failed to open pub keyfile /etc/redmirror/ssh/id_ed25519.pub");
+	if (!open(FH, '<', "$key_dir/id_ed25519.pub")) {
+		syslog(LOG_ERR, "Failed to open pub keyfile $key_dir/id_ed25519.pub");
 		exit 1;
 	}
 
@@ -197,41 +201,44 @@ sub get_pubkey {
 	exit 0;
 }
 
-sub get_pubkey_redmirror {
+sub get_pubkey_redmirror
+{
 	my $uid = getpwnam('redmirror');
 	my $gid = getgrnam('redmirror');
 
-	if (! -f '/var/lib/redmirror/.ssh/id_ed25519') {
-		mkdir('/var/lib/redmirror/.ssh');
-		chown($uid, $gid, '/var/lib/redmirror/.ssh');
+	my $key_dir = Redmirror::Config->paths->varlib() . '/.ssh/';
+
+	if (! -f "$key_dir/id_ed25519") {
+		mkdir($key_dir);
+		chown($uid, $gid, $key_dir);
 
 		my $child = fork;
 		if (!$child) {
 			$< = $> = $uid;
 			$( = $) = $gid;
-			exec(q!ssh-keygen -f /var/lib/redmirror/.ssh/id_ed25519 -t ed25519 -N '' -q!);
+			exec(q!ssh-keygen -f!, $key_dir . '/id_ed25519', q!-t ed25519 -N '' -q!);
 		}
 		do {
 			$child = waitpid(-1, 0);
 		} while $child > 0;
 	}
 
-	if (!open(FH, '<', '/var/lib/redmirror/.ssh/id_ed25519.pub')) {
-		syslog(LOG_ERR, "Failed to open pub keyfile /var/lib/redmirror/.ssh/id_ed25519.pub");
+	if (!open(FH, '<', $key_dir . '/id_ed25519.pub')) {
+		syslog(LOG_ERR, "Failed to open pub keyfile $key_dir/id_ed25519.pub");
 		exit 1;
 	}
 
-	if (open(my $fh, '>>', '/var/lib/redmirror/.ssh/known_hosts')) {
+	if (open(my $fh, '>>', "$key_dir/known_hosts")) {
 		close($fh);
-		chmod(0660, '/var/lib/redmirror/.ssh/known_hosts');
-		chown(0, $gid, '/var/lib/redmirror/.ssh/known_hosts');
+		chmod(0660, "$key_dir/known_hosts");
+		chown(0, $gid, "$key_dir/known_hosts");
 	}
 
-	chown(0, $gid, '/var/lib/redmirror/.ssh');
-	chmod(0750, '/var/lib/redmirror/.ssh');
-	chown(0, $gid, '/var/lib/redmirror/.ssh/id_ed25519');
-	chmod(0640, '/var/lib/redmirror/.ssh/id_ed25519');
-	chown(0, $gid, '/var/lib/redmirror/.ssh/id_ed25519.pub');
+	chown(0, $gid, "$key_dir");
+	chmod(0750, "$key_dir");
+	chown(0, $gid, "$key_dir/id_ed25519");
+	chmod(0640, "$key_dir/id_ed25519");
+	chown(0, $gid, "$key_dir/id_ed25519.pub");
 
 	my $pubkey = <FH>;
 	print $pubkey;

@@ -21,6 +21,8 @@ use parent 'Redmirror::API';
 use strict;
 use warnings;
 
+use Redmirror::Config;
+
 use IO::Socket::UNIX;
 
 # Many of these functions start with underscores to stay out of the way of
@@ -44,7 +46,7 @@ sub _connect
 		return $self->{_sock};
 	}
 
-	my $socket = "/var/run/redmirror/api/$self->{host}.sock";
+	my $socket = Redmirror::Config->paths->varrun() . "/api/$self->{host}.sock";
 	if (! -S $socket) {
 		$self->throw("$socket does not exist.");
 	}

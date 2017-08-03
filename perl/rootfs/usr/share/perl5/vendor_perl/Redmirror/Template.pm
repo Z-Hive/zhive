@@ -20,6 +20,7 @@ package Redmirror::Template;
 use strict;
 use warnings;
 
+use Redmirror::Config;
 use Redmirror::Exception;
 
 sub parse_template
@@ -28,7 +29,7 @@ sub parse_template
 	my $file = shift;
 	my %vars = @_;
 
-	my $pwd = "/etc/redmirror/templates/$type";
+	my $pwd = Redmirror::Config->paths->templates() . "/$type";
 	chdir $pwd;
 
 	$file //= 'default';

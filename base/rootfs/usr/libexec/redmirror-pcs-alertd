@@ -19,11 +19,13 @@
 use strict;
 use warnings;
 
+use Redmirror::Config;
+
 use IO::Socket::UNIX;
 use IO::Select;
 use POSIX;
 
-my $sockdir = '/var/run/redmirror/pcs-alertd';
+my $sockdir = Redmirror::Config->paths->varrun() . '/pcs-alertd';
 
 mkdir $sockdir;
 umask(007);

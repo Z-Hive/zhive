@@ -19,12 +19,15 @@
 use strict;
 use warnings;
 
+use Redmirror::Config;
 use Redmirror::VM;
 use Redmirror::Pacemaker::CIB;
 
 use IO::Select;
 
-open(my $inotify, "inotifywait -m /etc/libvirt/qemu -e MOVED_TO |")
+my $qemu_dir = Redmirror::Config->paths->libvirt->qemu();
+
+open(my $inotify, "inotifywait -m $qemu_dir -e MOVED_TO |")
 	or die "Failed to run command: $!";
 
 my $s = IO::Select->new();
@@ -39,8 +42,8 @@ while (1) {
 			die "Unexpected exit of inotifywait";
 		}
 
-		if ($event =~ m!/etc/libvirt/qemu/ MOVED_TO ([^\.]+)\.xml!) {
-			$vms_to_update{$1}++ unless skip_vm_update($1);
+		if ($event =~ m!$qemu_dir MOVED_TO ([^\.]+)\.xml!) {
+			$vms_to_update{$1}++ unless skip_vm_update($1, $qemu_dir);
 		}
 	}
 
@@ -70,9 +73,9 @@ exit 0;
 
 sub skip_vm_update
 {
-	my $vm_name = shift;
+	my ($vm_name, $qemu_dir) = @_;
 
-	my $filename = "/etc/libvirt/qemu/$vm_name.xml.config_sync";
+	my $filename = "$qemu_dir/$vm_name.xml.config_sync";
 	if (-e $filename) {
 		unlink($filename);
 		return 1;

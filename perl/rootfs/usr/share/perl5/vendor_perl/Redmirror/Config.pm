@@ -52,12 +52,15 @@ our $global_config = {
 			etc						=> '/etc/redmirror/',
 			groups					=> '/etc/redmirror/groups/',
 			templates				=> '/etc/redmirror/templates/',
-			varlib					=> '/var/lib/redmirror/',
 			varrun					=> '/var/run/redmirror/',
+			varlib					=> '/var/lib/redmirror/',
 			shared					=> '/var/lib/redmirror/shared/',
 			snapshots				=> '/var/lib/redmirror/shared/snapshots/',
 			cache					=> '/var/cache/redmirror/',
 			logs					=> '/var/log/redmirror/',
+			libvirt					=> { 
+										qemu => '/etc/libvirt/qemu/'
+			}
 	},
 	perms => {
 			snapshot_user			=> 'redmirror',
