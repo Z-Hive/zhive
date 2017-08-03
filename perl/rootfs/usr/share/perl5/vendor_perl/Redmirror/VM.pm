@@ -1063,26 +1063,6 @@ sub snapshot
 	return $snap;
 }
 
-sub snapshot_xml
-{
-	my ($self, %args) = @_;
-
-	my $xml = $self->libvirt_get_xml();
-
-	$args{date} //= Redmirror::Date->new();
-	$args{tag} //= 'manual';
-
-	my $path = Redmirror::Config->paths->snapshots() . "/xml/$args{date}_$args{tag}_$self->{vm_name}.xml";
-	open(my $out, '>', $path) ||  $self->throw("Cannot save VM XML to $path: $!");
-
-	if (defined($out)) {
-		print $out $xml;
-		close($out);
-	}
-
-	return $xml;
-}
-
 sub refresh_disks
 {
 	my $self = shift;
@@ -1205,41 +1185,6 @@ sub get_twig
 	}
 
 	return $twig;
-}
-
-sub get_snapshot_paths
-{
-	my ($vm_name, $date_regex, $tag) = @_;
-
-	if (! defined($vm_name)) {
-		throw("Name is required.");
-	}
-
-	$date_regex //= qr(\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2});
-	$tag //= qr([a-zA-Z0-9-]+);
-
-	my $dir = Redmirror::Config->paths->snapshots() . '/xml';
-	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
-
-	my @snapshots = map { "$dir/$_" } grep { /^$date_regex.*_${tag}_\Q$vm_name.xml\E$/ } readdir($dh);
-
-	closedir($dh);
-
-	return @snapshots;
-}
-
-sub get_snapshot_names
-{
-	my ($vm_name, $date_regex, $tag) = @_;
-
-	return map { s!^.*/!!; s!\.xml$!!; $_ } get_snapshot_paths($vm_name, $date_regex, $tag);
-}
-
-sub get_snapshots
-{
-	my ($vm_name, $date_regex, $tag) = @_;
-
-	return map { Redmirror::VM::Snapshot->get_snapshot($_) } get_snapshot_names($vm_name, $date_regex, $tag);
 }
 
 sub get_pcs_attr
@@ -1894,25 +1839,6 @@ Pause the VM during snapshot. Default is 1.
 =back
 
 
-=item $vm->snapshot_xml(I<%opts>);
-
-Snapshot the XML definition of $vm.
-
-Allowed options are:
-
-=over 4
-
-=item date => I<date>
-
-Date used for the snapshot, must be a L<Redmirror::Date> object if defined.
-
-=item tag => I<tag>
-
-Tag to use for the snapshots. Default is C<manual>.
-
-=back
-
-
 =item $vm->refresh_disks();
 
 Send a resize request to the attached disks and send a size update to $vm.
@@ -1961,30 +1887,6 @@ of an L<XML::Twig::Elt> object.
 Returns the cached L<XML::Twig::Elt> object for $vm. If there is
 no cache, retrieves the XML from libvirt_get_xml and then gets the
 L<XML::Twig::Elt>.
-
-
-=item my @paths = Redmirror::VM::get_snapshot_paths(I<$name>, I<$date_regex>, I<$tag>);
-
-Returns a list of snapshots paths given I<name> I<$date_regex> and I<$tag>. Both
-I<$date_regex> and I<$tag> are optional and may be omitted or passed as
-undef. I<$date_regex> can be a substring of the stanard date format
-I<YYYY-mm-dd_HH-MM-SS> (e.g. I<YYY-mm-dd> would be acceptable).
-
-
-
-=item my @names = Redmirror::VM::get_snapshot_names(I<$name>, I<$date_regex>, I<$tag>);
-
-Returns a list of snapshots names given I<name>, I<$date_regex> and I<$tag>. Both
-I<$date_regex> and I<$tag> are optional and may be omitted or passed as
-undef. The format of I<$date_regex> is the same as for get_snapshot_paths.
-
-
-=item my @snapshots = Redmirror::VM::get_snapshots(I<$name>, I<$date_regex>, I<$tag>);
-
-Returns a list of snapshot objects given I<name>, I<$date_regex>
-and I<$tag>. Both I<$date_regex> and I<$tag> are optional and may be
-omitted or passed as undef. The format of I<$date_regex> is the same as
-for get_snapshot_paths.
 
 
 =item my $value = $vm->get_pcs_attr(I<%opts>);
