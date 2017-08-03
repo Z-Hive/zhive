@@ -42,6 +42,10 @@ Release:
 
 	* RATIONALE
 
+	* Check exception objects of classfull throws. Do they set the
+	object as 'data' such that we should use some other variable
+	for data?
+
 	* vm-list
 		* Added --enabled even if stopped
 
@@ -326,3 +330,24 @@ iso torrent list
 
 ===== Known Bugs =====
 * Tools using hash_dedupe (vm-device, vm-config, vm-media) will deduplicate common XML paths which may exclude important information. For example, if all CDROMs have the same ISOs attached, it will exclude disk.source.file .
+
+
+===== Hypothetical list refactor ======
+lv-list
+vm-list
+vm-snapshot -l
+hv-list
+drbd-list
+
+
+$date = shift;
+@list = list(
+	{
+		tag => [ 'manual' ],
+		filter => sub {
+			my $o = shift;
+			return 0 if (defined($o->{date}) && $date_max le $o->{date});
+		}
+	},
+	@list
+);
