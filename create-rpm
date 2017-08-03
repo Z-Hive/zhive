@@ -28,6 +28,9 @@ case $PACKAGE in
 	redmirror-perl)
 		REDMIRROR_PATH='/usr/src/redmirror-git/perl'
 	;;
+	redmirror-testing)
+		REDMIRROR_PATH='/usr/src/redmirror-git/testing'
+	;;
 	redmirror-zram)
 		if [ -z "$DIST" ]; then
 			echo "Distribution is required for package redmirror-zram!"

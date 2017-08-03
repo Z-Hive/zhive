@@ -1,0 +1,13 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Test::Simple tests => 2;
+
+use Redmirror::HV;
+
+my $hv;
+
+ok($hv = Redmirror::HV->new(hv_name => 'hvtest2.ewheeler.net'), "Get HV object");
+ok($hv->get_name(), "get_name");

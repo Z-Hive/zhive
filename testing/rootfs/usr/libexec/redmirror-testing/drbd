@@ -1,0 +1,86 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Test::Simple tests => 31;
+use File::Temp qw/tempfile/;
+
+use Redmirror;
+use Redmirror::Date;
+use Redmirror::Device::Disk::DRBD;
+use Redmirror::Exception;
+use Data::Dumper;
+
+$Redmirror::Exception::DEBUG = 9;
+
+my ($fh, $randname) = tempfile();
+close($fh);
+unlink($randname);
+$randname =~ s!.+/!!g;
+$randname = 'a' . $randname;
+
+my $r = Redmirror->new();
+my ($drbd, $snap, $clone);
+
+my %add_opts = (
+	size => '100m'
+);
+my %del_opts = (
+	local => 1
+);
+my %import_opts = (
+	remote => 'hvtest1.ewheeler.net',
+	connect => 1
+);
+
+my $revert_date = Redmirror::Date->new();
+
+my %revert_opts = (
+	date => $revert_date,
+	tag => 'manual'
+);
+
+ok($r->drbd_add(\%add_opts, $randname), "drbd_add");
+ok($drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
+ok($drbd->get_name(), "get_name");
+ok($drbd->down(), "down");
+ok($drbd->up_noconnect(), "up_noconnect");
+ok($drbd->connect('discard-my-data' => 'yes'), "connect ('discard-my-data' => 'yes')");
+ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
+ok($drbd->primary(), "primary");
+ok($drbd->secondary(), "secondary");
+ok($drbd->resize("+10m"), "resize (+10m)");
+ok($drbd->cstate(), "cstate");
+ok($drbd->dstate(), "dstate");
+ok($drbd->status(), "status");
+ok($drbd->get_ll_dev(), "get_ll_dev");
+ok($drbd->get_port(), "get_port");
+ok($drbd->get_minor(), "get_minor");
+ok($drbd->get_secret(), "get_secret");
+ok($drbd->get_hosts(), "get_hosts");
+ok($drbd->get_remote_hosts(), "get_remote_hosts");
+ok($drbd->ll_dev_snapshot(date => $revert_date), "ll_dev_snapshot");
+ok($r->drbd_revert(\%revert_opts, $drbd), "drbd_revert");
+ok($snap = $drbd->snapshot(), "snapshot");
+ok(($clone) = $r->drbd_clone($randname, "$randname-clone"), "drbd_clone");
+ok($drbd->disk_options(fencing => 'resource-only'), "disk_options (fencing => 'resource-only')");
+ok($drbd->net_options(protocol => 'C', 'allow-two-primaries' => 'yes'), "net_options (protocol => 'C', 'allow-two-primaries' => 'yes')");
+ok($drbd->adjust(), "adjust");
+ok($drbd->delete(%del_opts), "delete (local)");
+ok($r->drbd_import(\%import_opts, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
+$drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($randname);
+ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
+# There is a race where a disk is freshly UpToDate on one side but its
+# UpToDate state has not propagate to the other. In this case, down (which
+# is called by delete) will throw and fail. This is an unusual use case. It
+# is unlikely that someone will delete immediately after a completed resync,
+# so we work around this by sleeping for 1 second after the waitfor.
+# Requested state change failed by peer: Concurrent state changes detected and aborted (-19)
+# State change failed: (-10) State change was refused by peer node
+sleep 1;
+ok($drbd->delete(), "delete");
+ok($clone->delete(), "delete (clone)");
+# TODO: Use lvs to find the snapshot by drbd name and clean up LVs
+
+exit 0;

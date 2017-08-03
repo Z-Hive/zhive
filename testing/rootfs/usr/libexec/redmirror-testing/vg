@@ -1,0 +1,16 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Test::Simple tests => 5;
+
+use Redmirror::Device::Disk::DM::LVM::VG;
+
+my $vg;
+
+ok($vg = Redmirror::Device::Disk::DM::LVM::VG->new(name => 'data'), "Get VG");
+ok($vg->get_name(), "get_name");
+ok($vg->get_path(), "get_path");
+ok($vg->get_lv_by_name("test-2"), "get_lv_by_name");
+ok($vg->get_extent_size_kb(), "get_extent_size_kb");

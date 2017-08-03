@@ -1,0 +1,35 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Test::Simple tests => 15;
+use File::Temp qw/tempfile/;
+
+use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
+use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+
+
+my ($fh, $randname) = tempfile();
+close($fh);
+unlink($randname);
+$randname =~ s!.+/!!g;
+$randname = 'a' . $randname;
+
+my ($tp, $lv, $snap);
+
+ok($tp = Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(vg => 'data', name => 'pool0'), "Thinpool object instantiation");
+ok($lv = $tp->lvcreate(name => $randname, size => '1g'), "Thin volume creation");
+ok($lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(vg => 'data', name => $randname), "Get previously created LV with new");
+ok($lv->rename(name => "b$randname"), "Standard rename");
+ok(! eval { $lv->rename(name => "b$randname", tag => 'test') }, "Rename with tag and name supplied");
+ok($lv->rename(tag => 'test'), "Tagged rename");
+ok($lv->resize("+1g"), "resize");
+ok($lv->get_path(), "get_path");
+ok($lv->get_name(), "get_name");
+ok($lv->get_vg(), "get_vg");
+ok($lv->get_table(), "get_table");
+ok($lv->_lvchange(activate => 0, skipactive => 1), "lvchange");
+ok($snap = $lv->snapshot(), "LV snapshot");
+ok($snap->delete(), "Snapshot deletion");
+ok($lv->delete(), "LV deletion");
