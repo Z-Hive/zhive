@@ -146,29 +146,48 @@ sub _get_hash
 	}
 
 	foreach my $twig (@twigs) {
+		my $entry;
+
 		my $tag = $twig->tag();
-		if (defined($ret{$tag})) {
-			$self->throw("Multiple children with the same tag are not currently supported tag = $tag", data => $twig->root()->sprint());
-		}
 
 		if ($tag eq '#PCDATA') {
+			if (defined($ret{$tag})) {
+				$self->throw("Multiple children with the same tag having content text is unsupported: tag = $tag", data => $twig->root()->sprint());
+			}
 			$ret{$tag} = $twig->text();
 			next;
 		}
 
 		my @children = $twig->children();
 		if (@children) {
-			$ret{$tag} = $self->_get_hash(@children);
+			$entry = $self->_get_hash(@children);
 		}
 
 		my $atts = $twig->atts() // {};
 		foreach my $att (keys %$atts) {
-			if (! defined($ret{$tag}{$att})) {
-				$ret{$tag}{$att} = $atts->{$att};
+			if (! defined($entry->{$att})) {
+				$entry->{$att} = $atts->{$att};
 			}
 			else {
-				$ret{$tag}{$att}{'#PARENT_ATTR'} = $atts->{$att};
+				$entry->{$att}{'#PARENT_ATTR'} = $atts->{$att};
 			}
+		}
+
+		# If there are multiple entries with the same tag, convert the existing
+		# entry into an array and push $entry.
+		if (defined($ret{$tag})) {
+			if (ref($ret{$tag}) eq 'HASH') {
+				$ret{$tag} = [ $ret{$tag}, $entry ];
+			}
+			elsif (ref($ret{$tag}) eq 'ARRAY') {
+				push(@{ $ret{$tag} }, $entry);
+			}
+			else {
+				$self->throw("BUG: Unsupported reference type for existing tag $tag: ref=" . ref($ret{$tag}));
+			}
+		}
+		else {
+			$ret{$tag} = $entry;
 		}
 
 		# Standalone tags with no attributes nor content nor children are ignored.
