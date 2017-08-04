@@ -46,7 +46,10 @@ Release:
 
 	* Redmirror
 		* vm_delete
-			* Continue on failure of missing libvirt xml or missing disks
+			* review try/catch logic to allow deletion to
+			continue on errors (like no libvirt definition
+			or missing disk)
+			* See also Redmirror::VM::Snapshot->from_vm()
 
 	* Verify redmirror-lsyncd comes up on boot
 	* Verify ALL redmirror services come up on boot
