@@ -119,8 +119,7 @@ sub from_vm
 		};
 	}
 
-	$snap->_save_xml($vm->libvirt_get_xml());
-	$snap->_save_json({ disk_hosts => \%disk_hosts });
+	$snap->_save(xml => $vm->libvirt_get_xml(), metadata => { disk_hosts => \%disk_hosts });
 
 	return $snap;
 }
@@ -142,11 +141,11 @@ sub list
 		throw("tag is required when using exclude_newest");
 	}
 
-	my $dir = Redmirror::Config->paths->snapshots() . '/xml';
+	my $dir = Redmirror::Config->paths->snapshots();
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
-	my @snapshots = map { s!\.xml$!!; [ Redmirror::Device::Disk::_snapshot_name_parse($_) ] }
-		grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z][a-zA-Z0-9.-]*\.xml$/ } readdir($dh);
+	my @snapshots = map { [ Redmirror::Device::Disk::_snapshot_name_parse($_) ] }
+		grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z][a-zA-Z0-9.-]*$/ } readdir($dh);
 	closedir($dh);
 
 	my %snapshots;
@@ -177,46 +176,35 @@ sub list
 	return sort(@ret);
 }
 
-sub _save_xml
-{
-	my ($self, $xml) = @_;
-
-	my $path = Redmirror::Config->paths->snapshots() .
-		"/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
-
-	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
-
-	open(my $out, '>', $path) ||
-		$self->throw("Cannot save VM XML to $path: $!");
-
-	print $out $xml;
-
-	_chown(Redmirror::Config->perms->snapshot_user(), Redmirror::Config->perms->snapshot_group(), $path);
-
-	close($out);
-
-	umask($prev_umask);
-
-	return 1;
-}
-
-sub _save_json
+sub _save
 {
 	require JSON;
 
-	my ($self, $hash) = @_;
+	my ($self, %data) = @_;
 
-	my $path = Redmirror::Config->paths->snapshots() .
-		"/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
+	my $dir = Redmirror::Config->paths->snapshots() .
+		"/$self->{date}_$self->{tag}_$self->{vm_name}/";
+
+	mkdir($dir, 0077);
+
+	return $self->_save_file("$dir/libvirt.xml", $data{xml}) &&
+		$self->_save_file("$dir/metadata.json", JSON::to_json($data{metadata}));
+}
+
+sub _save_file
+{
+	my ($self, $file, $data) = @_;
 
 	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
 
-	open(my $out, '>', $path) ||
-		$self->throw("Unable to create metafile $path: $!");
+	open(my $out, '>', $file) ||
+		$self->throw("Cannot save VM XML to $file: $!");
 
-	print $out JSON::to_json($hash);
+	print $out $data;
 
-	_chown(Redmirror::Config->perms->snapshot_user(), Redmirror::Config->perms->snapshot_group(), $path);
+	_chown(Redmirror::Config->perms->snapshot_user(),
+		Redmirror::Config->perms->snapshot_group(),
+		$file);
 
 	close($out);
 
@@ -264,9 +252,18 @@ sub delete_xml
 {
 	my $self = shift;
 
-	my $path = Redmirror::Config->paths->snapshots() . "/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
-	unlink($path);
-	unlink("$path.json");
+	my $dir = Redmirror::Config->paths->snapshots() .
+		"/$self->{date}_$self->{tag}_$self->{vm_name}";
+	
+	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
+	my @files = grep { !/^\.+$/ } readdir($dh);
+	closedir($dh);
+
+	foreach my $file (@files) {
+		unlink("$dir/$file");
+	}
+
+	rmdir($dir);
 }
 
 sub snapshot_name
@@ -296,7 +293,8 @@ sub get_disk_hosts
 
 	my $self = shift;
 
-	my $path = Redmirror::Config->paths->snapshots() . "/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml.json";
+	my $path = Redmirror::Config->paths->snapshots() .
+		"/$self->{date}_$self->{tag}_$self->{vm_name}/metadata.json";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;
