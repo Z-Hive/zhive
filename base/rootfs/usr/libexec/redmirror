@@ -55,9 +55,20 @@ pre_start()
 			if [ "$host" = "$(hostname)" ]; then
 				continue
 			fi
+
+			udevadm settle
+
 			# Outdate local volumes for each remote that is primary
 			for i in $(redmirror-api --host "$host" drbd-list --role Primary @all); do
-				drbdadm outdate $i
+				CSTATE=$(drbdadm cstate $i 2> /dev/null)
+				if [ -z "$CSTATE" ] ||
+						[ "$CSTATE" = 'StandAlone' ] ||
+						[ "$CSTATE" = 'WFConnection' ] ||
+						[ "$CSTATE" = 'Unconfigured' ] ; then
+					drbdadm outdate $i
+				else
+					echo "Warning: $i is connected, will not outdate!"
+				fi
 			done
 		done
 

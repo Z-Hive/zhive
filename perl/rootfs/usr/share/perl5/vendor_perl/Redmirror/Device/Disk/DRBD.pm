@@ -832,8 +832,11 @@ sub _drbdadm
 {
 	my @args = @_;
 
-	my ($stdout, $stderr) = ('', '');
+	my ($stdout, $stderr);
 	popen3([ 'drbdadm', @args ], undef, \$stdout, \$stderr);
+
+	$stdout //= '';
+	$stderr //= '';
 
 	if (($? >> 8) != 0) {
 		throw("'drbdadm " . join(' ', @args) . "' failed: $stderr $stdout");

@@ -18,6 +18,7 @@
 [Unit]
 Description=Redmirror Virtual Environment Pre-Start
 
+After=lvm2-monitor.service
 After=corosync.service
 After=sshd.service
 
