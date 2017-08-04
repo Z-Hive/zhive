@@ -1481,20 +1481,41 @@ sub vm_delete
 
 	my @hvs = $self->hv_list({ online => 'true' }, '@all');
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
-
+	my @exceptions;
 	my %req;
 	foreach my $vm (@vms) {
 		my $date = Redmirror::Date->new();
 
-		# Skip disks because they are deleted below.
-		Redmirror::VM::Snapshot->from_vm($vm,
-			date => $date,
-			tag => 'deleted',
-			skip_disk_snapshots => 1);
+		my @disks;
 
-		foreach my $disk ($vm->get_disks()) {
-			$disk->delete(date => $date);
+		try {
+			# Skip disks because they are deleted below.
+			Redmirror::VM::Snapshot->from_vm($vm,
+				date => $date,
+				tag => 'deleted',
+				skip_disk_snapshots => 1);
+		};
+		catch {
+			# If we catch an exception here, chances are $vm does not exist in libvirt
+			push(@exceptions, $@);
+		};
+
+		try {
+			@disks = $vm->get_disks();
+		};
+		catch {
+			# If we catch an exception here, chances are $vm does not exist in libvirt
+			push(@exceptions, $@);
+		};
+
+		foreach my $disk (@disks) {
+			try {
+				$disk->delete(date => $date);
+			};
+			catch {
+				# If we catch an exception here, chances are $disk was deleted previously
+				push(@exceptions, $@);
+			};
 		}
 
 		# We must disconnect our handle to libvirt since another process will undefine it.
@@ -1511,6 +1532,10 @@ sub vm_delete
 
 	foreach my $vm (@vms) {
 		$vm->delete();
+	}
+
+	if (@exceptions) {
+		$self->throw("Exceptions were found while deleting while deleting VMs.", data => \@exceptions);
 	}
 
 	return 1;

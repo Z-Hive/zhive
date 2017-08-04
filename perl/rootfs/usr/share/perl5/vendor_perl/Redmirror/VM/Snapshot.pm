@@ -185,7 +185,15 @@ sub _save
 	my $dir = Redmirror::Config->paths->snapshots() .
 		"/$self->{date}_$self->{tag}_$self->{vm_name}/";
 
-	mkdir($dir, 0077);
+	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
+
+	mkdir($dir, 0750);
+
+	umask($prev_umask);
+
+	_chown(Redmirror::Config->perms->snapshot_user(),
+		Redmirror::Config->perms->snapshot_group(),
+		$dir);
 
 	return $self->_save_file("$dir/libvirt.xml", $data{xml}) &&
 		$self->_save_file("$dir/metadata.json", JSON::to_json($data{metadata}));
