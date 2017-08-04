@@ -44,13 +44,6 @@ Release:
 
 
 
-	* Redmirror::VM::Snapshot
-		* Use directory hierachy for snapshots
-			* Existing snapshot/date_tag_name/
-				* libvirt.xml
-				* metadata.json
-		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
-
 	* Redmirror
 		* vm_delete
 			* Continue on failure of missing libvirt xml or missing disks
@@ -66,6 +59,9 @@ Release:
 		* pacemaker logging - how to disable except for /var/log/messages
 
 
+
+	* Redmirror::VM::Snapshot
+		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 
 	* Check exception objects of classfull throws. Do they set the
 	object as 'data' such that we should use some other variable
