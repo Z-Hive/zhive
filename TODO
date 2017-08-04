@@ -42,49 +42,56 @@ Release:
 
 	* RATIONALE
 
+
+
+	* Redmirror::VM::Snapshot
+		* Use directory hierachy for snapshots
+			* Existing snapshot/date_tag_name/
+				* libvirt.xml
+				* metadata.json
+		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
+
+	* Redmirror
+		* vm_delete
+			* Continue on failure of missing libvirt xml or missing disks
+
+	* Verify redmirror-lsyncd comes up on boot
+	* Verify ALL redmirror services come up on boot
+
+	* Deploy hvtest3/4
+		* redmirror --init:
+			* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
+			* Default Corosync with authkeys (corosync-keygen)
+		* Make notes if you need to use drbdadm or pcs for any legitimate purpose
+		* pacemaker logging - how to disable except for /var/log/messages
+
+
+
 	* Check exception objects of classfull throws. Do they set the
 	object as 'data' such that we should use some other variable
 	for data?
 
 	* Support configurable paths in lsyncd.conf
 
-	* Verify redmirror-lsyncd comes up on boot
-	* Verify ALL redmirror services come up on boot
+	* Review drbd on-io-error setting and test ll_dev suspend behavior
 
 	* Deadlock postmortum
 		* bcache detection in udev
-		* pacemaker logging - how to disable except for /var/log/messages
 		* Transfer windows7 hv1/2 volumes into hvtest1/2 (transfer only last 1gb)
 		* review DRBD handler snapshots
-		* review outdate logic: Do not outdate pri/pri
 		* check DRBD kernel module updates
 
 	* Review redmirror-api
 
-	* Redmirror
-		* vm_delete
-			* Continue on failure of missing libvirt xml or missing disks
-
-	* Redmirror::VM
-		* Refactor get_snapshot_paths and move into Redmirror::Snapshot
-			* Use snapshot_name_parse when iterating the XML snapshot directory
-		* Use directory hierachy for snapshots
-		* snapshot
-			* Check JSON functionality for metadata to decide if we want to change how it works
-		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
-		* Remove deep dereference to prevent null pointer dereference in get_twig_path
+	* Redmirror::Device::Disk
+		* Review snapshot functions and move them to an appropriate location
 
 	* vm-snapshot
 		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
-		* --list: support listing VMs that are not in the cluster (snapshots of deleted VMs)
 		* save memory
 
 	* vm-attach
 		* profile disk attaching using NYT::Prof
-
-	* redmirror --init:
-		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
-		* Default Corosync with authkeys (corosync-keygen)
 
 	* redmirror --check
 		* redmirror --check is run on prestart and outputs to stderr
@@ -250,6 +257,8 @@ ocf:
 
 
 ===== Future =====
+	* Redmirror::Object::XML
+		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 	* convert to perl
 		* drbd-watch
 	* vm-disk
