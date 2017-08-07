@@ -50,8 +50,13 @@ sub new
 	my ($class, %args) = @_;
 
 	if (!defined($args{name}) && defined($args{path}) && -b $args{path} && defined($args{minor})) {
-		$args{name} = _drbdadm('sh-resource', "minor-$args{minor}");
-		chomp($args{name});
+		try { 
+			$args{name} = _drbdadm('sh-resource', "minor-$args{minor}");
+			chomp($args{name});
+		};
+		catch {
+			throw("Cannot find name for DRBD: minor=$args{minor}, path=$args{path}");
+		};
 	}
 
 	if (! defined($args{name})) {
@@ -66,11 +71,6 @@ sub new
 	my $name = $args{name};
 
 	$args{major} = 147;
-
-#	if (! defined($args{minor})) {
-#		$args{minor} = _drbdadm('sh-minor', $name);
-#		chomp($args{minor}) if defined($args{minor});
-#	}
 
 	$class->SUPER::new(path => "/dev/drbd/by-res/$name", %args);
 }

@@ -68,13 +68,15 @@ elsif ($opts{destroy} || $opts{reset}) {
 
 	@vm_names = map { $_->get_name() } @vms;
 
-	print "You are about to $action the following VM(s): " . join(' ', @vm_names) . "\n";
-	print "Are you sure? [y/N]: ";
-	my $ok = 'n';
-	read(STDIN, $ok, 1);
+	if (! $opts{force}) {
+		print "You are about to $action the following VM(s): " . join(' ', @vm_names) . "\n";
+		print "Are you sure? [y/N]: ";
+		my $ok = 'n';
+		read(STDIN, $ok, 1);
 
-	if (lc($ok) ne 'y') {
-		exit 1;
+		if (lc($ok) ne 'y') {
+			exit 1;
+		}
 	}
 }
 

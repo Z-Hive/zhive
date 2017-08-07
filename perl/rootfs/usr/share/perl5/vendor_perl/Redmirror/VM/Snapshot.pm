@@ -33,7 +33,7 @@ use overload
 			return "$other" cmp "$self";
 		}
 	},
-	'""' => sub { my $self = shift; return "$self->{date}_$self->{tag}_$self->{vm_name}" };
+	'""' => sub { my $self = shift; return $self->snapshot_name(); };
 
 # Don't inheret VM's API methods
 sub _class_api_methods
@@ -182,12 +182,11 @@ sub _save
 
 	my ($self, %data) = @_;
 
-	my $dir = Redmirror::Config->paths->snapshots() .
-		"/$self->{date}_$self->{tag}_$self->{vm_name}/";
+	my $dir = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/";
 
 	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
 
-	mkdir($dir, 0750);
+	mkdir($dir);
 
 	umask($prev_umask);
 
@@ -260,8 +259,7 @@ sub delete_xml
 {
 	my $self = shift;
 
-	my $dir = Redmirror::Config->paths->snapshots() .
-		"/$self->{date}_$self->{tag}_$self->{vm_name}";
+	my $dir = Redmirror::Config->paths->snapshots() . "/". $self->snapshot_name();
 	
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 	my @files = grep { !/^\.+$/ } readdir($dh);
@@ -301,8 +299,7 @@ sub get_disk_hosts
 
 	my $self = shift;
 
-	my $path = Redmirror::Config->paths->snapshots() .
-		"/$self->{date}_$self->{tag}_$self->{vm_name}/metadata.json";
+	my $path = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/metadata.json";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;
@@ -344,7 +341,7 @@ sub _read_xml
 {
 	my $self = shift;
 
-	my $path = Redmirror::Config->paths->snapshots() . "/xml/$self->{date}_$self->{tag}_$self->{vm_name}.xml";
+	my $path = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/libvirt.xml";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;

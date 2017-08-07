@@ -85,9 +85,6 @@ sub stringify
 {
 	my $self = shift;
 
-	local $Data::Dumper::Indent = 1;
-	local $Data::Dumper::Terse = 1;
-
 	my $ret = '';
 
 	if (defined($self->{exception})) {
@@ -99,6 +96,21 @@ sub stringify
 			$ret .= $e;
 		}
 	}
+
+	# XML::Twig::Elts are noisy so exclude them below debug level 4.
+	my $d = Data::Dumper->new([ $self->{data} ]);
+	$d->Indent(1);
+	$d->Terse(1);
+	$d->Sortkeys(sub {
+		my $h = $_[0];
+		if ($DEBUG < 4 && ref($h) eq 'XML::Twig::Elt') {
+			$h->{_excluded_} = 'Set $Redmirror::Exception::DEBUG >= 4 to dump this object';
+			return [ '_excluded_' ];
+		}
+		else {
+			return [ sort(keys(%$h)) ]
+		}
+	});
 
 	# Make the message simpler in the $DEBUG = 1 case.
 	if ($DEBUG == 1) {
@@ -113,7 +125,9 @@ sub stringify
 		$ret .= "Exception: [$self->{hostname}] $self->{message}\n";
 	}
 
-	$ret .= (defined($self->{data}) ? "data: " . Dumper($self->{data}) : '') if $DEBUG >= 3;
+	if ($DEBUG >= 3) {
+		$ret .= (defined($self->{data}) ? "data: " . $d->Dump() : '');
+	}
 	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
 
 	return $ret;

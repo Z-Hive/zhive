@@ -2133,7 +2133,10 @@ sub _map_drbd_to_pcs
 		my $req = $vm_reqs{$vm_name};
 
 		my $e = $req->result_ignored_exception($drbds{$vm_name});
-		push(@exceptions, $e) if $e;
+		if ($e) {
+			push(@exceptions, $e);
+			next;
+		}
 
 		my @disks = $req->result($drbds{$vm_name});
 		foreach my $disk (@disks) {
