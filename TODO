@@ -42,14 +42,13 @@ Release:
 
 	* RATIONALE
 
-
+	* Fixed unstandby on boot if already set to standby
 
 	* Redmirror
 		* vm_delete
 			* review try/catch logic to allow deletion to
 			continue on errors (like no libvirt definition
 			or missing disk)
-			* See also Redmirror::VM::Snapshot->from_vm()
 
 	* Verify redmirror-lsyncd comes up on boot
 	* Verify ALL redmirror services come up on boot
@@ -61,6 +60,9 @@ Release:
 		* Make notes if you need to use drbdadm or pcs for any legitimate purpose
 		* pacemaker logging - how to disable except for /var/log/messages
 
+	* vm-stop
+		* If issueing --power-cycle and not --destroy when a VM is
+		not able to be gracefully shut down, nothing will happen.
 
 
 	* Redmirror::VM::Snapshot
