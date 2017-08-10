@@ -76,10 +76,10 @@ if (defined($opts{init})) {
 	if ($opts{init}) {
 		@rings = split(/,/, $opts{init});
 	}
-	else {
-		$rings[0] = popen('hostname');
-		chomp($rings[0]);
-	}
+
+	# Make sure the host defined matches our hostname.
+	$rings[0] = popen('hostname');
+	chomp($rings[0]);
 	$host = $rings[0];
 
 	if (!$opts{name}) {
@@ -101,6 +101,13 @@ if (defined($opts{init})) {
 			print STDERR "Unable to setup redmirror on $host.\n";
 			exit 1;
 		}
+
+		# Turn on secure authentication for Corosync
+		if (! -e '/etc/corosync/authkey') {
+			system(qw(corosync-keygen --less-secure --key-file=/etc/corosync/authkey));
+		}
+		system(qw/redmirror-api corosync_enable_secauth/);
+
 		system(qw/redmirror-api systemctl enable redmirror/);
 		system(qw/redmirror-api systemctl start redmirror/);
 		system(qw/pcs property set stonith-enabled=false/);
@@ -136,10 +143,24 @@ if (defined($opts{add})) {
 
 	foreach my $hoststring (@ARGV) {
 		my @rings = split(/,/, $hoststring);
-		my $host = $rings[0];
+		my $host = shift(@rings);
 
-		if (open(PWD,'|-', 'ssh', $host, "chpasswd; redmirror --authorize-ssh-apikey '$pubkey'; redmirror --authorize-ssh-redmirror '$pubkey_redmirror' $ssh_dir/authorized_keys")) {
+		if (open(PWD,'|-', 'ssh', $host, "umask 077;
+				read pass; chpasswd <<< \"\$pass\";
+				cat > /etc/corosync/authkey;
+				redmirror --authorize-ssh-apikey '$pubkey';
+				redmirror --authorize-ssh-redmirror '$pubkey_redmirror' $ssh_dir/authorized_keys")) {
+
 			print PWD "hacluster:$password\n";
+			if (open(my $authkey, '<', '/etc/corosync/authkey')) {
+				local($/);
+				print PWD <$authkey>;
+				close($authkey);
+			}
+			else {
+				print STDERR "Failed to open /etc/corosync/authkey: $!\n";
+				exit 1;
+			}
 			close(PWD);
 		}
 		else {
@@ -153,14 +174,17 @@ if (defined($opts{add})) {
 		authorize_ssh_apikey('/root/.ssh/authorized_keys',
 				popen(qw/redmirror-api --host/, $host, 'get_pubkey'),
 				'redmirror-api $SSH_ORIGINAL_COMMAND'
-			);
+			) || exit 1;
 		authorize_ssh_apikey("$ssh_dir/authorized_keys",
 				popen(qw/redmirror-api --host/, $host, 'get_pubkey_redmirror'),
-				"/usr/libexec/redmirror-lsyncd-rsync"
-			);
+				'/usr/libexec/redmirror-lsyncd-rsync'
+			) || exit 1;
 		chmod(0640, "$ssh_dir/authorized_keys");
-		my $gid = getgrnam("redmirror");
+		my $gid = getgrnam(Redmirror::Config->perms->snapshot_user());
 		chown(0, $gid, "$ssh_dir/authorized_keys");
+
+		$host = popen(qw/redmirror-api --host/, $host, 'hostname');
+		chomp($host);
 
 		system(qw/redmirror-api --host/, $host, qw/systemctl is-active pcsd/);
 		my $pcsd_started = !($? >> 8);
@@ -169,7 +193,8 @@ if (defined($opts{add})) {
 			system(qw/redmirror-api --host/, $host, qw/systemctl start pcsd/);
 		}
 		system(qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
-		system(qw/pcs cluster node add/, join(',', @rings));
+		system(qw/pcs cluster node add/, join(',', $host, @rings));
+		system(qw/redmirror-api --host/, $host, qw/corosync_enable_secauth/);
 		system(qw/redmirror-api --host/, $host, qw/systemctl enable redmirror/);
 		system(qw/redmirror-api --host/, $host, qw/systemctl start redmirror/);
 
@@ -212,12 +237,12 @@ sub authorize_ssh_apikey
 		my ($type, $key, $comment) = split(/\s+/, $pubkey);
 		if (!$type || !$key) {
 			print STDERR "You must specify a full ssh public key as a single quoted argument.\n";
-			exit 1;
+			return 0;
 		}
 		foreach my $line (<$fh>) {
 			$line =~ s/^.*?ssh-/ssh-/;
 			if ($line =~ m/^\Q$type\E\s+\Q$key\E/) {
-				exit 0;
+				return 1;
 			}
 		}
 		close($fh);
@@ -234,6 +259,6 @@ sub authorize_ssh_apikey
 	}
 	else {
 		print STDERR "Unable to open $authorized_keys to append Redmirror public key.\n";
-		exit 1;
+		return 0;
 	}
 }

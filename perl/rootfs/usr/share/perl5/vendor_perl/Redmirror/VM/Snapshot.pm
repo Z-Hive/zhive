@@ -104,7 +104,11 @@ sub from_vm
 
 	my $vm_name = $vm->get_name();
 	my $skip = delete($args{skip_disk_snapshots});
-	my $snap = Redmirror::VM::Snapshot->new(%args, vm_name => $vm_name);
+
+	my $self = Redmirror::VM::Snapshot->new(%args, vm_name => $vm_name);
+
+	$args{date} //= $self->{date};
+	$args{tag} //= $self->{tag};
 
 	my %disk_hosts;
 	foreach my $disk ($vm->get_disks()) {
@@ -119,9 +123,9 @@ sub from_vm
 		};
 	}
 
-	$snap->_save(xml => $vm->libvirt_get_xml(), metadata => { disk_hosts => \%disk_hosts });
+	$self->_save(xml => $vm->libvirt_get_xml(), metadata => { disk_hosts => \%disk_hosts });
 
-	return $snap;
+	return $self;
 }
 
 sub get_snapshot
@@ -255,7 +259,7 @@ sub delete_uuid
 	$self->get_twig()->first_child('uuid')->delete();
 }
 
-sub delete_xml
+sub delete
 {
 	my $self = shift;
 
@@ -270,6 +274,12 @@ sub delete_xml
 	}
 
 	rmdir($dir);
+
+	# Do our best to invalidate this object since it was deleted:
+	delete($self->{$_}) foreach keys %$self;
+	bless($self, 'VM::SNAPSHOT_DELETED_OBJECT');
+
+	return 1;
 }
 
 sub snapshot_name
@@ -477,9 +487,11 @@ Set the name within the XML of $snapshot to I<$name>
 Delete the UUID from the XML of $snapshot.
 
 
-=item $snapshot->delete_xml();
+=item $snapshot->delete();
 
-Delete the XML file and JSON metadata file from the filesystem.
+Delete the XML file and JSON metadata file from the filesystem. This
+will also delete $snapshot since the snapshot object is meaningless
+without its XML and JSON.
 
 
 =item my $snapshot_name = $snapshot->snapshot_name();

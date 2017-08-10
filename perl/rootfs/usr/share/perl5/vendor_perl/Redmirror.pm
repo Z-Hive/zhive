@@ -1242,9 +1242,9 @@ sub vm_snapshot_delete
 	}
 	async_send_requests(values(%requests));
 
-	# lsyncd will handle remote deletions of XML, so just do it locally.
+	# lsyncd will handle remote deletions of snapshot files, so just do it locally.
 	foreach my $snapshot (@snapshots) {
-		$snapshot->delete_xml();
+		$snapshot->delete();
 	}
 
 	return 1;

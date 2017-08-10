@@ -52,6 +52,9 @@ if ($ARGV[0] eq '--host') {
 my $cmds = {
 	'api-worker' => \&api_worker,
 
+	hostname	=> sub { exec('hostname') },
+	corosync_enable_secauth	=> sub { exec(qw(perl -p -i -e), 's/secauth:\s*off/secauth: on/', '/etc/corosync/corosync.conf') },
+
 	systemctl	=> {
 		start	=> {
 			redmirror			=> sub { exec(@{ $_[0] }) },
@@ -187,7 +190,7 @@ sub get_pubkey
 	my $key_dir = Redmirror::Config->paths->etc() . '/ssh/';
 
 	if (! -f "$key_dir/id_ed25519") {
-		system(q!ssh-keygen -f!, "$key_dir/id_ed25519", q!-t ed25519 -N '' -q!);
+		system("ssh-keygen -f $key_dir/id_ed25519 -t ed25519 -N '' -q");
 	}
 
 	if (!open(FH, '<', "$key_dir/id_ed25519.pub")) {
@@ -203,8 +206,8 @@ sub get_pubkey
 
 sub get_pubkey_redmirror
 {
-	my $uid = getpwnam('redmirror');
-	my $gid = getgrnam('redmirror');
+	my $uid = getpwnam(Redmirror::Config->perms->snapshot_user());
+	my $gid = getgrnam(Redmirror::Config->perms->snapshot_group())
 
 	my $key_dir = Redmirror::Config->paths->varlib() . '/.ssh/';
 
