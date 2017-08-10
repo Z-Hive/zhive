@@ -42,6 +42,7 @@ Release:
 
 	* RATIONALE
 		* Why we require node names to be equal to the exact hostname: Because of Sys::Hostname
+		* Why we use ed25519 as default: Low latency
 
 	* redmirror --init
 		* If a node name is different than its $(hostname), it will stall on redmirror start (/usr/libexec/redmirror:77)
@@ -53,6 +54,7 @@ Release:
 		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
 		* > /dev/null this: Aug 10 11:46:04 hvtest3 redmirror: /dev/mapper/*-luks does not exist.
 		* set totem { token: 5000 }
+		* Add config option for redmirror key type defaulting to ed25519
 
 
 	* Fixed unstandby on boot if already set to standby
