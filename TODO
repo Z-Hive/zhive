@@ -41,6 +41,19 @@ Release:
 			* Redmirror::HV
 
 	* RATIONALE
+		* Why we require node names to be equal to the exact hostname: Because of Sys::Hostname
+
+	* redmirror --init
+		* If a node name is different than its $(hostname), it will stall on redmirror start (/usr/libexec/redmirror:77)
+			* enforce that the passed host name is exactly $(hostname) of each node
+		* port 2224 needs to be open for pcsd to authenticate
+		* firewalld: one is running config only, the other is startup config only:
+			* firewall-cmd --permanent --add-service=high-availability
+			* firewall-cmd --add-service=high-availability
+		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
+		* > /dev/null this: Aug 10 11:46:04 hvtest3 redmirror: /dev/mapper/*-luks does not exist.
+		* set totem { token: 5000 }
+
 
 	* Fixed unstandby on boot if already set to standby
 
@@ -162,6 +175,8 @@ Release:
 		* support date and tag completion
 
 	* git grep fixes
+		* git grep _map_drbd_to_pcs
+			* eval or try where we don't care if it fails
 		* $@->message inside of catch is unecessary with chaining (maybe ->message())
 		* redmirror-api
 		* API::Client
