@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 4;
+use Test::Simple tests => 5;
 use File::Temp qw/tempfile/;
 
 use Redmirror;
