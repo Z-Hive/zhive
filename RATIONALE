@@ -53,3 +53,15 @@ configurations remain in sync whether a user uses `virsh edit` or any
 of the built-in Redmirror tools.
 
 ===========================================================================
+Requirement that Pacemaker node names are exactly equal to `hostname of
+each host
+
+We use Sys::Hostname to check the identify of the host running code. If
+the node name differs from `hostname`, then this will not work.
+
+===========================================================================
+ed25519 is the default key for Redmirror API SSH authentication
+
+Provides low latency.
+
+===========================================================================
