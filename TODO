@@ -41,18 +41,13 @@ Release:
 			* Redmirror::HV
 
 	* RATIONALE
-		* Why we require node names to be equal to the exact hostname: Because of Sys::Hostname
-		* Why we use ed25519 as default: Low latency
 
 	* redmirror --init
-		* If a node name is different than its $(hostname), it will stall on redmirror start (/usr/libexec/redmirror:77)
-			* enforce that the passed host name is exactly $(hostname) of each node
 		* port 2224 needs to be open for pcsd to authenticate
 		* firewalld: one is running config only, the other is startup config only:
 			* firewall-cmd --permanent --add-service=high-availability
 			* firewall-cmd --add-service=high-availability
 		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
-		* > /dev/null this: Aug 10 11:46:04 hvtest3 redmirror: /dev/mapper/*-luks does not exist.
 		* set totem { token: 5000 }
 		* Add config option for redmirror key type defaulting to ed25519
 
@@ -60,6 +55,10 @@ Release:
 	* Fixed unstandby on boot if already set to standby
 
 	* Redmirror
+		* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
+			* pvchange --uuid /physical/volume/path
+			* vgchange --uuid /volume/group/name
+			* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
 		* vm_delete
 			* review try/catch logic to allow deletion to
 			continue on errors (like no libvirt definition
