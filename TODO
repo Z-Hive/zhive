@@ -4,8 +4,6 @@ Release:
 		* Added section in each perl package for overloaded functions for organizational purposes
 		* Methods intended to be overloaded in base classes should be in their own section of the package
 		* Perldoc todo:
-			* Redmirror
-				* Perldoc missing after vm_device_detach
 			* Redmirror::API
 			* Redmirror::API::Client
 			* Redmirror::API::Client::Socket
@@ -13,8 +11,6 @@ Release:
 			* Redmirror::API::Request::Part
 			* Redmirror::API::Server
 			* Redmirror::API::Server::HTTPD
-			* Redmirror::Exception
-			* Redmirror::VM
 			* Redmirror::Exception
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
@@ -29,6 +25,7 @@ Release:
 			* Redmirror::Date::Partial
 			* Redmirror::Date
 			* Redmirror::VM::Snapshot
+			* Redmirror::VM
 			* Redmirror::Pacemaker::Events
 			* Redmirror::Pacemaker::CIB
 			* Redmirror::Pacemaker
@@ -39,8 +36,12 @@ Release:
 			* Redmirror::Object
 			* Redmirror::Lock
 			* Redmirror::HV
+			* Redmirror
 
 	* RATIONALE
+
+	* drbd-reconnect
+		* outdated volumes first
 
 	* redmirror --init
 		* port 2224 needs to be open for pcsd to authenticate
