@@ -2690,4 +2690,152 @@ I<$devtype> can be undef. I<@match_list> is in the format
 [I<dot_hash>=]I<value>. See the method get_dot_hash in
 L<Redmirror::Object::XML> for more information on the dot hash format.
 
+
+=item $r->vm_device_media(I<$opts>, I<$vm_name>, [I<@match_list>]);
+
+Insert or eject media from I<$vm_name>. Which device to insert into or
+eject from is determined by I<@match_list>. I<@match_list> takes the
+same format here as it does in vm_device_detach.
+
+Valid options are:
+
+=over 4
+
+=item insert => C</path/to/device>
+
+Insert the device specified by $opts-{insert} into I<$vm_name>. If
+I<@match_list> is not specified, insert into the first available device.
+
+=item eject => 1
+
+Eject media from I<$vm_name>. If only one device has media in it,
+I<@match_list> is not required.
+
+=back
+
+
+=item $r->vm_device_update(I<$opts>, I<$vm_name>, I<@match_filter>);
+
+Update the device (selected by I<@match_filter>) attached to I<$vm_name>
+using the information provided by I<$opts>.
+
+Allowed options are:
+
+=over 4
+
+=item type => I<type>
+
+Type of device (e.g. disk or interface) being updated. This is used in
+conjunction with I<@match_filter> to determine the exact device to update.
+
+=item updated => I<\@update_strings>
+
+An array of dot.path=val strings used to updated a device.
+
+=item delete => I<\@delete_strings>
+
+An array of dot.path strings used to delete attributes of a device.
+
+=item get_xml_only => 1
+
+After making the changes to the devince's twig, return what would be
+updated rather than issuing the update.
+
+=item config_only => 1
+
+Update the startup config of I<$vm_name> rather than both its running
+and startup config.
+
+=back
+
+
+=item $r->vm_config(I<$opts>, I<$vm_name>);
+
+Updated I<$vm_name>'s configuration.
+
+Allowed options are:
+
+=over 4
+
+=item boot_order => I<boot_order>
+
+Update the boot order to I<boot_order>. I<boot_order> is a comma separated
+list of bootable devices. Any unique identifier in the dot.path=val format
+can be used. The keywords 'cdrom', 'net', and 'disk may also be used.
+
+=item vcpus_max => I<vcpus_max>
+
+Updated the number of max VCPUS to I<vcpus_max>.
+
+=item vcpus => I<vcpus>
+
+Updated the number of VCPUS to I<vcpus>.
+
+=item memory_max => I<memory_max>
+
+Updated the maximum amount of memory to I<memory_max> MiB.
+
+=item memory => I<memory>
+
+Updated the amount of memory to I<memory> MiB.
+
+=item config_only => 1
+
+Update the startup config of I<$vm_name> rather than both its running
+and startup config.
+
+=back
+
+
+=item $r->vm_manage(I<@vm_names>);
+
+For each unmanaged VM in I<@vm_names>, set it to be managed by Redmirror.
+
+
+=item $r->vm_unmanage(I<@vm_names>);
+
+For each managed VM in I<@vm_names>, set it to not be managed by
+Redmirror.
+
+
+=item $r->vm_cleanup(I<@vm_names>);
+
+For each VM in I<@vm_names>, clean up any failed states it may have.
+
+
+=item my @vms = $r->vm_list([I<$opts>, ]I<@vm_names>);
+
+Returns a list of L<Redmirror::VM> objects filtered by the options and
+list of VMs passed.
+
+Allowed options are:
+
+=over 4
+
+=item started => 1
+
+Only return L<Redmirror::VM> objects if the VMs are started.
+
+=item stopped => 1
+
+Only return L<Redmirror::VM> objects if the VMs are stopped.
+
+=item notfailed => 1
+
+Only return L<Redmirror::VM> objects if th VMs are not in failed states.
+
+=item failed => 1
+
+Only return L<Redmirror::VM> objects if th VMs are in failed states.
+
+=item managed => 1
+
+Only return L<Redmirror::VM> objects if th VMs are managed.
+
+=item unmanaged => 1
+
+Only return L<Redmirror::VM> objects if th VMs are not managed.
+
+=back
+
 =back

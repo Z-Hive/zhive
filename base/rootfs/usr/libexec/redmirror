@@ -25,7 +25,7 @@ pre_start()
 
 	echo 'Waiting for Corosync membership.'
 	while ! crm_node -n &> /dev/null; do
-		sleep 1
+		sleep .1
 	done
 	echo 'Corosync membership established.'
 
@@ -45,9 +45,14 @@ pre_start()
 	# Test remote access to HV2 if more than one node
 	CFG_NODE_COUNT=0$(coro-query --cfg-node-count)
 	if [ $CFG_NODE_COUNT -ge 2 ]; then
-		echo "Waiting for total membership"
-		while [ 0$(coro-query --joined-node-count) -lt $CFG_NODE_COUNT ] && ! [ -e '/var/run/redmirror/continue' ]; do
-			sleep 1
+		i=0
+		while [ 0$(coro-query --joined-node-count) -lt $CFG_NODE_COUNT ] &&
+				! [ -e '/var/run/redmirror/continue' ]; do
+			if [ $(($i%300)) == 0 ]; then
+				echo "Waiting for Corosync total membership: 'touch /var/run/redmirror/continue' to force start."
+			fi
+			sleep .1
+			i=$(($i+1))
 		done
 		echo "Success."
 
@@ -86,7 +91,7 @@ start()
 
 	echo 'Waiting for Pacemaker.'
 	while ! pcs cluster unstandby $(hostname) &> /dev/null; do
-		sleep 1
+		sleep .1
 	done
 	echo 'Pacemaker is ready.'
 

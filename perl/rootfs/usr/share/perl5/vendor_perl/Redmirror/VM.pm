@@ -683,9 +683,9 @@ sub get_memory
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('currentMemory');
 
-	# We assume that the units are MiB, so throw if they are not.
+	# We assume that the units are KiB, so throw if they are not.
 	my $unit = $mem_twig->att('unit');
-	if ($unit ne 'MiB') {
+	if ($unit ne 'KiB') {
 		$self->throw("Unexpected unit for memory: $unit");
 	}
 
@@ -711,9 +711,9 @@ sub get_max_memory
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('memory');
 
-	# We assume that the units are MiB, so throw if they are not.
+	# We assume that the units are KiB, so throw if they are not.
 	my $unit = $mem_twig->att('unit');
-	if ($unit ne 'MiB') {
+	if ($unit ne 'KiB') {
 		$self->throw("Unexpected unit for memory: $unit");
 	}
 
@@ -1921,5 +1921,10 @@ return C<sdb>.
 =item my @paths = $vm->get_disk_paths();
 
 Returns a list of the disk paths attached to $vm.
+
+
+=item $vm->libvirt_disconect();
+
+Disconnect $vm's handle to Libvirt.
 
 =back
