@@ -683,13 +683,20 @@ sub get_memory
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('currentMemory');
 
-	# We assume that the units are KiB, so throw if they are not.
+	my $ret;
 	my $unit = $mem_twig->att('unit');
-	if ($unit ne 'KiB') {
-		$self->throw("Unexpected unit for memory: $unit");
+	my $mem = $mem_twig->text();
+	if ($unit eq 'KiB') {
+		$ret = $mem / 1024;
+	}
+	elsif ($unit eq 'MiB') {
+		$ret = $mem;
+	}
+	else {
+		$self->throw("Unexpected unit for currentMemory: $unit");
 	}
 
-	return $mem_twig->text() / 1024;
+	return $ret;
 }
 
 sub set_memory
@@ -711,13 +718,20 @@ sub get_max_memory
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('memory');
 
-	# We assume that the units are KiB, so throw if they are not.
+	my $ret;
 	my $unit = $mem_twig->att('unit');
-	if ($unit ne 'KiB') {
+	my $mem = $mem_twig->text();
+	if ($unit eq 'KiB') {
+		$ret = $mem / 1024;
+	}
+	elsif ($unit eq 'MiB') {
+		$ret = $mem;
+	}
+	else {
 		$self->throw("Unexpected unit for memory: $unit");
 	}
 
-	return $mem_twig->text() / 1024;
+	return $ret;
 }
 
 sub set_max_memory
