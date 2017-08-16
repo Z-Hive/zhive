@@ -330,7 +330,7 @@ sub snapshot
 	else {
 		# If no name is defined, create a resource with a date.
 		$opts{date} //= Redmirror::Date->new();
-		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->get_name());
+		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->{name});
 	}
 
 	my $host_devices = $self->ll_dev_snapshot(%opts);

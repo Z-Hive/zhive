@@ -22,25 +22,31 @@ use warnings;
 use Redmirror;
 use IO::Select;
 
-my $parallel = 3;
+my $parallel  = 3;
 my $max_tries = 3;
-my $timeout = 30;
+my $timeout   = 30;
 
 my $r = Redmirror->new();
 
-my %drbds = map { $_->{name} => $_ } $r->drbd_list('@all');
-
+my %drbds;
 my @drbds;
 my %tries;
 my %upped;
 my %start_time;
+
+$drbds{outdated} = { map { $_->{name} => $_ }
+	$r->drbd_list({ cstate => '^Connected', disk => 'Outdated' }, '@all') };
+$drbds{other} = { map { $_->{name} => $_ }
+	$r->drbd_list({ cstate => '^Connected', disk => '^Outdated' }, '@all') };
 
 open(my $event, "drbdsetup events |");
 my $s = IO::Select->new();
 $s->add($event);
 
 while (1) {
-	@drbds = values(%drbds);
+	@drbds = ();
+	push(@drbds, values(%{ $drbds{outdated} }));
+	push(@drbds, values(%{ $drbds{other} }));
 	last if (!@drbds);
 
 	while ($s->can_read(0)) {
@@ -67,8 +73,7 @@ while (1) {
 		if ($status->{cstate} eq 'StandAlone') {
 			if (defined($tries{$name}) && $tries{$name} >= $max_tries) {
 				warn("Attempted to connect $name $max_tries times without success.");
-				delete $tries{$name};
-				delete $drbds{$name};
+				remove($name);
 			}
 			elsif (scalar(keys(%tries)) < $parallel) {
 				$tries{$name}++;
@@ -77,18 +82,15 @@ while (1) {
 			}
 		}
 		elsif ($status->{cstate} eq 'Connected' && "$status->{disk}/$status->{pdsk}" eq 'UpToDate/UpToDate') {
-			delete $tries{$name};
-			delete $drbds{$name};
+			remove($name);
 		}
 		elsif ($status->{cstate} eq 'WFConnection' && (time - $start_time{$name}) > $timeout) {
 			warn("$name timed out after $timeout seconds (no peer connection)");
-			delete $tries{$name};
-			delete $drbds{$name};
+			remove($name);
 		}
 		elsif ($status->{disk} eq 'Diskless' && (time - $start_time{$name}) > $timeout) {
 			warn("$name timed out after $timeout seconds (diskless)");
-			delete $tries{$name};
-			delete $drbds{$name};
+			remove($name);
 		}
 	}
 
@@ -99,3 +101,18 @@ while (1) {
 
 $s->remove($event);
 close($event);
+
+exit 0;
+
+sub remove
+{
+	my $name = shift;
+
+	delete($tries{$name});
+	if ($drbds{outdated}->{$name}) {
+		delete($drbds{outdated}->{$name});
+	}
+	if ($drbds{other}->{$name}) {
+		delete($drbds{other}->{$name});
+	}
+}

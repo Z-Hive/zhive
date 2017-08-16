@@ -207,7 +207,7 @@ sub get_pubkey
 sub get_pubkey_redmirror
 {
 	my $uid = getpwnam(Redmirror::Config->perms->snapshot_user());
-	my $gid = getgrnam(Redmirror::Config->perms->snapshot_group())
+	my $gid = getgrnam(Redmirror::Config->perms->snapshot_group());
 
 	my $key_dir = Redmirror::Config->paths->varlib() . '/.ssh/';
 
