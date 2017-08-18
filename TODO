@@ -41,11 +41,7 @@ Release:
 	* RATIONALE
 
 	* drbd-reconnect
-		* outdated volumes first
 		* support waiting for ll devs
-		* make hard-coded values at the top configurable
-			* add Getopt
-			* let @ARGV // @all passed to drbd_list
 
 	* redmirror --init
 		* port 2224 needs to be open for pcsd to authenticate
