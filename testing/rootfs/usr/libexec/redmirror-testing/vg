@@ -4,13 +4,32 @@ use strict;
 use warnings;
 
 use Test::Simple tests => 5;
+use File::Temp qw/tempfile/;
 
+use Redmirror;
 use Redmirror::Device::Disk::DM::LVM::VG;
+
+my ($fh, $randname) = tempfile();
+close($fh);
+unlink($randname);
+$randname =~ s!.+/!!g;
+$randname = 'a' . $randname;
 
 my $vg;
 
-ok($vg = Redmirror::Device::Disk::DM::LVM::VG->new(name => 'data'), "Get VG");
+my $r = Redmirror->new();
+my @pools = $r->get_pools();
+
+my $vg_name = $pools[0]->get_vg->get_name();
+my %thinpool_opts = (name => $pools[0]->get_name(), vg => $vg_name);
+
+my $tp = Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(%thinpool_opts);
+my $lv = $tp->lvcreate(name => $randname, size => '1g');
+
+ok($vg = Redmirror::Device::Disk::DM::LVM::VG->new(name => $vg_name), "Get VG");
 ok($vg->get_name(), "get_name");
 ok($vg->get_path(), "get_path");
-ok($vg->get_lv_by_name("test-2"), "get_lv_by_name");
+ok($vg->get_lv_by_name($randname), "get_lv_by_name");
 ok($vg->get_extent_size_kb(), "get_extent_size_kb");
+
+$lv->delete();

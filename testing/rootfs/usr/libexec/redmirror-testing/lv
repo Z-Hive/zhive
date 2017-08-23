@@ -3,12 +3,12 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 15;
+use Test::Simple tests => 20;
 use File::Temp qw/tempfile/;
 
-use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
+use Redmirror;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
-
+use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 
 my ($fh, $randname) = tempfile();
 close($fh);
@@ -18,15 +18,29 @@ $randname = 'a' . $randname;
 
 my ($tp, $lv, $snap);
 
-ok($tp = Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(vg => 'data', name => 'pool0'), "Thinpool object instantiation");
+my $r = Redmirror->new();
+my @pools = $r->get_pools();
+
+my $vg_name = $pools[0]->get_vg->get_name();
+my %thinpool_opts = (name => $pools[0]->get_name(), vg => $vg_name);
+
+ok($tp = Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(%thinpool_opts), "Thinpool object instantiation");
 ok($lv = $tp->lvcreate(name => $randname, size => '1g'), "Thin volume creation");
-ok($lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(vg => 'data', name => $randname), "Get previously created LV with new");
+
+# Redmirror::Device::Disk
+ok($lv->get_path(), "get_path");
+ok($lv->get_name(), "get_name");
+ok($lv->getsize64(), "getsize64");
+ok($lv->get_minor(), "get_minor");
+ok($lv->get_hosts(), "get_hosts");
+
+ok($lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(vg => $vg_name, name => $randname), "Get previously created LV with new");
+ok($lv->get_attrs(), "get_attrs");
+ok($lv->is_active(), "is_active");
 ok($lv->rename(name => "b$randname"), "Standard rename");
 ok(! eval { $lv->rename(name => "b$randname", tag => 'test') }, "Rename with tag and name supplied");
 ok($lv->rename(tag => 'test'), "Tagged rename");
 ok($lv->resize("+1g"), "resize");
-ok($lv->get_path(), "get_path");
-ok($lv->get_name(), "get_name");
 ok($lv->get_vg(), "get_vg");
 ok($lv->get_table(), "get_table");
 ok($lv->_lvchange(activate => 0, skipactive => 1), "lvchange");

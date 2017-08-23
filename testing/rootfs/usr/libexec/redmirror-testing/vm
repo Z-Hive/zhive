@@ -3,8 +3,9 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 28;
+use Test::Simple tests => 29;
 use File::Temp qw/tempfile/;
+use Sys::Hostname;
 
 use Redmirror;
 use Redmirror::Common;
@@ -40,7 +41,10 @@ my %revert_opts = (
 	date => Redmirror::Date->new(),
 	tag => 'manual'
 );
-my ($vmname, $dev, $vmsnap);
+
+my ($vmname, $dev, $vmsnap, @drbds);
+my $hostname = hostname();
+
 ok($xml = Redmirror::Template::parse_template('emulators', 'kvm', %template_opts), "Get XML");
 ok($vm = Redmirror::VM->import_xml($xml), "Import XML: $randname");
 ok($r = Redmirror->new(), "Get redmirror object");
@@ -58,12 +62,16 @@ ok($vmname = $vm->get_name(), "get_name");
 ok($r->vm_start($vmname), "vm_start");
 ok($vm->is_active(), "is_active");
 ok($vm->locate(), "locate");
+ok($vm->get_disks(), "get_disks");
+ok(@drbds = $vm->get_drbd_disks(), "get_disks");
+foreach my $drbd (@drbds) {
+	$drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate');
+}
 ok($r->vm_migrate($vmname), "migrate");
 ok($vm->cleanup(), "cleanup");
 ok($vm->refresh_disks(), "refresh_disks");
 ok($vm = Redmirror::VM->get_vm_by_name($randname), "get_vm_by_name");
-ok($vm->get_disks(), "get_disks");
-ok($vm->assign(host => 'hvtest2.ewheeler.net'), "assign hvtest2.ewheeler.net");
+ok($vm->assign(host => $hostname), "assign $hostname");
 while (! $vm->is_active()) {
 	select(undef, undef, undef, .1);
 }

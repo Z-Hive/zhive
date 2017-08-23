@@ -3,13 +3,15 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 31;
+use Test::Simple tests => 41;
 use File::Temp qw/tempfile/;
 
 use Redmirror;
 use Redmirror::Date;
 use Redmirror::Device::Disk::DRBD;
 use Redmirror::Exception;
+
+use Sys::Hostname;
 use Data::Dumper;
 
 $Redmirror::Exception::DEBUG = 9;
@@ -20,32 +22,20 @@ unlink($randname);
 $randname =~ s!.+/!!g;
 $randname = 'a' . $randname;
 
-my $r = Redmirror->new();
 my ($drbd, $snap, $clone);
-
-my %add_opts = (
-	size => '100m'
-);
-my %del_opts = (
-	local => 1
-);
-my %import_opts = (
-	remote => 'hvtest1.ewheeler.net',
-	connect => 1
-);
-
+my $r = Redmirror->new();
 my $revert_date = Redmirror::Date->new();
 
-my %revert_opts = (
-	date => $revert_date,
-	tag => 'manual'
-);
-
-ok($r->drbd_add(\%add_opts, $randname), "drbd_add");
+ok($r->drbd_add({ size => '100m' }, $randname), "drbd_add");
 ok($drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
 ok($drbd->get_name(), "get_name");
 ok($drbd->down(), "down");
 ok($drbd->up_noconnect(), "up_noconnect");
+ok($drbd->down(), "down");
+ok($drbd->up(), "up");
+ok($drbd->detach(), "detach");
+ok($drbd->attach(), "attach");
+ok($drbd->disconnect(), "disconnect");
 ok($drbd->connect('discard-my-data' => 'yes'), "connect ('discard-my-data' => 'yes')");
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
 ok($drbd->primary(), "primary");
@@ -60,15 +50,18 @@ ok($drbd->get_minor(), "get_minor");
 ok($drbd->get_secret(), "get_secret");
 ok($drbd->get_hosts(), "get_hosts");
 ok($drbd->get_remote_hosts(), "get_remote_hosts");
+ok($drbd->ll_dev_is_active(), "ll_dev_is_active");
+ok($drbd->ll_dev_exists(), "ll_dev_is_active");
 ok($drbd->ll_dev_snapshot(date => $revert_date), "ll_dev_snapshot");
-ok($r->drbd_revert(\%revert_opts, $drbd), "drbd_revert");
+ok($r->drbd_revert({ date => $revert_date, tag => 'manual' }, $drbd), "drbd_revert");
 ok($snap = $drbd->snapshot(), "snapshot");
+ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
 ok(($clone) = $r->drbd_clone($randname, "$randname-clone"), "drbd_clone");
 ok($drbd->disk_options(fencing => 'resource-only'), "disk_options (fencing => 'resource-only')");
 ok($drbd->net_options(protocol => 'C', 'allow-two-primaries' => 'yes'), "net_options (protocol => 'C', 'allow-two-primaries' => 'yes')");
 ok($drbd->adjust(), "adjust");
-ok($drbd->delete(%del_opts), "delete (local)");
-ok($r->drbd_import(\%import_opts, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
+ok($drbd->delete(local => 1), "delete (local)");
+ok($r->drbd_import({ remote => get_remote_name($r), connect => 1 }, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
 $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($randname);
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
 # There is a race where a disk is freshly UpToDate on one side but its
@@ -79,8 +72,26 @@ ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'Up
 # Requested state change failed by peer: Concurrent state changes detected and aborted (-19)
 # State change failed: (-10) State change was refused by peer node
 sleep 1;
+$drbd->disconnect();
+ok($drbd->new_current_uuid(), "new_current_uuid");
 ok($drbd->delete(), "delete");
 ok($clone->delete(), "delete (clone)");
+ok(Redmirror::Device::Disk::DRBD::sh_status(), "Redmirror::Device::Disk::DRBD::sh_status");
 # TODO: Use lvs to find the snapshot by drbd name and clean up LVs
 
 exit 0;
+
+sub get_remote_name
+{
+	my $r = shift;
+	my $remote_name;
+	foreach my $hv ($r->hv_list('@all')) {
+		my $name = $hv->get_name();
+		if ($name ne hostname()) {
+			$remote_name = $name;
+			last;
+		}
+	}
+
+	return $remote_name;
+}
