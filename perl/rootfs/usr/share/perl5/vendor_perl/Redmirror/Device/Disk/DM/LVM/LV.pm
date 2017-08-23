@@ -138,6 +138,29 @@ sub delete
 	return 1;
 }
 
+# See `man lvs` under lv_attr for what each element indicates
+sub get_attrs
+{
+	my $self = shift;
+
+	my $attrs = popen(qw/lvs -o lv_attr --noheading/, $self->get_path());
+	chomp($attrs);
+	$attrs =~ s/ //g;
+
+	return split('', $attrs);
+}
+
+sub is_active
+{
+	my $self = shift;
+
+	my @attrs = $self->get_attrs();
+
+	return 1 if ($attrs[4] eq 'a');
+
+	return 0;
+}
+
 # TODO: Activate must set the minor!
 sub _lvchange
 {
@@ -256,5 +279,15 @@ Return the volume group of $lv. $vg is a L<Redmirror::Device::Disk::DM::LVM::VG>
 =item $lv->delete();
 
 Delete $lv and invalidate the object.
+
+
+=item my @attrs = $lv->get_attrs();
+
+Returns the list of attributes of $lv. see L<lvs(8)> for more information.
+
+
+=item my $active = $lv->is_active();
+
+Returns 1 if $lv is active, otherwise returns 0.
 
 =back

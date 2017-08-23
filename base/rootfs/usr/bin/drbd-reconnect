@@ -20,24 +20,38 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Config;
+
+use Getopt::Long qw(:config bundling);
 use IO::Select;
 
-my $parallel  = 3;
-my $max_tries = 3;
-my $timeout   = 30;
+my (%opts, %drbds, @drbds, %connect_tries, %up_start_time, %upped, %start_time);
+
+# Defaults
+$opts{parallel}		= Redmirror::Config->limits->drbd_reconect->parallel();
+$opts{max_tries}	= Redmirror::Config->limits->drbd_reconect->max_tries();
+$opts{timeout}		= Redmirror::Config->limits->drbd_reconect->timeout();
+$opts{up_timeout}	= Redmirror::Config->limits->drbd_reconect->up_timeout();
+
+GetOptions(
+	"parallel|p=i"		=> \$opts{parallel},
+	"max-tries|m=i"		=> \$opts{max_tries},
+	"up-timeout|u=i"	=> \$opts{up_timeout},
+	"timeout|t=i"		=> \$opts{timeout},
+
+	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
+
+if (! defined($ARGV[0])) {
+	usage(); exit 1;
+}
 
 my $r = Redmirror->new();
 
-my %drbds;
-my @drbds;
-my %tries;
-my %upped;
-my %start_time;
-
 $drbds{outdated} = { map { $_->{name} => $_ }
-	$r->drbd_list({ cstate => '^Connected', disk => 'Outdated' }, '@all') };
+	$r->drbd_list({ cstate => '^Connected', disk => 'Outdated' }, @ARGV) };
 $drbds{other} = { map { $_->{name} => $_ }
-	$r->drbd_list({ cstate => '^Connected', disk => '^Outdated' }, '@all') };
+	$r->drbd_list({ cstate => '^Connected', disk => '^Outdated' }, @ARGV) };
 
 open(my $event, "drbdsetup events |");
 my $s = IO::Select->new();
@@ -57,10 +71,21 @@ while (1) {
 		my $name = $drbd->{name};
 		my $status = $drbd->status();
 
-		# If the DRBD is down, only attempt to bring it up once:
+		# Wait for the ll_dev to become available and give up after $opts{up_timeout} seconds.
+		$up_start_time{$name} //= time();
 		if (! defined($upped{$name}) && $status->{cstate} eq 'Unconfigured') {
-			$drbd->up_noconnect();
-			$upped{$name} = 1;
+			if ((time() - $up_start_time{$name}) > $opts{up_timeout}) {
+				print STDERR "Failed to up $name after $opts{up_timeout} seconds.\n";
+				remove($name);
+				next;
+			}
+
+			# If the lower level device exists, up the DRBD.
+			if ($drbd->ll_dev_exists()) {
+				$drbd->up_noconnect();
+				$upped{$name} = 1;
+			}
+
 			next;
 		}
 
@@ -68,33 +93,32 @@ while (1) {
 			$drbd->attach();
 		}
 
-		$start_time{$name} //= time;
-
+		$start_time{$name} //= time();
 		if ($status->{cstate} eq 'StandAlone') {
-			if (defined($tries{$name}) && $tries{$name} >= $max_tries) {
-				warn("Attempted to connect $name $max_tries times without success.");
+			if (defined($connect_tries{$name}) && $connect_tries{$name} >= $opts{max_tries}) {
+				warn("Attempted to connect $name $opts{max_tries} times without success.");
 				remove($name);
 			}
-			elsif (scalar(keys(%tries)) < $parallel) {
-				$tries{$name}++;
+			elsif (scalar(keys(%connect_tries)) < $opts{parallel}) {
+				$connect_tries{$name}++;
 				$drbd->connect();
-				$start_time{$name} = time;
+				$start_time{$name} = time();
 			}
 		}
 		elsif ($status->{cstate} eq 'Connected' && "$status->{disk}/$status->{pdsk}" eq 'UpToDate/UpToDate') {
 			remove($name);
 		}
-		elsif ($status->{cstate} eq 'WFConnection' && (time - $start_time{$name}) > $timeout) {
-			warn("$name timed out after $timeout seconds (no peer connection)");
+		elsif ($status->{cstate} eq 'WFConnection' && (time - $start_time{$name}) > $opts{timeout}) {
+			warn("$name timed out after $opts{timeout} seconds (no peer connection)");
 			remove($name);
 		}
-		elsif ($status->{disk} eq 'Diskless' && (time - $start_time{$name}) > $timeout) {
-			warn("$name timed out after $timeout seconds (diskless)");
+		elsif ($status->{disk} eq 'Diskless' && (time - $start_time{$name}) > $opts{timeout}) {
+			warn("$name timed out after $opts{timeout} seconds (diskless)");
 			remove($name);
 		}
 	}
 
-	if (keys(%tries)) {
+	if (keys(%connect_tries)) {
 		IO::Select::select($s, undef, undef, 1);
 	}
 }
@@ -104,11 +128,25 @@ close($event);
 
 exit 0;
 
+sub usage
+{
+	print STDERR "Usage: drbd-reconnect [options] [\@group|drbd1[ drbd2 ...]]\n";
+	print STDERR "  --parallel|-p   [num]  Number of DRBDs to connect in parallel (default: 3).\n";
+	print STDERR "  --max-tries|-m  [num]  Number of connection attempts to be made before giving\n";
+	print STDERR "                         up (default: 3)\n";
+	print STDERR "  --up-timeout|-u [num]  How long (in seconds) to attempt to up each DRBD\n";
+	print STDERR "                         volume. (default: 900)\n";
+	print STDERR "  --timeout|-t    [num]  How long (in seconds) to wait for the peer to connect\n";
+	print STDERR "                         before giving up (default: 30)\n";
+	print STDERR "  --debug|-D             Add additional debugging information for errors.\n";
+	return 1;
+}
+
 sub remove
 {
 	my $name = shift;
 
-	delete($tries{$name});
+	delete($connect_tries{$name});
 	if ($drbds{outdated}->{$name}) {
 		delete($drbds{outdated}->{$name});
 	}

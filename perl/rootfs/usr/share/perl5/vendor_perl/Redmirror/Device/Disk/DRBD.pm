@@ -604,6 +604,25 @@ sub get_drbd_by_name
 	return $class->new(name => $name, minor => $minor);
 }
 
+sub ll_dev_is_active
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+
+	return $ll_dev->is_active();
+}
+
+sub ll_dev_exists
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+
+	return 1 if (-b $ll_dev->get_path());
+	return 0;
+}
+
 sub waitfor
 {
 	my ($self, %opts) = @_;
@@ -1234,6 +1253,16 @@ Return the secret of $drbd
 =item my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($name);
 
 Returns a DRBD of the name $name
+
+
+=item my $active = $drbd->ll_dev_is_active();
+
+Returns 1 if $drbd's lower level device is active, otherwise returns 0.
+
+
+=item my $exists = $drbd->ll_dev_exists();
+
+Returns 1 if $drbd's lower level device exists, otherwise returns 0.
 
 
 =item $drbd->waitfor();

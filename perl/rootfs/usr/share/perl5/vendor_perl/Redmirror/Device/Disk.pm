@@ -30,6 +30,7 @@ use Redmirror::Device::Disk::DM::LUKS;
 use Redmirror::Device::Disk::DM::LVM::LV;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
+use Sys::Hostname;
 use POSIX;
 
 sub _class_vars_serializable
@@ -133,6 +134,8 @@ sub getsize64
 sub get_minor
 {
 	my $self = shift;
+
+	$self->{minor} //= _get_minor($self->{path});
 
 	return $self->{minor};
 }
@@ -428,7 +431,7 @@ Returns the size (in bytes) of $disk.
 
 =item my $minor = $disk->get_minor();
 
-Returns the minor of $disk
+Returns the minor of $disk.
 
 
 =item $disk->update_disk_path();

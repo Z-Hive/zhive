@@ -90,12 +90,13 @@ sub usage
 	print STDERR "  --reboot|-r       Reboot each VM.\n";
 	print STDERR "  --reset|-R        Reset each VM\n";
 	print STDERR "  --power-cycle|-c  Power Cycle each VM.\n";
-	print STDERR "  Note that --reboot, --reset and --power-cycle return immediately and\n";
-	print STDERR "  do not wait for the action to complete.\n";
-	print STDERR "\n";
 	print STDERR "  --destroy|-d      Force-stop the VM(s) instead of shutting them down.\n";
 	print STDERR "  --force|-f        Used in conjunction with --destroy or --reset\n";
 	print STDERR "                    to skip prompt.\n";
 	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
+	print STDERR "\n";
+	print STDERR "  Notes: --reboot, --reset and --power-cycle return immediately and\n";
+	print STDERR "         do not wait for the action to complete. If a VM isn't ACPI\n";
+	print STDERR "         capable, --reboot and --power-cycle will not do anything.\n";
 	return 1;
 }

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
 #
 # This file is part of Redmirror.
@@ -16,77 +16,70 @@
 # You should have received a copy of the GNU General Public License
 # along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
 
-. /etc/redmirror/functions
+use strict;
+use warnings;
 
-NUM_CLONES=1
+use Redmirror;
+use Redmirror::VM;
+use Redmirror::Date;
 
-while [[ "$1" =~ ^- ]]; do
-	if [ "$1" = '-n' ]; then
-		NUM_CLONES=$2
-		shift
-	elif [ "$1" = '--nowait' ]; then
-		DRBD_CLONE_ARGS=$1
-	fi
-	shift
-done
+use Getopt::Long qw(:config bundling);
 
-TO_CLONE=$1
-shift
+my (%opts, %snap_opts);
+GetOptions(
+	"pause|p"	=> \$snap_opts{pause},
 
-NEW_VM=$2
+	"verbose|v"	=> \$opts{verbose},
+	"debug|D"   => sub { $Redmirror::Exception::DEBUG++ }
+) or usage() && exit 1;
 
-if [ -z "$TO_CLONE" ] || [ -z "$1" ]; then
-	echo "Usage: `basename $0` VM-TO-CLONE VM1 [VM2...]"
-	exit 1
-fi
+my $vm_name = shift;
 
-VERIFY=$(virsh list --all |awk '{print $2}' |grep ^$TO_CLONE$)
+if (! $vm_name) {
+	usage(); exit 1;
+}
 
-if [ -z "$VERIFY" ]; then
-	echo "Couldn't find VM $TO_CLONE."
-	exit 1
-fi
+if (! @ARGV) {
+	print STDERR "You must specify at least one clone to create.\n";
+	usage(); exit 1;
+}
 
-LUKS=$(virsh domblklist $TO_CLONE |grep -P '/dev/mapper/.+-luks')
-if ! [ -z "$LUKS" ]; then
-	echo "Cloning a VM with an encrypted volume is not currently supported."
-	exit 1
-fi
+my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+if (! $vm) {
+	print STDERR "Could not find a VM by the name of $vm_name\n";
+	exit 1;
+}
 
-for NEW_VM in $@; do
-	for VM_NUM in `seq 1 $NUM_CLONES`; do
-		NUM=0
-		if [ "$NUM_CLONES" -eq 1 ]; then
-			VM_NAME=$NEW_VM
-		else
-			VM_NAME="$NEW_VM-$VM_NUM"
-		fi
+$snap_opts{date} = Redmirror::Date->new();
+$snap_opts{tag} = 'clone';
 
-		for disk in $(virsh domblklist $TO_CLONE |grep -P '^[svh]d\w' |awk '{print $2}' |grep ^/); do
-			DRBD=$(drbdadm sh-resource `basename $disk`)
-			if [ -z "$DRBD" ]; then
-				echo "Cloning a VM with non-DRBD disks is not currently supported."
-				exit 1
-			fi
+print "Creating a snapshot of $vm_name..." if ($opts{verbose});
+my $snap = $vm->snapshot(%snap_opts);
+print " done.\n" if ($opts{verbose});
 
-			#drbd-clone $DRBD ${VM_NAME}_${NUM}
-			drbd-clone $DRBD_CLONE_ARGS $DRBD ${VM_NAME}
-			NUM=$(($NUM+1))
-			DISKS="$DRBD $DISKS"
-		done
+my $snap_name = $snap->snapshot_name();
 
-		virsh dumpxml $TO_CLONE | \
-			egrep -v '<uuid>|<mac address' | \
-			perl -pe "s!<name>[^<]+</name>!<name>$VM_NAME</name>!g; s!/dev/drbd/by-res/[^'\'']+!/dev/drbd/by-res/$VM_NAME!" | \
-			perl -lne "print unless(m!<seclabel!..m!</seclabel>!)" | \
-			virsh define /proc/self/fd/0
+my $r = Redmirror->new();
 
-		IMPORT_LIST="$IMPORT_LIST /etc/libvirt/qemu/${VM_NAME}.xml"
-	done
-done
+foreach my $clone_name (@ARGV) {
+	print "Cloning $vm_name as $clone_name..." if ($opts{verbose});
+	$r->vm_add_from_snapshot($snap_name, $clone_name);
+	print " done.\n" if ($opts{verbose});
+}
 
-if [ -n "$IMPORT_LIST" ]; then
-	vm-import $IMPORT_LIST
-fi
+$snap->delete();
 
-exit 0
+exit 0;
+
+sub usage
+{
+	print STDERR "Usage: vm-clone [options] vmname clone1 [clone2 ...]\n";
+	print STDERR "  --pause|-p    Pause 'vmname' while it is being snapshotted. Note that\n";
+	print STDERR "                it will only be snapshot once regardless of the number of\n";
+	print STDERR "                clones being made.\n";
+	print STDERR "  --verbose|-v  Print status output while cloning 'vmname'.\n";
+	print STDERR "\n";
+	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
+	return 1;
+}
+
