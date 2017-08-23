@@ -40,45 +40,57 @@ Release:
 
 	* RATIONALE
 
-	* drbd-reconnect
-		* support waiting for ll devs
+	* vm-snapshot
+		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
+			* Figure out total number of disks and divide by time
+			* Recalculate after every VM
+			* Use floating point sleep
+		* save memory
+
+	* vm-clone
+		* hot clone into destination VMs with new disk snapshots/networks
+		* clone VM and shutdown clone for clean filesystem snapshots
+		* VM save to disk
+		* VM revert including memory snapshot
 
 	* redmirror --init
-		* port 2224 needs to be open for pcsd to authenticate
-		* firewalld: one is running config only, the other is startup config only:
-			* firewall-cmd --permanent --add-service=high-availability
-			* firewall-cmd --add-service=high-availability
-		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
+		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
+			* popen(bash -c '.' /etc/default/grub; echo $GRUB_DISABLE_OS_PROBER);
 		* set totem { token: 5000 }
+			* check enable secauth and do this then
+		* pacemaker logging - how to disable except for /var/log/messages
+
+		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
 		* Add config option for redmirror key type defaulting to ed25519
+		* notes:
+			* port 2224 needs to be open for pcsd to authenticate
+			* firewalld: one is running config only, the other is startup config only:
+				* firewall-cmd --permanent --add-service=high-availability
+				* firewall-cmd --add-service=high-availability
 
-
-	* Fixed unstandby on boot if already set to standby
+	* redmirror --check
+		* redmirror --check is run on prestart and outputs to stderr
+			* warnings:
+				* check for GRUB_DISABLE_OS_PROBER (not defined or false)
+				* global_filter = [] must be in lvm.conf
+				* lvm.conf: Increase activation/reserved_memory?
+			* recommendations:
+				* lvm.conf
+					* reserved_memory = 131072
+					* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
+				* corosync.conf
+					* disable log-to-file (sp?)
 
 	* Redmirror
-		* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
-			* pvchange --uuid /physical/volume/path
-			* vgchange --uuid /volume/group/name
-			* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
 		* vm_delete
 			* review try/catch logic to allow deletion to
 			continue on errors (like no libvirt definition
 			or missing disk)
 
-	* Verify redmirror-lsyncd comes up on boot
-	* Verify ALL redmirror services come up on boot
-
-	* Deploy hvtest3/4
-		* redmirror --init:
-			* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
-			* Default Corosync with authkeys (corosync-keygen)
-		* Make notes if you need to use drbdadm or pcs for any legitimate purpose
-		* pacemaker logging - how to disable except for /var/log/messages
-
-	* vm-stop
-		* If issueing --power-cycle and not --destroy when a VM is
-		not able to be gracefully shut down, nothing will happen.
-
+		* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
+			* pvchange --uuid /physical/volume/path
+			* vgchange --uuid /volume/group/name
+			* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
 
 	* Redmirror::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
@@ -102,28 +114,7 @@ Release:
 	* Redmirror::Device::Disk
 		* Review snapshot functions and move them to an appropriate location
 
-	* vm-snapshot
-		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
-		* save memory
-
-	* vm-attach
-		* profile disk attaching using NYT::Prof
-
-	* redmirror --check
-		* redmirror --check is run on prestart and outputs to stderr
-			* warnings:
-				* check for GRUB_DISABLE_OS_PROBER (not defined or false)
-				* global_filter = [] must be in lvm.conf
-				* lvm.conf: Increase activation/reserved_memory?
-			* recommendations:
-				* lvm.conf
-					* reserved_memory = 131072
-					* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
-				* corosync.conf
-					* disable log-to-file (sp?)
-
 	* Config:
-		* Add options to drbd-reconnect for timeout, max-tries and parallel
 		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
 			# Make it so I can assign ionice granularities per process:
 			* kernel.sched_rt_runtime_us=-1
@@ -132,15 +123,6 @@ Release:
 		* Save memory state before destroy as a full snapshot
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
-
-	* vm-clone
-		* convert to perl
-		* hot clone into destination VMs with new disk snapshots/networks
-		* clone VM and shutdown clone for clean filesystem snapshots
-		* VM save to disk
-		* VM revert including memory snapshot
-		* periodic VM revert from none good master state
-		* Support cloning a VM snapshot into multiple new destinations (vm_add_from_snapshot)
 
 	* vm-rename
 		* implement as clone and delete
@@ -251,6 +233,7 @@ monitoring checks:
 	* warn if updates are available
 
 ocf:
+	* periodic VM revert from none good master state
 	* attempt to secondary peer if primary on migration
 		* might need to try to close luks
 
@@ -275,6 +258,7 @@ ocf:
 
 
 ===== Future =====
+	* Fixed unstandby on boot if already set to standby
 	* Redmirror::Object::XML
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 	* convert to perl
