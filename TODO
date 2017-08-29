@@ -45,6 +45,7 @@ Release:
 			* Figure out total number of disks and divide by time
 			* Recalculate after every VM
 			* Use floating point sleep
+
 		* save memory
 
 	* vm-clone
