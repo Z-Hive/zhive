@@ -114,7 +114,7 @@ sub DESTROY
 	my $self = shift;
 
 	if (defined($self->{_sock})) {
-		close($self->{_sock});
+		close(delete($self->{_sock}));
 	}
 
 	return $self->SUPER::DESTROY();

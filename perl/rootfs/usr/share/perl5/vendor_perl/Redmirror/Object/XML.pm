@@ -435,10 +435,8 @@ sub TO_JSON
 	# twig during serialization, and we cannot dclone a twig. Instead, move the Twig out,
 	# dclone, set the XML, and put the Twig back into $self, then return the clone.
 	if (defined($self->{twig}) && ! defined($self->{xml})) {
-		my $twig = $self->{twig};
-		my $_twig_root = $self->{_twig_root};
-		delete($self->{twig});
-		delete($self->{_twig_root});
+		my $twig = delete($self->{twig});
+		my $_twig_root = delete($self->{_twig_root});
 
 		$ret = Storable::dclone($self);
 		my $xml = $twig->sprint();

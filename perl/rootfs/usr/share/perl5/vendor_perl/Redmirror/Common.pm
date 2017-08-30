@@ -215,7 +215,7 @@ sub popen
 		close STDIN;
 		# NYTProf blows up closing file descriptors, so only do it if NYTProf is not loaded
 		if (!defined(&DB::sub)) {
-			POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
+			POSIX::close($_) for 3 .. 25;
 		}
 		exec @args;
 	}
@@ -270,7 +270,7 @@ sub popen3
 		$err_to_parent->autoflush(1);
 		# NYTProf blows up closing file descriptors, so only do it if NYTProf is not loaded
 		if (!defined(&DB::sub)) {
-			POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
+			POSIX::close($_) for 3 .. 25;
 		}
 		exec(@$cmd);
 		exit 0;

@@ -1154,6 +1154,13 @@ sub get_disks
 	return grep { ref($_) !~ /Removable/ } $self->find_devices('disk');
 }
 
+sub get_disk_qty
+{
+	my $self = shift;
+
+	return scalar($self->get_disks());
+}
+
 sub get_drbd_disks
 {
 	my $self = shift;
@@ -1427,8 +1434,8 @@ sub libvirt_disconnect
 	my $self = shift;
 
 	if ($self->{_dom}) {
-		$self->{_dom}->DESTROY();
-		delete($self->{_dom});
+		my $dom = delete($self->{_dom});
+		$dom = undef; # try to force GC
 	}
 }
 
@@ -1448,6 +1455,21 @@ sub _sysvirt_dom
 	};
 
 	return $self->{_dom};
+}
+
+# Redmirror::Object::XML calls Storable::dclone which breaks libvirt domain objects
+# so remove _dom and put it back later.
+sub TO_JSON
+{
+	my $self = shift;
+
+	my $dom = delete($self->{_dom});
+
+	my $ret = $self->SUPER::TO_JSON();
+
+	$self->{_dom} = $dom if defined($dom);
+
+	return $ret;
 }
 
 1;
@@ -1879,6 +1901,11 @@ started. Note that this resets on migration since it is a new process.
 
 Returns an array of L<Redmirror::Device::Disk>::* objects that are
 attacked to $vm.
+
+
+=item my $qty = $vm->get_disk_qty();
+
+Returns the number of disks that are attached to $vm.
 
 
 =item my @drbds = $vm->get_drbd_disks();

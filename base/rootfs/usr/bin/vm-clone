@@ -51,7 +51,7 @@ if (! $vm) {
 }
 
 $snap_opts{date} = Redmirror::Date->new();
-$snap_opts{tag} = 'clone';
+$snap_opts{tag} = 'cloned';
 
 print "Creating a snapshot of $vm_name..." if ($opts{verbose});
 my $snap = $vm->snapshot(%snap_opts);
@@ -66,8 +66,6 @@ foreach my $clone_name (@ARGV) {
 	$r->vm_add_from_snapshot($snap_name, $clone_name);
 	print " done.\n" if ($opts{verbose});
 }
-
-$snap->delete();
 
 exit 0;
 

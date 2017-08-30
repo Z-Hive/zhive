@@ -1146,7 +1146,7 @@ sub vm_snapshot
 		$opts = shift(@vm_names);
 	}
 
-	return () if !@vm_names;
+	return () if (! @vm_names);
 
 	my @vms = $self->vm_list(@vm_names);
 
@@ -1154,9 +1154,22 @@ sub vm_snapshot
 		$self->throw("No VMs found for the given names.");
 	}
 
-	my %reqs;
+	my $num_disks = 0;
+	my $deadline = delete($opts->{deadline});
+	if ($deadline) {
+		foreach my $vm (@vms) {
+			$num_disks += $vm->get_disk_qty();
+		}
 
-	my @snapshots;
+		if ($num_disks) {
+			# delay_per_disk needs to be in seconds but deadline is in minutes
+			# We assume that each snapshot takes 2 seconds so we subtract it
+			# from the delay
+			$opts->{delay_per_disk} = (($deadline * 60) / $num_disks) - 2;
+		}
+	}
+
+	my (%reqs, @snapshots);
 	foreach my $vm (@vms) {
 		my $vm_name = $vm->get_name();
 		my $location = $vm->{vm_location};
@@ -1517,9 +1530,6 @@ sub vm_delete
 				push(@exceptions, $@);
 			};
 		}
-
-		# We must disconnect our handle to libvirt since another process will undefine it.
-		$vm->libvirt_disconnect();
 
 		foreach my $hv (@hvs) {
 			my $hv_name = $hv->get_name();

@@ -104,6 +104,7 @@ sub from_vm
 
 	my $vm_name = $vm->get_name();
 	my $skip = delete($args{skip_disk_snapshots});
+	my $delay_per_disk = delete($args{delay_per_disk});
 
 	my $self = Redmirror::VM::Snapshot->new(%args, vm_name => $vm_name);
 
@@ -121,6 +122,11 @@ sub from_vm
 		catch {
 			$vm->throw("$vm_name: Failed to snapshot attached disk " . $disk->get_name());
 		};
+
+		# If delay_per_disk is specified, sleep that long after each snapshot
+		if ($delay_per_disk) {
+			select(undef, undef, undef, $delay_per_disk);
+		}
 	}
 
 	$self->_save(xml => $vm->libvirt_get_xml(), metadata => { disk_hosts => \%disk_hosts });
@@ -324,6 +330,15 @@ sub get_disk_hosts
 	}
 }
 
+# This is overloaded because a snapshot does not have libvirt access, but
+# it does have an XML which is needed by many functions in the parent class.
+sub libvirt_get_xml
+{
+	my $self = shift;
+
+	return $self->set_xml($self->_read_xml());
+}
+
 sub get_twig
 {
 	my $self = shift;
@@ -336,15 +351,6 @@ sub get_twig
 	}
 
 	return $twig;
-}
-
-# This is overloaded because a snapshot does not have libvirt access, but
-# it does have an XML which is needed by many functions in the parent class.
-sub libvirt_get_xml
-{
-	my $self = shift;
-
-	return $self->set_xml($self->_read_xml());
 }
 
 sub _read_xml

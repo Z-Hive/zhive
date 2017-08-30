@@ -29,6 +29,7 @@ GetOptions(
 	"date|d=s"				=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
 	"tag|t=s"				=> \$opts{tag},
 	"pause|p"				=> \$opts{pause},
+	"deadline|d=i"			=> \$opts{deadline},
 
 	# These options are intended for Redmirror::VM::Snapshot->list() only.
 	# Note that date and tag are also used with list.
@@ -95,6 +96,7 @@ sub usage
 	print STDERR "  --date-min|-m       <date> Early snapshot date to list.\n";
 	print STDERR "  --date-max|-M       <date> Latest snapshot date to list.\n";
 	print STDERR "  --pause|-p                 Pause each VM while it is being snapshot.\n";
+	print STDERR "  --deadline|-d              Number of minutes to spread out snapshots.\n";
 	print STDERR "  --list|-l                  List snapshots rather than creating them.\n";
 	print STDERR "\n";
 	print STDERR "  --delete                   Delete snapshots rather than create them.\n";
