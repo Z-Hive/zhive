@@ -39,26 +39,26 @@ Release:
 			* Redmirror
 
 	* RATIONALE
+		* WARNING: 'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub but is set to '$os_prober'.\n
+		* WARNING: global_filter = [ ] must be set in /etc/lvm/lvm.conf\n
+		* WARNING: reserved_memory in /etc/lvm/lvm.conf is $reserved_memory but we recommend you use 131072.\n
+		* WARNING: Missing recommended option '$key' for setting 'thin_check_options' in /etc/lvm/lvm.conf\n
+			* $key = --clear-needs-check-flag // --skip-mappings
+		* WARNING: The option 'to_logfile' is set to 'yes' in /etc/corosync/corosync.conf but we recommend it be set to 'no'.\n
 
-	* vm-snapshot
-		* --deadline time_to_complete (spread out snapshots over time_to_complete minutes)
-			* Figure out total number of disks and divide by time
-			* Recalculate after every VM
-			* Use floating point sleep
+	* perldoc updates for perl scripts
+		* Updated copyright header
+		* see vm-migrate for example
 
-		* save memory
-
-	* vm-clone
-		* hot clone into destination VMs with new disk snapshots/networks
-		* clone VM and shutdown clone for clean filesystem snapshots
-		* VM save to disk
-		* VM revert including memory snapshot
+	* vm-list
+		* get failure reason
 
 	* redmirror --init
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
-			* popen(bash -c '.' /etc/default/grub; echo $GRUB_DISABLE_OS_PROBER);
+			* popen(bash -c '. /etc/default/grub; echo $GRUB_DISABLE_OS_PROBER');
 		* set totem { token: 5000 }
 			* check enable secauth and do this then
+			* Insert after version if it is not set at all
 		* pacemaker logging - how to disable except for /var/log/messages
 
 		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
@@ -68,19 +68,6 @@ Release:
 			* firewalld: one is running config only, the other is startup config only:
 				* firewall-cmd --permanent --add-service=high-availability
 				* firewall-cmd --add-service=high-availability
-
-	* redmirror --check
-		* redmirror --check is run on prestart and outputs to stderr
-			* warnings:
-				* check for GRUB_DISABLE_OS_PROBER (not defined or false)
-				* global_filter = [] must be in lvm.conf
-				* lvm.conf: Increase activation/reserved_memory?
-			* recommendations:
-				* lvm.conf
-					* reserved_memory = 131072
-					* thin_check_options = [ "--clear-needs-check-flag", "--skip-mappings" ] (speed up boot time)
-				* corosync.conf
-					* disable log-to-file (sp?)
 
 	* Redmirror
 		* vm_delete
@@ -103,6 +90,15 @@ Release:
 	* Support configurable paths in lsyncd.conf
 
 	* Review drbd on-io-error setting and test ll_dev suspend behavior
+
+	* vm-snapshot
+		* save memory
+
+	* vm-clone
+		* hot clone into destination VMs with new disk snapshots/networks
+		* clone VM and shutdown clone for clean filesystem snapshots
+		* VM save to disk
+		* VM revert including memory snapshot
 
 	* Deadlock postmortum
 		* bcache detection in udev
