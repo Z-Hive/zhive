@@ -26,6 +26,7 @@ use Redmirror::Common;
 
 my %opts;
 GetOptions(
+	"check|c"	=> \$opts{check},
 	"init:s"	=> \$opts{init},
 	"add"		=> \$opts{add},
 	"name=s"	=> \$opts{name},
@@ -42,6 +43,10 @@ GetOptions(
 									}, # function will exit() on call
 	"disable-lsyncd"	=> \$opts{disable_lsyncd}
 ) or usage() && exit 1;
+
+if ($opts{check}) {
+	exit (!check());
+}
 
 if ($opts{add} && !defined($ARGV[0])) {
 	usage() && exit 1;
@@ -261,4 +266,83 @@ sub authorize_ssh_apikey
 		print STDERR "Unable to open $authorized_keys to append Redmirror public key.\n";
 		return 0;
 	}
+}
+
+sub check
+{
+	my $return = 1;
+
+	#### Check GRUB_DISABLE_OS_PROBER ####
+	my $os_prober = popen("bash -c '. /etc/default/grub; echo \$GRUB_DISABLE_OS_PROBER'");
+	chomp($os_prober);
+
+	if ($os_prober eq '') {
+		print STDERR "WARNING: 'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub but it is not set.\n";
+		$return = 0;
+	}
+	elsif ($os_prober ne 'true') {
+		print STDERR "WARNING: 'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub but is set to '$os_prober'.\n";
+		$return = 0;
+	}
+
+
+	#### Check global_filter #############
+	my $global_filter = popen("grep -P '^[^#]*global_filter' /etc/lvm/lvm.conf");
+	chomp($global_filter);
+
+	if (! $global_filter) {
+		print STDERR "WARNING: global_filter = [ ] must be set in /etc/lvm/lvm.conf\n";
+		$return = 0;
+	}
+
+
+	#### Check reserved_memory ###########
+	my $reserved_memory = popen("grep -P '^[^#]*reserved_memory' /etc/lvm/lvm.conf");
+	chomp($reserved_memory);
+	if (defined($reserved_memory) && $reserved_memory =~ m/^\s*\S+\s*=\s*(\d+)/) {
+		$reserved_memory = $1;
+	}
+	else {
+		$reserved_memory = undef;
+	}
+
+	if (!defined($reserved_memory) || (defined($reserved_memory) && $reserved_memory != 131072)) {
+		$reserved_memory //= 'not defined';
+		print STDERR "WARNING: reserved_memory in /etc/lvm/lvm.conf is $reserved_memory but we recommend you use 131072.\n";
+		$return = 0;
+	}
+
+
+	#### Check thin_check_options ########
+	my %found_options;
+	my %wanted_options = (
+		'--clear-needs-check-flag' => 1,
+		'--skip-mappings' => 1,
+	);
+
+	my $thin_check_options = popen("grep -P '^[^#]*thin_check_options' /etc/lvm/lvm.conf");
+	chomp($thin_check_options);
+	if (defined($thin_check_options) && $thin_check_options =~ m/thin_check_options\s*=\s*\[([^\]]+)\]/) {
+		map { s/[" ]//g; $found_options{$_} = 1 } split(',', $1);
+	}
+
+	foreach my $key (keys(%wanted_options)) {
+		if (! $found_options{$key}) {
+			print STDERR "WARNING: Missing recommended option '$key' for setting 'thin_check_options' in /etc/lvm/lvm.conf\n";
+			$return = 0;
+		}
+	}
+
+
+	#### Check Corosync to_logfile #######
+	my $to_logfile = popen("grep to_logfile /etc/corosync/corosync.conf");
+	chomp($to_logfile);
+	$to_logfile =~ s/(.*:| )//g;
+
+	if (defined($to_logfile) && $to_logfile eq 'yes') {
+		print STDERR "WARNING: The option 'to_logfile' is set to 'yes' in /etc/corosync/corosync.conf but we recommend it be set to 'no'.\n";
+		$return = 0;
+	}
+
+	return $return;
 }

@@ -89,12 +89,13 @@ start()
 	mkdir -p "$(dirname $MIGRATION_SEMAPHORE)"
 	sem_init $MIGRATION_SEMAPHORE $CONCURRENT_MIGRATIONS
 
+	redmirror --check
+
 	echo 'Waiting for Pacemaker.'
 	while ! pcs cluster unstandby $(hostname) &> /dev/null; do
 		sleep .1
 	done
 	echo 'Pacemaker is ready.'
-
 }
 
 post_start()
