@@ -22,6 +22,7 @@ use warnings;
 use Redmirror;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 use JSON;
 
 my (%opts, %filter_opts);
@@ -45,10 +46,10 @@ GetOptions(
 	"unmanaged"	=> \$filter_opts{unmanaged},
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!defined($ARGV[0])) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if (defined($filter_opts{stopped}) && defined($filter_opts{host})) {
@@ -90,31 +91,86 @@ foreach my $vm (@vms) {
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: vm-list [options] \@group|VM [...]\n";
-	print STDERR "  \@group lists the VMs in the specified group. \@all implicitly lists all\n";
-	print STDERR "    VMs managed by Redmirror. You can list as many groups and VMs as you wish.\n";
-	print STDERR "\n";
+__END__
 
-	print STDERR "  --started       Display only started VMs\n";
-	print STDERR "  --stopped       Display only stopped VMs\n";
-	print STDERR "  --managed       Display only managed VMs\n";
-	print STDERR "  --unmanaged     Display only unmanaged VMs\n";
-	print STDERR "  --failed        Display only failed VMs\n";
-	print STDERR "  --notfailed     Display only VMs that are not failed\n";
-	print STDERR "\n";
+=head1 NAME
 
-	print STDERR "  --host <hv>     Display only VMs assigned to <hv>\n";
-	print STDERR "  --locate        Same as -o vm_name,vm_location\n";
-	print STDERR "  --order|-o      Changes column order\n";
-	print STDERR "  --delimiter|-d  Changes column delimiter\n";
-	print STDERR "  --json          Outputs as JSON\n";
-	print STDERR "  --quiet|-q      Omits output\n";
-	print STDERR "  --debug|-D      Add additional debugging information for errors.\n";
-	print STDERR "\n";
+vm-list
 
-	print STDERR "  If calling this in a script and you need to pass the empty set without\n";
-	print STDERR "    getting  usage, pass '' as one of the arguments.\n";
-	print STDERR "  Exit codes: 0 if any VMs were found, otherwise 1.\n";
-}
+
+=head1 SYNOPSIS
+
+vm-list [options] (vm|@group) [...]
+
+
+=head1 DESCRIPTION
+
+List the VM(s) and/or VM group(s) filtered by the given options.
+
+  @group lists the VMs in the specified group. @all implicitly lists all
+  VMs managed by Redmirror. You can list as many groups and VMs as you wish.
+
+  If calling this in a script and you need to pass the empty set without
+    getting  usage, pass '' as one of the arguments.
+  Exit codes: 0 if any VMs were found, otherwise 1.
+
+
+=head1 ARGUMENTS
+
+(vm|@group) [...]
+
+
+=head1 OPTIONS
+
+  --started       Display only started VMs
+  --stopped       Display only stopped VMs
+  --managed       Display only managed VMs
+  --unmanaged     Display only unmanaged VMs
+  --failed        Display only failed VMs
+  --notfailed     Display only VMs that are not failed
+
+  --host <hv>     Display only VMs assigned to <hv>
+  --locate        Same as -o vm_name,vm_location
+  --order|-o      Changes column order
+  --delimiter|-d  Changes column delimiter
+  --json          Outputs as JSON
+  --quiet|-q      Omits output
+
+  --debug|-D      Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
+L<vm-attr(8)>, L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>,
+L<vm-config(8)>, L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>,
+L<vm-floppy(8)>, L<vm-import(8)>, L<vm-locate(8)>, L<vm-manage(8)>,
+L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>, L<vm-snapshot(8)>,
+L<vm-split-brain(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-unmanage(8)>,
+L<Redmirror(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

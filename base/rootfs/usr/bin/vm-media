@@ -20,9 +20,9 @@ use strict;
 use warnings;
 
 use Redmirror;
-use Redmirror::Exception;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -34,7 +34,7 @@ GetOptions(
 	"config-only"	=> \$opts{config_only},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if ($0 =~ /(floppy|cdrom)$/) {
 	$opts{type} //= $1;
@@ -48,7 +48,7 @@ if ($opts{type} ne 'cdrom' && $opts{type} ne 'floppy') {
 
 my $vm_name = shift;
 if (! $vm_name) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -77,28 +77,82 @@ elsif ($opts{insert} || $opts{eject}) {
 
 exit 0;
 
-sub usage
-{
-	my $basename = $0;
-	$basename =~ s!.*/!!;
-	print STDERR "Usage: $basename [options] vm_name [filter1 [filter2 ...]]\n";
-	print STDERR "  --type|-t   <type>   Specify the type of media. Defaults to 'cdrom'\n";
-	print STDERR "  --list|-l            List the attached media drives. If --list is specified,\n";
-	print STDERR "                       --insert and --eject are ignored.\n";
-	print STDERR "  --insert|-i <media>  Insert <media> into a media drive.\n";
-	print STDERR "  --eject|-e           Eject the media from a media drive.\n";
-	print STDERR "  --config-only        Only update the inactive configuration.\n";
-	print STDERR "\n";
-	print STDERR "  --debug|-D           Add additional debugging information for errors.\n";
-	print STDERR "\n";
-	print STDERR "  The specified action will be performed on the first media drive of type\n";
-	print STDERR "  <type> found for which the action can be applied. For example, insert will\n";
-	print STDERR "  insert to the first available <type> unless all <type>s have media. Eject\n";
-	print STDERR "  must specify which <type> if more than one <type> contains media. The filter\n";
-	print STDERR "  specifications are the same as are listed in the --list option.\n";
-	print STDERR "  for example:\n";
-	print STDERR "    $basename --eject vm_name disk.source.file=/isos/example.iso\n";
-	print STDERR "  or because filters are matched from the right, more simply:\n";
-	print STDERR "    $basename --eject vm_name /isos/example.iso\n";
-	return 1;
-}
+__END__
+
+=head1 NAME
+
+vm-media, vm-cdrom, vm-floppy
+
+
+=head1 SYNOPSIS
+
+vm-media [options] vm_name [filter1 [filter2 ...]]
+
+=head1 DESCRIPTION
+
+Insert or eject media into the specified (via filters) or appropriate
+device attached to vm_name.
+
+The specified action will be performed on the first media drive of type
+<type> found for which the action can be applied. For example, insert will
+insert to the first available <type> unless all <type>s have media. Eject
+must specify which <type> if more than one <type> contains media. The filter
+specifications are the same as are listed in the --list option.
+
+  for example:
+    vm-media --eject vm_name disk.source.file=/isos/example.iso
+  or because filters are matched from the right, more simply:
+    vm-media --eject vm_name /isos/example.iso
+
+
+=head1 ARGUMENTS
+
+vm_name [filter1 [filter2 ...]]
+
+
+=head1 OPTIONS
+
+  --type|-t   <type>   Specify the type of media. Defaults to 'cdrom'.
+  --list|-l            List the attached media drives. If --list is specified,
+                       --insert and --eject are ignored.
+  --insert|-i <media>  Insert <media> into a media drive.
+  --eject|-e           Eject the media from a media drive.
+  --config-only        Only update the inactive configuration.
+
+  --debug|-D           Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
+L<vm-attr(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>, L<vm-config(8)>,
+L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>, L<vm-import(8)>,
+L<vm-list(8)>, L<vm-locate(8)>, L<vm-manage(8)>, L<vm-migrate(8)>,
+L<vm-revert(8)>, L<vm-snapshot(8)>, L<vm-split-brain(8)>, L<vm-start(8)>,
+L<vm-stop(8)>, L<vm-unmanage(8)>, L<Redmirror(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

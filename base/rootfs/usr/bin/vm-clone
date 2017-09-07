@@ -24,6 +24,7 @@ use Redmirror::VM;
 use Redmirror::Date;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my (%opts, %snap_opts);
 GetOptions(
@@ -31,17 +32,17 @@ GetOptions(
 
 	"verbose|v"	=> \$opts{verbose},
 	"debug|D"   => sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 my $vm_name = shift;
 
 if (! $vm_name) {
-	usage(); exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if (! @ARGV) {
 	print STDERR "You must specify at least one clone to create.\n";
-	usage(); exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $vm = Redmirror::VM->get_vm_by_name($vm_name);
@@ -69,15 +70,70 @@ foreach my $clone_name (@ARGV) {
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: vm-clone [options] vmname clone1 [clone2 ...]\n";
-	print STDERR "  --pause|-p    Pause 'vmname' while it is being snapshotted. Note that\n";
-	print STDERR "                it will only be snapshot once regardless of the number of\n";
-	print STDERR "                clones being made.\n";
-	print STDERR "  --verbose|-v  Print status output while cloning 'vmname'.\n";
-	print STDERR "\n";
-	print STDERR "  --debug|-D    Add additional debugging information for errors.\n";
-	return 1;
-}
+__END__
 
+=head1 NAME
+
+vm-clone
+
+
+=head1 SYNOPSIS
+
+vm-clone [options] vm_name clone1 [clone2 ...]
+
+
+=head1 DESCRIPTION
+
+Clone the specified VM as new VM(s).
+
+
+=head1 ARGUMENTS
+
+vm_name clone1 [clone2 ...]
+
+
+=head1 OPTIONS
+
+  --pause|-p    Pause 'vm_name' while it is being snapshotted. Note that
+                it will only be snapshot once regardless of the number of
+                clones being made.
+  --verbose|-v  Print status output while cloning 'vm_name'.
+
+  --debug|-D    Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
+L<vm-attr(8)>, L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-config(8)>,
+L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>, L<vm-floppy(8)>,
+L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>, L<vm-manage(8)>,
+L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>, L<vm-snapshot(8)>,
+L<vm-split-brain(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-unmanage(8)>,
+L<Redmirror(3)>, L<Redmirror::VM(3)>, L<Redmirror::Date(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

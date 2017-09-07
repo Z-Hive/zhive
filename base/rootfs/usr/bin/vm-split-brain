@@ -25,6 +25,7 @@ use Redmirror::Common qw/Error/;
 use Redmirror::API::Request;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -33,12 +34,12 @@ GetOptions(
 	'in-favor-of=s'		=> \$opts{in_favor_of},
 
 	'debug|D'			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage () && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 my @vmnames = @ARGV;
 
 if (! @ARGV) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $exit = 0;
@@ -102,18 +103,6 @@ foreach my $vm (@vms) {
 exit $exit;
 
 ########################################################################
-
-sub usage
-{
-	print STDERR "Usage: $0 [options] vmname1|\@group1 [...]\n";
-	print STDERR "  --keep-oldest|fix       Keep oldest running VM, force-stop the rest.\n";
-	print STDERR "  --keep-newest           Keep newest running VM, force-stop the rest.\n";
-	print STDERR "  --in-favor-of <hvname>  Keep VM running on <hvname>, force-stop the rest.\n";
-	print STDERR "The above options are applied per VM.\n";
-	print STDERR "  --debug|-D              Add additional debugging information for errors.\n";
-
-	return 1;
-}
 
 sub check
 {
@@ -198,3 +187,74 @@ sub fix {
 	}
 	async_send_requests($fix_req);
 }
+
+__END__
+
+=head1 NAME
+
+vm-split-brain
+
+
+=head1 SYNOPSIS
+
+vm-split-brain [options] (vm|@group) [...]
+
+
+=head1 DESCRIPTION
+
+Resolve any DRBD split brain issues on the specified VM(s) and/or VM
+group(s).
+
+
+=head1 ARGUMENTS
+
+(vm|@group) [...]
+
+
+=head1 OPTIONS
+
+  --keep-oldest|--fix     Keep oldest running VM, force-stop the rest.
+  --keep-newest           Keep newest running VM, force-stop the rest.
+  --in-favor-of <hvname>  Keep VM running on <hvname>, force-stop the rest.
+
+  The above options are applied per VM.
+
+  --debug|-D              Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
+L<vm-attr(8)>, L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>,
+L<vm-config(8)>, L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>,
+L<vm-floppy(8)>, L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>,
+L<vm-manage(8)>, L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>,
+L<vm-snapshot(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-unmanage(8)>,
+L<Redmirror(3)>, L<Redmirror::VM(3)>, L<Redmirror::Common(3)>,
+L<Redmirror::API::Request(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

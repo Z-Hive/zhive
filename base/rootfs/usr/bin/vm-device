@@ -21,16 +21,16 @@ use warnings;
 
 use Redmirror;
 use Redmirror::Device;
-use Redmirror::Exception;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
-	"type|t=s"	=> \$opts{type},
-	"list|l"	=> \$opts{list},
-	"attach|a"	=> \$opts{attach},
-	"detach|d"	=> \$opts{detach},
+	"type|t=s"			=> \$opts{type},
+	"list|l"			=> \$opts{list},
+	"attach|a"			=> \$opts{attach},
+	"detach|d"			=> \$opts{detach},
 
 	"config-only|c"		=> \$opts{config_only},
 	"print-xml-only|X"	=> \$opts{get_xml_only},
@@ -39,11 +39,11 @@ GetOptions(
 	"delete-attr=s"		=> \@{ $opts{delete} },
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 my $vm_name = shift;
 if (! $vm_name) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if ($0 =~ /(attach|detach)$/) {
@@ -80,42 +80,6 @@ else {
 
 exit 0;
 
-sub usage
-{
-	if ($0 =~ /attach$/) {
-		print STDERR "Usage: vm-attach [options] vm_name type:VAR=VAL[,...] [...]\n";
-		print STDERR "  The format of each parameter is:\n";
-		print STDERR "    [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...]\n";
-		print STDERR "\n";
-	}
-	elsif ($0 =~ /detach$/) {
-		print STDERR "Usage: vm-detach [options] vm_name filter1 [filter2 ...]\n";
-	}
-	else {
-		print STDERR "Usage: vm-device [options] vm_name param1 [param2 ...]\n";
-	}
-	print STDERR "  --type|-t <type>  Type of device you wish to work with.\n\n" unless $0 =~ /attach/;
-	print STDERR "  --list|-l         List the attached devices. If --list is specified, --attach\n";
-	print STDERR "                    and --detach are ignored.\n";
-	if ($0 =~ /device$/) {
-		print STDERR "  --attach|-a       Attach devices. When --attach is specified, the format of\n";
-		print STDERR "                    the parameters is:\n";
-		print STDERR "                    [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,..]\n";
-		print STDERR "  --detach|-d       Detach a single device. Use --list to view the list of\n";
-		print STDERR "                    devices and attributes that can be used to match against.\n";
-		print STDERR "\n";
-		print STDERR "  If neither attach, detach, nor list are specified, then devices can be\n";
-		print STDERR "  updated using the following options which may be specified multiple times:\n";
-		print STDERR "  --update-attr|-u <attr.path=val>  Update the attr.path to val.\n";
-		print STDERR "  --delete-attr    <attr.path>      Delete the attr.path.\n";
-		print STDERR "  --config-only|-c                  Only update the VM's startup config.\n";
-		print STDERR "  --print-xml-only|-X               Print the VM XML instead of updating.\n";
-	}
-	print STDERR "\n";
-	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
-	return 1;
-}
-
 sub list
 {
 	my ($vm, $type, @args) = @_;
@@ -150,3 +114,115 @@ sub attach
 
 	return $r->vm_device_attach($vm_name, @devices);
 }
+
+__END__
+
+=head1 NAME
+
+vm-device, vm-attach, vm-detach
+
+
+=head1 SYNOPSIS
+
+The behavior of this script varies depending on how it is named: 
+
+=over 4
+
+vm-device [options] vm_name param1 [param2 ...]
+
+vm-attach [options] vm_name type:VAR=VAL[,...] [...]
+
+vm-detach [options] vm_name filter1 [filter2 ...]
+
+=back
+
+
+=head1 DESCRIPTION
+
+Attach a disk or device to the specified VM using device templates. See
+/etc/redmirror/templates/ for available templates.
+
+
+=head1 ARGUMENTS
+
+=head2 vm-device
+
+  vm_name param1 [param2 ...]
+
+=head2 vm-attach (same as vm-device -a)
+
+  vm_name type:VAR=VAL[,...] [...]
+
+  The format of each parameter is:
+    [/etc/redmirror/templates/devices/]type[/name][:VAR=VAL,...]
+
+=head2 vm-detach (same as vm-device -d)
+
+  vm_name filter1 [filter2 ...]
+
+
+=head1 OPTIONS
+
+=head2 vm-device
+
+  --type|-t <type>  Type of device you wish to work with.
+  --attach|-a       Attach devices. When --attach is specified, the format of
+                    the parameters is:
+  --detach|-d       Detach a single device. Use --list to view the list of
+                    devices and attributes that can be used to match against.
+
+  If neither attach, detach, nor list are specified, then devices can be
+  updated using the following options which may be specified multiple times:
+
+  --update-attr|-u <attr.path=val>  Update the attr.path to val.
+  --delete-attr    <attr.path>      Delete the attr.path.
+  --config-only|-c                  Only update the VM's startup config.
+  --print-xml-only|-X               Print the VM XML instead of updating.
+
+
+=head2 vm-detach
+
+  --type|-t <type>  Type of device you wish to work with.
+
+=head2 all
+
+  --list|-l         List the attached devices. If --list is specified, --attach
+                    and --detach are ignored.
+
+  --debug|-D        Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attr(8)>,
+L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>, L<vm-config(8)>,
+L<vm-delete(8)>, L<vm-floppy(8)>, L<vm-import(8)>, L<vm-list(8)>,
+L<vm-locate(8)>, L<vm-manage(8)>, L<vm-media(8)>, L<vm-migrate(8)>,
+L<vm-revert(8)>, L<vm-snapshot(8)>, L<vm-split-brain(8)>, L<vm-start(8)>,
+L<vm-stop(8)>, L<vm-unmanage(8)>, L<Redmirror(3)>, L<Redmirror::Device(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

@@ -26,6 +26,7 @@ use Redmirror::VM;
 use Redmirror::Device::Disk::DRBD;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my (%vm_opts, %opts);
 GetOptions(
@@ -42,16 +43,16 @@ GetOptions(
 	"from-snapshot|S=s"		=> \$opts{from_snapshot},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (! defined($vm_opts{template}->{name})) {
 	print STDERR "Missing required argument name.\n";
-	usage() && exit 1;
+	 pod2usage(-verbose => 1) && exit 1;
 }
 
 if ($vm_opts{template}->{name} =~ m/^\d+/) {
 	print STDERR "VM name cannot start with a number. Aborting.\n";
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $index = 1;
@@ -79,7 +80,7 @@ if ($vm_opts{type}) {
 
 if (! defined($vm_opts{template}->{memory})) {
 	print STDERR "Missing required argument memory.\n";
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if (@{ $opts{isos} } > 2) {
@@ -153,31 +154,89 @@ if ($opts{start}) {
 
 exit 0;
 
-######################################################################
+__END__
 
-sub usage {
-	print STDERR "Usage: vm-add [options] -n name -m memory_mb [device1 [device2 ...]]\n";
-	print STDERR "  --name|-n            name       Virtual machine name\n";
-	print STDERR "  --memory|-m          memory_mb  VM memory in megabytes\n";
-	print STDERR "  --memory-max|-M      memory_mb  VM maximum memory in megabytes\n";
-	print STDERR "                                  --memory-max defaults to 4x --memory.\n";
-	print STDERR "  --vcpus-count|-c     vcpus      Number of virtual CPUs\n";
-	print STDERR "  --vcpus-max-count|-C vcpus      Maximum number of virtual CPUs\n";
-	print STDERR "  --iso|-i             iso_file   Path to an ISO to attach to the VM\n";
-	print STDERR "                                  This option can be specified twice.\n";
-	print STDERR "  --from-snapshot      snap_name  Add a VM from a snapshot.\n";
-	print STDERR "                                  See vm-snapshot -l for a list of snapshots.\n";
-	print STDERR "  --type|-t       type:var=val,...\n";
-	print STDERR "                  See /etc/redmirror/templates/emulators/.\n";
-	print STDERR "                  Default is 'kvm', but you can create your own templates.\n";
-	print STDERR "                  For example, you might specify -t kvm/my_template:myvar=val\n";
-	print STDERR "  --add-disk|-d   size[,type=disk_type[,var=val[,...]]]\n";
-	print STDERR "                  See /etc/redmirror/templates/devices/disk/.\n";
-	print STDERR "                  Default is 'scsi-unmap'; you can create your own templates.\n";
-	print STDERR "                  For example, you might specify -d 1g,type=ide .\n";
-	print STDERR "  --start|-s      Start the VM locally once added.\n";
-	print STDERR "  --debug|-D      Add additional debugging information for errors.\n";
-	print STDERR "\n";
-	print STDERR "  Example: vm-add -n my_vm -m 1024 -d 10g interface:bridge=br0\n";
-	print STDERR "  See vm-attach documentation for device definitions.\n";
-}
+=head1 NAME
+
+vm-add
+
+
+=head1 SYNOPSIS
+
+vm-add [options] -n name -m memory_mb [device1 [device2 ...]]
+
+Example: vm-add -n my_vm -m 1024 -d 10g interface:bridge=br0
+See vm-attach documentation for device definitions.
+
+
+=head1 DESCRIPTION
+
+Add a virtual machine to be managed by Redmirror
+
+
+=head1 ARGUMENTS
+
+[device1 [device2 ...]]
+
+
+=head1 OPTIONS
+
+  --name|-n            name       Virtual machine name
+  --memory|-m          memory_mb  VM memory in megabytes
+  --memory-max|-M      memory_mb  VM maximum memory in megabytes
+                                  --memory-max defaults to 4x --memory.
+  --vcpus-count|-c     vcpus      Number of virtual CPUs
+  --vcpus-max-count|-C vcpus      Maximum number of virtual CPUs
+  --iso|-i             iso_file   Path to an ISO to attach to the VM
+                                  This option can be specified twice.
+  --from-snapshot      snap_name  Add a VM from a snapshot.
+                                  See vm-snapshot -l for a list of snapshots.
+  --type|-t       type:var=val,...
+                    See /etc/redmirror/templates/emulators/.
+                    Default is 'kvm', but you can create your own templates.\n"
+                    For example, you might specify -t kvm/my_template:myvar=val
+  --add-disk|-d   size[,type=disk_type[,var=val[,...]]]
+                    See /etc/redmirror/templates/devices/disk/.
+                    Default is 'scsi-unmap'; you can create your own templates.
+                    For example, you might specify -d 1g,type=ide .
+  --start|-s        Start the VM locally once added.
+
+  --debug|-D        Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<vm-assign(8)>, L<vm-attach(8)>, L<vm-attr(8)>,
+L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>, L<vm-config(8)>,
+L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>, L<vm-floppy(8)>,
+L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>, L<vm-manage(8)>,
+L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>, L<vm-snapshot(8)>,
+L<vm-split-brain(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-unmanage(8)>,
+L<Redmirror(3)>, L<Redmirror::Common(3)>, L<Redmirror::Template(3)>,
+L<Redmirror::VM(3)>, L<Redmirror::Device::Disk::DRBD(3)>,
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

@@ -22,15 +22,16 @@ use warnings;
 use Redmirror;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
 	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 my @vm_names = @ARGV;
 if (!@vm_names) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -38,9 +39,65 @@ $r->vm_unmanage(@vm_names);
 
 exit 0;
 
-sub usage;
-{
-	print STDERR "Usage: vm-unmanage [options] (vm|\@group) [...]\n";
-	print STDERR "  --debug|-D  Add additional debugging information for errors.\n";
-	return 1;
-}
+__END__
+
+=head1 NAME
+
+vm-unmanage
+
+
+=head1 SYNOPSIS
+
+vm-unmanage [options] (vm|@group) [...]
+
+
+=head1 DESCRIPTION
+
+Set the specified VM(s) and/or VM group(s) to be unmanaged by Redmirror.
+
+
+=head1 ARGUMENTS
+
+(vm|@group) [...]
+
+
+=head1 OPTIONS
+
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
+L<vm-attr(8)>, L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>,
+L<vm-config(8)>, L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>,
+L<vm-floppy(8)>, L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>,
+L<vm-manage(8)>, L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>,
+L<vm-snapshot(8)>, L<vm-split-brain(8)>, L<vm-start(8)>, L<vm-stop(8)>,
+L<Redmirror(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.
