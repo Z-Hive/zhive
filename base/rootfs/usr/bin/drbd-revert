@@ -21,7 +21,9 @@ use warnings;
 
 use Redmirror;
 use Redmirror::Date;
+
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -32,10 +34,10 @@ GetOptions(
 	"date|d=s"		=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!@ARGV) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -44,14 +46,72 @@ $r->drbd_revert(\%opts, @drbds);
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: drbd-revert [options] drbdname [...]\n";
-	print STDERR "  --local-only|-l   Only revert the DRBD(s) locally\n";
-	print STDERR "  --resync-peer|-r  Resync the peer after reverting\n";
-	print STDERR "  --tag|-t  <tag>   Tag of the snapshot to revert from\n";
-	print STDERR "  --date|-d <date>  Date of the snapshot to revert from\n";
-	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
+__END__
 
-	return 1;
-}
+=head1 NAME
+
+drbd-revert
+
+
+=head1 SYNOPSIS
+
+drbd-revert [options] drbd_name [...]
+
+
+=head1 DESCRIPTION
+
+Revert a DRBD from a snapshot of the specified date and tag.
+
+
+=head1 ARGUMENTS
+
+drbd_name [...]
+
+
+=head1 OPTIONS
+
+=head2 Required:
+
+  --date|-d <date>  Date of the snapshot from which to revert.
+  --tag|-t  <tag>   Tag of the snapshot from which to revert.
+
+=head2 Optional:
+
+  --local-only|-l   Only revert the DRBD(s) locally.
+  --resync-peer|-r  Resync the peer after reverting.
+
+  --debug|-D        Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>,
+L<drbd-reconnect(8)>, L<drbd-resize(8)>, L<drbd-snapshot(8)>,
+L<drbd-watch(8)>, L<Redmirror(3)>, L<Redmirror::Date(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

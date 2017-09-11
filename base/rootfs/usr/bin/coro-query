@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -32,7 +33,7 @@ GetOptions(
 
 	"cfg-node-count"	=> \$opts{cfg_node_count},
 	"joined-node-count"	=> \$opts{joined_node_count},
-);
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!open(IN, "corosync-cmapctl|")) {
 	print STDERR "Unable to run corosync-cmapctl: $!.\n";
@@ -103,8 +104,7 @@ elsif ($opts{host}) {
 	}
 	else {
 		print STDERR "Missing host query specifier.\n";
-		usage();
-		exit 1;
+		pod2usage(-verbose => 1) && exit 1;
 	}
 }
 elsif ($opts{list_hosts}) {
@@ -115,17 +115,67 @@ elsif ($opts{list_hosts}) {
 }
 else {
 	print STDERR "Unknown query.\n";
-	usage();
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: coro-query [options]\n";
-	print STDERR "  --host <host> --status  Join status of <host>\n";
-	print STDERR "  --list-hosts            List configured hosts\n";
-	print STDERR "  --joined-node-count     Number of joined nodes\n";
-	print STDERR "  --cfg-node-count        Number of configured nodes\n";
-	exit 1;
-}
+__END__
+
+=head1 NAME
+
+coro-query
+
+
+=head1 SYNOPSIS
+
+coro-query [options]
+
+
+=head1 DESCRIPTION
+
+Query Corosync.
+
+
+=head1 ARGUMENTS
+
+NONE
+
+
+=head1 OPTIONS
+
+  --host <host> --status  Join status of <host>
+  --list-hosts            List configured hosts
+  --joined-node-count     Number of joined nodes
+  --cfg-node-count        Number of configured nodes
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

@@ -22,6 +22,7 @@ use warnings;
 use Redmirror;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 use JSON;
 
 my (%opts, %filter_opts);
@@ -44,10 +45,10 @@ GetOptions(
 	"secondary"			=> sub { $filter_opts{role} = 'Secondary' },
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!defined($ARGV[0])) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -81,39 +82,93 @@ foreach my $drbd (@drbds) {
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: drbd-list [options] \@group|drbd [...]\n";
-	print STDERR "  \@group lists the DRBDs in the specified group. \@all implicitly lists all\n";
-	print STDERR "    DRBDs. You can list as many groups and DRBDs as you wish.\n";
-	print STDERR "\n";
+__END__
 
-	print STDERR "  --role        <role>    Local Role\n";
-	print STDERR "  --peer-role   <role>    Peer role\n";
-	print STDERR "  --dstate      <dstate>  Local disk state\n";
-	print STDERR "  --peer-dstate <dstate>  Peer disk state\n";
-	print STDERR "  --cstate      <cstate>  Local connection state\n";
-	print STDERR "  --primary               Locally primary\n";
-	print STDERR "  --secondary             Locally secondary\n";
-	print STDERR "  --ll-dev      <ll-dev>  Local lower level device\n";
-	print STDERR "\n";
+=head1 NAME
 
-	print STDERR "  --json                  Outputs as JSON\n";
-	print STDERR "  --order|-o              Changes column order\n";
-	print STDERR "  --delimiter|-d          Changes column delimiter\n";
-	print STDERR "  --quiet|-q              Omits output\n";
-	print STDERR "  --debug|-D              Add additional debugging information for errors.\n";
-	print STDERR "\n";
+drbd-list
 
-	print STDERR "  Valid roles:   Primary, Secondary, Unknown\n";
-	print STDERR "  Valid dstates: UpToDate, Outdated, Inconsistent, Diskless, DUnknown\n";
-	print STDERR "                 Consistent\n";
-	print STDERR "  Valid cstates: Connected, StandAlone, WFConnection, SyncSource, SyncTarget,\n";
-	print STDERR "                 PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured\n";
-	print STDERR "  The above options can also be negated by using '^' (e.g. ^UpToDate).\n";
-	print STDERR "\n";
 
-	print STDERR "  If calling this in a script and you need to pass the empty set without\n";
-	print STDERR "    getting usage, pass '' as one of the arguments.\n";
-	print STDERR "  Exit codes: 0 if any DRBDs were found, otherwise 1.\n";
-}
+=head1 SYNOPSIS
+
+drbd-list [options] (drbd|@drbd_group|%vm|%@vm_group) [...]
+
+
+=head1 DESCRIPTION
+
+List all DRBDs filtered by the given arguments and options.
+
+If calling this in a script and you need to pass the empty set without
+getting usage, pass '' as one of the arguments.
+
+
+=head1 ARGUMENTS
+
+(drbd|@drbd_group|%vm|%@vm_group) [...]
+
+Arguments can be listed as DRBD names, DRBD groups (@drbd_group), Virtual
+Machines (%vm) or Virtual Machine groups (%@vm_group). @all implicitly
+lists all DRBDs. All groups are defined here: /etc/redmirror/groups/
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --role        <role>    Local Role
+  --peer-role   <role>    Peer role
+  --dstate      <dstate>  Local disk state
+  --peer-dstate <dstate>  Peer disk state
+  --cstate      <cstate>  Local connection state
+  --primary               Locally primary
+  --secondary             Locally secondary
+  --ll-dev      <ll-dev>  Local lower level device
+
+  --json                  Outputs as JSON
+  --order|-o              Changes column order
+  --delimiter|-d          Changes column delimiter
+  --quiet|-q              Omits output
+
+  --debug|-D              Add additional debugging information for errors.
+
+  Valid roles:   Primary, Secondary, Unknown
+  Valid dstates: UpToDate, Outdated, Inconsistent, Diskless, DUnknown
+                 Consistent
+  Valid cstates: Connected, StandAlone, WFConnection, SyncSource, SyncTarget,
+                 PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
+
+The above options can also be negated by using '^' (e.g. ^UpToDate).
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-reconnect(8)>,
+L<drbd-resize(8)>, L<drbd-revert(8)>, L<drbd-snapshot(8)>,
+L<drbd-watch(8)>, L<Redmirror(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

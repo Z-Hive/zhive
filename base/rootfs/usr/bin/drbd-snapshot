@@ -20,14 +20,13 @@ use warnings;
 use strict;
 
 use Redmirror;
-use Redmirror::Common;
 use Redmirror::Date;
 use Redmirror::Device::Disk::DRBD;
+
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
-my %opts;
-my %list_opts;
-
+my (%opts, %list_opts);
 GetOptions(
 	# $r->drbd_snapshot() options
 	"disconnect"	=> \$opts{disconnect},
@@ -54,11 +53,11 @@ GetOptions(
 	"secondary"			=> sub { $list_opts{role} = 'Secondary' },
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 my @drbds = @ARGV;
 if (!@drbds) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -69,28 +68,80 @@ $r->drbd_ll_dev_snapshot(\%opts, @drbds);
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: drbd-snapshot [options] (res1|\%vmname|\@group) [...]\n";
-	print STDERR "  Snapshot DRBD lower-level volumes by DRBD resource name.\n";
-	print STDERR "  Specify \%vmname or \%\@vm_group to snapshot all DRBDS attached.\n";
-	print STDERR "  You may also specifiy \@groups defined here:\n";
-	print STDERR "    /etc/redmirror/groups/drbd/\n";
-	print STDERR "  If no name is passed, the snapshot will be 'date_tag_drbd-ll-dev\n";
-	print STDERR "\n";
-	print STDERR "  --disconnect                     Disconnect before snapshot.\n";
-	print STDERR "  --no-reconnect                   Do not reconnect (Assumes --disconnect).\n";
-	print STDERR "  --local|-l                       Snapshot local only.\n";
-	print STDERR "  --remote|-r                      Snapshot remote only.\n";
-	print STDERR "  --tag|-t  <tag>                  Snapshot tag (default is 'manual').\n";
-	print STDERR "  --date|-d <YYYY-mm-dd_HH-MM-SS>  Snapshot date (default is \`date +\%F_\%H-\%M-\%S\`)\n";
-	print STDERR "\n";
-	print STDERR "  --setactivationskip|-k <y|n>     Do (not) activate snapshot\n";
-	print STDERR "  --name|-n <name>                 The name of the snapshot. Cannot use unless a\n";
-	print STDERR "                                   single DRBD is passed. (implies -k y)\n";
-	print STDERR "  --debug|-D                       Add additional debugging information for errors.\n";
-	print STDERR "\n";
-	print STDERR "  You may also use filter options available in drbd-list.\n";
+__END__
 
-	return 1;
-}
+=head1 NAME
+
+drbd-snapshot
+
+
+=head1 SYNOPSIS
+
+drbd-snapshot [options] (drbd|@drbd_group|%vm|%@vm_group) [...]
+
+
+=head1 DESCRIPTION
+
+Snapshot each specified DRBD. If no name is passed, each snapshot will
+be named <date>_<tag>_<drbd_name>.
+
+
+=head1 ARGUMENTS
+
+(drbd|@drbd_group|%vm|%@vm_group) [...]
+
+See drbd-list(8) for more information about these arguments.
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --date|-d <YYYY-mm-dd_HH-MM-SS>  Snapshot date (default is `date +%F_%H-%M-%S`)
+  --tag|-t  <tag>                  Snapshot tag (default is 'manual').
+  --name|-n <name>                 The name of the snapshot. Cannot use unless a
+                                   single DRBD is passed. (implies -k y)
+  --disconnect                     Disconnect before snapshot.
+  --no-reconnect                   Do not reconnect (Assumes --disconnect).
+  --local|-l                       Snapshot local only.
+  --remote|-r                      Snapshot remote only.
+  --setactivationskip|-k <y|n>     Do (not) activate snapshot.
+ 
+  --debug|-D                       Add additional debugging information for errors.
+
+You may also use filter options available in L<drbd-list(8)>.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>,
+L<drbd-reconnect(8)>, L<drbd-resize(8)>, L<drbd-revert(8)>,
+L<drbd-watch(8)>, L<Redmirror(3)>, L<Redmirror::Device::Disk::DRBD(3)>,
+L<Redmirror::Date(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

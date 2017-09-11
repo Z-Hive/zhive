@@ -22,9 +22,9 @@ use warnings;
 use Redmirror;
 use Redmirror::API::Request;
 use Redmirror::Device::Disk::DRBD;
-use Redmirror::Common qw/Error/;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 use Sys::Hostname;
 
 my %opts;
@@ -32,19 +32,19 @@ GetOptions(
 	"size|s=s"	=> \$opts{size},
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!@ARGV) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 elsif (@ARGV != 1) {
-	Error("drbd-resize only takes 1 DRBD.");
+	print STDERR "drbd-resize only takes 1 DRBD.\n";
 	exit 1;
 }
 
 my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($ARGV[0]);
 if (!$drbd) {
-	Error("No DRBD found of the given name.");
+	print STDERR "No DRBD found of the given name.\n";
 	exit 1;
 }
 
@@ -72,13 +72,67 @@ async_send_requests(values %reqs);
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: drbd-resize [options] <drbd_name>\n";
-	print STDERR "  Resize <drbd_name>. If --size is excluded, issues a resize to <drbd_name>\n";
-	print STDERR "  without resizing the lower level devices.\n";
-	print STDERR "  --size|-s <size>  Format is [+]<size>[bskmgtpe], default is m.\n";
-	print STDERR "  --debug|-D        Add additional debugging information for errors.\n";
+__END__
 
-	return 1;
-}
+=head1 NAME
+
+drbd-resize
+
+
+=head1 SYNOPSIS
+
+drbd-resize [options] drbd_name
+
+
+=head1 DESCRIPTION
+
+Resize a DRBD volume. If --size is excluded, issues a resize to drbd_name
+without resizing the lower level devices.
+
+
+=head1 ARGUMENTS
+
+drbd_name
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --size|-s <size>  Format is [+]<size>[bskmgtpe], default is m.
+
+  --debug|-D        Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>,
+L<drbd-reconnect(8)>, L<drbd-revert(8)>, L<drbd-snapshot(8)>,
+L<drbd-watch(8)>, L<Redmirror(3)>, L<Redmirror::Device::Disk::DRBD(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

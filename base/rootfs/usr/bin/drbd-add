@@ -22,6 +22,7 @@ use warnings;
 use Redmirror;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -37,11 +38,11 @@ GetOptions(
 	"local-only|l"		=> \$opts{local_only},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 my @drbds = @ARGV;
 if (!@drbds) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -49,20 +50,79 @@ $r->drbd_add(\%opts, @drbds);
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: drbd-add [options] --size size[BSKMGTPE] drbdname [...]\n";
-	print STDERR "  --size|-s   size            The size of the DRBD(s). Default is M.\n";
-	print STDERR "  --remote|-r host            The remote host to add the DRBD(s) to\n";
-	print STDERR "  --local-pool|-p [vg/]pool   Name of the local pool or vg_name/pool_name\n";
-	print STDERR "  --remote-pool|-P [vg/]pool  Name of the remote pool or vg_name/pool_name\n";
-	print STDERR "  --luks|-L                   Format LUKS on top of DRBD(s)\n";
-	print STDERR "  --local-only|-l             Only create the DRBD(s) locally\n";
-	print STDERR "  --debug|-D                  Add additional debugging information for errors.\n";
-	print STDERR "  --from-snapshot|-S          Add DRBD volume(s) from a snapshot.\n";
-	print STDERR "  When using --from-snapshot, the format for drbdname changes to\n";
-	print STDERR "  <date>_<tag>_<name>[:drbdname]. If drbdname is omitted, then\n";
-	print STDERR "  <name> is used as the new DRBD name.\n";
+__END__
 
-	return 1;
-}
+=head1 NAME
+
+drbd-add
+
+
+=head1 SYNOPSIS
+
+drbd-add [options] drbdname1 [...]
+
+
+=head1 DESCRIPTION
+
+Add a DRBD volume to Redmirror.
+
+
+=head1 ARGUMENTS
+
+drbdname1 [...]
+
+
+=head1 OPTIONS
+
+=head2 Required:
+
+  --size|-s   size[BSKMGTPE]  The size of the DRBD(s). Default is M.
+
+=head2 Optional:
+
+  --remote|-r      host       The remote host to which to add the DRBD(s).
+  --local-pool|-p  [vg/]pool  Name of the local pool or vg_name/pool_name.
+  --remote-pool|-P [vg/]pool  Name of the remote pool or vg_name/pool_name.
+  --luks|-L                   Format LUKS on top of DRBD(s).
+  --local-only|-l             Only create the DRBD(s) locally.
+  --from-snapshot|-S          Add DRBD volume(s) from a snapshot.
+
+  --debug|-D                  Add additional debugging information for errors.
+
+Note: When using --from-snapshot, the format for drbdname changes to
+<date>_<tag>_<name>[:drbdname]. If drbdname is omitted, then <name>
+is used as the new DRBD name.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>, L<drbd-get-vm(8)>,
+L<drbd-import(8)>, L<drbd-list(8)>, L<drbd-reconnect(8)>,
+L<drbd-resize(8)>, L<drbd-revert(8)>, L<drbd-snapshot(8)>,
+L<drbd-watch(8)>, L<Redmirror(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

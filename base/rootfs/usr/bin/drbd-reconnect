@@ -23,6 +23,7 @@ use Redmirror;
 use Redmirror::Config;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 use IO::Select;
 
 my (%opts, %drbds, @drbds, %connect_tries, %up_start_time, %upped, %start_time);
@@ -40,10 +41,10 @@ GetOptions(
 	"timeout|t=i"		=> \$opts{timeout},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (! defined($ARGV[0])) {
-	usage(); exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -128,20 +129,6 @@ close($event);
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: drbd-reconnect [options] [\@group|drbd1[ drbd2 ...]]\n";
-	print STDERR "  --parallel|-p   [num]  Number of DRBDs to connect in parallel (default: 3).\n";
-	print STDERR "  --max-tries|-m  [num]  Number of connection attempts to be made before giving\n";
-	print STDERR "                         up (default: 3)\n";
-	print STDERR "  --up-timeout|-u [num]  How long (in seconds) to attempt to up each DRBD\n";
-	print STDERR "                         volume. (default: 900)\n";
-	print STDERR "  --timeout|-t    [num]  How long (in seconds) to wait for the peer to connect\n";
-	print STDERR "                         before giving up (default: 30)\n";
-	print STDERR "  --debug|-D             Add additional debugging information for errors.\n";
-	return 1;
-}
-
 sub remove
 {
 	my $name = shift;
@@ -154,3 +141,75 @@ sub remove
 		delete($drbds{other}->{$name});
 	}
 }
+
+__END__
+
+=head1 NAME
+
+drbd-reconnect
+
+
+=head1 SYNOPSIS
+
+drbd-reconnect [options] (drbd|@drbd_group|%vm|%@vm_group) [...]
+
+
+=head1 DESCRIPTION
+
+Reconnect the specified DRBD(s).
+
+
+=head1 ARGUMENTS
+
+(drbd|@drbd_group|%vm|%@vm_group) [...]
+
+See L<drbd-list(8)> for more information about these arguments.
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --parallel|-p   [num]  Number of DRBDs to connect in parallel (default: 3).
+  --max-tries|-m  [num]  Number of connection attempts to be made before giving
+                         up (default: 3)
+  --up-timeout|-u [num]  How long (in seconds) to attempt to up each DRBD
+                         volume. (default: 900)
+  --timeout|-t    [num]  How long (in seconds) to wait for the peer to connect
+                         before giving up (default: 30)
+
+  --debug|-D             Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>, L<drbd-resize(8)>,
+L<drbd-revert(8)>, L<drbd-snapshot(8)>, L<drbd-watch(8)>, L<Redmirror(3)>,
+L<Redmirror::Config(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

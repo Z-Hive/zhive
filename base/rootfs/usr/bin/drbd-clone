@@ -20,10 +20,10 @@ use warnings;
 use strict;
 
 use Redmirror;
-use Redmirror::Common;
 use Redmirror::Date;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -34,10 +34,10 @@ GetOptions(
 	"date|d=s"		=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (@ARGV < 1) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my $r = Redmirror->new();
@@ -45,18 +45,71 @@ $r->drbd_clone(\%opts, @ARGV);
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: drbd-clone [options] source_drbd [dest_drbd1] [...]\n";
-	print STDERR "  Clone source_drbd into dest_drbdN.\n";
-	print STDERR "\n";
-	print STDERR "  --no-disconnect                Do not disconnect source_drbd before snapshot.\n";
-	print STDERR "  --local|-l                     Only clone locally.\n";
-	print STDERR "\n";
-	print STDERR "  If no destination is specified, you may use these options to automatically\n";
-	print STDERR "  name as <date>_<tag>_<src>\n";
-	print STDERR "  --tag|-t  <tag>                Snapshot tag (default is 'clone').\n";
-	print STDERR "  --date|-d <YY-mm-dd_HH-MM-SS>  Snapshot date (default is \`date +\%F_\%H-\%M-\%S\`)\n";
-	print STDERR "  --debug|-D                     Add additional debugging information.\n";
-	return 1;
-}
+__END__
+
+=head1 NAME
+
+drbd-clone
+
+
+=head1 SYNOPSIS
+
+drbd-clone [options] source_drbd [dest_drbd1] [...]
+
+
+=head1 DESCRIPTION
+
+Clone source_drbd into dest_drbdN.
+
+If no destination is specified, you may use --tag and --date to
+automatically name as <date>_<tag>_<src>
+
+
+=head1 ARGUMENTS
+
+source_drbd [dest_drbd1] [...]
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --no-disconnect                Do not disconnect source_drbd before snapshot.
+  --local|-l                     Only clone locally.
+  --tag|-t  <tag>
+  --date|-d <YY-mm-dd_HH-MM-SS>  Snapshot date (default is `date +%F_%H-%M-%S`)";
+
+  --debug|-D                     Add additional debugging information.
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<drbd-add(8)>, L<drbd-delete(8)>, L<drbd-get-vm(8)>,
+L<drbd-import(8)>, L<drbd-list(8)>, L<drbd-reconnect(8)>,
+L<drbd-resize(8)>, L<drbd-revert(8)>, L<drbd-snapshot(8)>,
+L<drbd-watch(8)>, L<Redmirror(3)>, L<Redmirror::Date(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

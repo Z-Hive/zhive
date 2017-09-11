@@ -119,6 +119,9 @@ List the VM(s) and/or VM group(s) filtered by the given options.
 
 (vm|@group) [...]
 
+@group lists the VMsthe specified group. @all implicitly lists all VMs
+managed by Redmirror. You can list as many groups and VMs as you wish.
+
 
 =head1 OPTIONS
 
