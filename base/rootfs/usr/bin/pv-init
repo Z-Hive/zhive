@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -35,16 +36,15 @@ GetOptions(
 	"chunksize|c=s"	=> \$opts{chunksize},
 
 	"help|h"		=> sub { usage(); exit 1 }
-) or (usage() && exit 1);
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!@ARGV) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if (!$opts{poolsize}) {
 	print STDERR "Pool size is required. Recommended is 80% of your backing store.\n";
-	usage();
-	exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 # 157.5mb, allows 64k stripe of 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14,... data disks.
@@ -85,10 +85,6 @@ safe_system(qw/lvconvert -y --type thin-pool -c/, $opts{chunksize}, '--poolmetad
 
 exit 0;
 
-sub usage {
-	print STDERR "Usage: pv-init (--poolsize|-s size) [--alignment|-a offset] [--metasize|-m size] [--vgname|-v name] [--poolname|-p name] vol1 [vol2...]\n";
-}
-
 sub safe_system
 {
 	my @args = @_;
@@ -101,3 +97,69 @@ sub safe_system
 		exit 1;
 	}
 }
+
+__END__
+
+=head1 NAME
+
+pv-init
+
+
+=head1 SYNOPSIS
+
+pv-init [options] vol1 [vol2...]
+
+
+=head1 DESCRIPTION
+
+Initialize the physical volume for Redmirror.
+
+
+=head1 ARGUMENTS
+
+vol1 [vol2...]
+
+
+=head1 OPTIONS
+
+=head2 Required:
+
+  --poolsize|-s  size    Size of the thinpool.
+
+=head2 Optional:
+
+  --alignment|-a offset  Offset alignment for the physical volume. (Default: 161280KiB)
+  --metasize|-m  size    Metadata size for the thinpool. (Default: 16GiB)
+  --vgname|-v    name    Volume group name. (Default: data).
+  --poolname|-p  name    Thinpool name. (Default: poolN where N starts at 0).
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

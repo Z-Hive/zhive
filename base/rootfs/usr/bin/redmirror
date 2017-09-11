@@ -19,10 +19,11 @@
 use strict;
 use warnings;
 
-use Getopt::Long qw(:config bundling);
-
 use Redmirror::Config;
 use Redmirror::Common;
+
+use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 GetOptions(
@@ -42,18 +43,18 @@ GetOptions(
 										exit 0;
 									}, # function will exit() on call
 	"disable-lsyncd"	=> \$opts{disable_lsyncd}
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if ($opts{check}) {
 	exit (!check());
 }
 
 if ($opts{add} && !defined($ARGV[0])) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if (!defined($opts{init}) && !$opts{add}) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 my ($pubkey, $pubkey_redmirror, $password);
@@ -226,11 +227,6 @@ exit 0;
 
 ####################
 
-sub usage
-{
-	print STDERR "Usage: redmirror [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]] [--authorize-ssh-apikey pubkey]\n";
-}
-
 sub authorize_ssh_apikey
 {
 	my ($authorized_keys, $pubkey, $cmd) = @_;
@@ -346,3 +342,92 @@ sub check
 
 	return $return;
 }
+
+sub usage
+{
+	print STDERR "Usage: redmirror [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]] [--authorize-ssh-apikey pubkey]\n";
+}
+
+__END__
+
+=head1 NAME
+
+redmirror
+
+
+=head1 SYNOPSIS
+
+redmirror [options]
+
+
+=head1 DESCRIPTION
+
+Initialize Redmirror or add to it an additional hypervisor.
+
+
+
+=head1 ARGUMENTS
+
+NONE
+
+
+=head1 OPTIONS
+
+  --name cluster-name            The name of the Redmirror cluster.
+  --init [hostname[,alt-ip]]     Initialize Redmirror either locally or on
+                                 the specified host.
+  --add  hostname[,alt-ip]       Add an additional host. This option can be
+                                 specified as many times as desired.
+  --disable-lsyncd               Disable the use of lsyncd.
+  --check|-c                     Run checks for recommended and required
+                                 settings.
+
+  --authorize-ssh-apikey pubkey  Authorize the specified pubkey for each host.
+
+
+=head1 SEE ALSO
+
+L<coro-query(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>,
+L<drbd-reconnect(8)>, L<drbd-resize(8)>, L<drbd-revert(8)>,
+L<drbd-snapshot(8)>, L<drbd-watch(8)>, L<fsync(8)>, L<hv-list(8)>,
+L<hv-manage(8)>, L<hv-standby(8)>, L<hv-start(8)>, L<hv-stop(8)>,
+L<hv-unstandby(8)>, L<lv-list(8)>, L<lv-snapshot(8)>, L<pcs-watch(8)>,
+L<pv-init(8)>, L<qcow-import(8)>, L<redmirror-api(8)>, L<vlan-add(8)>,
+L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>, L<vm-attr(8)>,
+L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>, L<vm-config(8)>,
+L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>, L<vm-floppy(8)>,
+L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>, L<vm-manage(8)>,
+L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>, L<vm-snapshot(8)>,
+L<vm-split-brain(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-unmanage(8)>,
+L<luks-get-drbd(8)>, L<luks-gpg(8)>, L<luks-gpg-close(8)>,
+L<luks-gpg-genkey(8)>, L<luks-gpg-open(8)>, L<thinmeta-blk-usage(8)>,
+L<thinmeta-diff(8)>, L<thinmeta-dump(8)>, L<thinmeta-recover(8)>,
+L<thinmeta-stats(8)>, L<Redmirror(3)>, L<Redmirror::Config(3)>,
+L<Redmirror::Common(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

@@ -19,12 +19,12 @@
 use strict;
 use warnings;
 
-use Redmirror::Date;
 use Redmirror::Date::Partial;
 use Redmirror::Device::Disk;
 use Redmirror::Device::Disk::DM::LVM;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %list_opts;
 my ($quiet, $exclude_newest, $show_all);
@@ -40,10 +40,10 @@ GetOptions(
 	"quiet|q"			=> \$quiet,
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!@ARGV && !$show_all) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
@@ -63,7 +63,7 @@ if ($exclude_newest &&
 		|| $list_opts{date_min}
 		|| $list_opts{date_max})) {
 	print STDERR "--exclude-newest can only be used if another list option is used as well.\n\n";
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 $list_opts{path} = \@ARGV if @ARGV;
@@ -97,22 +97,77 @@ foreach my $lv (@lvs) {
 
 exit 0;
 
-sub usage
-{
-	print STDERR "Usage: lv-list [options] [[/dev/]vg1[/vol1] [[/dev/]vg2[/vol2] ...]]\n";
-	print STDERR "  --name|-n          <name>  List the snapshots of the LV <name>.\n";
-	print STDERR "  --tag|-t            <tag>  Tag of snapshots to list.\n";
-	print STDERR "  --date|-d          <date>  Date of snapshots to list.\n";
-	print STDERR "  --date-min|-m      <date>  Minimum date of snapshots to list.\n";
-	print STDERR "  --date-max|-M      <date>  Maximum date of snapshots to list.\n";
-	print STDERR "  --within|-w     <seconds>  Sets --date-min to <seconds> ago.\n";
-	print STDERR "  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.\n";
-	print STDERR "  --all|-a                   List all LVs in all VGs.\n";
-	print STDERR "  --quiet|-q                 Supress output on success.\n";
-	print STDERR "  --debug|-D                 Add additional debugging information for errors.\n";
-	print STDERR "  Note that the standard date format is YYYY-mm-dd_HH-MM-SS. All date\n";
-	print STDERR "  options can be substrings of this format, e.g. yyyy-mm-dd is acceptable.\n";
-	print STDERR "  If no date or tag option is given, all snapshots for <volume> will be listed.\n";
-	print STDERR "  Exits 1 if no volumes were found.\n";
-	print STDERR "\n";
-}
+__END__
+
+=head1 NAME
+
+lv-list
+
+
+=head1 SYNOPSIS
+
+lv-list [options] [/dev/]vg1[/vol1] [[/dev/]vg2[/vol2] ...]
+
+
+=head1 DESCRIPTION
+
+List all LVs filtered by the provided arguments and options.
+
+
+=head1 ARGUMENTS
+
+[/dev/]vg1[/vol1] [[/dev/]vg2[/vol2] ...]
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --name|-n          <name>  List the snapshots of the LV <name>.
+  --tag|-t            <tag>  Tag of snapshots to list.
+  --date|-d          <date>  Date of snapshots to list.
+  --date-min|-m      <date>  Minimum date of snapshots to list.
+  --date-max|-M      <date>  Maximum date of snapshots to list.
+  --within|-w     <seconds>  Sets --date-min to <seconds> ago.
+  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
+  --all|-a                   List all LVs in all VGs.
+  --quiet|-q                 Supress output on success.
+
+  --debug|-D                 Add additional debugging information for errors.
+
+Note: The standard date format is YYYY-mm-dd_HH-MM-SS. All date options
+can be substrings of this format, e.g. yyyy-mm-dd is acceptable.  If no
+date or tag option is given, all snapshots for <volume> will be listed.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<lv-snapshot(8)>, L<Redmirror(3)>,
+L<Redmirror::Date::Partial(3)>, L<Redmirror::Device::Disk(3)>,
+L<Redmirror::Device::Disk::DM::LVM(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

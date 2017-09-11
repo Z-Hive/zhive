@@ -23,6 +23,7 @@ use Redmirror::Date;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
 use Getopt::Long qw(:config bundling);
+use Pod::Usage;
 
 my %opts;
 my %snap_opts = (
@@ -39,10 +40,10 @@ GetOptions(
 	"date|d=s"				=> sub { $snap_opts{date} = Redmirror::Date->new(date => $_[1]) },
 
 	"debug|D"				=> sub { $Redmirror::Exception::DEBUG++ }
-) or usage() && exit 1;
+) or pod2usage(-verbose => 1) && exit 1;
 
 if (!defined($ARGV[0])) {
-	usage() && exit 1;
+	pod2usage(-verbose => 1) && exit 1;
 }
 
 if (defined($snap_opts{name}) && (defined($snap_opts{tag}) || defined($snap_opts{date}))) {
@@ -97,3 +98,73 @@ sub usage
 	print STDERR "  The name of the snapshot will be printed upon success unless --quiet|-q or\n";
 	print STDERR "  --setactivationskip|-k is specified.\n";
 }
+
+__END__
+
+=head1 NAME
+
+lv-snapshot
+
+
+=head1 SYNOPSIS
+
+lv-snapshot [options] [/dev]/<vg>/<volume> [[/dev]/<vg>/<volume> ...]
+
+
+=head1 DESCRIPTION
+
+Snapshot each logical volume.
+
+
+=head1 ARGUMENTS
+
+[/dev]/<vg>/<volume> [[/dev]/<vg>/<volume> ...]
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --setactivationskip|-k  Skip volume activation.
+  --name|-n <name>        Name of the snapshot.
+  --date|-d <date>        Date for the snapshot.
+  --tag|-t  <tag>         Tag for the snapshot. Default is 'manual'.
+  --quiet|-q              Suppress output.
+
+  --debug|-D              Add additional debugging information for errors.
+
+Note: The option --name can only be used if a single logical volume is
+passed and is mutually exclusive with --tag and --date. Default snapshot
+format is <date>_<tag>_<volume>. The name of the snapshot will be printed
+upon success unless --quiet|-q or --setactivationskip|-k is specified.
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<lv-list(8)>, L<Redmirror(3)>, L<Redmirror::Date(3)>,
+L<Redmirror::Device::Disk::DM::LVM::LV::Thin(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.
