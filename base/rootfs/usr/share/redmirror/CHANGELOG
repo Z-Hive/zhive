@@ -1,3 +1,7 @@
+7eba074 Added pod2man to create script
+00dd6ef More perldoc2usage
+82c6438 Updated TODO
+da4ed7d rpmbuild redmirror-perl-1.3-75.el7
 8465b9a rpmbuild redmirror-thintools-1.3-19.el7
 5199541 rpmbuild redmirror-luks-1.3-12.el7
 8fa4f1f rpmbuild redmirror-1.3-142.el7
