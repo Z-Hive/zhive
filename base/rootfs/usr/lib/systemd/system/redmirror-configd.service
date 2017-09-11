@@ -1,4 +1,4 @@
-# Copyright (C) 2014-2017 eWheeler, Inc. <copyright@o.ewheeler.net>
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
 # This file is part of Redmirror.
 #
