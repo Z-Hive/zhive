@@ -12,6 +12,7 @@ Release:
 			* Redmirror::API::Server
 			* Redmirror::API::Server::HTTPD
 			* Redmirror::Exception
+			* redmirror (fix up usage)
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
