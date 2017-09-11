@@ -47,8 +47,6 @@ Release:
 		* WARNING: The option 'to_logfile' is set to 'yes' in /etc/corosync/corosync.conf but we recommend it be set to 'no'.\n
 
 	* perldoc updates for perl scripts
-		* Updated copyright header
-		* see vm-migrate for example
 
 	* vm-list
 		* get failure reason
