@@ -92,6 +92,15 @@ fi
 if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
 	cd $TAR_PATH/usr/bin
 	SCRIPTS=$(ls)
+
+	for SCRIPT in $SCRIPTS; do
+		MAN=$(pod2man $SCRIPT)
+		if [ -n "$MAN" ]; then
+			echo "$MAN" | gzip > ../share/man/man8/${SCRIPT}.8.gz
+		else
+			echo 2>&1 "WARNING: Failed to pod2man ${SCRIPT}."
+		fi
+	done
 fi
 
 cd $REDMIRROR_PATH

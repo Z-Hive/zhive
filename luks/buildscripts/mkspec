@@ -32,4 +32,5 @@ echo '%files'
 echo '%defattr (-, root, root)'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
+echo "/usr/share/man/man8/${SCRIPT}.8.gz"
 done
