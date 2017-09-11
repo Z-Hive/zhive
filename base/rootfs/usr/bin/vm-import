@@ -62,6 +62,8 @@ Import existing VM(s) into Redmirror using their XML definitions.
 
 =head1 OPTIONS
 
+=head2 Optional:
+
   --debug|-D  Add additional debugging information for errors.
 
 

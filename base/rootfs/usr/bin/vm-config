@@ -172,6 +172,8 @@ vm_name
 
 =head1 OPTIONS
 
+=head2 Optional:
+
   --show|-s                Show the memory, vcpus, and boot order
                            configurations.
   --show-memory            Show the memory configuration.

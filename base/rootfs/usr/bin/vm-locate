@@ -82,6 +82,8 @@ vm_name
 
 =head1 OPTIONS
 
+=head2 Optional:
+
   --quiet|-q  Only print the location.
 
   --debug|-D  Add additional debugging information for errors.

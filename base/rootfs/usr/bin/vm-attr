@@ -58,7 +58,7 @@ __END__
 
 =head1 NAME
 
-avm-attr
+vm-attr
 
 
 =head1 SYNOPSIS
@@ -78,10 +78,15 @@ vm
 
 =head1 OPTIONS
 
+=head2 Required:
+
   --type <type>  Type of query. Valid types are util, meta, op and instance.
   --key  <key>   Takes a comma separated list of XML decendants, going from
                  parent to child from the output of
                  `crm_resource -q -r resource_name`
+
+=head2 Optional:
+
   --quiet|-q     Omits output.
 
   --debug|-D     Add additional debugging information for errors.

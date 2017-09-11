@@ -100,8 +100,12 @@ Delete the specified VM(s) and/or VM group(s).
 
 (vm|@group) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 OPTIONS
+
+=head2 Optional:
 
   --force|-f    Skip prompt prior to deletion.
   --destroy|-d  Force-stop the VM(s) prior to deleting them.

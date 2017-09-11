@@ -99,6 +99,8 @@ vm-snapshot
 
 vm-snapshot [options] (vm|@group) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 DESCRIPTION
 
@@ -111,6 +113,8 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
 
 
 =head1 OPTIONS
+
+=head2 Optional:
 
   --tag|-t             <tag> Tag to use for the snapshot(s).
   --exclude-newest|-e  <num> List all but the newest <num> snapshots.

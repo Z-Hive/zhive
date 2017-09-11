@@ -60,8 +60,12 @@ Start the specified VM(s) and/or VM group(s).
 
 (vm|@group) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 OPTIONS
+
+=head2 Optional:
 
   --debug|-D  Add additional debugging information for errors.
 

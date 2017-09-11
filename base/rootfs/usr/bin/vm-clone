@@ -94,6 +94,8 @@ vm_name clone1 [clone2 ...]
 
 =head1 OPTIONS
 
+=head2 Optional:
+
   --pause|-p    Pause 'vm_name' while it is being snapshotted. Note that
                 it will only be snapshot once regardless of the number of
                 clones being made.

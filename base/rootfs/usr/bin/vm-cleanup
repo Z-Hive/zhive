@@ -50,6 +50,8 @@ vm-cleanup
 
 vm-cleanup [options] (vm|@group) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 DESCRIPTION
 
@@ -62,6 +64,8 @@ Clean up the error state of the specified VM(s) and/or VM group(s)
 
 
 =head1 OPTIONS
+
+=head2 Optional:
 
   --debug|-D  Add additional debugging information for errors.
 

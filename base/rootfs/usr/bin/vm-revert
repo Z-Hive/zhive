@@ -59,6 +59,8 @@ vm-revert
 
 vm-revert [options] (vm|@group|<date>_<tag>_<name>) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 DESCRIPTION
 
@@ -75,8 +77,13 @@ are required.
 
 =head1 OPTIONS
 
+=head2 Required:
+
   --date|-d     <date>  Date of the snapshot to revert from.
   --tag|-t      <tag>   Tag of the snapshot to revert from.
+
+=head2 Optional:
+
   --backup-date <date>  Date of the saved backup snapshot. Default: <now>.
   --backup-tag  <tag>   Tag of the saved backup snapshot. Default: reverted.
   --destroy             Destroy the VM(s) if running prior to reversion.

@@ -112,11 +112,18 @@ vm_name [filter1 [filter2 ...]]
 
 =head1 OPTIONS
 
-  --type|-t   <type>   Specify the type of media. Defaults to 'cdrom'.
+=head2 Required:
+
+One of these options must be specified.
+
   --list|-l            List the attached media drives. If --list is specified,
                        --insert and --eject are ignored.
   --insert|-i <media>  Insert <media> into a media drive.
   --eject|-e           Eject the media from a media drive.
+
+=head2 Optional:
+
+  --type|-t   <type>   Specify the type of media. Defaults to 'cdrom'.
   --config-only        Only update the inactive configuration.
 
   --debug|-D           Add additional debugging information for errors.

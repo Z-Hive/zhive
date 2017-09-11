@@ -125,6 +125,8 @@ managed by Redmirror. You can list as many groups and VMs as you wish.
 
 =head1 OPTIONS
 
+=head2 Optional:
+
   --started       Display only started VMs
   --stopped       Display only stopped VMs
   --managed       Display only managed VMs

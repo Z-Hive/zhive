@@ -53,6 +53,8 @@ vm-migrate
 
 vm-migrate [options] (vm|@group) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 DESCRIPTION
 
@@ -65,6 +67,8 @@ Migrate virtual machine(s) to the specified host.
 
 
 =head1 OPTIONS
+
+=head2 Optional:
 
   --host <hostname>  Migrate VM(s) to <hostname>
   --nowait           Do not wait for VMs to migrate before exiting

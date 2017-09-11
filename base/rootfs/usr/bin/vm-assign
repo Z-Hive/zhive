@@ -54,7 +54,7 @@ vm-assign
 
 =head1 SYNOPSIS
 
-vm-assign (--host <hypervisor>|--clear) [options] (vm|@group) [...]
+vm-assign [options] (vm|@group) [...]
 
 
 =head1 DESCRIPTION
@@ -66,11 +66,21 @@ Assign the specified VM(s) or group(s) of VMs to the specified host.
 
 vm|@group [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 OPTIONS
 
-  --host|-h      <hv>  Hypervisor to assign VMs to
+=head2 Required:
+
+These options are mutually exclusive, but one or the other must be
+specified.
+
+  --host|-h      <hv>  Hypervisor to which to assign VMs.
   --clear|-c           Remove assignments for given reason.
+
+=head2 Optional:
+
   --clear-all|-C       Remove hypervisor assignments and allow Pacemaker to
                        put it where it would like.
   --reason|-r     <r>  Reason to set or clear an assignment. Default: 'migrate'

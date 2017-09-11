@@ -199,6 +199,8 @@ vm-split-brain
 
 vm-split-brain [options] (vm|@group) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 DESCRIPTION
 
@@ -212,6 +214,8 @@ group(s).
 
 
 =head1 OPTIONS
+
+=head2 Optional:
 
   --keep-oldest|--fix     Keep oldest running VM, force-stop the rest.
   --keep-newest           Keep newest running VM, force-stop the rest.

@@ -20,7 +20,6 @@ use strict;
 use warnings;
 
 use Redmirror;
-use Redmirror::Common;
 use Redmirror::Template;
 use Redmirror::VM;
 use Redmirror::Device::Disk::DRBD;
@@ -163,10 +162,10 @@ vm-add
 
 =head1 SYNOPSIS
 
-vm-add [options] -n name -m memory_mb [device1 [device2 ...]]
+vm-add [options] [device1 [device2 ...]]
 
 Example: vm-add -n my_vm -m 1024 -d 10g interface:bridge=br0
-See vm-attach documentation for device definitions.
+See L<vm-attach(8)> documentation for device definitions.
 
 
 =head1 DESCRIPTION
@@ -181,8 +180,13 @@ Add a virtual machine to be managed by Redmirror
 
 =head1 OPTIONS
 
+=head2 Required:
+
   --name|-n            name       Virtual machine name
   --memory|-m          memory_mb  VM memory in megabytes
+
+=head2 Optional:
+
   --memory-max|-M      memory_mb  VM maximum memory in megabytes
                                   --memory-max defaults to 4x --memory.
   --vcpus-count|-c     vcpus      Number of virtual CPUs
@@ -212,8 +216,8 @@ L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>, L<vm-floppy(8)>,
 L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>, L<vm-manage(8)>,
 L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>, L<vm-snapshot(8)>,
 L<vm-split-brain(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-unmanage(8)>,
-L<Redmirror(3)>, L<Redmirror::Common(3)>, L<Redmirror::Template(3)>,
-L<Redmirror::VM(3)>, L<Redmirror::Device::Disk::DRBD(3)>,
+L<Redmirror(3)>, L<Redmirror::Template(3)>, L<Redmirror::VM(3)>,
+L<Redmirror::Device::Disk::DRBD(3)>,
 
 
 =head1 AUTHOR

@@ -50,6 +50,8 @@ vm-manage
 
 vm-manage [options] (vm|@group) [...]
 
+See L<vm-list(8)> for more information about these arguments.
+
 
 =head1 DESCRIPTION
 
@@ -62,6 +64,8 @@ Set the specified VM(s) and/or VM group(s) to be managed by Redmirror.
 
 
 =head1 OPTIONS
+
+=head2 Optional:
 
   --debug|-D  Add additional debugging information for errors.
 
