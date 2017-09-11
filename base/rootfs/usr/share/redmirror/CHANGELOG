@@ -1,3 +1,5 @@
+c97ca82 Fixed pod2man
+b9aead6 rpmbuild redmirror-1.3-143.el7
 7eba074 Added pod2man to create script
 00dd6ef More perldoc2usage
 82c6438 Updated TODO
