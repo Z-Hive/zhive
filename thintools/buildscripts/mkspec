@@ -43,5 +43,7 @@ echo '/usr/libexec/thinmeta-cleanup'
 echo '/usr/libexec/drbd-trigger-snapshot'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
-#echo "/usr/share/man/man8/${SCRIPT}.8.gz"
+done
+for MAN_DOC in $MAN_DOCS; do
+echo "$MAN_DOC"
 done

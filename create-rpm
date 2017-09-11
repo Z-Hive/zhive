@@ -96,7 +96,9 @@ if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
 	for SCRIPT in $SCRIPTS; do
 		MAN=$(pod2man $SCRIPT)
 		if [ -n "$MAN" ]; then
-			echo "$MAN" | gzip > ../share/man/man8/${SCRIPT}.8.gz
+			MAN_DOC="$TAR_PATH/share/man/man8/${SCRIPT}.8.gz"
+			echo "$MAN" | gzip > $MAN_DOC
+			MAN_DOCS="$MAN_DOCS $MAN_DOC"
 		else
 			echo 2>&1 "WARNING: Failed to pod2man ${SCRIPT}."
 		fi
@@ -104,7 +106,7 @@ if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
 fi
 
 cd $REDMIRROR_PATH
-export VERSION PKGRELEASE DIST ARCH SCRIPTS TARBALL TAR_PATH
+export VERSION PKGRELEASE DIST ARCH SCRIPTS MAN_DOCS TARBALL TAR_PATH
 $REDMIRROR_PATH/buildscripts/mkspec > $REDMIRROR_PATH/${PACKAGE}.spec
 
 tar -C $TAR_PATH -cf $TARBALL ./
