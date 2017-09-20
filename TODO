@@ -1,8 +1,10 @@
 Release:
 	* Documentation:
-		* In each shell script, add description of what the script does (for usage printout)
-		* Added section in each perl package for overloaded functions for organizational purposes
-		* Methods intended to be overloaded in base classes should be in their own section of the package
+		* Add missing documentation:
+			* # for i in  `find /usr/share/perl5/vendor_perl/Redmirror* -type f  | cut -f6- -d/ | grep pm$| sed 's\//::/g' | sed s/.pm$// `; do perldoc $i ; done
+		* Organize functions
+			* Add section in each perl package for overloaded functions for organizational purposes
+			* Methods intended to be overloaded in base classes should be in their own section of the package
 		* Perldoc todo:
 			* Redmirror::API
 			* Redmirror::API::Client
@@ -13,6 +15,10 @@ Release:
 			* Redmirror::API::Server::HTTPD
 			* Redmirror::Exception
 			* redmirror (fix up usage)
+				* hv-start --force will start redmirror even if the peer is not up
+				* Pod sections
+					* Quickstart
+					* Rationale
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
@@ -40,6 +46,7 @@ Release:
 			* Redmirror
 
 	* RATIONALE
+		* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
 		* WARNING: 'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub but is set to '$os_prober'.\n
 		* WARNING: global_filter = [ ] must be set in /etc/lvm/lvm.conf\n
 		* WARNING: reserved_memory in /etc/lvm/lvm.conf is $reserved_memory but we recommend you use 131072.\n
@@ -49,15 +56,10 @@ Release:
 
 	* perldoc updates for perl scripts
 
-	* vm-list
-		* get failure reason
-
 	* redmirror --init
 		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
 			* popen(bash -c '. /etc/default/grub; echo $GRUB_DISABLE_OS_PROBER');
-		* set totem { token: 5000 }
-			* check enable secauth and do this then
-			* Insert after version if it is not set at all
+			* Make a call in redmirror-api
 		* pacemaker logging - how to disable except for /var/log/messages
 
 		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
@@ -74,24 +76,16 @@ Release:
 			continue on errors (like no libvirt definition
 			or missing disk)
 
-		* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
-			* pvchange --uuid /physical/volume/path
-			* vgchange --uuid /volume/group/name
-			* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
-
 	* Redmirror::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
-
-	* Check exception objects of classfull throws. Do they set the
-	object as 'data' such that we should use some other variable
-	for data?
-
-	* Support configurable paths in lsyncd.conf
 
 	* Review drbd on-io-error setting and test ll_dev suspend behavior
 
 	* vm-snapshot
 		* save memory
+
+	* vm-revert
+		* Save memory state before destroy as a full snapshot
 
 	* vm-clone
 		* hot clone into destination VMs with new disk snapshots/networks
@@ -99,60 +93,24 @@ Release:
 		* VM save to disk
 		* VM revert including memory snapshot
 
-	* Deadlock postmortum
-		* bcache detection in udev
-		* Transfer windows7 hv1/2 volumes into hvtest1/2 (transfer only last 1gb)
-		* review DRBD handler snapshots
-		* check DRBD kernel module updates
-
-	* Review redmirror-api
-
-	* Redmirror::Device::Disk
-		* Review snapshot functions and move them to an appropriate location
-
-	* Config:
-		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
-			# Make it so I can assign ionice granularities per process:
-			* kernel.sched_rt_runtime_us=-1
-
-	* vm-revert
-		* Save memory state before destroy as a full snapshot
-
-	* failed VMs on a node that is shutting down will prevent shutdown or timeout
-
 	* vm-rename
 		* implement as clone and delete
 		* (args) old new
 
-	* drbd-add
-		* Lock the next_minor/next_port methods
-		* Add --luks support (using popen for now)
+	* bcache detection in udev
 
-	* verify that the method being called exists in the class method list
+	* Review redmirror-api
+
+	* failed VMs on a node that is shutting down will prevent shutdown or timeout
+
+	* drbd-add
+		* Add --luks support (using popen for now)
 
 	* backward incompatibilities:
 		* Assignment reasons are now delimited by '_' instead of '-'
 			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
 		* redmirror.conf is now JSON. Convert legacy_bash if any.
-
-	* Lsyncd:
-		* Disable delete option for the keys directory
-
-	* locking: 
-		* Per-host locks
-			* drbd->get_next_minor/port
-		* Per-VM locks
-			* vm-assign
-			* start/stop/migrate
-
-	* bash auto completion:
-		* Maybe include _redmirror_ in the function name
-		* try to get everything in bin to work with bash completion
-			complete -F _comp_vm_start vm-start
-			_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
-		* fix vm-assign/migrate completion
-		* support date and tag completion
 
 	* git grep fixes
 		* git grep _map_drbd_to_pcs
@@ -171,17 +129,7 @@ Release:
 		* eval
 		* function/method (should be consistent)
 
-Documentation:
-	* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
-	* hv-start --force will start redmirror even if the peer is not up
-
-	== Use L<> for referencing man pages, eg: L<lvcreate(8)>
-	Redmirror::Device::Disk::DM::LVM::LV::Thin
-	Redmirror::Device::Disk::DRBD
-
-	== Add missing documentation:
-# for i in  `find /usr/share/perl5/vendor_perl/Redmirror* -type f  | cut -f6- -d/ | grep pm$| sed 's\//::/g' | sed s/.pm$// `; do perldoc $i ; done
-
+==========================================================
 
 LUKS:
 	* drbd-clone
@@ -254,6 +202,36 @@ ocf:
 
 
 ===== Future =====
+	* bash auto completion:
+		* Maybe include _redmirror_ in the function name
+		* try to get everything in bin to work with bash completion
+			complete -F _comp_vm_start vm-start
+			_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
+		* fix vm-assign/migrate completion
+		* support date and tag completion
+	* Lsyncd:
+		* Disable delete option for the keys directory
+	* locking: 
+		* Per-host locks
+			* drbd->get_next_minor/port
+		* Per-VM locks
+			* vm-assign
+			* start/stop/migrate
+	* verify that the method being called exists in the class method list
+	* Config:
+		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
+			# Make it so I can assign ionice granularities per process:
+			* kernel.sched_rt_runtime_us=-1
+	* Redmirror::Device::Disk
+		* Review snapshot functions and move them to an appropriate location
+	* Support configurable paths in lsyncd.conf
+		* Possibly create hash_to_dots support in
+		Redmirror::Config so taht the paths can be looked up by
+		"paths.snapshots"
+	* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
+		* pvchange --uuid /physical/volume/path
+		* vgchange --uuid /volume/group/name
+		* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
 	* Fixed unstandby on boot if already set to standby
 	* Redmirror::Object::XML
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
