@@ -1,3 +1,4 @@
+ee932fc rpmbuild redmirror-testing-1.3-4
 906c2a0 Redmirror * Made throw verbiage more verbose in vm_delete
 fdb1079 Fixed section number in pod2man
 d7a804d Updated TODO
