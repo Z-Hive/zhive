@@ -19,6 +19,7 @@ Release:
 				* Pod sections
 					* Quickstart
 					* Rationale
+						* Review with Eric
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
@@ -45,21 +46,9 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	* RATIONALE
-		* SSH keys on hypervisors are unencrypted, but restricted to only that which is available through the API
-		* WARNING: 'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub but is set to '$os_prober'.\n
-		* WARNING: global_filter = [ ] must be set in /etc/lvm/lvm.conf\n
-		* WARNING: reserved_memory in /etc/lvm/lvm.conf is $reserved_memory but we recommend you use 131072.\n
-		* WARNING: Missing recommended option '$key' for setting 'thin_check_options' in /etc/lvm/lvm.conf\n
-			* $key = --clear-needs-check-flag // --skip-mappings
-		* WARNING: The option 'to_logfile' is set to 'yes' in /etc/corosync/corosync.conf but we recommend it be set to 'no'.\n
-
 	* perldoc updates for perl scripts
 
 	* redmirror --init
-		* apply: /etc/default/grub: GRUB_DISABLE_OS_PROBER="true"
-			* popen(bash -c '. /etc/default/grub; echo $GRUB_DISABLE_OS_PROBER');
-			* Make a call in redmirror-api
 		* pacemaker logging - how to disable except for /var/log/messages
 
 		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
