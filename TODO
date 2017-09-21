@@ -15,11 +15,12 @@ Release:
 			* Redmirror::API::Server::HTTPD
 			* Redmirror::Exception
 			* redmirror (fix up usage)
-				* hv-start --force will start redmirror even if the peer is not up
 				* Pod sections
-					* Quickstart
-					* Rationale
-						* Review with Eric
+					* INSTALLATION
+						* Fix link
+					* GETTING STARTED
+						* Fill out with steps from fresh deployment
+						* Add/boot first VM
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
@@ -49,8 +50,6 @@ Release:
 	* perldoc updates for perl scripts
 
 	* redmirror --init
-		* pacemaker logging - how to disable except for /var/log/messages
-
 		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
 		* Add config option for redmirror key type defaulting to ed25519
 		* notes:
@@ -58,12 +57,6 @@ Release:
 			* firewalld: one is running config only, the other is startup config only:
 				* firewall-cmd --permanent --add-service=high-availability
 				* firewall-cmd --add-service=high-availability
-
-	* Redmirror
-		* vm_delete
-			* review try/catch logic to allow deletion to
-			continue on errors (like no libvirt definition
-			or missing disk)
 
 	* Redmirror::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
@@ -177,6 +170,9 @@ ocf:
 ===== Testing ====
 	* Automated Testing
 		* auto-migrate on disk detach
+		* test vm-delete with the following scenarios:
+			* An attached disk was already deleted
+			* The libvirt definition doesn't exist
 
 	* install microsoft hyper-v, xen and virtualbox in VM and test viability
 	* 3 or more HVs deep?
