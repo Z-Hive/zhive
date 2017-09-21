@@ -1545,7 +1545,11 @@ sub vm_delete
 	}
 
 	if (@exceptions) {
-		$self->throw("Exceptions were found while deleting while deleting VMs.", data => \@exceptions);
+		$self->throw(
+			"Exceptions were found while deleting VMs. Depending on what went wrong, " .
+			"it may be necessary to manually delete disk(s) using drbd-delete(8).",
+			data => \@exceptions
+		);
 	}
 
 	return 1;

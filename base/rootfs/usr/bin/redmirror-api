@@ -53,7 +53,8 @@ my $cmds = {
 	'api-worker' => \&api_worker,
 
 	hostname	=> sub { exec('hostname') },
-	corosync_enable_secauth	=> sub { exec(qw(perl -p -i -e), 's/secauth:\s*off/secauth: on\n    token: 5000/', '/etc/corosync/corosync.conf') },
+	corosync_enable_secauth	=> sub { exec(qw(perl -p -i -e), 's/secauth:\s*off/secauth: on/', '/etc/corosync/corosync.conf') },
+	corosync_disable_logfile	=> sub { exec(qw(perl -p -i -e), 's/to_logfile:\s*yes/to_logfile: no/', '/etc/corosync/corosync.conf') },
 
 	systemctl	=> {
 		start	=> {

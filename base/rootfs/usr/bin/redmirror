@@ -102,7 +102,7 @@ if (defined($opts{init})) {
 	my @cmd = (qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
 	system(@cmd);
 	if (($? >> 8) == 0) {
-		system(qw/pcs cluster setup --name/, $opts{name}, join(',', @rings));
+		system(qw/pcs cluster setup --token 5000 --name/, $opts{name}, join(',', @rings));
 		if (($? >> 8) != 0) {
 			print STDERR "Unable to setup redmirror on $host.\n";
 			exit 1;
@@ -115,6 +115,9 @@ if (defined($opts{init})) {
 			system(qw(corosync-keygen --less-secure --key-file=/etc/corosync/authkey));
 		}
 		system(qw/redmirror-api corosync_enable_secauth/);
+		# This is already logged to /var/log/messages via
+		# to_syslog, so let's not duplicate IOs hitting disk.
+		system(qw/redmirror-api corosync_disable_logfile/);
 
 		system(qw/redmirror-api systemctl enable redmirror/);
 		system(qw/redmirror-api systemctl start redmirror/);
@@ -205,6 +208,9 @@ if (defined($opts{add})) {
 		system(qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
 		system(qw/pcs cluster node add/, join(',', $host, @rings));
 		system(qw/redmirror-api --host/, $host, qw/corosync_enable_secauth/);
+		# This is already logged to /var/log/messages via
+		# to_syslog, so let's not duplicate IOs hitting disk.
+		system(qw/redmirror-api --host/, $host, qw/corosync_disable_logfile/);
 		system(qw/redmirror-api --host/, $host, qw/systemctl enable redmirror/);
 		system(qw/redmirror-api --host/, $host, qw/systemctl start redmirror/);
 
@@ -389,6 +395,222 @@ NONE
   --authorize-ssh-apikey pubkey  Authorize the specified pubkey for each host.
 
 
+=head1 INSTALLATION
+
+  ~]# yum localinstall REDMIRROR-REPO.rpm   
+  ~]# yum install redmirror
+
+
+=head1 GETTING STARTED
+
+=head2 Setup Redmirror
+
+** Fill this out with steps from fresh installation **
+
+=head2 Commandline Tool Organization
+
+Redmirror is designed to make it as easy as possible for new
+administrators to learn the commands that are available. The names of
+each command are common industry standards and it is easy to use bash
+command completion to find each command. For example, if you want to
+know what commands are available for managing a VM, type "vm-<TAB><TAB>"
+and you should see a list of all of the VM commands:
+
+  vm-add          vm-clone        vm-import       vm-revert
+  vm-assign       vm-config       vm-list         vm-snapshot
+  ...
+
+=head3 The command prefixes are:
+
+  vm-*   : Virtual Machine Tools
+  drbd-* : DRBD Tools
+  hv-*   : Hypervisor Tools
+  lv-*   : Logical Volume Tools
+  pv-*   : Physical Volume Tools
+  coro-* : Corosync Tools
+
+See the L</SEE ALSO> section for the full list of commands.
+
+
+=head2 Setup Network Bridges
+
+Since everyone has their own network topology, Redmirror does not
+configure the hypervisor network for you. In the most common use case,
+virtual machines are tied to network bridges that your hypervisors'
+physical interfaces are connected to. Please see your distribution's
+Documentation on configuring its network. This document will assume that
+you have a network bridge on both hypervisors named C<br0>.
+
+
+=head2 Virtual Machine Management
+
+=head3 Add virtual machine
+
+=head3 Add virtual machine with multiple disk
+
+=head3 Add disk to existing virtual machine
+
+=head3 Add network to existing virtual machine
+
+
+=head1 HYPERVISOR SETTINGS
+
+=head2 Disable GRUB OS prober
+
+The GRUB OS prober scans partitions on disks to populate the hypervisor's
+GRUB boot menu with the operating systems that are bootable. This
+is useful for systems that dual boot different operating systems,
+but unfortunately it can corrupt guest virtual machines since it will
+attempt to mount their volumes while they are running. Thus, when you call
+`redmirror --init` or `redmirror --add`, it will disable the OS prober on
+the appropriate host. In addition, a warning is generated if OS prober
+is found to be enabled when Redmirror starts.
+
+  'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub
+
+
+=head2 Set global_filter in lvm.conf
+
+If you do not set a global filter in lvm.conf, then the hypervisor
+logical volume manager will attempt to activate LVs and VGs of guest
+machines. Not only does this polute the hypervisor LVM namespace, but
+it causes problems with cloned disks that may have the same UUID. Be
+sure to set only the disks that you need LVM to be enabled for on the
+hypervisor and disable the rest. For example:
+
+global_filter = [ "a|/dev/sd[a-z][0-9]*$|", "a|bcache[01]|", "r/./" ]
+
+
+=head2  Set reserved_memory in lvm.conf
+
+We recommend setting the 'reserved_memory' attribute in /etc/lvm/lvm.conf
+like so:
+
+  reserved_memory = 131072
+
+This is necessary when you have many active logical volumes. Read the
+documentation in lvm.conf for detail.
+
+
+=head2 Skip mappings for thin check at boot time
+
+When you have thousands of snapshots, thin checks can take a long time. To
+speed this up, we recommend setting the following in lvm.conf:
+
+  thin_check_options = [ "--skip-mappings", "--clear-needs-check-flag" ]
+
+
+=head2 Set corosync.conf to_logfile: no
+
+This is handled inside of redmirror --init and --add:
+
+The recommended setting for 'to_logfile' in /etc/corosync/corosync.conf
+is 'no' because to_syslog is already set to use and there is no sense
+in duplicating synchronous IO:
+
+  logging {
+    to_logfile: no
+	...
+  }
+
+
+=head1 RATIONALE
+
+=head2 Libvirt XML cannot be modified live without saving to disk.
+
+VM Live configurations cannot be modified independently of on-disk
+configurations, but on-disk configurations can be modified independently
+of live.
+
+We wish to keep consistency between the state the VM boots from and the
+state that it is running. To prevent such an inconsistency, we do not
+allow non-config live updates at this time. All updates will update the
+config and that update will propagate via the config_last_updated meta
+attribute.
+
+* $vm->libvirt_get_xml() always returns the VM's inactive XML (as opposed
+to live)
+
+* $vm->find_devices() uses $vm->libvirt_get_xml()
+
+
+=head2 The Redmirror OCF script denies shutdown when Pacemaker requests it.
+
+When Pacemaker enters certain failed states it will try to issue a
+shutdown to the resource. In many cases this is not desired since a
+transient failure does not need to stop the VM. As a design implementation,
+the VM will only shutdown if its Pacemaker resource state is set to
+disabled.
+
+This has the side effect of requiring all VMs to be shut down before
+powering down the entire cluster since Pacemaker cannot shut them down
+unless L<vm-stop(8)> is issued.
+
+
+=head2 Why DRBD 8.4 instead of 9
+
+During Redmirror's initial development, DRBD 9 was not sufficiently
+stable to use in production. The biggest change in DRBD 9 is the ability to
+have multiple hosts and multiple interconnects per resource. Keeping this
+in mind, we have done our best to implement Redmirror functions to support
+multiple hosts. As of this writing (July 2017) we have not tested DRBD 9,
+it should be a drop-in replacement with minimal changes necessary to
+support DRBDs connected to more than 2 hosts.
+
+
+=head2 Libvirt XML configuration replication
+
+The Pacemaker meta value config_last_updated announces the host that
+is the current authority for that VM's configuration. Every minute,
+each host checks to see if the local configuration is older than the
+current authority and downloads from that authority if necessary.
+
+The service redmirror-configd uses inotify to watch /etc/libvirt/qemu/
+for changes and updates config_last_updated when there is a configuration
+change after a short delay (3 seconds). In order to prevent looping,
+the vm-config-sync cron job (Redmirror::VM::_config_sync) will create
+/etc/libvirt/qemu/<vm_name>.xml.config_sync so that redmirror-configd
+can ignore that particular Libvirt XML update caused by Libvirt define.
+
+Because we are using inotify to propagate the configuration,
+configurations remain in sync whether a user uses `virsh edit` or any
+of the built-in Redmirror tools.
+
+
+=head2 Pacemaker node names must exactly match `hostname` on each host
+
+We use Sys::Hostname to check the identify of the host running code. If
+the node name differs from `hostname`, then places in the code that make
+this assumption will fail.
+
+
+=head2 ed25519 is the default key for Redmirror API SSH authentication
+
+There are many advantages to the ed25519 algorithm. The most important
+for us is low latency signature verification for quick SSH API connection
+buildup. Read more about ed25519 here: L<https://ed25519.cr.yp.to/>.
+
+You can modify the SSH keys and configuration used by the Redmirror API
+in /etc/redmirror/ssh/.
+
+=head2 API keys are unencrypted on disk by default
+
+SSH keys on hypervisors are unencrypted, but restricted to only that
+which is available through the API. If you would like to encrypt the
+SSH keys, then you will need to run an SSH agent that loads the keys
+before redmirror-apid launches remote SSH connections. In the future we
+may support this out of the box, but for easy development the keys are
+restricted only to run /usr/bin/redmirror-api.
+
+
+=head1 TROUBLESHOOTING
+
+=head2 Booting a single hypervisor when its peer is unavailable
+
+Force the hypervisor to start by running `hv-start --force` on the
+local node.
+
+
 =head1 SEE ALSO
 
 L<coro-query(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
@@ -409,100 +631,6 @@ L<luks-gpg-genkey(8)>, L<luks-gpg-open(8)>, L<thinmeta-blk-usage(8)>,
 L<thinmeta-diff(8)>, L<thinmeta-dump(8)>, L<thinmeta-recover(8)>,
 L<thinmeta-stats(8)>, L<Redmirror(3)>, L<Redmirror::Config(3)>,
 L<Redmirror::Common(3)>
-
-
-=head1 RATIONALE
-
-VM Live configurations cannot be modified independently of on-disk
-configurations, but on-disk configurations can be modified independently
-of live.
-
-We wish to keep consistency between the state the VM boots from and the
-state that it is running. To prevent such an inconsistency, we do not
-allow non-config live updates at this time. All updates will update the
-config and that update will propagate via the config_last_updated meta
-attribute.
-
-* $vm->libvirt_get_xml() always returns the VM's inactive XML (as opposed
-to live)
-
-* $vm->find_devices() uses $vm->libvirt_get_xml()
-
-==========================================================================
-The Redmirror OCF script denies shutdown when Pacemaker requests it.
-
-When Pacemaker enters certain failed states it will try to issue a
-shutdown to the resource. In many cases this is not desired since a
-transient failure does not need to stop the VM. As a design implementation,
-the VM will only shutdown if its Pacemaker resource state is set to
-disabled.
-
-==========================================================================
-Why DRBD 8.4 instead of 9
-
-During Redmirror's initial development, DRBD 9 was not sufficiently
-stable to use in production. The biggest change in DRBD 9 is the ability to
-have multiple hosts and multiple interconnects per resource. Keeping this
-in mind, we have done our best to implement Redmirror functions to support
-multiple hosts. As of this writing (July 2017) we have not tested DRBD 9,
-it should be a drop-in replacement with minimal changes necessary to
-support DRBDs connected to more than 2 hosts.
-
-==========================================================================
-Libvirt XML configuration replication
-
-The Pacemaker meta value config_last_updated announces the host that
-is the current authority for that VM's configuration. Every minute,
-each host checks to see if the local configuration is older than the
-current authority and downloads from that authority if necessary.
-
-The service redmirror-configd uses inotify to watch /etc/libvirt/qemu/
-for changes and updates config_last_updated when there is a configuration
-change after a short delay (3 seconds). In order to prevent looping,
-the vm-config-sync cron job (Redmirror::VM::_config_sync) will create
-/etc/libvirt/qemu/<vm_name>.xml.config_sync so that redmirror-configd
-can ignore that particular Libvirt XML update caused by Libvirt define.
-
-Because we are using inotify to propagate the configuration,
-configurations remain in sync whether a user uses `virsh edit` or any
-of the built-in Redmirror tools.
-
-==========================================================================
-Requirement that Pacemaker node names are exactly equal to `hostname of
-each host
-
-We use Sys::Hostname to check the identify of the host running code. If
-the node name differs from `hostname`, then this will not work.
-
-==========================================================================
-ed25519 is the default key for Redmirror API SSH authentication
-
-Provides low latency.
-
-==========================================================================
-SSH keys on hypervisors are unencrypted, but restricted to only that
-which is available through the API
-
-==========================================================================
-'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub
-
-==========================================================================
-global_filter = [ ] must be set in /etc/lvm/lvm.conf
-
-==========================================================================
-Recommended value for 'reserved_memory' in /etc/lvm/lvm.conf
-
-reserved_memory = 131072
-
-==========================================================================
-Recommended options for 'thin_check_options' in /etc/lvm/lvm.conf
-
-thin_check_options = [ "--skip-mappings", "--clear-needs-check-flag" ]
-
-==========================================================================
-Recommended setting for 'to_logfile' in /etc/corosync/corosync.conf
-
-to_logfile: no
 
 
 =head1 AUTHOR
