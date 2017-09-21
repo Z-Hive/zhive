@@ -1979,9 +1979,11 @@ sub vm_list
 	foreach my $vm_name (@resources) {
 		my $r = $xml->{$vm_name};
 		my $obj = $r->{obj} = {};
+
 		$obj->{vm_name} = $vm_name;
 		$obj->{vm_running} = $r->{active} eq 'true' ? 1 : 0;
 		$obj->{vm_failed} = $r->{failed} eq 'true' ? 1 : 0;
+		$obj->{vm_failure_reason} = $r->{failure_reason} if $obj->{vm_failed};
 		$obj->{vm_unmanaged} = $r->{managed} eq 'false' ? 1 : 0;
 
 		if ($r->{active} eq 'true') {
@@ -2057,9 +2059,15 @@ sub _crm_mon
 	# Now it reports a failure if there exists any failures in the <failures> structure. If this is the case, then
 	# poke the resource "failed" flag as true.
 	if (exists($xml->{failures}) && exists($xml->{failures}->{failure}) && ref($xml->{failures}->{failure}) eq 'ARRAY') {
-		my @failures = @{ $xml->{failures}->{failure} };
-		my @failed_resources = map { my $op = $_->{op_key}; $op =~ s/_.*//; $op } @failures;
-		$self->{_crm_mon_xml_resources}->{$_}->{failed} = 'true' foreach @failed_resources;
+		foreach my $failure (@{ $xml->{failures}->{failure} }) {
+			my $res = $failure->{op_key};
+			$res =~ s/_.*//;
+			$self->{_crm_mon_xml_resources}->{$res}->{failed} = 'true';
+			$self->{_crm_mon_xml_resources}->{$res}->{failure_reason} = $failure->{exitreason};
+		}
+		#my @failures = @{ $xml->{failures}->{failure} };
+		#my @failed_resources = map { my $op = $_->{op_key}; $op =~ s/_.*//; $op } @failures;
+		#$self->{_crm_mon_xml_resources}->{$_}->{failed} = 'true' foreach @failed_resources;
 	}
 
 	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {

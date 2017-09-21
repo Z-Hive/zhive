@@ -53,7 +53,7 @@ my $cmds = {
 	'api-worker' => \&api_worker,
 
 	hostname	=> sub { exec('hostname') },
-	corosync_enable_secauth	=> sub { exec(qw(perl -p -i -e), 's/secauth:\s*off/secauth: on/', '/etc/corosync/corosync.conf') },
+	corosync_enable_secauth	=> sub { exec(qw(perl -p -i -e), 's/secauth:\s*off/secauth: on\n    token: 5000/', '/etc/corosync/corosync.conf') },
 
 	systemctl	=> {
 		start	=> {
@@ -142,6 +142,7 @@ my $cmds = {
 			},
 		get_pubkey				=> \&get_pubkey,
 		get_pubkey_redmirror	=> \&get_pubkey_redmirror,
+		disable_os_prober		=> \&disable_os_prober,
 	},
 };
 
@@ -247,6 +248,45 @@ sub get_pubkey_redmirror
 	print $pubkey;
 	close(FH);
 	exit 0;
+}
+
+sub disable_os_prober
+{
+	my $default_grub_file = '/etc/default/grub';
+	my $setting = popen("bash -c '. $default_grub_file; echo \$GRUB_DISABLE_OS_PROBER'");
+	chomp($setting);
+
+	if ($setting eq '') {
+		if (open(my $fh, '>>', $default_grub_file)) {
+			print $fh "GRUB_DISABLE_OS_PROBER=\"true\"\n";
+			close($fh);
+		}
+		else {
+			print STDERR "Unable to open $default_grub_file: $!\n";
+		}
+	}
+	elsif ($setting ne lc('true')) {
+		my $grub_defaults = '';
+		if (open(my $fh, '<', $default_grub_file)) {
+
+			foreach my $line (<$fh>) {
+				if ($line =~ m/^(GRUB_DISABLE_OS_PROBER)=.+$/) {
+					$line = "$1=\"true\"\n";
+				}
+				$grub_defaults .= "$line";
+			}
+			close($fh);
+
+			open(my $fh, '>', $default_grub_file);
+			print $fh $grub_defaults;
+			close($fh);
+		}
+		else {
+			print STDERR "Unable to open $default_grub_file: $!\n";
+		}
+	}
+
+	return 1;
 }
 
 sub log_exec

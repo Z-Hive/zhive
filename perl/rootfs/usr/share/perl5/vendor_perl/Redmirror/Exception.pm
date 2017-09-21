@@ -70,14 +70,15 @@ $SIG{__DIE__} //=
 sub _class_vars_serializable
 {
 	return {
-		data			=> 'any_t',					# The object with information about what was thrown, could be undef.
+		data			=> 'any_t',			# The arbitrary data passed by the caller of throw.
+		obj				=> 'any_t',			# The object with information about what was thrown, could be undef.
 		message			=> 'freetext_t',
 		stack			=> 'ARRAY',
 		hostname		=> 'hostname_t',
 		exception		=> 'Redmirror::Exception',	# Chained exception, automatically populated if within a catch block
-		errno				=> 'int_t',					# POSIX errno at time of throw
-		errno_constructor	=> 'int_t',					# POSIX errno at time of instantiation
-		exception_list		=> 'ARRAY'					# List of exception objects
+		errno				=> 'int_t',		# POSIX errno at time of throw
+		errno_constructor	=> 'int_t',		# POSIX errno at time of instantiation
+		exception_list		=> 'ARRAY'		# List of exception objects
 	};
 }
 
@@ -98,10 +99,10 @@ sub stringify
 	}
 
 	# XML::Twig::Elts are noisy so exclude them below debug level 4.
-	my $d = Data::Dumper->new([ $self->{data} ]);
-	$d->Indent(1);
-	$d->Terse(1);
-	$d->Sortkeys(sub {
+	my $d_obj = Data::Dumper->new([ $self->{obj} ]);
+	$d_obj->Indent(1);
+	$d_obj->Terse(1);
+	$d_obj->Sortkeys(sub {
 		my $h = $_[0];
 		if ($DEBUG < 4 && ref($h) eq 'XML::Twig::Elt') {
 			$h->{_excluded_} = 'Set $Redmirror::Exception::DEBUG >= 4 to dump this object';
@@ -111,6 +112,10 @@ sub stringify
 			return [ sort(keys(%$h)) ]
 		}
 	});
+
+	my $d_data = Data::Dumper->new([ $self->{data} ]);
+	$d_data->Indent(1);
+	$d_data->Terse(1);
 
 	# Make the message simpler in the $DEBUG = 1 case.
 	if ($DEBUG == 1) {
@@ -126,7 +131,8 @@ sub stringify
 	}
 
 	if ($DEBUG >= 3) {
-		$ret .= (defined($self->{data}) ? "data: " . $d->Dump() : '');
+		$ret .= (defined($self->{obj}) ? "obj: " . $d_obj->Dump() : '');
+		$ret .= (defined($self->{data}) ? "data: " . $d_data->Dump() : '');
 	}
 	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
 
@@ -206,7 +212,7 @@ sub throw
 	my $message = shift @args;
 	die Redmirror::Exception->new(
 			message => $message,
-			data => $arg1,
+			obj => $arg1,
 			errno => int($!),
 			(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
 			@args

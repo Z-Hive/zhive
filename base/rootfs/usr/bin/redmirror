@@ -108,6 +108,8 @@ if (defined($opts{init})) {
 			exit 1;
 		}
 
+		system(qw/redmirror-api disable_os_prober/);
+
 		# Turn on secure authentication for Corosync
 		if (! -e '/etc/corosync/authkey') {
 			system(qw(corosync-keygen --less-secure --key-file=/etc/corosync/authkey));
@@ -198,6 +200,8 @@ if (defined($opts{add})) {
 		if (!$pcsd_started) {
 			system(qw/redmirror-api --host/, $host, qw/systemctl start pcsd/);
 		}
+
+		system(qw/redmirror-api --host/, $host, 'disable_os_prober');
 		system(qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
 		system(qw/pcs cluster node add/, join(',', $host, @rings));
 		system(qw/redmirror-api --host/, $host, qw/corosync_enable_secauth/);
@@ -405,6 +409,100 @@ L<luks-gpg-genkey(8)>, L<luks-gpg-open(8)>, L<thinmeta-blk-usage(8)>,
 L<thinmeta-diff(8)>, L<thinmeta-dump(8)>, L<thinmeta-recover(8)>,
 L<thinmeta-stats(8)>, L<Redmirror(3)>, L<Redmirror::Config(3)>,
 L<Redmirror::Common(3)>
+
+
+=head1 RATIONALE
+
+VM Live configurations cannot be modified independently of on-disk
+configurations, but on-disk configurations can be modified independently
+of live.
+
+We wish to keep consistency between the state the VM boots from and the
+state that it is running. To prevent such an inconsistency, we do not
+allow non-config live updates at this time. All updates will update the
+config and that update will propagate via the config_last_updated meta
+attribute.
+
+* $vm->libvirt_get_xml() always returns the VM's inactive XML (as opposed
+to live)
+
+* $vm->find_devices() uses $vm->libvirt_get_xml()
+
+==========================================================================
+The Redmirror OCF script denies shutdown when Pacemaker requests it.
+
+When Pacemaker enters certain failed states it will try to issue a
+shutdown to the resource. In many cases this is not desired since a
+transient failure does not need to stop the VM. As a design implementation,
+the VM will only shutdown if its Pacemaker resource state is set to
+disabled.
+
+==========================================================================
+Why DRBD 8.4 instead of 9
+
+During Redmirror's initial development, DRBD 9 was not sufficiently
+stable to use in production. The biggest change in DRBD 9 is the ability to
+have multiple hosts and multiple interconnects per resource. Keeping this
+in mind, we have done our best to implement Redmirror functions to support
+multiple hosts. As of this writing (July 2017) we have not tested DRBD 9,
+it should be a drop-in replacement with minimal changes necessary to
+support DRBDs connected to more than 2 hosts.
+
+==========================================================================
+Libvirt XML configuration replication
+
+The Pacemaker meta value config_last_updated announces the host that
+is the current authority for that VM's configuration. Every minute,
+each host checks to see if the local configuration is older than the
+current authority and downloads from that authority if necessary.
+
+The service redmirror-configd uses inotify to watch /etc/libvirt/qemu/
+for changes and updates config_last_updated when there is a configuration
+change after a short delay (3 seconds). In order to prevent looping,
+the vm-config-sync cron job (Redmirror::VM::_config_sync) will create
+/etc/libvirt/qemu/<vm_name>.xml.config_sync so that redmirror-configd
+can ignore that particular Libvirt XML update caused by Libvirt define.
+
+Because we are using inotify to propagate the configuration,
+configurations remain in sync whether a user uses `virsh edit` or any
+of the built-in Redmirror tools.
+
+==========================================================================
+Requirement that Pacemaker node names are exactly equal to `hostname of
+each host
+
+We use Sys::Hostname to check the identify of the host running code. If
+the node name differs from `hostname`, then this will not work.
+
+==========================================================================
+ed25519 is the default key for Redmirror API SSH authentication
+
+Provides low latency.
+
+==========================================================================
+SSH keys on hypervisors are unencrypted, but restricted to only that
+which is available through the API
+
+==========================================================================
+'GRUB_DISABLE_OS_PROBER' should be set to 'true' in /etc/default/grub
+
+==========================================================================
+global_filter = [ ] must be set in /etc/lvm/lvm.conf
+
+==========================================================================
+Recommended value for 'reserved_memory' in /etc/lvm/lvm.conf
+
+reserved_memory = 131072
+
+==========================================================================
+Recommended options for 'thin_check_options' in /etc/lvm/lvm.conf
+
+thin_check_options = [ "--skip-mappings", "--clear-needs-check-flag" ]
+
+==========================================================================
+Recommended setting for 'to_logfile' in /etc/corosync/corosync.conf
+
+to_logfile: no
 
 
 =head1 AUTHOR
