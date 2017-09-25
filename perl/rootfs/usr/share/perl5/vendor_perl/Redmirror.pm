@@ -80,7 +80,7 @@ sub get_pool
 
 	my @pools = $self->get_pools($pool_name);
 	if (@pools > 1) {
-		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in redmirror.conf.json", data => \@pools);
+		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in redmirror.conf", data => \@pools);
 	}
 
 	return $pools[0];
@@ -2219,7 +2219,7 @@ vg_name/pool_name. Either way, it must define a unique pool.
 
 Returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object. Throws
 if more than one pool is found. You may define a default pool in
-/etc/redmirror/redmirror.conf.json.
+/etc/redmirror/redmirror.conf.
 
 I<$pool_name> is optional and can be either the pool name, or
 vg_name/pool_name. Either way, it must define a unique pool.

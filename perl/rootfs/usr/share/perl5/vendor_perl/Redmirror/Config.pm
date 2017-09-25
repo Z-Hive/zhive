@@ -28,10 +28,10 @@ use Redmirror::Exception;
 # the client. Since configs are mostly global, a simple classless throw
 # is sufficient.
 
-use constant _DEFAULT_CONFIG_FILE => '/etc/redmirror/redmirror.conf.json';
+use constant _DEFAULT_CONFIG_FILE => '/etc/redmirror/redmirror.conf';
 
 # These are the configuration defaults that Redmirror will used. They
-# can be overridden either by modifying /etc/redmirror/redmirror.conf.json
+# can be overridden either by modifying /etc/redmirror/redmirror.conf
 # or by creating a configuration object specifying config_file like so:
 #   Redmirror::Config->new(config_file => '/path/to/config.json').
 our $global_config = {
@@ -75,8 +75,9 @@ our $global_config = {
 	},
 	legacy_bash => {
 		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/redmirror-migration-limit.sem',
+		GPG_USER				=> '',
 		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
-		GPG_KEY_DIR				=> '/var/lib/redmirror/shared/key/luks',
+		GPG_KEY_DIR				=> '/var/lib/redmirror/shared/keys/luks',
 		LOCAL_THINMETA_DIR		=> '/var/lib/redmirror/thinmeta',
 		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){5})',
 		FREE_SWAP_DIVISOR		=> 3,
