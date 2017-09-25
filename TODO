@@ -47,6 +47,12 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* Redmirror::Config
+		* ocf op defaults for newly created resources
+			* ocf => op => migrate_to => { timeout => 600 }
+			* Updated VM:import_xml to apply all ops with defaults if defined above.
+			* Remove settings but not actions in ocf script
+
 	* perldoc updates for perl scripts
 
 	* redmirror --init
