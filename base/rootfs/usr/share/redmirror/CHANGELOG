@@ -1,3 +1,5 @@
+ec7e5ea Fixed pod2man error
+7db0181 rpmbuild redmirror-optimizations-1.4-1
 50850ef rpmbuild redmirror-perl-1.4-1
 6ae8900 rpmbuild redmirror-testing-1.4-1
 6732028 rpmbuild redmirror-thintools-1.4-1.el7
