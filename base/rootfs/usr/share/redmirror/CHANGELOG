@@ -1,3 +1,7 @@
+c8e1db8 Redmirror::Config * Fixed typo in GPG_KEY_DIR * Added GPG_USER in legacy_bash
+7126eb8 Updated TODO
+4ed858e Added a buildall script
+d14c8f9 rpmbuild redmirror-zram-1.4-1.el7
 ec7e5ea Fixed pod2man error
 7db0181 rpmbuild redmirror-optimizations-1.4-1
 50850ef rpmbuild redmirror-perl-1.4-1
