@@ -47,6 +47,8 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* Check for an update for device-mapper-persistent-data
+
 	* Redmirror::Config
 		* ocf op defaults for newly created resources
 			* ocf => op => migrate_to => { timeout => 600 }
