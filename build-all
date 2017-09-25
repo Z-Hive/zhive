@@ -1,0 +1,7 @@
+./create-rpm redmirror el7
+./create-rpm redmirror-luks el7
+./create-rpm redmirror-thintools el7
+./create-rpm redmirror-testing
+./create-rpm redmirror-perl
+./create-rpm redmirror-optimizations
+./create-rpm redmirror-zram el7
