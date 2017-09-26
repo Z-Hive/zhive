@@ -1,3 +1,7 @@
+2f602e5 Redmirror::Config * Fixed typo in error and documentation update
+830131a Fixed copy paste bug in provides vs requires
+3fd2e85 Updated TODO
+54cb3a5 rpmbuild redmirror-perl-1.4-2
 9f4b91c rpmbuild redmirror-1.4-2
 c8e1db8 Redmirror::Config * Fixed typo in GPG_KEY_DIR * Added GPG_USER in legacy_bash
 7126eb8 Updated TODO
