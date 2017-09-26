@@ -1046,6 +1046,10 @@ sub import_xml
 				"config_last_updated=$localhost," . time()
 		);
 
+	if ($vm->is_active()) {
+		$vm->enable(cib => $cib);
+	}
+
 	$vm->assign(host => $localhost, cib => $cib);
 
 	# Attach any devices that were passed. We do this here so that config_last_updated
