@@ -101,6 +101,9 @@ Release:
 			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
 		* redmirror.conf is now JSON. Convert legacy_bash if any.
+	* /etc/redmirror/vm-luks-keys/ is now in
+	  /var/lib/redmirror/shared/keys/luks/ and per-drbd volume instead
+	  of per-vm.
 
 	* git grep fixes
 		* git grep _map_drbd_to_pcs
