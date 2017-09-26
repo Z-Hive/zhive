@@ -111,6 +111,7 @@ sub resource_attr
 	}
 
 	my $xml = $self->_parse_xml();
+
 	my $attrs = $xml->{configuration}->{resources}->{primitive}->{$res};
 
 	return Redmirror::Pacemaker->resource_attr(%opts, _attr_hash => $attrs);
@@ -123,7 +124,12 @@ sub _parse_xml
 	my $self = shift;
 
 	$self->_init_tmpfile();
-	return XML::LibXML::Simple::XMLin($self->{_tmpfile}, ForceArray => [ 'rsc_location', 'nvpair', 'op' ]);
+	return XML::LibXML::Simple::XMLin(
+			$self->{_tmpfile},
+			ForceArray => [
+				'rsc_location', 'nvpair', 'op', 'primitive'
+			]
+		);
 }
 
 sub _init_tmpfile

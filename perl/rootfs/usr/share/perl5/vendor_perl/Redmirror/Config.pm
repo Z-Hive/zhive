@@ -180,7 +180,7 @@ sub _merge_config
 
 		if (ref($src->{$key}) eq 'HASH') {
 			if (ref($dst->{$key}) ne 'HASH') {
-				throw("1 Unsupported data type for $key=$src->{$key}");
+				throw("Unsupported data type for $key=$src->{$key}");
 			}
 			_merge_config($src->{$key}, $dst->{$key});
 		}
@@ -305,30 +305,55 @@ Currently the configuration tree, including default values, looks
 likes this:
 
 =begin text
-
 {
-  lvm =>  {
-    pool_default           => undef
-  },
-  gpg => {},
-  drbd => {
-    al_stripes             => 1,
-    al_stripe_size_kb      => 64
-  },
-  limits => {
-    concurrent_starts      => 4,
-    concurrent_shutdowns   => 4,
-    concurrent_migrations  => 4
-  },
-  legacy_bash => {
-    MIGRATION_SEMAPHORE    => '/var/run/resource-agents/redmirror-migration-limit.sem',
-    GPG_DAEMON_FILE        => '/dev/shm/gpg.sh',
-    GPG_KEY_DIR            => '/var/lib/redmirror/shared/key/luks',
-    LOCAL_THINMETA_DIR     => '/var/lib/redmirror/thinmeta',
-    THINDUMP_REGEX         => '(^\d{4}(-\d{2}){5})',
-    FREE_SWAP_DIVISOR      => 3,
-    CONCURRENT_MIGRATIONS  => 4
-  }
+	lvm =>  {
+		pool_default			=> undef,
+	},
+	gpg => {},
+	drbd => {
+		al_stripes				=> 1,
+		al_stripe_size_kb		=> 64,
+	},
+	limits => {
+		concurrent_starts		=> 4,
+		concurrent_shutdowns	=> 4,
+		concurrent_migrations	=> 4,
+		drbd_reconect => {
+			parallel			=> 3,
+			max_tries			=> 3,
+			timeout				=> 30,
+			up_timeout			=> 900,
+		},
+	},
+	paths => {
+		etc						=> '/etc/redmirror/',
+		groups					=> '/etc/redmirror/groups/',
+		templates				=> '/etc/redmirror/templates/',
+		varrun					=> '/var/run/redmirror/',
+		varlib					=> '/var/lib/redmirror/',
+		shared					=> '/var/lib/redmirror/shared/',
+		snapshots				=> '/var/lib/redmirror/shared/snapshots/',
+		cache					=> '/var/cache/redmirror/',
+		logs					=> '/var/log/redmirror/',
+		libvirt => { 
+			qemu				=> '/etc/libvirt/qemu/'
+		},
+	},
+	perms => {
+		snapshot_user			=> 'redmirror',
+		snapshot_group			=> 'redmirror',
+		snapshot_umask			=> 007,
+	},
+	legacy_bash => {
+		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/redmirror-migration-limit.sem',
+		GPG_USER				=> '',
+		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
+		GPG_KEY_DIR				=> '/var/lib/redmirror/shared/keys/luks',
+		LOCAL_THINMETA_DIR		=> '/var/lib/redmirror/thinmeta',
+		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){5})',
+		FREE_SWAP_DIVISOR		=> 3,
+		CONCURRENT_MIGRATIONS	=> 4,
+	}
 }
 
 =end text
