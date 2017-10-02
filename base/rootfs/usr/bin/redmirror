@@ -88,6 +88,8 @@ if (defined($opts{init})) {
 	chomp($rings[0]);
 	$host = $rings[0];
 
+	print "\n============= Adding host $host =============\n";
+
 	if (!$opts{name}) {
 		$opts{name} = 'redmirror';
 	}
@@ -155,6 +157,8 @@ if (defined($opts{add})) {
 	foreach my $hoststring (@ARGV) {
 		my @rings = split(/,/, $hoststring);
 		my $host = shift(@rings);
+
+		print "\n============= Adding host $host =============\n";
 
 		if (open(PWD,'|-', 'ssh', $host, "umask 077;
 				read pass; chpasswd <<< \"\$pass\";

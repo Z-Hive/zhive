@@ -221,7 +221,7 @@ sub get_pubkey_redmirror
 		if (!$child) {
 			$< = $> = $uid;
 			$( = $) = $gid;
-			exec(qw!ssh-keygen -f!, $key_dir . '/id_ed25519', qw!-t ed25519 -N '' -q!);
+			exec(qw!ssh-keygen -f!, $key_dir . '/id_ed25519', qw!-t ed25519 -q -N!, '');
 		}
 		do {
 			$child = waitpid(-1, 0);
