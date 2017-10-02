@@ -1,3 +1,5 @@
+1ec7ebf /usr/bin/redmirror * Added headings to each host being added to make it clear
+d9d1eb4 rpmbuild redmirror-1.4-3.el7
 20a27d4 rpmbuild redmirror-perl-1.4-5.el7
 6230bce /usr/bin/redmirror * Updated documentation
 7ae58df Updated TODO
