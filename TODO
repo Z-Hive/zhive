@@ -49,6 +49,12 @@ Release:
 
 	* Check for an update for device-mapper-persistent-data
 
+	* hv-standby logic
+		* Update hv-list to filter on node attributes
+		* Update hv-standby to take a reason and update standby_reason (default to administrative)
+		* redmirror start - if standby_reason = shutdown, unstandby
+		* redmirror stop - if not standby, standby with standby_reason = shutdown
+
 	* Redmirror::Config
 		* ocf op defaults for newly created resources
 			* ocf => op => migrate_to => { timeout => 600 }
