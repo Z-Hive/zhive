@@ -92,9 +92,13 @@ start()
 	redmirror --check
 
 	echo 'Waiting for Pacemaker.'
-	while ! pcs cluster unstandby $(hostname) &> /dev/null; do
-		sleep .1
-	done
+	if [ -e '/var/lib/redmirror/standby' ]; then
+		rm /var/lib/redmirror/standby
+	else 
+		while ! pcs cluster unstandby $(hostname) &> /dev/null; do
+			sleep .1
+		done
+	fi
 	echo 'Pacemaker is ready.'
 }
 
@@ -118,12 +122,15 @@ stop()
 
 	. /etc/redmirror/functions
 
-	pcs cluster standby $(hostname)
-
-	luks-gpg-close /dev/mapper/*-luks &> /dev/null
+	if hv-list --quiet --standby $(hostname); then
+		touch /var/lib/redmirror/standby
+	else
+		pcs cluster standby $(hostname)
+	fi
 
 	COUNT=1
 	while drbdadm role all 2> /dev/null |grep -q ^Primary; do
+		luks-gpg-close /dev/mapper/*-luks &> /dev/null
 		drbdadm secondary all 2> /dev/null
 		sleep 1
 		COUNT=$(($COUNT+1))
@@ -149,12 +156,12 @@ post_stop()
 }
 
 case "$1" in
-	pre-start) pre_start ;;
-	start) start ;;
-	post-start) post_start ;;
-	pre-stop) pre_stop ;;
-	stop) stop ;;
-	post-stop) post_stop ;;
+	pre-start)   pre_start   ;;
+	start)       start       ;;
+	post-start)  post_start  ;;
+	pre-stop)    pre_stop    ;;
+	stop)        stop        ;;
+	post-stop)   post_stop   ;;
 	*)
 		echo "Action $ACTION not supported."
 		exit 1

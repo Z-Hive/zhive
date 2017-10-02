@@ -228,7 +228,6 @@ ocf:
 		* pvchange --uuid /physical/volume/path
 		* vgchange --uuid /volume/group/name
 		* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
-	* Fixed unstandby on boot if already set to standby
 	* Redmirror::Object::XML
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 	* convert to perl

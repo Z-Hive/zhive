@@ -49,7 +49,7 @@ sub _class_var_types
 			snapshot_date_t			=> qr(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}$),
 			snapshot_date_partial_t	=> qr(^\d{4}(-\d{2}){0,2}_?(\d{2})?(-\d{2}){0,2}$),
 			snapshot_tag_t			=> qr(^[a-zA-Z0-9-]+$),
-			freetext_t				=> qr(^[\n\t\x20-\x7E]+$),
+			freetext_t				=> qr(^[\n\t\x20-\x7E]*$),
 			any_t					=> qr(.*), # Only use this if absolutely necessary.
 
 			# ref types
