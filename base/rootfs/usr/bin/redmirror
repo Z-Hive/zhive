@@ -584,6 +584,15 @@ the node name differs from `hostname`, then places in the code that make
 this assumption will fail.
 
 
+=head2 SSH key authentication
+
+There are two keys that Redmirror uses: One is for root access that is
+used by the API, the other is for non-root access for things like file
+replication used by lsyncd. The root SSH key is in /etc/redmirror/ssh,
+and the user-owned SSH key for lsyncd is in redmirror user's home
+directory /var/lib/redmirror/.ssh .
+
+
 =head2 ed25519 is the default key for Redmirror API SSH authentication
 
 There are many advantages to the ed25519 algorithm. The most important
