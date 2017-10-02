@@ -1,3 +1,4 @@
+20a27d4 rpmbuild redmirror-perl-1.4-5.el7
 6230bce /usr/bin/redmirror * Updated documentation
 7ae58df Updated TODO
 a84efa7 /usr/lib/ocf/resource.d/redmirror/vm-drbd * Updated successful start logic to work with el 7.4
