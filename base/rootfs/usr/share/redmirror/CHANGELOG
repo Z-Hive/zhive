@@ -1,3 +1,7 @@
+6230bce /usr/bin/redmirror * Updated documentation
+7ae58df Updated TODO
+a84efa7 /usr/lib/ocf/resource.d/redmirror/vm-drbd * Updated successful start logic to work with el 7.4
+a5276cf rpmbuild redmirror-perl-1.4-4
 5c8d824 Added vm->is_active() check in import_xml so that it won't stop an imported VM
 7a306d8 rpmbuild redmirror-perl-1.4-3
 2f602e5 Redmirror::Config * Fixed typo in error and documentation update
