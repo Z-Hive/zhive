@@ -1,3 +1,8 @@
+2c9d65e /usr/bin/drbd-add * Fixed error printout
+77435d4 Improved how Redmirror detects that a node is online on startup
+7f79177 Updated TODO
+bcad89a Added exit to bottom of disable_os_prober in /usr/bin/redmirror-api
+5e16586 rpmbuild redmirror-1.4-4.el7
 1ec7ebf /usr/bin/redmirror * Added headings to each host being added to make it clear
 d9d1eb4 rpmbuild redmirror-1.4-3.el7
 20a27d4 rpmbuild redmirror-perl-1.4-5.el7
