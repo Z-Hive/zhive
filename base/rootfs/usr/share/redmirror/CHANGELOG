@@ -1,3 +1,4 @@
+b592cce rpmbuild redmirror-1.4-5.el7
 2c9d65e /usr/bin/drbd-add * Fixed error printout
 77435d4 Improved how Redmirror detects that a node is online on startup
 7f79177 Updated TODO
