@@ -95,9 +95,10 @@ start()
 	if [ -e '/var/lib/redmirror/standby' ]; then
 		rm /var/lib/redmirror/standby
 	else 
-		while ! pcs cluster unstandby $(hostname) &> /dev/null; do
+		while ! hv-list $(hostname) --online --quiet &> /dev/null; do
 			sleep .1
 		done
+		pcs cluster unstandby $(hostname)
 	fi
 	echo 'Pacemaker is ready.'
 }
