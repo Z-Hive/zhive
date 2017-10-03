@@ -49,6 +49,8 @@ Release:
 
 	* Check for an update for device-mapper-persistent-data
 
+	* write split-brain auto recover in drbd triggers
+
 	* hv-standby logic
 		* Update hv-list to filter on node attributes
 		* Update hv-standby to take a reason and update standby_reason (default to administrative)
@@ -131,6 +133,8 @@ Release:
 ==========================================================
 
 LUKS:
+	* Test vm-revert with LUKs volumes. The metadata does not include the hosts for the DRBD disks
+	* Write luks-gpg --init to create a new GPG user (key) in /root/.gnupg or somewhere better
 	* drbd-clone
 		* when cloning a drbd, clone the luks key (symlink)
 	* luks-gpg-genkey
