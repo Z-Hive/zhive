@@ -338,6 +338,23 @@ sub ll_dev_snapshot
 	return $ll_dev->ll_dev_snapshot(@args);
 }
 
+sub snapshot
+{
+	my ($self, %args) = @_;
+
+	if ($args{clone}) {
+		$self->throw("Clone is unsupported");
+	}
+
+	my $ll_dev = $self->get_ll_dev();
+
+	if (!defined($ll_dev)) {
+		$self->throw("Failed to find lower level device, cannot snapshot.");
+	}
+
+	return $ll_dev->snapshot(%args);
+}
+
 sub clone
 {
 	my ($self, @args) = @_;

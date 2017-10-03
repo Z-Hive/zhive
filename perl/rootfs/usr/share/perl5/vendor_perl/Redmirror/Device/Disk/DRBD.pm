@@ -49,22 +49,23 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (!defined($args{name}) && defined($args{path}) && -b $args{path} && defined($args{minor})) {
-		try { 
-			$args{name} = _drbdadm('sh-resource', "minor-$args{minor}");
-			chomp($args{name});
-		};
-		catch {
-			throw("Cannot find name for DRBD: minor=$args{minor}, path=$args{path}");
-		};
-	}
-
-	if (! defined($args{name})) {
-		if ($args{path} =~ m!/dev/drbd/by-res/(.*)$!) {
-			$args{name} = $1;
+	if (!defined($args{name})) {
+		if (defined($args{minor})) {
+			try { 
+				$args{name} = _drbdadm('sh-resource', "minor-$args{minor}");
+				chomp($args{name});
+			};
+			catch {
+				throw("Cannot find name for DRBD: minor=$args{minor}, path=$args{path}");
+			};
+		}
+		elsif (defined($args{path}) && -b $args{path}) {
+			if ($args{path} =~ m!/dev/drbd/by-res/(.*)$!) {
+				$args{name} = $1;
+			}
 		}
 		else {
-			throw("Missing required argument name.");
+			throw("Cannot find resource name; path, name, or minor is required.", data => \%args);
 		}
 	}
 

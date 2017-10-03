@@ -33,7 +33,7 @@ GetOptions(
 	"remote-pool|P=s"	=> \$opts{remote_pool},
 
 	"remote|r=s"		=> \$opts{remote_host},
-	"luks|L"			=> sub { Error("--luks not yet implemented"); exit 1; }, #\$opts{luks},
+	"luks|L"			=> sub { print STDERR "--luks not yet implemented\n"; exit 1; }, #\$opts{luks},
 
 	"local-only|l"		=> \$opts{local_only},
 

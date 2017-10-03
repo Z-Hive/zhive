@@ -40,7 +40,7 @@ sub get_ll_dev
 {
 	my $self = shift;
 
-	my ($major, $minor) = split(/:/, [ $self->get_table() ]->[7]);
+	my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
 
 	return Redmirror::Device::Disk->detect(major => $major, minor => $minor);
 }
