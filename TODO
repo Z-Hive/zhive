@@ -133,6 +133,7 @@ Release:
 ==========================================================
 
 LUKS:
+	* gpg2 --gen-key
 	* Test vm-revert with LUKs volumes. The metadata does not include the hosts for the DRBD disks
 	* Write luks-gpg --init to create a new GPG user (key) in /root/.gnupg or somewhere better
 	* drbd-clone
