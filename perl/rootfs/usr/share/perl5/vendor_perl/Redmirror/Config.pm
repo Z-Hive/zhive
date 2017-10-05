@@ -42,6 +42,8 @@ our $global_config = {
 	drbd => {
 		al_stripes				=> 1,
 		al_stripe_size_kb		=> 64,
+		first_port				=> 7101,
+		first_minor				=> 101,
 	},
 	limits => {
 		concurrent_starts		=> 4,

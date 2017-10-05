@@ -822,7 +822,7 @@ sub get_next_minor
 
 	my $xml = dump_xml_all();
 
-	my $next_minor = 7700 - 1;
+	my $next_minor = Redmirror::Config->drbd->first_minor() - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $minor = _xml_get_minor($xml->{$drbd_name}, $hostname);
 
@@ -838,7 +838,7 @@ sub get_next_port
 
 	my $xml = dump_xml_all();
 
-	my $next_port = 7700 - 1;
+	my $next_port = Redmirror::Config->drbd->first_port() - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $port = _xml_get_port($xml->{$drbd_name}, $hostname);
 
