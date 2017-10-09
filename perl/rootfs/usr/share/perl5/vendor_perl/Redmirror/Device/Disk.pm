@@ -307,7 +307,16 @@ sub _snapshot_name_parse
 sub get_hosts
 {
 	my $self = shift;
-	return hostname();
+
+	my %hosts;
+	foreach my $ll_dev ($self->get_ll_dev()) {
+		my @ll_dev_hosts = $ll_dev->get_hosts();
+		$hosts{$_}++ foreach @ll_dev_hosts;
+	}
+
+	$hosts{hostname()}++ if (! keys(%hosts));
+
+	return keys(%hosts);
 }
 
 # TODO: Fall back to /sys/block/*/slaves/*/dev
