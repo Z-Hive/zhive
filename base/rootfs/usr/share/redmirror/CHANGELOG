@@ -1,3 +1,4 @@
+ff53557 rpmbuild redmirror-1.4-6.el7
 4576eea rpmbuild redmirror-perl-1.4-7.el7
 bb0f544 /usr/bin/luks-gpg * Fixed bug where failed VMs with luks volumes were not being cleaned   up as intended.
 0d8d2ae Redmirror::VM * Added method get_disk_hosts
