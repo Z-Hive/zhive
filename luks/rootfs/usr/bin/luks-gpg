@@ -78,14 +78,14 @@ case $1 in
 			exit 0
 		fi
 
-		VM_VOLS=`crm_resource --list |grep 'ocf::redmirror:vm-drbd' |grep FAILED |awk '{print $1}'`
-		for i in $VM_VOLS; do
-			if [ -z "$(virsh domblklist $i |grep -- -luks$)" ]; then
+		FAILED_VMS=$(vm-list --failed @all)
+		for VM in $FAILED_VMS; do
+			if [ -z "$(virsh domblklist $VM |grep -- -luks$)" ]; then
 				continue
 			fi
 
-			echo "Cleaning up resource ${i}..."
-			crm_resource --resource $i --cleanup &> /dev/null
+			echo "Cleaning up resource ${VM}..."
+			crm_resource --resource $VM --cleanup &> /dev/null
 		done
 	;;
 	add-pass)
