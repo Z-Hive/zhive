@@ -123,6 +123,22 @@ stop()
 
 	. /etc/redmirror/functions
 
+	VMS=$(vm-list --started --host $(hostname) @all)
+	for VM in $VMS; do
+		DISK_HOSTS=$(vm-config --show-disk-hosts $VM)
+		ONLINE_DISK_HOSTS=$(hv-list --online $DISK_HOSTS)
+
+		if [ 0$(echo $ONLINE_DISK_HOSTS |wc -w) -le 1 ]; then
+			if [ "$ONLINE_DISK_HOSTS" = "$(hostname)" ]; then
+				pcs resource meta $VM allow_stop_once=true
+			else
+				echo "Unexpected result: Current host is offline but a different disk host is online. This should not happen."
+			fi
+		fi
+	done
+	FAILED_VMS=$(vm-list --failed $VMS)
+	[ -n "$FAILED_VMS" ] && vm-cleanup $FAILED_VMS
+
 	if hv-list --quiet --standby $(hostname); then
 		touch /var/lib/redmirror/standby
 	else

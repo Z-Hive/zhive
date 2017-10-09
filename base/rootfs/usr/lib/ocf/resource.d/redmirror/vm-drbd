@@ -524,17 +524,12 @@ VirtualDomain_Stop() {
 			# We don't want the virtual machine to be shutdown unless it was issued by an administrator.
 			# For example if it fails to migrate, we do not want pacemaker to forcefully shut it down.
 			MANUAL_STOP=`crm_resource -q --resource $OCF_RESOURCE_INSTANCE |grep 'name="target-role" value="Stopped"'`
-			if [ -z "$MANUAL_STOP" ]; then
-				RUNLEVEL=`runlevel |cut -d ' ' -f2`
-				if [ $RUNLEVEL -eq 0 ] || [ $RUNLEVEL -eq 6 ]; then
-					ocf_log error "Detected shutdown of $HOSTNAME. Aborting shutdown, as ${DOMAIN_NAME} is still running."
-					PREV_RUNLEVEL=`runlevel |cut -d ' ' -f1`
-					init $PREV_RUNLEVEL
-				fi
-
+			if [ -z "$MANUAL_STOP" ] && ! ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key allow_stop_once); then
 				ocf_exit_reason "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}."
 				return $OCF_ERR_GENERIC
 			fi
+
+			pcs resource meta $DOMAIN_NAME allow_stop_once=
 
 			ocf_log info "Issuing graceful shutdown request for domain ${DOMAIN_NAME}."
 

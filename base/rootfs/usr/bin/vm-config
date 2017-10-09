@@ -30,6 +30,7 @@ GetOptions(
 	"show-memory"		=> \$opts{show_memory},
 	"show-vcpus"		=> \$opts{show_vcpu},
 	"show-boot-order"	=> \$opts{show_boot_order},
+	"show-disk-hosts"	=> \$opts{show_disk_hosts},
 
 	"boot-order|o=s"	=> \$opts{boot_order},
 
@@ -60,6 +61,7 @@ if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
 		show_memory($vm) if $opts{show_memory};
 		show_vcpus($vm) if $opts{show_vcpus};
 		show_boot_order($vm) if $opts{show_boot_order};
+		show_disk_hosts($vm) if $opts{show_disk_hosts};
 	}
 }
 else {
@@ -148,6 +150,14 @@ sub show_boot_order
 	}
 }
 
+sub show_disk_hosts
+{
+	my $vm = shift;
+
+	my @hosts = $vm->get_disk_hosts();
+	print join("\n", @hosts) . "\n";
+}
+
 __END__
 
 =head1 NAME
@@ -179,6 +189,7 @@ vm_name
   --show-memory            Show the memory configuration.
   --show-vcpus             Show the vcpus configuration.
   --show-boot-order        Show the boot order configuration.
+  --show-disk-hosts        Show all hosts that attached disks exist on.
 
   If any 'show' option is specified, all 'set' options are ignored.
 

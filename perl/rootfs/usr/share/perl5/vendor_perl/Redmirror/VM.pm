@@ -1166,6 +1166,18 @@ sub get_disk_qty
 	return scalar($self->get_disks());
 }
 
+sub get_disk_hosts
+{
+	my $self = shift;
+
+	my %disk_hosts;
+	foreach my $disk ($self->get_disks()) {
+		$disk_hosts{$_}++ foreach ( $disk->get_hosts() );
+	}
+
+	return keys(%disk_hosts);
+}
+
 sub get_drbd_disks
 {
 	my $self = shift;

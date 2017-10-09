@@ -80,7 +80,7 @@ sub get_pool
 
 	my @pools = $self->get_pools($pool_name);
 	if (@pools > 1) {
-		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in redmirror.conf", data => \@pools);
+		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in /etc/redmirror/redmirror.conf", data => \@pools);
 	}
 
 	return $pools[0];
@@ -1371,7 +1371,12 @@ sub vm_add_from_snapshot
 	# If the VM being imported is not getting a new name, then don't make any changes
 	# such as UUID and MAC addresses.
 	if ($vmname eq $new_name) {
-		@drbd_names = map { "${date}_${tag}_" . $_->get_name() } @snap_disks;
+		@drbd_names = map { 
+			Redmirror::Device::Disk::_snapshot_name(
+				name => $_->get_name(),
+				tag => $tag,
+				date => $date)
+		} @snap_disks;
 	}
 	else {
 		$snap->set_name($new_name);
@@ -1381,7 +1386,12 @@ sub vm_add_from_snapshot
 
 		my $i = 0;
 		foreach my $snap_disk (@snap_disks) {
-			push(@drbd_names, "${date}_${tag}_" . $snap_disk->get_name() . ":${new_name}_$i");
+			push(@drbd_names,
+				Redmirror::Device::Disk::_snapshot_name(
+					name => $snap_disk->get_name(),
+					tag => $tag,
+					date => $date)
+				. ":${new_name}_$i");
 			$i++;
 		}
 

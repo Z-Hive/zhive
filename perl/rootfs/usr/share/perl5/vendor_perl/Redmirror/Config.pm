@@ -218,7 +218,7 @@ sub _fetch_config
 
 	my $config = $self->{config_hash};
 
-	if (! defined($config) || ! defined($config->{$x})) {
+	if (! defined($config) || ! exists($config->{$x})) {
 		throw("Cannot find config for $x.");
 	}
 
