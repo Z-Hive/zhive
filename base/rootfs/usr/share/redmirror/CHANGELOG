@@ -1,3 +1,9 @@
+bb0f544 /usr/bin/luks-gpg * Fixed bug where failed VMs with luks volumes were not being cleaned   up as intended.
+0d8d2ae Redmirror::VM * Added method get_disk_hosts
+4c5f488 Updated get_hosts in Redmirror::Device::Disk
+fea7a13 Redmirror::Config * Added drbd->first_port and drbd->first_minor as configured values
+8f78d7a Updated TODO
+d285d76 rpmbuild redmirror-perl-1.4-6.el7
 b592cce rpmbuild redmirror-1.4-5.el7
 2c9d65e /usr/bin/drbd-add * Fixed error printout
 77435d4 Improved how Redmirror detects that a node is online on startup
