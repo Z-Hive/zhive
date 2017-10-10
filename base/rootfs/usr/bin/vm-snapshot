@@ -48,8 +48,13 @@ GetOptions(
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!@ARGV) {
+if (!@ARGV && ! $list) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
+}
+
+if (@ARGV && ($list || $delete)) {
+	print STDERR "--list and --delete do not take additional arguments: " . join(", ", @ARGV) . "\n";
+	exit 1;
 }
 
 my $exit = 0;
@@ -115,14 +120,16 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
 =head2 Optional:
 
   --tag|-t             <tag> Tag to use for the snapshot(s).
-  --exclude-newest|-e  <num> List all but the newest <num> snapshots.
   --date|-d           <date> Date to use for the snapshot(s).
-  --date-min|-m       <date> Early snapshot date to list.
-  --date-max|-M       <date> Latest snapshot date to list.
   --pause|-p                 Pause each VM while it is being snapshot.
   --deadline|-d              Number of minutes to spread out snapshots.
   --list|-l                  List snapshots rather than creating them.
   --delete                   Delete snapshots rather than create them.
+  --name|n            <name> Name of the VM for which to list/delete
+                             snapshots.
+  --date-min|-m       <date> Early snapshot date to list/delete.
+  --date-max|-M       <date> Latest snapshot date to list/delete.
+  --exclude-newest|-e  <num> List/delete all but the newest <num> snapshots.
 
   Note that --date-min and --date-max can be partial dates (e.g. 2017-07-21 is
   acceptable). Also note that --tag is required when specifying --delete or
