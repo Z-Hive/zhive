@@ -51,8 +51,6 @@ Release:
 
 	* Test vm-migrate and make sure it does not hang
 
-	* Make all pod2usage STDERR
-
 	* write split-brain auto recover in drbd triggers
 
 	* hv-standby logic
