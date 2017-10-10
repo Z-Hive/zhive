@@ -525,7 +525,7 @@ VirtualDomain_Stop() {
 			# For example if it fails to migrate, we do not want pacemaker to forcefully shut it down.
 			MANUAL_STOP=`crm_resource -q --resource $OCF_RESOURCE_INSTANCE |grep 'name="target-role" value="Stopped"'`
 			if [ -z "$MANUAL_STOP" ] && ! ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key allow_stop_once); then
-				ocf_exit_reason "A manual shutdown was not issued. Refusing to shut down ${DOMAIN_NAME}."
+				ocf_exit_reason "Refused to shut down, but stop requested by Pacemaker."
 				return $OCF_ERR_GENERIC
 			fi
 
@@ -865,7 +865,8 @@ vm_can_start()
 		role=`$DRBDADM role $DRBD_VOL`
 
 		if [[ "$role" =~ Primary$ ]]; then
-			ocf_log  error "The DRBD volume is $role! Will not start ${OCF_RESOURCE_INSTANCE}"
+			ocf_log error "The DRBD volume is $role! Will not start ${OCF_RESOURCE_INSTANCE}"
+			ocf_exit_reason "DRBD $DRBD_VOL is $role, but role must not be remotely primary."
 			return $OCF_ERR_GENERIC
 		fi
 	done
@@ -876,6 +877,11 @@ vm_can_start()
 vm_can_migrate()
 {
 	target_node=$1
+
+	if pcs node attribute $target_node |grep -q disable_migration=true; then
+		ocf_exit_reason "Migration is disabled by node attribute on ${target_node}."
+		return $OCF_ERR_GENERIC
+	fi
 
 	RSS=$(virsh dommemstat $DOMAIN_NAME |grep ^rss |cut -d ' ' -f2)
 	RSS_INFLATE=$(((110 * $RSS) / 100))

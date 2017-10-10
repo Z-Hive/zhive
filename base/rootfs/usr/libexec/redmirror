@@ -123,10 +123,18 @@ stop()
 
 	. /etc/redmirror/functions
 
+	pcs node attribute $(hostname) disable_migration=true
+
+	# Really we only need to wait for migrations that this node is
+	# involved with, but for now wait for all migrations to complete.
+	while vm-list --quiet --role migrating @all; do
+		sleep .3;
+	done
+
 	VMS=$(vm-list --started --host $(hostname) @all)
 	for VM in $VMS; do
 		DISK_HOSTS=$(vm-config --show-disk-hosts $VM)
-		ONLINE_DISK_HOSTS=$(hv-list --online $DISK_HOSTS)
+		ONLINE_DISK_HOSTS=$(hv-list --online --active $DISK_HOSTS)
 
 		if [ 0$(echo $ONLINE_DISK_HOSTS |wc -w) -le 1 ]; then
 			if [ "$ONLINE_DISK_HOSTS" = "$(hostname)" ]; then
@@ -144,6 +152,8 @@ stop()
 	else
 		pcs cluster standby $(hostname)
 	fi
+
+	pcs node attribute $(hostname) disable_migration=
 
 	COUNT=1
 	while drbdadm role all 2> /dev/null |grep -q ^Primary; do
