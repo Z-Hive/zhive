@@ -1,3 +1,10 @@
+104c04e Updated TODO
+7d08c79 Updated pod2usage to output as STDERR
+d5aa6d1 Redmirror::VM * Added class variable 'vm_role'
+49914ce /usr/libexec/redmirror * Added logic in stop to prevent VMs from being migrated to the node   being stopped by setting node meta attribute disable_migration=true
+85a1d2c Updated TODO
+d63b2bc Updated TODO
+556f7f7 rpmbuild redmirror-luks-1.4-2.el7
 ff53557 rpmbuild redmirror-1.4-6.el7
 4576eea rpmbuild redmirror-perl-1.4-7.el7
 bb0f544 /usr/bin/luks-gpg * Fixed bug where failed VMs with luks volumes were not being cleaned   up as intended.
