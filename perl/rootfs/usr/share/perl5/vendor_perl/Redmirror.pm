@@ -1999,6 +1999,7 @@ sub vm_list
 		$obj->{vm_failed} = $r->{failed} eq 'true' ? 1 : 0;
 		$obj->{vm_failure_reason} = $r->{failure_reason} if $obj->{vm_failed};
 		$obj->{vm_unmanaged} = $r->{managed} eq 'false' ? 1 : 0;
+		$obj->{vm_role} = $r->{role};
 
 		if ($r->{active} eq 'true') {
 			my @a;
@@ -2038,6 +2039,7 @@ sub _vm_list_match
 	return 0 if $opt->{notfailed} && $r->{failed} eq 'true';
 	return 0 if $opt->{unmanaged} && $r->{managed} eq 'true';
 	return 0 if $opt->{managed} && $r->{managed} eq 'false';
+	return 0 if $opt->{role} && lc($r->{role}) ne lc($opt->{role});
 
 	return 1;
 }

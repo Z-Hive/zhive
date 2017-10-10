@@ -36,13 +36,27 @@ sub resize
 	}
 }
 
+# To get the ll_dev we must assume that if it ends in -luks and it is
+# not open, that is must be a DRBD volume. This may not hold true forever,
+# but for Redmirror today it is sufficient.
 sub get_ll_dev
 {
 	my $self = shift;
 
-	my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
+	my $ret;
+	if (-b $self->{path}) {
+		my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
+		$ret = Redmirror::Device::Disk->detect(major => $major, minor => $minor);
+	}
+	else {
+		my $p = $self->{path};
+		$p =~ s!^.*/!!;
+		$p =~ s!-luks$!!;
 
-	return Redmirror::Device::Disk->detect(major => $major, minor => $minor);
+		$ret = Redmirror::Device::Disk::DRBD->new(name => $p);
+	}
+
+	return $ret;
 }
 
 1;

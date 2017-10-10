@@ -26,7 +26,8 @@ use Pod::Usage;
 
 my %opts;
 GetOptions(
-	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
+	"nowait"	=> \$opts{nowait},
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1) && exit 1;
 
 my @vm_names = @ARGV;
@@ -35,7 +36,7 @@ if (!@vm_names) {
 }
 
 my $r = Redmirror->new();
-$r->vm_start(@vm_names);
+$r->vm_start(\%opts, @vm_names);
 
 exit 0;
 
@@ -67,6 +68,7 @@ See L<vm-list(8)> for more information about these arguments.
 
 =head2 Optional:
 
+  --nowait    Do not wait for vm-start to complete.
   --debug|-D  Add additional debugging information for errors.
 
 

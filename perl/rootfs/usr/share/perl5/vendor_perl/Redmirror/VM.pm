@@ -61,6 +61,7 @@ sub _class_vars_serializable
 		vm_unmanaged		=> 'int_t',
 		vm_failed			=> 'int_t',
 		vm_failure_reason	=> 'freetext_t',
+		vm_role				=> 'name_t',
 	};
 }
 

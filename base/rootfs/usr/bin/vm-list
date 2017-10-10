@@ -37,6 +37,7 @@ GetOptions(
 	"quiet|q"		=> \$opts{quiet},
 
 	"host=s"	=> \$filter_opts{host},
+	"role=s"	=> \$filter_opts{role},
 
 	"started"	=> \$filter_opts{started},
 	"stopped"	=> \$filter_opts{stopped},
@@ -119,7 +120,7 @@ List the VM(s) and/or VM group(s) filtered by the given options.
 
 (vm|@group) [...]
 
-@group lists the VMsthe specified group. @all implicitly lists all VMs
+@group lists the VMs in the specified group. @all implicitly lists all VMs
 managed by Redmirror. You can list as many groups and VMs as you wish.
 
 
@@ -135,6 +136,7 @@ managed by Redmirror. You can list as many groups and VMs as you wish.
   --notfailed     Display only VMs that are not failed
 
   --host <hv>     Display only VMs assigned to <hv>
+  --role <role>   Display only VMs with the role <role>
   --locate        Same as -o vm_name,vm_location
   --order|-o      Changes column order
   --delimiter|-d  Changes column delimiter
@@ -143,6 +145,8 @@ managed by Redmirror. You can list as many groups and VMs as you wish.
 
   --debug|-D      Add additional debugging information for errors.
 
+  Valid roles are those specified by Pacemaker which includes at least
+  'Started', 'Stopped', and 'Migrating'.
 
 =head1 SEE ALSO
 

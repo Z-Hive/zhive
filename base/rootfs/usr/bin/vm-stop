@@ -30,6 +30,7 @@ GetOptions(
 	"power-cycle|c"	=> \$opts{power_cycle},
 	"reset|R"		=> \$opts{reset},
 	"destroy|d"		=> \$opts{destroy},
+	"nowait"		=> \$opts{nowait},
 	"force|f"		=> \$opts{force},
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
@@ -117,6 +118,7 @@ See L<vm-list(8)> for more information about these arguments.
   --reset|-R        Reset each VM.
   --power-cycle|-c  Power Cycle each VM.
   --destroy|-d      Force-stop the VM(s) instead of shutting them down.
+  --nowait          Do not wait for vm-stop to complete.
   --force|-f        Used in conjunction with --destroy or --reset
                     to skip prompt.
 

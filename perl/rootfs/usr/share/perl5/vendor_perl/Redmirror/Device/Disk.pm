@@ -235,6 +235,10 @@ sub _detect_class
 	}
 
 	if ($args{major} == 253) {
+		if (! -b $args{path} && $args{path} =~ m!/mapper/.*-luks$!) {
+			return 'Redmirror::Device::Disk::DM::LUKS';
+		}
+
 		# TODO: dmsetup table could be optimized by directly calling
 		# ioctl(DM_TABLE_STATUS) on /dev/mapper/control
 		my $table = popen('dmsetup', 'table', $args{path});
