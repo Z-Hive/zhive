@@ -1,3 +1,4 @@
+4814e28 rpmbuild redmirror-perl-1.4-8.el7
 6e074aa rpmbuild redmirror-1.4-7.el7
 104c04e Updated TODO
 7d08c79 Updated pod2usage to output as STDERR
