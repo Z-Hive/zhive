@@ -1,3 +1,6 @@
+87a010c updated vm-snapshot documentation
+fa428a7 /usr/bin/vm-snapshot * Fixed issue where usage was not displayed when no arguments were passed * Added error for if --list or --delete were specified but arguments   were passed (since --delete and --list do not take arguments). * Updated documentation
+ed14b41 rpmbuild redmirror-1.4-8.el7
 7bee10d Added help output for empty list passed to vm-snapshot
 907f719 rpmbuild redmirror-luks-1.4-3.el7
 4814e28 rpmbuild redmirror-perl-1.4-8.el7
