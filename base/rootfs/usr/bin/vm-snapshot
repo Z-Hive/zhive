@@ -48,6 +48,10 @@ GetOptions(
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
+if (!@ARGV) {
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
+}
+
 my $exit = 0;
 
 if ($delete && !$opts{tag}) {
@@ -68,20 +72,14 @@ elsif ($delete) {
 }
 else {
 	my @vm_names = @ARGV;
-	if (!@vm_names) {
-		print STDERR "You must specify a list of VMs to snapshot.\n";
-		$exit = 1;
-	}
-	else {
-		my @list = $r->vm_snapshot(\%opts, @vm_names);
+	my @list = $r->vm_snapshot(\%opts, @vm_names);
 
-		if (!$quiet) {
-			if (@list) {
-				print join("\n", map { $_->snapshot_name() } @list) . "\n";
-			}
-			else {
-				$exit = 1;
-			}
+	if (!$quiet) {
+		if (@list) {
+			print join("\n", map { $_->snapshot_name() } @list) . "\n";
+		}
+		else {
+			$exit = 1;
 		}
 	}
 }
