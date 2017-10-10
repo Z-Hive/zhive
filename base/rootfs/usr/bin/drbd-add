@@ -38,11 +38,11 @@ GetOptions(
 	"local-only|l"		=> \$opts{local_only},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or pod2usage(-verbose => 1) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 my @drbds = @ARGV;
 if (!@drbds) {
-	pod2usage(-verbose => 1) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my $r = Redmirror->new();

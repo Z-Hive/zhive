@@ -41,10 +41,10 @@ GetOptions(
 	"timeout|t=i"		=> \$opts{timeout},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or pod2usage(-verbose => 1) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (! defined($ARGV[0])) {
-	pod2usage(-verbose => 1) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my $r = Redmirror->new();

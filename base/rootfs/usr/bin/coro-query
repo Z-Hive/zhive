@@ -33,7 +33,7 @@ GetOptions(
 
 	"cfg-node-count"	=> \$opts{cfg_node_count},
 	"joined-node-count"	=> \$opts{joined_node_count},
-) or pod2usage(-verbose => 1) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (!open(IN, "corosync-cmapctl|")) {
 	print STDERR "Unable to run corosync-cmapctl: $!.\n";
@@ -104,7 +104,7 @@ elsif ($opts{host}) {
 	}
 	else {
 		print STDERR "Missing host query specifier.\n";
-		pod2usage(-verbose => 1) && exit 1;
+		pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 	}
 }
 elsif ($opts{list_hosts}) {
@@ -115,7 +115,7 @@ elsif ($opts{list_hosts}) {
 }
 else {
 	print STDERR "Unknown query.\n";
-	pod2usage(-verbose => 1) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 exit 0;

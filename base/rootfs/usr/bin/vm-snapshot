@@ -43,10 +43,10 @@ GetOptions(
 	"quiet|q"				=> \$quiet,
 	"delete"				=> \$delete,
 
-	"help|h"				=> sub { pod2usage(-verbose => 1) && exit 0 },
+	"help|h"				=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
-) or pod2usage(-verbose => 1) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 my $exit = 0;
 

@@ -42,16 +42,16 @@ GetOptions(
 	"from-snapshot|S=s"		=> \$opts{from_snapshot},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
-) or pod2usage(-verbose => 1) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (! defined($vm_opts{template}->{name})) {
 	print STDERR "Missing required argument name.\n";
-	 pod2usage(-verbose => 1) && exit 1;
+	 pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 if ($vm_opts{template}->{name} =~ m/^\d+/) {
 	print STDERR "VM name cannot start with a number. Aborting.\n";
-	pod2usage(-verbose => 1) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my $index = 1;
@@ -79,7 +79,7 @@ if ($vm_opts{type}) {
 
 if (! defined($vm_opts{template}->{memory})) {
 	print STDERR "Missing required argument memory.\n";
-	pod2usage(-verbose => 1) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 if (@{ $opts{isos} } > 2) {

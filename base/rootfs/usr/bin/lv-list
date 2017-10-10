@@ -40,10 +40,10 @@ GetOptions(
 	"quiet|q"			=> \$quiet,
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
-) or pod2usage(-verbose => 1) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (!@ARGV && !$show_all) {
-	pod2usage(-verbose => 1) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
@@ -63,7 +63,7 @@ if ($exclude_newest &&
 		|| $list_opts{date_min}
 		|| $list_opts{date_max})) {
 	print STDERR "--exclude-newest can only be used if another list option is used as well.\n\n";
-	pod2usage(-verbose => 1) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 $list_opts{path} = \@ARGV if @ARGV;
