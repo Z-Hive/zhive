@@ -42,6 +42,7 @@ GetOptions(
 	"active"			=> sub { $filter_opts{standby} = 'false' },
 	"standby"			=> sub { $filter_opts{standby} = 'true' },
 	"is-dc"				=> sub { $filter_opts{is_dc} = 'true' },
+	"attribute=s"		=> \@{ $filter_opts{attribute} },
 
 	"id=i"				=> \$filter_opts{id},
 
@@ -114,11 +115,14 @@ managed by Redmirror. You can list as many groups and HVs as you wish.
 
 =head2 Optional:
 
-  --online       List online hypervisors
-  --offline      List offline hypervisors
-  --active       List active hypervisors
-  --standby      List standby hypervisors
-  --is_dc        List the domain controller
+  --online        List online hypervisors
+  --offline       List offline hypervisors
+  --active        List active hypervisors
+  --standby       List standby hypervisors
+  --is_dc         List the domain controller
+  --attribute     List hypervisors with the specified attributes in the
+                  form var=val. This option can be specified as many
+                  times as you want.
 
   --host <hv>     List specified hypervisor
   --id N          List hypervisor with id N

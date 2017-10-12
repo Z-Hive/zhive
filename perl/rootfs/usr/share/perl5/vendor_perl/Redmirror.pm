@@ -815,9 +815,15 @@ sub hv_list
 		$obj->{hv_is_dc} = $hv->{is_dc} eq 'true' ? 1 : 0;
 		$obj->{hv_node_id} = int $hv->{id} || undef;
 		$obj->{hv_resources_running} = int $hv->{resources_running} || undef;
+		$obj->{hv_attributes} = $hv->{attributes};
 	}
 
-	my @hvs = grep { _hv_list_match($opts, $xml->{$_}) } $self->_get_hvs(@list);
+	my $attrs = delete($opts->{attribute});
+
+	my @hvs = grep {
+			_hv_list_match($opts, $xml->{$_})
+			&& _hv_list_attr_match($attrs, $xml->{$_}->{attributes});
+		} $self->_get_hvs(@list);
 
 	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
 }
@@ -837,6 +843,21 @@ sub _hv_list_match
 
 	foreach my $key (keys %{ $opt }) {
 		return 0 if (defined($opt->{$key}) && defined($h->{$key}) && $opt->{$key} ne $h->{$key});
+	}
+
+	return 1;
+}
+
+sub _hv_list_attr_match
+{
+	my ($opt, $h) = @_;
+
+	return 0 unless defined($h);
+
+	foreach my $attr (@$opt) {
+		my ($key, $value) = split('=', $attr);
+		return 0 unless defined($h->{$key});
+		return 0 if ($h->{$key} ne $value);
 	}
 
 	return 1;
@@ -2065,7 +2086,7 @@ sub _crm_mon
 		$self->throw("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
 	}
 
-	$self->{_crm_mon_xml} = XML::LibXML::Simple::XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource', 'failure' ]);
+	$self->{_crm_mon_xml} = XML::LibXML::Simple::XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource', 'failure', 'attribute' ], ContentKey => '-value');
 
 	my $xml = $self->{_crm_mon_xml};
 
@@ -2093,6 +2114,15 @@ sub _crm_mon
 
 	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
 		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
+
+		if (defined($xml->{node_attributes}) && defined($xml->{node_attributes}->{node})) {
+			foreach my $node (keys(%{ $xml->{node_attributes}->{node} })) {
+				next unless defined($xml->{node_attributes}->{node}->{$node});
+				next unless ref($xml->{node_attributes}->{node}->{$node});
+				next unless defined($xml->{node_attributes}->{node}->{$node}->{attribute});
+				$self->{_crm_mon_xml_nodes}->{$node}->{attributes} = $xml->{node_attributes}->{node}->{$node}->{attribute};
+			}
+		}
 	}
 	else {
 		$self->throw("Unable to find node tree from crm_mon.");

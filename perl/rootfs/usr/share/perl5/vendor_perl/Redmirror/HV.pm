@@ -31,6 +31,7 @@ sub _class_vars_serializable
 		hv_is_dc				=> 'int_t',
 		hv_maint_mode			=> 'int_t',
 		hv_standby				=> 'int_t',
+		hv_attributes			=> 'HASH',
 	};
 }
 
