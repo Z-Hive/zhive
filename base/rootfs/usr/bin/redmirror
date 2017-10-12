@@ -22,6 +22,7 @@ use warnings;
 use Redmirror::Config;
 use Redmirror::Common;
 
+use Sys::Hostname;
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
@@ -77,6 +78,12 @@ if (defined($opts{init}) || defined($opts{add})) {
 }
 
 if (defined($opts{init})) {
+	my @configured_nodes = get_configured_nodes();
+	if (grep { hostname() } @configured_nodes) {
+		print STDERR "This host already a member of Redmirror.\n";
+		exit 1;
+	}
+
 	my @rings;
 	my $host;
 	if ($opts{init}) {
@@ -84,7 +91,7 @@ if (defined($opts{init})) {
 	}
 
 	# Make sure the host defined matches our hostname.
-	$rings[0] = popen('hostname');
+	$rings[0] = hostname();
 	chomp($rings[0]);
 	$host = $rings[0];
 
@@ -125,6 +132,7 @@ if (defined($opts{init})) {
 		system(qw/redmirror-api systemctl start redmirror/);
 		system(qw/pcs property set stonith-enabled=false/);
 		system(qw/pcs property set no-quorum-policy=ignore/);
+		system(qw!pcs alert create id=redmirror-pcs-events path=/usr/libexec/redmirror-pcs-alert!);
 		if (!$opts{disable_lsyncd}) {
 			system(qw/redmirror-api systemctl enable redmirror-lsyncd/);
 		}
@@ -157,6 +165,12 @@ if (defined($opts{add})) {
 	foreach my $hoststring (@ARGV) {
 		my @rings = split(/,/, $hoststring);
 		my $host = shift(@rings);
+
+		my @configured_nodes = get_configured_nodes();
+		if (grep { $host } @configured_nodes) {
+			print STDERR "The host $host is already a member of Redmirror.\n";
+			next;
+		}
 
 		print "\n============= Adding host $host =============\n";
 
@@ -355,6 +369,17 @@ sub check
 	}
 
 	return $return;
+}
+
+sub get_configured_nodes
+{
+	my @nodes;
+	if (open(my $fh, '<', '/etc/corosync/corosync.conf')) {
+		@nodes = grep { $_ =~ m!ring0_addr! && chomp($_) && $_ =~ s/^\s*ring0_addr:\s*// } <$fh>;
+		close($fh);
+	}
+
+	return @nodes;
 }
 
 sub usage

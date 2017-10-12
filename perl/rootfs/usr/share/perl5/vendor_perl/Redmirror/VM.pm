@@ -1035,11 +1035,24 @@ sub import_xml
 	my $vm = Redmirror::VM->new(vm_name => $name);
 	$vm->libvirt_define($xml);
 
+	my $op_settings = Redmirror::Config->ocf->op();
 	my $cib = Redmirror::Pacemaker::CIB->new();
 	$cib->add(qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
 			'config=' . Redmirror::Config->paths->libvirt->qemu() . "/$name.xml",
 			'hypervisor=qemu:///system',
 			'migration_transport=ssh',
+			qw/op monitor/,
+				'interval=' . $op_settings->monitor->interval(),
+				'timeout=' . $op_settings->monitor->timeout(),
+			qw/op start/,
+				'timeout=' . $op_settings->start->timeout(),
+			qw/op stop/,
+				'timeout=' . $op_settings->stop->timeout(),
+			qw/op migrate_to/,
+				'timeout=' . $op_settings->migrate_to->timeout(),
+				'on-fail=' . $op_settings->migrate_to->on_fail(),
+			qw/op migrate_from/,
+				'timeout=' . $op_settings->migrate_from->timeout(),
 			'meta',
 				'allow-migrate=true',
 				'start_prio=50',

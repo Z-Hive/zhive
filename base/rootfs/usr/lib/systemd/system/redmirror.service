@@ -39,6 +39,13 @@ RemainAfterExit=yes
 StandardOutput=journal
 StandardError=journal
 
+# Systemd does not have a wait forever option, so this will timeout in
+# 1 year. It is critical that Redmirror not timeout because it can cause
+# virtual machines to crash instead of shutdown gracefully. If Redmirror
+# does not stop, it is the system administrator's job to find out why
+# virtual machines are not migrating or shutting down properly.
+TimeoutStopSec=1year
+
 ExecStart=/usr/libexec/redmirror start
 ExecStartPost=/usr/libexec/redmirror post-start
 ExecStop=/usr/libexec/redmirror stop

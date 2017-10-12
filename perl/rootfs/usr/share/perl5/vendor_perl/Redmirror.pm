@@ -615,6 +615,10 @@ sub drbd_get_vms
 	my $lock = Redmirror::Lock->new(file => '>/var/lock/redmirror_drbd_get_vms.lock');
 	$lock->lock();
 
+	if (! -e drbd_pcs_cache) {
+		$self->_map_drbd_to_pcs();
+	}
+
 	@vms = $self->_drbd_get_vms_from_cache($drbd);
 
 	if (@vms) {
@@ -768,15 +772,16 @@ sub _drbd_get_vms_from_cache
 {
 	my ($self, $drbd) = @_;
 
-	open(my $fh, '<', drbd_pcs_cache)
-		or $self->throw("Cannot open " . drbd_pcs_cache . ": $!");
+	if (open(my $fh, '<', drbd_pcs_cache)) {
+		my $drbd_name = $drbd->get_name();
+		my @lines = grep { /:\Q$drbd_name\E:/ } <$fh>;
 
-	my $drbd_name = $drbd->get_name();
-	my @lines = grep { /:\Q$drbd_name\E:/ } <$fh>;
+		close($fh);
 
-	close($fh);
+		return map { s/.*://; chomp($_); Redmirror::VM->get_vm_by_name($_) } @lines;
+	}
 
-	return map { s/.*://; chomp($_); Redmirror::VM->get_vm_by_name($_) } @lines;
+	return ();
 }
 
 
@@ -921,7 +926,7 @@ sub vm_stop
 	my @vms = $self->vm_list({ started => 1, notfailed => 1, managed => 1 }, @vm_names);
 
 	if (!@vms) {
-		$self->throw("No started VMs found for the given names. Perhaps they are not running or are in failed states?");
+		$self->throw("No VMs are eligable for stop: Perhaps they are in a failed state, unmanaged, or stopped.");
 	}
 
 	my $cib = Redmirror::Pacemaker::CIB->new();
@@ -1103,7 +1108,7 @@ sub vm_migrate
 	eval { $cib->commit() };
 
 	if (@failed_vms) {
-		$self->throw("The following VM(s) failed to migrate: " . join(' ', map { $_->get_name() } @failed_vms));
+		$self->throw("The following VM(s) failed to migrate: " . join(' ', map { $_->get_name() } @failed_vms), data => \@failed_vms);
 	}
 
 	return 1;

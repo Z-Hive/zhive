@@ -20,8 +20,6 @@
 # Only run this if a virtual machine is failed
 vm-list -q --failed @all || exit 0
 
-. /etc/redmirror/functions
-
 # Get the virtual machine the DRBD volume is attached to, if one exists.
 PCS_RESOURCE=$(drbd-get-vm $DRBD_RESOURCE 2> /dev/null)
 

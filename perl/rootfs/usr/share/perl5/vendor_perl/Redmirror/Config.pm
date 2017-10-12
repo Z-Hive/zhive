@@ -45,6 +45,27 @@ our $global_config = {
 		first_port				=> 7101,
 		first_minor				=> 101,
 	},
+	ocf => {
+		op => {
+			monitor => {
+				interval		=> 10,
+				timeout			=> 300,
+			},
+			start => {
+				timeout			=> 120,
+			},
+			stop => {
+				timeout			=> 300,
+			},
+			migrate_to => {
+				timeout			=> 600,
+				on_fail			=> 'block',
+			},
+			migrate_from => {
+				timeout			=> 600,
+			},
+		},
+	},
 	limits => {
 		concurrent_starts		=> 4,
 		concurrent_shutdowns	=> 4,

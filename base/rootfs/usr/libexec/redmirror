@@ -162,9 +162,8 @@ stop()
 		sleep 1
 		COUNT=$(($COUNT+1))
 		if [ $COUNT -eq 120 ]; then
-			echo "Pacemaker was not successfully set to standby"
-			shutdown -c
-			exit 1
+			echo "Waiting for DRBD disks to become non-primary: " $(drbd-list --primary @all)
+			COUNT=1
 		fi
 	done
 
