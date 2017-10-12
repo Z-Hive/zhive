@@ -21,6 +21,8 @@ Release:
 					* GETTING STARTED
 						* Fill out with steps from fresh deployment
 						* Add/boot first VM
+					* startup/shutdown
+						* dependency ordering & overrides
 		* Perldoc up to date:
 			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
 			* Redmirror::Device::Disk::DM::LVM::LV::Thin
@@ -58,12 +60,6 @@ Release:
 		* Update hv-standby to take a reason and update standby_reason (default to administrative)
 		* redmirror start - if standby_reason = shutdown, unstandby
 		* redmirror stop - if not standby, standby with standby_reason = shutdown
-
-	* Redmirror::Config
-		* ocf op defaults for newly created resources
-			* ocf => op => migrate_to => { timeout => 600 }
-			* Updated VM:import_xml to apply all ops with defaults if defined above.
-			* Remove settings but not actions in ocf script
 
 	* perldoc updates for perl scripts
 
@@ -211,6 +207,10 @@ ocf:
 
 
 ===== Future =====
+	* On shutdown options:
+		* Destroy after timeout
+		* Suspend to disk
+		* Wait forever
 	* bash auto completion:
 		* Maybe include _redmirror_ in the function name
 		* try to get everything in bin to work with bash completion
