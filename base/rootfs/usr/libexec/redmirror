@@ -91,15 +91,15 @@ start()
 
 	redmirror --check
 
-	echo 'Waiting for Pacemaker.'
-	if [ -e '/var/lib/redmirror/standby' ]; then
-		rm /var/lib/redmirror/standby
-	else 
-		while ! hv-list $(hostname) --online --quiet &> /dev/null; do
-			sleep .1
-		done
+	while ! hv-list $(hostname) --online --quiet &> /dev/null; do
+		sleep .1
+	done
+
+	if hv-list --quiet --attribute reason_standby=shutdown $(hostname); then
 		pcs cluster unstandby $(hostname)
+		pcs node attribute $(hostname) reason_standby=
 	fi
+
 	echo 'Pacemaker is ready.'
 }
 
@@ -147,9 +147,8 @@ stop()
 	FAILED_VMS=$(vm-list --failed $VMS)
 	[ -n "$FAILED_VMS" ] && vm-cleanup $FAILED_VMS
 
-	if hv-list --quiet --standby $(hostname); then
-		touch /var/lib/redmirror/standby
-	else
+	if ! hv-list --quiet --standby $(hostname); then
+		pcs node attribute $(hostname) reason_standby=shutdown
 		pcs cluster standby $(hostname)
 	fi
 

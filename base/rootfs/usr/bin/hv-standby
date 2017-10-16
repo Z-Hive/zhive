@@ -40,7 +40,7 @@ if (!defined($hv)) {
 my $cib = Redmirror::Pacemaker::CIB->new();
 
 $cib->add(qw/cluster standby/, $hv);
-$cib->add(qw/node attribute/, $hv, "standby_reason=$opts{reason}");
+$cib->add(qw/node attribute/, $hv, "reason_standby=$opts{reason}");
 $cib->commit();
 
 print "Successfully issued standby to $hv.\n";
