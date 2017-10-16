@@ -1,1 +1,83 @@
-hv-manage
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of Redmirror.
+#
+# Redmirror is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Redmirror is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use Pod::Usage;
+
+unlink('/var/run/redmirror/continue');
+exec(qw/systemctl stop redmirror.service/);
+
+__END__
+
+=head1 NAME
+
+hv-stop
+
+
+=head1 SYNOPSIS
+
+hv-stop
+
+
+=head1 DESCRIPTION
+
+Stop Redmirror on current node.
+
+
+=head1 ARGUMENTS
+
+N/A
+
+
+=head1 OPTIONS
+
+N/A
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<hv-list(8)>, L<hv-start(8)>, L<hv-standby(8)>,
+L<hv-unstandby(8)>, L<Redmirror(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

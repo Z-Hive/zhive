@@ -852,6 +852,10 @@ sub _hv_list_attr_match
 {
 	my ($opt, $h) = @_;
 
+	if (! defined($opt) || ! @$opt) {
+		return 1;
+	}
+
 	return 0 unless defined($h);
 
 	foreach my $attr (@$opt) {

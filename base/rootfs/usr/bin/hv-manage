@@ -37,7 +37,9 @@ case $SCRIPT in
 		rm -f /var/run/redmirror/continue
 	;;
 	hv-standby)
+		REASON='administrative'
 		if pcs cluster standby "$HV"; then
+			pcs node attribute $HV standby_reason=$REASON
 			echo "$HV successfully set to standby"
 		else
 			echo >&2 "Failed to standby ${HV}."
@@ -46,6 +48,7 @@ case $SCRIPT in
 	;;
 	hv-unstandby)
 		if pcs cluster unstandby "$HV"; then
+			pcs node attribute $HV standby_reason=
 			echo "$HV successfully set to unstandby"
 		else
 			echo >&2 "Failed to unstandby ${HV}."
