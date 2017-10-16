@@ -55,12 +55,6 @@ Release:
 
 	* write split-brain auto recover in drbd triggers
 
-	* hv-standby logic
-		* re-write in perl
-			* Update hv-standby to allow user to specify a reason
-		* redmirror start - if standby_reason = shutdown, unstandby
-		* redmirror stop - if not standby, standby with standby_reason = shutdown
-
 	* perldoc updates for perl scripts
 
 	* redmirror --init
