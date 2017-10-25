@@ -48,19 +48,20 @@ GetOptions(
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!@ARGV && ! $list) {
-	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
+if (! @ARGV && ! $list) {
+	pod2usage(-verbose => 1, -output => \*STDERR) unless $quiet;
+	exit 1;
 }
 
 if (@ARGV && ($list || $delete)) {
-	print STDERR "--list and --delete do not take additional arguments: " . join(", ", @ARGV) . "\n";
+	print STDERR "--list and --delete do not take additional arguments: " . join(", ", @ARGV) . "\n" unless $quiet;
 	exit 1;
 }
 
 my $exit = 0;
 
 if ($delete && !$opts{tag}) {
-	print STDERR "You must specify --tag when using --delete.\n";
+	print STDERR "You must specify --tag when using --delete.\n" unless $quiet;
 	exit 1;
 }
 
