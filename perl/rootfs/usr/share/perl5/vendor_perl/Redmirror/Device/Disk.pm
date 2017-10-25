@@ -101,9 +101,11 @@ sub get_name
 {
 	my $self = shift;
 
+	return $self->{name} if $self->{name};
+
 	my $path = $self->get_path();
 	if (! defined($path)) {
-		$self->throw("Path is undefined.");
+		$self->throw("get_name: Name and path are undefined.");
 	}
 
 	$path =~ s!.*/!!; # basename

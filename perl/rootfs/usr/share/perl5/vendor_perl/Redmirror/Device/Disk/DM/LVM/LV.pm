@@ -49,7 +49,7 @@ sub new
 		$args{name} //= $2;
 	}
 
-	if (!ref($args{vg})) {
+	if (! ref($args{vg})) {
 		$args{vg} = Redmirror::Device::Disk::DM::LVM::VG->new(name => $args{vg});
 	}
 	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
@@ -57,8 +57,9 @@ sub new
 	return $class->SUPER::new(%args, major => 253);
 }
 
-# Rename will use tags and dates to rename a volume to something like 2017-04-05-11-56-15_manual_vm-template
-# unless "name" is passed as an argument, in which case it uses that name exactly.
+# Rename will use tags and dates to rename a volume to something like
+# 2017-04-05_11-56-15_manual_vm-template unless "name" is passed as an
+# argument, in which case it uses that name exactly.
 sub rename
 {
 	my ($self, %args) = @_;
@@ -97,21 +98,6 @@ sub resize
 	}
 
 	return 1;
-}
-
-sub get_path
-{
-	my $self = shift;
-	my $vg = $self->{vg}->get_name();
-
-	return "/dev/$vg/" . $self->{name};
-}
-
-sub get_name
-{
-	my $self = shift;
-
-	return $self->{name};
 }
 
 sub get_vg

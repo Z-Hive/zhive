@@ -28,7 +28,7 @@ sub get_table
 	my $self = shift;
 
 	my $table = popen(qw/dmsetup table/, $self->{path});
-	chomp $table;
+	chomp($table);
 
 	return split(/\s+/, $table);
 }
