@@ -49,13 +49,23 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	* Check for an update for device-mapper-persistent-data
+	* lsyncd iso download corruption:
+		https://www.google.com/search?q=lsyncd+only+on+file+close
+		https://github.com/axkibe/lsyncd/issues/394
+		https://github.com/axkibe/lsyncd/issues/256
 
-	* Test vm-migrate and make sure it does not hang
+	* drbd-snapshot fails if there is a single node pacemaker but drbd
+	  resources reference some other node. It's fine, but it should say
+	  "other node is not part of pacemaker, use --local".
+
+	* Check for an update for device-mapper-persistent-data
 
 	* write split-brain auto recover in drbd triggers
 
 	* perldoc updates for perl scripts
+
+	* lvcreate -T thin -L 16t:
+		* Selected chunk size 64.00 KiB cannot address more then 15.81 TiB of thin pool data space.
 
 	* redmirror --init
 		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
