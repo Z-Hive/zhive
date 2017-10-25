@@ -1225,7 +1225,7 @@ sub vm_snapshot
 	}
 
 	if (@exceptions) {
-		$self->throw("Exceptions found while snapshotting VMs", exception_list => \@exceptions);
+		$self->throw("Exceptions found while snapshotting VMs.", exception_list => \@exceptions);
 	}
 
 	return sort { $a->snapshot_name() cmp $b->snapshot_name() } @return;

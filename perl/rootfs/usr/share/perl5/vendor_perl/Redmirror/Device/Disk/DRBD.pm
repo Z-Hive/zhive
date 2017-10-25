@@ -307,12 +307,23 @@ sub ll_dev_snapshot
 		$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
 	}
 
-	async_send_requests(values(%reqs));
+	async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
 
 	$self->connect() if $disconnect && ! $no_reconnect;
 
+	my @exceptions;
 	foreach my $key (keys %ll_devs) {
-		$ll_devs{$key} = Redmirror::API::Request->result($ll_devs{$key});
+		my $e = Redmirror::API::Request->result_ignored_exception($ll_devs{$key});
+		if ($e) {
+			push(@exceptions, $e);
+		}
+		else {
+			$ll_devs{$key} = Redmirror::API::Request->result($ll_devs{$key});
+		}
+	}
+
+	if (@exceptions) {
+		$self->throw("Failed to snapshot $self->{name} on one or more hosts.", exception_list => \@exceptions);
 	}
 
 	return \%ll_devs;

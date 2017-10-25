@@ -148,8 +148,7 @@ stop()
 	[ -n "$FAILED_VMS" ] && vm-cleanup $FAILED_VMS
 
 	if ! hv-list --quiet --standby $(hostname); then
-		pcs node attribute $(hostname) reason_standby=shutdown
-		pcs cluster standby $(hostname)
+		hv-standby --reason shutdown $(hostname)
 	fi
 
 	pcs node attribute $(hostname) disable_migration=
