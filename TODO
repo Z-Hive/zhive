@@ -49,11 +49,6 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	* lsyncd iso download corruption:
-		https://www.google.com/search?q=lsyncd+only+on+file+close
-		https://github.com/axkibe/lsyncd/issues/394
-		https://github.com/axkibe/lsyncd/issues/256
-
 	* drbd-snapshot fails if there is a single node pacemaker but drbd
 	  resources reference some other node. It's fine, but it should say
 	  "other node is not part of pacemaker, use --local".
