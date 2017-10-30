@@ -51,7 +51,7 @@ ok($drbd->get_secret(), "get_secret");
 ok($drbd->get_hosts(), "get_hosts");
 ok($drbd->get_remote_hosts(), "get_remote_hosts");
 ok($drbd->ll_dev_is_active(), "ll_dev_is_active");
-ok($drbd->ll_dev_exists(), "ll_dev_is_active");
+ok($drbd->ll_dev_exists(), "ll_dev_exists");
 ok($drbd->ll_dev_snapshot(date => $revert_date), "ll_dev_snapshot");
 ok($r->drbd_revert({ date => $revert_date, tag => 'manual' }, $drbd), "drbd_revert");
 ok($snap = $drbd->snapshot(), "snapshot");
