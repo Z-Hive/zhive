@@ -1356,18 +1356,29 @@ sub vm_revert
 			$revert_opts{tag} = $opts->{tag};
 		}
 
-		my $snap = Redmirror::VM::Snapshot->new(%revert_opts, vm_name => $vm->get_name);
+		my $snap = Redmirror::VM::Snapshot->new(%revert_opts, vm_name => $vm->get_name());
 		$vm->libvirt_define($snap->get_xml());
 
+		my @drbds;
 		my @disks = $vm->get_disks();
 		foreach my $disk (@disks) {
-			if (ref($disk) ne 'Redmirror::Device::Disk::DRBD') {
-				$self->throw("vm_revert: Non-DRBD disks are not currently supported");
+			my $drbd;
+			if (ref($disk) eq 'Redmirror::Device::Disk::DM::LUKS') {
+				$drbd = $disk->get_ll_dev();
 			}
-			$disk->waitfor(role => 'Secondary', peer => 'Secondary', timeout => 10);
+			else {
+				$drbd = $disk;
+			}
+
+			if (ref($drbd) ne 'Redmirror::Device::Disk::DRBD') {
+				$self->throw("vm_revert: Only LUKS on top of DRBD and DRBD disks are currently supported.", data => { disk => $disk, ll_dev => $drbd });
+			}
+
+			$drbd->waitfor(role => 'Secondary', peer => 'Secondary', timeout => 10);
+			push(@drbds, $drbd);
 		}
 
-		$self->drbd_revert({ %revert_opts, backup_tag => $backup_tag, backup_date => $backup_date }, @disks);
+		$self->drbd_revert({ %revert_opts, backup_tag => $backup_tag, backup_date => $backup_date }, @drbds);
 
 		if ($vm->{vm_running}) {
 			$vm->enable();
@@ -1424,7 +1435,6 @@ sub vm_add_from_snapshot
 				. ":${new_name}_$i");
 			$i++;
 		}
-
 	}
 
 	my @new_drbds = $self->drbd_add({ from_snapshot => 1 }, @drbd_names);

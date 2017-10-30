@@ -1086,7 +1086,10 @@ sub snapshot
 {
 	my ($self, %args) = @_;
 
-	my $pause = delete($args{pause});
+	# Cannot pause unless the VM is active.
+	my $pause = $args{pause} && $self->is_active();
+	delete($args{pause});
+
 	$self->libvirt_suspend() if $pause;
 
 	my $snap = Redmirror::VM::Snapshot->from_vm($self, %args);

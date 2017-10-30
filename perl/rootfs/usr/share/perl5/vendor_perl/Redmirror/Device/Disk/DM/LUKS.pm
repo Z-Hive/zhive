@@ -21,6 +21,11 @@ use parent 'Redmirror::Device::Disk::DM';
 use strict;
 use warnings;
 
+use Redmirror::Date;
+use Redmirror::Config;
+
+use File::Copy;
+
 sub resize
 {
 	my ($self, $size) = @_;
@@ -57,6 +62,46 @@ sub get_ll_dev
 	}
 
 	return $ret;
+}
+
+sub get_name
+{
+	my $self = shift;
+
+	return $self->{name} if $self->{name};
+
+	my $path = $self->get_path();
+	if (! defined($path)) {
+		$self->throw("get_name: Name and path are undefined.");
+	}
+
+	$path =~ s!^.*/!!; # basename
+	$path =~ s!-luks$!!;
+	$self->{name} = $path;
+
+	return $path;
+}
+
+sub snapshot
+{
+	my ($self, %opts) = @_;
+
+	if (! defined($opts{name})) {
+		$opts{date} //= Redmirror::Date->new();
+		$opts{name} = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->get_name());
+	}
+
+	if ($opts{clone}) {
+		my $path = Redmirror::Config->paths->shared() . "keys/luks/";
+		my $src = "$path/" . $self->get_name() . ".gpg";
+		my $dst = "$path/$opts{name}.gpg";
+		if (! copy($src, $dst)) {
+			$self->throw("Failed to copy GPG key: $!", data => { source => "$src", dest => "$dst" });
+		}
+	}
+
+	my $ll_dev = $self->get_ll_dev();
+	return $ll_dev->snapshot(%opts);
 }
 
 1;
