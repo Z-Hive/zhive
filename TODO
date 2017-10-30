@@ -49,13 +49,14 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* lsyncd
+		* switch to using tmpdir and ignoretmp instead of inplace
+
 	* drbd-snapshot fails if there is a single node pacemaker but drbd
 	  resources reference some other node. It's fine, but it should say
 	  "other node is not part of pacemaker, use --local".
 
 	* Check for an update for device-mapper-persistent-data
-
-	* write split-brain auto recover in drbd triggers
 
 	* perldoc updates for perl scripts
 
@@ -131,7 +132,6 @@ Release:
 
 LUKS:
 	* gpg2 --gen-key
-	* Test vm-revert with LUKs volumes. The metadata does not include the hosts for the DRBD disks
 	* Write luks-gpg --init to create a new GPG user (key) in /root/.gnupg or somewhere better
 	* drbd-clone
 		* when cloning a drbd, clone the luks key (symlink)
