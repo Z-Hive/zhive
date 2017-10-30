@@ -8,6 +8,7 @@ use File::Temp qw/tempfile/;
 use Sys::Hostname;
 
 use Redmirror;
+use Redmirror::Exception;
 use Redmirror::Common;
 use Redmirror::Date;
 use Redmirror::Template;

@@ -315,7 +315,8 @@ sub get_hosts
 	my $self = shift;
 
 	my %hosts;
-	foreach my $ll_dev ($self->get_ll_dev()) {
+	my $ll_dev = $self->get_ll_dev();
+	if ($ll_dev) {
 		my @ll_dev_hosts = $ll_dev->get_hosts();
 		$hosts{$_}++ foreach @ll_dev_hosts;
 	}
@@ -330,6 +331,7 @@ sub get_ll_dev
 {
 	my $self = shift;
 
+	$self->throw("get_ll_dev returns a single lower level device.") if wantarray;
 	return undef;
 }
 
@@ -338,13 +340,7 @@ sub ll_dev_snapshot
 {
 	my ($self, @args) = @_;
 
-	my @ll_dev = $self->get_ll_dev();
-
-	if (@ll_dev > 1) {
-		$self->throw("Snappshotting devices with multiple lower level devices is not implemented.");
-	}
-
-	my $ll_dev = shift(@ll_dev);
+	my $ll_dev = $self->get_ll_dev();
 
 	if (!defined($ll_dev)) {
 		return undef;

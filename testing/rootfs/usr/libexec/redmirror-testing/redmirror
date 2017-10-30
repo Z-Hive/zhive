@@ -7,6 +7,7 @@ use Test::Simple tests => 5;
 use File::Temp qw/tempfile/;
 
 use Redmirror;
+use Redmirror::Exception;
 
 $Redmirror::Exception::DEBUG = 9;
 

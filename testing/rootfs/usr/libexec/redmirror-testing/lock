@@ -7,6 +7,9 @@ use Test::Simple tests => 4;
 use File::Temp qw/tempfile/;
 
 use Redmirror::Lock;
+use Redmirror::Exception;
+
+$Redmirror::Exception::DEBUG = 9;
 
 my $l;
 my ($fh, $randfile) = tempfile();

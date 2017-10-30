@@ -8,6 +8,9 @@ use File::Temp qw/tempfile/;
 
 use Redmirror;
 use Redmirror::Device::Disk::DM::LVM::VG;
+use Redmirror::Exception;
+
+$Redmirror::Exception::DEBUG = 9;
 
 my ($fh, $randname) = tempfile();
 close($fh);

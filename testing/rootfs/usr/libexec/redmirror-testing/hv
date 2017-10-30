@@ -6,8 +6,11 @@ use warnings;
 use Test::Simple tests => 2;
 
 use Redmirror::HV;
+use Redmirror::Exception;
 
 use Sys::Hostname;
+
+$Redmirror::Exception::DEBUG = 9;
 
 my $hv;
 
