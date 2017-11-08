@@ -33,6 +33,10 @@ use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 use Sys::Hostname;
 use POSIX;
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_vars_serializable
 {
 	my $self = shift;
@@ -62,56 +66,9 @@ sub _api_local
 	};
 }
 
-sub detect
-{
-	my ($class, %args) = @_;
-
-	my $disk_type;
-	if ($args{twig}) {
-		$disk_type = $args{twig}->att('device');
-
-		my $path = _get_twig_path($args{twig});
-		if (defined($args{path}) && $args{path} ne $path) {
-			throw("Path and XML::Twig were passed to detect, but the path from the XML does not match the path passed: $path != $args{path}");
-		}
-
-		$args{path} = $path;
-	}
-
-	# If $args{path} is defined, see if it's a block device and get the major/minor.
-	if (! defined($args{major}) && defined($args{path}) && -b $args{path}) {
-		$args{major} = _get_major($args{path});
-		$args{minor} = _get_minor($args{path});
-	}
-
-	$class = _detect_class(%args, disk_type => $disk_type);
-
-	return undef unless $class;
-	return $class->new(%args);
-}
-
-sub get_path
-{
-	my $self = shift;
-
-	return $self->{path};
-}
-
-sub get_name
-{
-	my $self = shift;
-
-	return $self->{name} if $self->{name};
-
-	my $path = $self->get_path();
-	if (! defined($path)) {
-		$self->throw("get_name: Name and path are undefined.");
-	}
-
-	$path =~ s!.*/!!; # basename
-
-	return $path;
-}
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub getsize64
 {
@@ -131,6 +88,13 @@ sub getsize64
 
 	chomp($size);
 	return $size;
+}
+
+sub get_path
+{
+	my $self = shift;
+
+	return $self->{path};
 }
 
 sub get_minor
@@ -168,6 +132,10 @@ sub update_disk_path
 
 	return $path;
 }
+
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
 
 sub _get_twig_path
 {
@@ -266,7 +234,7 @@ sub _detect_class
 }
 
 #################################################################################
-#### Functions that do not belong here ##########################################
+#### Methods that do not belong here ############################################
 #################################################################################
 
 sub _snapshot_name
@@ -306,9 +274,72 @@ sub _snapshot_name_parse
 	return ($date, $tag, $name);
 }
 
-#################################################################################
-#### Functions intended to get overloaded by child classes ######################
-#################################################################################
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub detect
+{
+	my ($class, %args) = @_;
+
+	my $disk_type;
+	if ($args{twig}) {
+		$disk_type = $args{twig}->att('device');
+
+		my $path = _get_twig_path($args{twig});
+		if (defined($args{path}) && $args{path} ne $path) {
+			throw("Path and XML::Twig were passed to detect, but the path from the XML does not match the path passed: $path != $args{path}");
+		}
+
+		$args{path} = $path;
+	}
+
+	# If $args{path} is defined, see if it's a block device and get the major/minor.
+	if (! defined($args{major}) && defined($args{path}) && -b $args{path}) {
+		$args{major} = _get_major($args{path});
+		$args{minor} = _get_minor($args{path});
+	}
+
+	$class = _detect_class(%args, disk_type => $disk_type);
+
+	return undef unless $class;
+	return $class->new(%args);
+}
+
+sub pre_attach
+{
+	my ($self, $vm) = @_;
+
+	my $twig = $self->get_twig;
+	if (defined($twig)) {
+		if (!$self->get_twig_attr('disk.target.dev')) {
+			my $next_letter = $vm->get_next_disk_letter($self->get_twig_attr('disk.target.bus'));
+			$self->set_twig_attr('disk.target.dev' => $next_letter);
+		}
+	}
+
+	return $self->SUPER::pre_attach($vm);
+}
+
+################################################################################
+### Overloadable Methods #######################################################
+################################################################################
+
+sub get_name
+{
+	my $self = shift;
+
+	return $self->{name} if $self->{name};
+
+	my $path = $self->get_path();
+	if (! defined($path)) {
+		$self->throw("get_name: Name and path are undefined.");
+	}
+
+	$path =~ s!.*/!!; # basename
+
+	return $path;
+}
 
 sub get_hosts
 {
@@ -372,27 +403,6 @@ sub clone
 
 	return $self->snapshot(@args, clone => 1);
 }
-
-#################################################################################
-#### Functions overloaded by this class #########################################
-#################################################################################
-
-sub pre_attach
-{
-	my ($self, $vm) = @_;
-
-	my $twig = $self->get_twig;
-	if (defined($twig)) {
-		if (!$self->get_twig_attr('disk.target.dev')) {
-			my $next_letter = $vm->get_next_disk_letter($self->get_twig_attr('disk.target.bus'));
-			$self->set_twig_attr('disk.target.dev' => $next_letter);
-		}
-	}
-
-	return $self->SUPER::pre_attach($vm);
-}
-
-#################################################################################
 
 1;
 __END__

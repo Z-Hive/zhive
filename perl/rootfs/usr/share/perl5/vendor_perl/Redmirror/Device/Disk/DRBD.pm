@@ -34,6 +34,10 @@ use IO::Select;
 use Socket;
 use POSIX;
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_vars_serializable
 {
 	my $self = shift;
@@ -44,6 +48,10 @@ sub _class_vars_serializable
 		hosts	=> 'ARRAY',
 	};
 }
+
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub new
 {
@@ -275,85 +283,6 @@ sub resize
 	return 1;
 }
 
-sub ll_dev_snapshot
-{
-	my ($self, %opts) = @_;
-
-	$opts{date} //= Redmirror::Date->new();
-
-	my $snap_local = $opts{snap_local};
-	my $snap_remote = $opts{snap_remote};
-	my $disconnect = $opts{disconnect};
-	my $no_reconnect = $opts{no_reconnect};
-
-	delete($opts{snap_local});
-	delete($opts{snap_remote});
-	delete($opts{disconnect});
-	delete($opts{no_reconnect});
-
-	$self->disconnect() if $disconnect;
-
-	my $localhost = hostname();
-
-	my %ll_devs;
-	my %reqs;
-	foreach my $host ($self->get_hosts()) {
-		next if $snap_local && $host ne $localhost;
-		next if $snap_remote && $host eq $localhost;
-
-		$reqs{$host} //= Redmirror::API::Request->new(host => $host);
-
-		my $ll_dev_api = $reqs{$host}->add($self)->get_ll_dev();
-		$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
-	}
-
-	async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
-
-	$self->connect() if $disconnect && ! $no_reconnect;
-
-	my @exceptions;
-	foreach my $key (keys %ll_devs) {
-		my $e = Redmirror::API::Request->result_ignored_exception($ll_devs{$key});
-		if ($e) {
-			push(@exceptions, $e);
-		}
-		else {
-			$ll_devs{$key} = Redmirror::API::Request->result($ll_devs{$key});
-		}
-	}
-
-	if (@exceptions) {
-		$self->throw("Failed to snapshot $self->{name} on one or more hosts.", exception_list => \@exceptions);
-	}
-
-	return \%ll_devs;
-}
-
-sub snapshot
-{
-	my ($self, %opts) = @_;
-
-	my $name;
-	if (defined($opts{name})) {
-		# The "name" that is passed as an option to $self->ll_dev_snapshot() is passed to
-		# $ll_dev->snapshot() directly.
-		$name = $opts{name};
-	}
-	else {
-		# If no name is defined, create a resource with a date.
-		$opts{date} //= Redmirror::Date->new();
-		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->{name});
-	}
-
-	my $host_devices = $self->ll_dev_snapshot(%opts);
-
-	if ($opts{clone}) {
-		return __PACKAGE__->add_res(name => $name, hosts => $host_devices);
-	}
-
-	return $host_devices ? 1 : 0;
-}
-
 sub status
 {
 	my $self = shift;
@@ -511,109 +440,6 @@ sub new_current_uuid
 
 	_drbdadm('--clear-bitmap', 'new-current-uuid', $self->{name});
 	return 1;
-}
-
-sub pre_attach
-{
-	my ($self, $vm) = @_;
-
-	if ($vm->is_active()) {
-		my $ll_dev = $self->get_ll_dev();
-		$ll_dev->pre_attach($vm);
-		$self->primary();
-	}
-
-	return $self->SUPER::pre_attach($vm);
-}
-
-sub post_detach
-{
-	my $self = shift;
-
-	my $ll_dev = $self->get_ll_dev();
-
-	return $self->secondary() && $ll_dev->post_detach();
-}
-
-sub get_ll_dev
-{
-	my $self = shift;
-
-	if (! defined($self->{ll_dev})) {
-		$self->{ll_dev} = _drbdadm('sh-ll-dev', $self->{name});
-		chomp($self->{ll_dev});
-	}
-
-	return Redmirror::Device::Disk->detect(path => $self->{ll_dev});
-}
-
-sub get_hosts
-{
-	my $self = shift;
-
-	my $xml = $self->_drbd_dump_xml();
-
-	# The function _write_res will use the hostname _missinghost if only
-	# one host is specified. The underscore makes this intentionally an
-	# invalid hostname, so exclude it when returning the list of hosts.
-	return grep { $_ ne '_missinghost' } keys($xml->{host});
-}
-
-sub get_remote_hosts
-{
-	my $self = shift;
-
-	my @remotes = grep { $_ ne hostname() } $self->get_hosts();
-
-	if (wantarray) {
-		return @remotes;
-	}
-	elsif (@remotes > 1) {
-		$self->throw("More than one host, but cannot return an array to caller because !wantarray");
-	}
-
-	return $remotes[0];
-}
-
-# hostname is optional, defaults to hostname() in _xml_get_port
-sub get_port
-{
-	my ($self, $hostname) = @_;
-
-	return _xml_get_port($self->_drbd_dump_xml(), $hostname);
-}
-
-sub get_minor
-{
-	my $self = shift;
-
-	return _xml_get_minor($self->_drbd_dump_xml());
-}
-
-sub get_secret
-{
-	my $self = shift;
-
-	return _xml_get_secret($self->_drbd_dump_xml());
-}
-
-# Needed for APIs to fetch DRBD objects remotely
-# Returns undef if not found.
-sub get_drbd_by_name
-{
-	my ($class, $name) = @_;
-
-	# get_drbd_by_name is used to test the existence of DRBDS, so we
-	# do not use _drbdadm() since it throws.
-	my $minor = popen('drbdadm', 'sh-minor', $name);
-
-	if (($? >> 8) != 0) {
-		return undef;
-	}
-
-	chomp($minor);
-
-	return $class->new(name => $name, minor => $minor);
 }
 
 sub ll_dev_is_active
@@ -827,6 +653,56 @@ sub dump_xml_all
 	return $resources->{resource};
 }
 
+sub get_remote_hosts
+{
+	my $self = shift;
+
+	my @remotes = grep { $_ ne hostname() } $self->get_hosts();
+
+	if (wantarray) {
+		return @remotes;
+	}
+	elsif (@remotes > 1) {
+		$self->throw("More than one host, but cannot return an array to caller because !wantarray");
+	}
+
+	return $remotes[0];
+}
+
+# hostname is optional, defaults to hostname() in _xml_get_port
+sub get_port
+{
+	my ($self, $hostname) = @_;
+
+	return _xml_get_port($self->_drbd_dump_xml(), $hostname);
+}
+
+sub get_secret
+{
+	my $self = shift;
+
+	return _xml_get_secret($self->_drbd_dump_xml());
+}
+
+# Needed for APIs to fetch DRBD objects remotely.
+# Returns undef if not found.
+sub get_drbd_by_name
+{
+	my ($class, $name) = @_;
+
+	# get_drbd_by_name is used to test the existence of DRBDS, so we
+	# do not use _drbdadm() since it throws.
+	my $minor = popen('drbdadm', 'sh-minor', $name);
+
+	if (($? >> 8) != 0) {
+		return undef;
+	}
+
+	chomp($minor);
+
+	return $class->new(name => $name, minor => $minor);
+}
+
 sub get_next_minor
 {
 	my ($class, $hostname) = @_;
@@ -858,6 +734,146 @@ sub get_next_port
 
 	return $next_port + 1;
 }
+
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub get_minor
+{
+	my $self = shift;
+
+	return _xml_get_minor($self->_drbd_dump_xml());
+}
+
+sub get_hosts
+{
+	my $self = shift;
+
+	my $xml = $self->_drbd_dump_xml();
+
+	# The function _write_res will use the hostname _missinghost if only
+	# one host is specified. The underscore makes this intentionally an
+	# invalid hostname, so exclude it when returning the list of hosts.
+	return grep { $_ ne '_missinghost' } keys($xml->{host});
+}
+
+sub get_ll_dev
+{
+	my $self = shift;
+
+	if (! defined($self->{ll_dev})) {
+		$self->{ll_dev} = _drbdadm('sh-ll-dev', $self->{name});
+		chomp($self->{ll_dev});
+	}
+
+	return Redmirror::Device::Disk->detect(path => $self->{ll_dev});
+}
+
+sub snapshot
+{
+	my ($self, %opts) = @_;
+
+	my $name;
+	if (defined($opts{name})) {
+		# The "name" that is passed as an option to $self->ll_dev_snapshot() is passed to
+		# $ll_dev->snapshot() directly.
+		$name = $opts{name};
+	}
+	else {
+		# If no name is defined, create a resource with a date.
+		$opts{date} //= Redmirror::Date->new();
+		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->{name});
+	}
+
+	my $host_devices = $self->ll_dev_snapshot(%opts);
+
+	if ($opts{clone}) {
+		return __PACKAGE__->add_res(name => $name, hosts => $host_devices);
+	}
+
+	return $host_devices ? 1 : 0;
+}
+
+sub pre_attach
+{
+	my ($self, $vm) = @_;
+
+	if ($vm->is_active()) {
+		my $ll_dev = $self->get_ll_dev();
+		$ll_dev->pre_attach($vm);
+		$self->primary();
+	}
+
+	return $self->SUPER::pre_attach($vm);
+}
+
+sub post_detach
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+
+	return $self->secondary() && $ll_dev->post_detach();
+}
+
+sub ll_dev_snapshot
+{
+	my ($self, %opts) = @_;
+
+	$opts{date} //= Redmirror::Date->new();
+
+	my $snap_local = $opts{snap_local};
+	my $snap_remote = $opts{snap_remote};
+	my $disconnect = $opts{disconnect};
+	my $no_reconnect = $opts{no_reconnect};
+
+	delete($opts{snap_local});
+	delete($opts{snap_remote});
+	delete($opts{disconnect});
+	delete($opts{no_reconnect});
+
+	$self->disconnect() if $disconnect;
+
+	my $localhost = hostname();
+
+	my %ll_devs;
+	my %reqs;
+	foreach my $host ($self->get_hosts()) {
+		next if $snap_local && $host ne $localhost;
+		next if $snap_remote && $host eq $localhost;
+
+		$reqs{$host} //= Redmirror::API::Request->new(host => $host);
+
+		my $ll_dev_api = $reqs{$host}->add($self)->get_ll_dev();
+		$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
+	}
+
+	async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
+
+	$self->connect() if $disconnect && ! $no_reconnect;
+
+	my @exceptions;
+	foreach my $key (keys %ll_devs) {
+		my $e = Redmirror::API::Request->result_ignored_exception($ll_devs{$key});
+		if ($e) {
+			push(@exceptions, $e);
+		}
+		else {
+			$ll_devs{$key} = Redmirror::API::Request->result($ll_devs{$key});
+		}
+	}
+
+	if (@exceptions) {
+		$self->throw("Failed to snapshot $self->{name} on one or more hosts.", exception_list => \@exceptions);
+	}
+
+	return \%ll_devs;
+}
+
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
 
 sub _drbdadm
 {
