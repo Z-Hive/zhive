@@ -53,8 +53,8 @@ if (! @ARGV && ! $list) {
 	exit 1;
 }
 
-if (@ARGV && ($list || $delete)) {
-	print STDERR "--list and --delete do not take additional arguments: " . join(", ", @ARGV) . "\n" unless $quiet;
+if (@ARGV && $list_opts{name} && ($list || $delete)) {
+	print STDERR "--list and --delete do not take additional arguments when --name is specified: " . join(", ", @ARGV) . "\n" unless $quiet;
 	exit 1;
 }
 
@@ -65,7 +65,15 @@ if ($delete && !$opts{tag}) {
 	exit 1;
 }
 
-my @snapshots = Redmirror::VM::Snapshot->list(%list_opts, %opts);
+my @snapshots;
+if (@ARGV) {
+	foreach my $name (@ARGV) {
+		push(@snapshots, Redmirror::VM::Snapshot->list(%list_opts, %opts, name => $name));
+	}
+}
+else {
+	@snapshots = Redmirror::VM::Snapshot->list(%list_opts, %opts);
+}
 
 my $r = Redmirror->new();
 if ($list) {
