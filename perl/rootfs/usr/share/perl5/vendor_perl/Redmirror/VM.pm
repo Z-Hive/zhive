@@ -37,6 +37,10 @@ use Redmirror::Pacemaker::CIB;
 use Sys::Virt;
 use Sys::Hostname;
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_api_methods
 {
 	return [
@@ -85,9 +89,9 @@ sub _class_vars_required
 }
 
 
-############################################################################################
-###### Sys::Virt constants maps ############################################################
-############################################################################################
+################################################################################
+### Sys::Virt constants maps ###################################################
+################################################################################
 
 our %_sysvirt_vm_state = (
 	&Sys::Virt::Domain::STATE_NOSTATE => 'STATE_NOSTATE',
@@ -215,9 +219,9 @@ our %_sysvirt_vm_state_reason_text = (
 	STATE_PMSUSPENDED_DISK_UNKNOWN => 'It is not known why the VM was suspended to disk'
 );
 
-############################################################################################
-###### Redmirror::VM Methods ###############################################################
-############################################################################################
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub assign
 {
@@ -422,19 +426,6 @@ sub state_reason
 	return $_sysvirt_vm_state_reason{$state}->{$reason};
 }
 
-sub delete
-{
-	my ($self, %args) = @_;
-
-	my $ret = _pcs_resource($args{cib}, 'delete', $self->{vm_name});
-
-	# Do our best to invalidate this object since it was deleted:
-	delete($self->{$_}) foreach keys %$self;
-	bless($self, 'VM_DELETED_OBJECT');
-
-	return $ret;
-}
-
 sub libvirt_destroy
 {
 	my $self = shift;
@@ -578,25 +569,6 @@ sub libvirt_update_device
 	}
 
 	return 1;
-}
-
-sub libvirt_get_xml
-{
-	my $self = shift;
-
-	my $dom = $self->_sysvirt_dom();
-
-	my $xml;
-	try {
-		$xml = $dom->get_xml_description(Sys::Virt::Domain::XML_INACTIVE);
-	};
-	catch {
-		$self->throw("Unable to get XML description for $self->{vm_name}");
-	};
-
-	$self->set_xml($xml);
-
-	return $xml;
 }
 
 sub libvirt_get_uuid
@@ -1183,18 +1155,6 @@ sub get_disk_qty
 	return scalar($self->get_disks());
 }
 
-sub get_disk_hosts
-{
-	my $self = shift;
-
-	my %disk_hosts;
-	foreach my $disk ($self->get_disks()) {
-		$disk_hosts{$_}++ foreach ( $disk->get_hosts() );
-	}
-
-	return keys(%disk_hosts);
-}
-
 sub get_drbd_disks
 {
 	my $self = shift;
@@ -1215,31 +1175,6 @@ sub get_drbd_disks
 	}
 
 	return @drbds;
-}
-
-sub get_xml
-{
-	my $self = shift;
-
-	my $xml = $self->SUPER::get_xml();
-
-	$xml //= $self->libvirt_get_xml();
-
-	return $xml;
-}
-
-sub get_twig
-{
-	my $self = shift;
-
-	my $twig = $self->SUPER::get_twig();
-
-	if (! defined($twig)) {
-		$self->libvirt_get_xml();
-		$twig = $self->SUPER::get_twig();
-	}
-
-	return $twig;
 }
 
 sub get_pcs_attr
@@ -1301,6 +1236,102 @@ sub get_disk_paths
 
 	return @paths;
 }
+
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub get_xml
+{
+	my $self = shift;
+
+	my $xml = $self->SUPER::get_xml();
+
+	$xml //= $self->libvirt_get_xml();
+
+	return $xml;
+}
+
+sub get_twig
+{
+	my $self = shift;
+
+	my $twig = $self->SUPER::get_twig();
+
+	if (! defined($twig)) {
+		$self->libvirt_get_xml();
+		$twig = $self->SUPER::get_twig();
+	}
+
+	return $twig;
+}
+
+# Redmirror::Object::XML calls Storable::dclone which breaks libvirt domain objects
+# so remove _dom and put it back later.
+sub TO_JSON
+{
+	my $self = shift;
+
+	my $dom = delete($self->{_dom});
+
+	my $ret = $self->SUPER::TO_JSON();
+
+	$self->{_dom} = $dom if defined($dom);
+
+	return $ret;
+}
+
+################################################################################
+### Overloadable Methods #######################################################
+################################################################################
+
+sub delete
+{
+	my ($self, %args) = @_;
+
+	my $ret = _pcs_resource($args{cib}, 'delete', $self->{vm_name});
+
+	# Do our best to invalidate this object since it was deleted:
+	delete($self->{$_}) foreach keys %$self;
+	bless($self, 'VM_DELETED_OBJECT');
+
+	return $ret;
+}
+
+sub get_disk_hosts
+{
+	my $self = shift;
+
+	my %disk_hosts;
+	foreach my $disk ($self->get_disks()) {
+		$disk_hosts{$_}++ foreach ( $disk->get_hosts() );
+	}
+
+	return keys(%disk_hosts);
+}
+
+sub libvirt_get_xml
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	my $xml;
+	try {
+		$xml = $dom->get_xml_description(Sys::Virt::Domain::XML_INACTIVE);
+	};
+	catch {
+		$self->throw("Unable to get XML description for $self->{vm_name}");
+	};
+
+	$self->set_xml($xml);
+
+	return $xml;
+}
+
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
 
 sub _pcs_resource
 {
@@ -1463,16 +1494,6 @@ sub _device_twig_list
 	return @devices;
 }
 
-sub libvirt_disconnect
-{
-	my $self = shift;
-
-	if ($self->{_dom}) {
-		my $dom = delete($self->{_dom});
-		$dom = undef; # try to force GC
-	}
-}
-
 sub _sysvirt_dom
 {
 	my $self = shift;
@@ -1489,21 +1510,6 @@ sub _sysvirt_dom
 	};
 
 	return $self->{_dom};
-}
-
-# Redmirror::Object::XML calls Storable::dclone which breaks libvirt domain objects
-# so remove _dom and put it back later.
-sub TO_JSON
-{
-	my $self = shift;
-
-	my $dom = delete($self->{_dom});
-
-	my $ret = $self->SUPER::TO_JSON();
-
-	$self->{_dom} = $dom if defined($dom);
-
-	return $ret;
 }
 
 1;

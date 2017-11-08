@@ -35,6 +35,10 @@ use overload
 	},
 	'""' => sub { my $self = shift; return $self->snapshot_name(); };
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 # Don't inheret VM's API methods
 sub _class_api_methods
 {
@@ -64,6 +68,10 @@ sub _class_vars_serializable
 			date	=> 'Redmirror::Date',
 		};
 }
+
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub new
 {
@@ -186,6 +194,116 @@ sub list
 	return sort(@ret);
 }
 
+sub set_name
+{
+	my ($self, $name) = @_;
+
+	$self->get_twig()->first_child('name')->set_text($name);
+}
+
+sub delete_uuid
+{
+	my $self = shift;
+
+	$self->get_twig()->first_child('uuid')->delete();
+}
+
+sub snapshot_name
+{
+	my $self = shift;
+
+	return $self->{date}->_date_format() . "_$self->{tag}_$self->{vm_name}";
+}
+
+sub snapshot_date
+{
+	my $self = shift;
+
+	return $self->{date};
+}
+
+sub snapshot_tag
+{
+	my $self = shift;
+
+	return $self->{tag};
+}
+
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub delete
+{
+	my $self = shift;
+
+	my $dir = Redmirror::Config->paths->snapshots() . "/". $self->snapshot_name();
+	
+	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
+	my @files = grep { !/^\.+$/ } readdir($dh);
+	closedir($dh);
+
+	foreach my $file (@files) {
+		unlink("$dir/$file");
+	}
+
+	rmdir($dir);
+
+	# Do our best to invalidate this object since it was deleted:
+	delete($self->{$_}) foreach keys %$self;
+	bless($self, 'VM::SNAPSHOT_DELETED_OBJECT');
+
+	return 1;
+}
+
+sub get_disk_hosts
+{
+	require JSON;
+
+	my $self = shift;
+
+	my $path = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/metadata.json";
+
+	if (open(my $fh, '<', $path)) {
+		local $/;
+		my $json = <$fh>;
+		close($fh);
+
+		my $hash = JSON::from_json($json);
+		return $hash->{disk_hosts};
+	}
+	else {
+		$self->throw("Unable to open $path: $!");
+	}
+}
+
+sub get_twig
+{
+	my $self = shift;
+
+	my $twig = $self->SUPER::get_twig();
+
+	if (! defined($twig)) {
+		$self->libvirt_get_xml();
+		$twig = $self->SUPER::get_twig();
+	}
+
+	return $twig;
+}
+
+# This is overloaded because a snapshot does not have libvirt access, but
+# it does have an XML which is needed by many functions in the parent class.
+sub libvirt_get_xml
+{
+	my $self = shift;
+
+	return $self->set_xml($self->_read_xml());
+}
+
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
+
 sub _save
 {
 	require JSON;
@@ -249,108 +367,6 @@ sub _chown
 	}
 
 	return $ret;
-}
-
-sub set_name
-{
-	my ($self, $name) = @_;
-
-	$self->get_twig()->first_child('name')->set_text($name);
-}
-
-sub delete_uuid
-{
-	my $self = shift;
-
-	$self->get_twig()->first_child('uuid')->delete();
-}
-
-sub delete
-{
-	my $self = shift;
-
-	my $dir = Redmirror::Config->paths->snapshots() . "/". $self->snapshot_name();
-	
-	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
-	my @files = grep { !/^\.+$/ } readdir($dh);
-	closedir($dh);
-
-	foreach my $file (@files) {
-		unlink("$dir/$file");
-	}
-
-	rmdir($dir);
-
-	# Do our best to invalidate this object since it was deleted:
-	delete($self->{$_}) foreach keys %$self;
-	bless($self, 'VM::SNAPSHOT_DELETED_OBJECT');
-
-	return 1;
-}
-
-sub snapshot_name
-{
-	my $self = shift;
-
-	return $self->{date}->_date_format() . "_$self->{tag}_$self->{vm_name}";
-}
-
-sub snapshot_date
-{
-	my $self = shift;
-
-	return $self->{date};
-}
-
-sub snapshot_tag
-{
-	my $self = shift;
-
-	return $self->{tag};
-}
-
-sub get_disk_hosts
-{
-	require JSON;
-
-	my $self = shift;
-
-	my $path = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/metadata.json";
-
-	if (open(my $fh, '<', $path)) {
-		local $/;
-		my $json = <$fh>;
-		close($fh);
-
-		my $hash = JSON::from_json($json);
-		return $hash->{disk_hosts};
-	}
-	else {
-		$self->throw("Unable to open $path: $!");
-	}
-}
-
-# This is overloaded because a snapshot does not have libvirt access, but
-# it does have an XML which is needed by many functions in the parent class.
-sub libvirt_get_xml
-{
-	my $self = shift;
-
-	return $self->set_xml($self->_read_xml());
-}
-
-sub get_twig
-{
-	my $self = shift;
-
-	my $twig = $self->SUPER::get_twig();
-
-	if (! defined($twig)) {
-		$self->libvirt_get_xml();
-		$twig = $self->SUPER::get_twig();
-	}
-
-	return $twig;
 }
 
 sub _read_xml

@@ -24,6 +24,10 @@ use warnings;
 use Redmirror::Common;
 use Redmirror::Device::Disk::DM::LVM::VG;
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_vars_serializable
 {
 	my $self = shift;
@@ -39,6 +43,10 @@ sub _class_vars_required
 {
 	return [ qw/name vg/ ];
 }
+
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub new
 {
@@ -100,13 +108,6 @@ sub resize
 	return 1;
 }
 
-sub get_vg
-{
-	my $self = shift;
-
-	return $self->{vg};
-}
-
 sub delete
 {
 	my $self = shift;
@@ -122,6 +123,13 @@ sub delete
 	bless($self, 'LV_DELETED_OBJECT');
 
 	return 1;
+}
+
+sub get_vg
+{
+	my $self = shift;
+
+	return $self->{vg};
 }
 
 # See `man lvs` under lv_attr for what each element indicates
