@@ -1,3 +1,4 @@
+ddac505 rpmbuild redmirror-testing-1.4-3
 b6dd16e Minor fixes in text suite
 9f9696b rpmbuild redmirror-perl-1.4-10
 11f8599 Redmirror * Fixed issue where it was always assumed that a thinpool object was   returned from lv_list in get_pool(s)
