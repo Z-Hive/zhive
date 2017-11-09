@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 5;
+use Test::Simple tests => 4;
 use File::Temp qw/tempfile/;
 
 use Redmirror;
@@ -19,16 +19,11 @@ $randname = 'a' . $randname;
 
 my ($r, $drbd);
 
-my %drbd_list_opts = (
-	role => 'Secondary'
-);
-
 my %hv_list_opts = (
 	online => 'true'
 );
 
 ok($r = Redmirror->new(), "new");
 ok($r->_map_drbd_to_pcs(), "_map_drbd_to_pcs");
-ok($r->drbd_list(\%drbd_list_opts, '@all'), "drbd_list");
 ok($r->hv_list(\%hv_list_opts, '@all'), "hv_list");
 ok($r->get_pool(), "get_pool");

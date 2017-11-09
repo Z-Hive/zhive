@@ -64,7 +64,7 @@ ok($r->vm_start($vmname), "vm_start");
 ok($vm->is_active(), "is_active");
 ok($vm->locate(), "locate");
 ok($vm->get_disks(), "get_disks");
-ok(@drbds = $vm->get_drbd_disks(), "get_disks");
+ok(@drbds = $vm->get_drbd_disks(), "get_drbd_disks");
 foreach my $drbd (@drbds) {
 	$drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate');
 }

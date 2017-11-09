@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 41;
+use Test::Simple tests => 42;
 use File::Temp qw/tempfile/;
 
 use Redmirror;
@@ -26,8 +26,13 @@ my ($drbd, $snap, $clone);
 my $r = Redmirror->new();
 my $revert_date = Redmirror::Date->new();
 
+my %drbd_list_opts = (
+	role => 'Secondary'
+);
+
 ok($r->drbd_add({ size => '100m' }, $randname), "drbd_add");
 ok($drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
+ok($r->drbd_list(\%drbd_list_opts, '@all'), "drbd_list");
 ok($drbd->get_name(), "get_name");
 ok($drbd->down(), "down");
 ok($drbd->up_noconnect(), "up_noconnect");
@@ -74,9 +79,9 @@ ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'Up
 sleep 1;
 $drbd->disconnect();
 ok($drbd->new_current_uuid(), "new_current_uuid");
+ok(Redmirror::Device::Disk::DRBD::sh_status(), "Redmirror::Device::Disk::DRBD::sh_status");
 ok($drbd->delete(), "delete");
 ok($clone->delete(), "delete (clone)");
-ok(Redmirror::Device::Disk::DRBD::sh_status(), "Redmirror::Device::Disk::DRBD::sh_status");
 # TODO: Use lvs to find the snapshot by drbd name and clean up LVs
 
 exit 0;
