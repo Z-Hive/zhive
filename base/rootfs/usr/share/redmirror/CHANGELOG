@@ -1,3 +1,4 @@
+710cf29 rpmbuild redmirror-perl-1.4-9.el7
 6f6547d /usr/libexec/redmirror-apid * Implemented SIGUSR2 handler to reload daemon after waiting for all   sockets to finish
 8f1ec91 Re-organizing methods within class files
 3d21284 /usr/bin/vm-snapshot * Updated to allow passing VMs to snapshot as an array
