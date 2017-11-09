@@ -1,3 +1,4 @@
+7a8b902 rpmbuild redmirror-1.4-10.el7
 51230fb rpmbuild redmirror-luks-1.4-4.el7
 710cf29 rpmbuild redmirror-perl-1.4-9.el7
 6f6547d /usr/libexec/redmirror-apid * Implemented SIGUSR2 handler to reload daemon after waiting for all   sockets to finish
