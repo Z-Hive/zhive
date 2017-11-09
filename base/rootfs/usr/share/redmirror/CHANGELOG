@@ -1,3 +1,4 @@
+c7dbbb8 rpmbuild redmirror-1.4-11.el7
 ddac505 rpmbuild redmirror-testing-1.4-3
 b6dd16e Minor fixes in text suite
 9f9696b rpmbuild redmirror-perl-1.4-10
