@@ -166,10 +166,12 @@ sub try(&) {
 	};
 }
 sub catch(&) {
-	if ($@) {
-		if (ref($@) ne __PACKAGE__) {
-			$@ = __PACKAGE__->new(message => $@);
+	my $exception = $@;
+	if ($exception) {
+		if (ref($exception) ne __PACKAGE__) {
+			$exception = __PACKAGE__->new(message => $exception);
 		}
+		$@ = $exception;
 		shift->();
 	}
 }

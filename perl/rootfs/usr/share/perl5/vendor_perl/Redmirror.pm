@@ -69,7 +69,12 @@ sub get_pools
 		}
 	}
 
-	return Redmirror::Device::Disk::DM::LVM->lv_list(%args);
+	my @pools = Redmirror::Device::Disk::DM::LVM->lv_list(%args);
+	if (!@pools) {
+		$self->throw("Failed to get LVM thinpool.");
+	}
+
+	return @pools;
 }
 
 sub get_pool
