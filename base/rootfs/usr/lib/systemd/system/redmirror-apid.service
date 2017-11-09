@@ -29,3 +29,4 @@ Restart=on-failure
 #Group=haclient
 
 ExecStart=/usr/libexec/redmirror-apid
+ExecReload=/bin/kill -USR2 $MAINPID
