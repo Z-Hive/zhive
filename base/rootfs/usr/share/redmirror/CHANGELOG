@@ -1,3 +1,26 @@
+6f6547d /usr/libexec/redmirror-apid * Implemented SIGUSR2 handler to reload daemon after waiting for all   sockets to finish
+8f1ec91 Re-organizing methods within class files
+3d21284 /usr/bin/vm-snapshot * Updated to allow passing VMs to snapshot as an array
+7e151b2 Re-organizing methods within class files
+abf1dfd Fixed typo in /usr/libexec/redmirror-testing/drbd
+ab3de8a Redmirror::Device::Disk * Fixed calls to get_ll_dev where an array was expected since it never   returns an array.
+1566e28 /etc/redmirror/lsyncd.conf * Added sync delay
+87744f7 Updated TODO
+0d81e5f /etc/redmirror/lsyncd.conf * Added update=true and inplace=true
+80357cd Updated TODO
+e0fe6ad Redmirror::Device::Disk * Updated get_name to check for {name} before deriving it from {path}.
+88c5960 /usr/bin/vm-snapshot * Suppress output if --quiet is specified
+10989c7 /usr/libexec/redmirror * Updated stop() to use hv-standby
+7617bf5 Updated TODO
+524ac35 /usr/bin/hv-standby /usr/bin/hv-unstandby * changed standby_reason to reason_standby due to corosync bug
+83657b0 Updated TODO
+50b7ec7 Removed hv-manage
+c4c953d /usr/bin/hv-* * Removed hv-manage and re-wrote hv-* scripts in Perl.
+41f4a0e Updated TODO
+a3b59bf Redmirror::VM * Added class variable 'hv_attributes'
+525da17 /etc/drbd.d/handlers/after-resync-target.d/cleanup-pacemaker-resource * Removed '. /etc/redmirror/functions' since it was unused
+8365c5d Updated TODO
+bfca815 rpmbuild redmirror-1.4-9.el7
 87a010c updated vm-snapshot documentation
 fa428a7 /usr/bin/vm-snapshot * Fixed issue where usage was not displayed when no arguments were passed * Added error for if --list or --delete were specified but arguments   were passed (since --delete and --list do not take arguments). * Updated documentation
 ed14b41 rpmbuild redmirror-1.4-8.el7
