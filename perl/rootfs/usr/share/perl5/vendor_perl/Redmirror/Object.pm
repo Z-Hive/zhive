@@ -30,6 +30,10 @@ use overload
 # from Redmirror::Object derived classes.
 #  sub throw { }
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_var_types
 {
 	our $types;
@@ -121,6 +125,10 @@ sub _api_local
 	return {};
 }
 
+################################################################################
+### Class Methods ##############################################################
+################################################################################
+
 sub new
 {
 	my $class = shift;
@@ -149,6 +157,53 @@ sub new
 
 	$self->throw("Failed sanatization");
 }
+
+sub api_obj
+{
+	my $self = shift;
+
+	$self->throw("Trying to call api_obj on a non-API object.")
+}
+
+sub stringify
+{
+	require JSON;
+
+	my ($self) = @_;
+
+	return JSON::to_json($self, { convert_blessed => 1 })
+}
+
+################################################################################
+### Overloadable Methods #######################################################
+################################################################################
+
+sub TO_JSON
+{
+	my $self = shift;
+
+	# If the object being serialized is an API::Client, then serialize the object instead.
+	# This may not be ideal if the serialized object points at a third machine that a second
+	# machine is supposed to call from, but hopefully we do not have that issue.
+	my $obj = $self;
+	$obj = $self->{_obj} if ref($self) =~ /^Redmirror::API::Client/;
+
+	# Note that in _obj we require that the key is defined in order to serialize.
+	# This may need to be relaxed if a serialized object needs the key to exist
+	# but be undefined.
+	return { _class => ref($obj),
+		_obj => {
+			 map { ($_ => $obj->{$_}) }
+			 	grep { defined($obj->{$_}) }
+					keys(%{ $obj->_class_vars_serializable() })
+		},
+		_methods => $obj->_class_api_methods()
+	};
+}
+
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
 
 sub _sanitize_data
 {
@@ -194,45 +249,6 @@ sub _get_template
 	my $templates = $self->_class_templates();
 
 	return $templates->{$type};
-}
-
-sub api_obj
-{
-	my $self = shift;
-
-	$self->throw("Trying to call api_obj on a non-API object.")
-}
-
-sub TO_JSON
-{
-	my $self = shift;
-
-	# If the object being serialized is an API::Client, then serialize the object instead.
-	# This may not be ideal if the serialized object points at a third machine that a second
-	# machine is supposed to call from, but hopefully we do not have that issue.
-	my $obj = $self;
-	$obj = $self->{_obj} if ref($self) =~ /^Redmirror::API::Client/;
-
-	# Note that in _obj we require that the key is defined in order to serialize.
-	# This may need to be relaxed if a serialized object needs the key to exist
-	# but be undefined.
-	return { _class => ref($obj),
-		_obj => {
-			 map { ($_ => $obj->{$_}) }
-			 	grep { defined($obj->{$_}) }
-					keys(%{ $obj->_class_vars_serializable() })
-		},
-		_methods => $obj->_class_api_methods()
-	};
-}
-
-sub stringify
-{
-	require JSON;
-
-	my ($self) = @_;
-
-	return JSON::to_json($self, { convert_blessed => 1 })
 }
 
 1;

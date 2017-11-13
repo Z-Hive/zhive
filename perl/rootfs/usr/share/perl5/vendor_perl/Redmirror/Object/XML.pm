@@ -23,6 +23,10 @@ use warnings;
 
 use Redmirror::Exception;
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_vars_serializable
 {
 	my $self = shift;
@@ -40,6 +44,10 @@ sub _class_vars
 		twig => 'XML::Twig::Elt'
 	};
 }
+
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 # get_xml and set_xml will not use twig unless the twig was used earlier
 # with either of set_twig or get_twig. Until either of set/get_twig are
@@ -135,69 +143,6 @@ sub get_hash
 	return $self->_get_hash($twig);
 }
 
-sub _get_hash
-{
-	my ($self, @twigs) = @_;
-
-	my %ret;
-
-	if (! @twigs) {
-		$self->throw("_get_hash cannot be called without children, this is a bug.");
-	}
-
-	foreach my $twig (@twigs) {
-		my $entry;
-
-		my $tag = $twig->tag();
-
-		if ($tag eq '#PCDATA') {
-			if (defined($ret{$tag})) {
-				$self->throw("Multiple children with the same tag having content text is unsupported: tag = $tag", data => $twig->root()->sprint());
-			}
-			$ret{$tag} = $twig->text();
-			next;
-		}
-
-		my @children = $twig->children();
-		if (@children) {
-			$entry = $self->_get_hash(@children);
-		}
-
-		my $atts = $twig->atts() // {};
-		foreach my $att (keys %$atts) {
-			if (! defined($entry->{$att})) {
-				$entry->{$att} = $atts->{$att};
-			}
-			else {
-				$entry->{$att}{'#PARENT_ATTR'} = $atts->{$att};
-			}
-		}
-
-		# If there are multiple entries with the same tag, convert the existing
-		# entry into an array and push $entry.
-		if (defined($ret{$tag})) {
-			if (ref($ret{$tag}) eq 'HASH') {
-				$ret{$tag} = [ $ret{$tag}, $entry ];
-			}
-			elsif (ref($ret{$tag}) eq 'ARRAY') {
-				push(@{ $ret{$tag} }, $entry);
-			}
-			else {
-				$self->throw("BUG: Unsupported reference type for existing tag $tag: ref=" . ref($ret{$tag}));
-			}
-		}
-		else {
-			$ret{$tag} = $entry;
-		}
-
-		# Standalone tags with no attributes nor content nor children are ignored.
-		# If we wish to change this behavior,  then somehow it needs to be defined.
-		#$ret{$tag} //= undef;
-	}
-
-	return \%ret;
-}
-
 sub match_dots
 {
 	my ($self, @dots) = @_;
@@ -247,41 +192,6 @@ sub set_twig_attr
 	foreach my $dotpath (keys %attrs) {
 		$self->_set_twig_attr($dotpath, $attrs{$dotpath});
 	}
-}
-
-sub _set_twig_attr
-{
-	my ($self, $dotpath, $value) = @_;
-
-	my $twig = $self->_get_twig_by_attr_path($dotpath);
-
-	my @dots = split(/\./, $dotpath);
-
-	my $attr = pop(@dots);
-
-	if (defined($value)) {
-		if ($attr eq '#PCDATA') {
-			$twig->set_text($value);
-		}
-		else {
-			$twig->set_att($attr, $value);
-		}
-	}
-	else {
-		$twig->del_att($attr);
-	}
-}
-
-# Given a dotted path to an attribute, return the child-most twig. For example:
-#   disk.address.bus returns the twig for the <address> element
-sub _get_twig_by_attr_path
-{
-	my ($self, $dotpath) = @_;
-
-	my @dots = split(/\./, $dotpath);
-	pop(@dots);
-
-	return $self->get_twig_by_path(join('.', @dots));
 }
 
 sub get_twig_by_path
@@ -389,6 +299,141 @@ sub hash_dedupe
 	return grep { keys %$_ } @hashes;
 }
 
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub TO_JSON
+{
+	require Storable;
+
+	my $self = shift;
+
+	my $ret;
+
+	# We serialize the Twig by passing the xml. We do not want to mess with the existing
+	# twig during serialization, and we cannot dclone a twig. Instead, move the Twig out,
+	# dclone, set the XML, and put the Twig back into $self, then return the clone.
+	if (defined($self->{twig}) && ! defined($self->{xml})) {
+		my $twig = delete($self->{twig});
+		my $_twig_root = delete($self->{_twig_root});
+
+		$ret = Storable::dclone($self);
+		my $xml = $twig->sprint();
+		$ret->{xml} = $xml if (defined($xml));
+
+		$self->{twig} = $twig;
+		$self->{_twig_root} = $_twig_root;
+	}
+	else {
+		$ret = $self;
+	}
+
+	return $ret->SUPER::TO_JSON();
+}
+
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
+
+sub _get_hash
+{
+	my ($self, @twigs) = @_;
+
+	my %ret;
+
+	if (! @twigs) {
+		$self->throw("_get_hash cannot be called without children, this is a bug.");
+	}
+
+	foreach my $twig (@twigs) {
+		my $entry;
+
+		my $tag = $twig->tag();
+
+		if ($tag eq '#PCDATA') {
+			if (defined($ret{$tag})) {
+				$self->throw("Multiple children with the same tag having content text is unsupported: tag = $tag", data => $twig->root()->sprint());
+			}
+			$ret{$tag} = $twig->text();
+			next;
+		}
+
+		my @children = $twig->children();
+		if (@children) {
+			$entry = $self->_get_hash(@children);
+		}
+
+		my $atts = $twig->atts() // {};
+		foreach my $att (keys %$atts) {
+			if (! defined($entry->{$att})) {
+				$entry->{$att} = $atts->{$att};
+			}
+			else {
+				$entry->{$att}{'#PARENT_ATTR'} = $atts->{$att};
+			}
+		}
+
+		# If there are multiple entries with the same tag, convert the existing
+		# entry into an array and push $entry.
+		if (defined($ret{$tag})) {
+			if (ref($ret{$tag}) eq 'HASH') {
+				$ret{$tag} = [ $ret{$tag}, $entry ];
+			}
+			elsif (ref($ret{$tag}) eq 'ARRAY') {
+				push(@{ $ret{$tag} }, $entry);
+			}
+			else {
+				$self->throw("BUG: Unsupported reference type for existing tag $tag: ref=" . ref($ret{$tag}));
+			}
+		}
+		else {
+			$ret{$tag} = $entry;
+		}
+
+		# Standalone tags with no attributes nor content nor children are ignored.
+		# If we wish to change this behavior,  then somehow it needs to be defined.
+		#$ret{$tag} //= undef;
+	}
+
+	return \%ret;
+}
+
+sub _set_twig_attr
+{
+	my ($self, $dotpath, $value) = @_;
+
+	my $twig = $self->_get_twig_by_attr_path($dotpath);
+
+	my @dots = split(/\./, $dotpath);
+
+	my $attr = pop(@dots);
+
+	if (defined($value)) {
+		if ($attr eq '#PCDATA') {
+			$twig->set_text($value);
+		}
+		else {
+			$twig->set_att($attr, $value);
+		}
+	}
+	else {
+		$twig->del_att($attr);
+	}
+}
+
+# Given a dotted path to an attribute, return the child-most twig. For example:
+#   disk.address.bus returns the twig for the <address> element
+sub _get_twig_by_attr_path
+{
+	my ($self, $dotpath) = @_;
+
+	my @dots = split(/\./, $dotpath);
+	pop(@dots);
+
+	return $self->get_twig_by_path(join('.', @dots));
+}
+
 # Convert data structures like:
 # { foo => { bar => [ "baz", { zot => "boom" } ] } }
 # into:
@@ -421,35 +466,6 @@ sub _hash_to_dots
 	s/\.#PARENT_ATTR=/=/ foreach @ret;
 
 	return @ret;
-}
-
-sub TO_JSON
-{
-	require Storable;
-
-	my $self = shift;
-
-	my $ret;
-
-	# We serialize the Twig by passing the xml. We do not want to mess with the existing
-	# twig during serialization, and we cannot dclone a twig. Instead, move the Twig out,
-	# dclone, set the XML, and put the Twig back into $self, then return the clone.
-	if (defined($self->{twig}) && ! defined($self->{xml})) {
-		my $twig = delete($self->{twig});
-		my $_twig_root = delete($self->{_twig_root});
-
-		$ret = Storable::dclone($self);
-		my $xml = $twig->sprint();
-		$ret->{xml} = $xml if (defined($xml));
-
-		$self->{twig} = $twig;
-		$self->{_twig_root} = $_twig_root;
-	}
-	else {
-		$ret = $self;
-	}
-
-	return $ret->SUPER::TO_JSON();
 }
 
 1;
