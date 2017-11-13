@@ -90,11 +90,6 @@ sub snapshot
 {
 	my ($self, %opts) = @_;
 
-	if (! defined($opts{name})) {
-		$opts{date} //= Redmirror::Date->new();
-		$opts{name} = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->get_name());
-	}
-
 	if ($opts{clone}) {
 		my $path = Redmirror::Config->paths->shared() . "keys/luks/";
 		my $src = "$path/" . $self->get_name() . ".gpg";
