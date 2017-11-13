@@ -165,6 +165,10 @@ sub try(&) {
 		shift->();
 	};
 }
+
+# For some reason $@ cannot be evaluated as an expression without
+# modifying it's content, so first we assign it to the $exception
+# variable.
 sub catch(&) {
 	my $exception = $@;
 	if ($exception) {
