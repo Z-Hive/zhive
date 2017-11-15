@@ -67,6 +67,10 @@ $SIG{__DIE__} //=
 
 #$SIG{__WARN__} //= $SIG{__DIE__};
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_vars_serializable
 {
 	return {
@@ -82,76 +86,9 @@ sub _class_vars_serializable
 	};
 }
 
-sub stringify
-{
-	my $self = shift;
-
-	my $ret = '';
-
-	if (defined($self->{exception})) {
-		$ret .= $self->{exception};
-	}
-
-	if (defined($self->{exception_list})) {
-		foreach my $e (@{ $self->{exception_list} }) {
-			$ret .= $e;
-		}
-	}
-
-	# XML::Twig::Elts are noisy so exclude them below debug level 4.
-	my $d_obj = Data::Dumper->new([ $self->{obj} ]);
-	$d_obj->Indent(1);
-	$d_obj->Terse(1);
-	$d_obj->Sortkeys(sub {
-		my $h = $_[0];
-		if ($DEBUG < 4 && ref($h) eq 'XML::Twig::Elt') {
-			$h->{_excluded_} = 'Set $Redmirror::Exception::DEBUG >= 4 to dump this object';
-			return [ '_excluded_' ];
-		}
-		else {
-			return [ sort(keys(%$h)) ]
-		}
-	});
-
-	my $d_data = Data::Dumper->new([ $self->{data} ]);
-	$d_data->Indent(1);
-	$d_data->Terse(1);
-
-	# Make the message simpler in the $DEBUG = 1 case.
-	if ($DEBUG == 1) {
-		my $host = ' ';
-		if (hostname() ne $self->{hostname}) {
-			$host = " [from $self->{hostname}] ";
-		}
-
-		$ret .= "Error:$host$self->{message}\n";
-	}
-	elsif ($DEBUG >= 2) {
-		$ret .= "Exception: [$self->{hostname}] $self->{message}\n";
-	}
-
-	if ($DEBUG >= 3) {
-		$ret .= (defined($self->{obj}) ? "obj: " . $d_obj->Dump() : '');
-		$ret .= (defined($self->{data}) ? "data: " . $d_data->Dump() : '');
-	}
-	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
-
-	return $ret;
-}
-
-sub new
-{
-	my $class = shift;
-	my %args = @_;
-
-	$args{errno_constructor} //= int($!);
-	$args{stack} //= _build_stack();
-	$args{hostname} //= hostname();
-
-	my $self = $class->SUPER::new(%args);
-
-	return $self;
-}
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub message
 {
@@ -225,14 +162,6 @@ sub throw
 		);
 }
 
-sub print
-{
-	my $self = shift;
-	my $fh = shift || \*STDERR;
-
-	print $fh $self->{message} . "\n";
-}
-
 sub backtrace
 {
 	my $self = shift;
@@ -242,6 +171,10 @@ sub backtrace
 		print $fh "$l\n";
 	}
 }
+
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
 
 sub _build_stack
 {
@@ -255,6 +188,89 @@ sub _build_stack
 	}
 
 	return \@msg;
+}
+
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub new
+{
+	my $class = shift;
+	my %args = @_;
+
+	$args{errno_constructor} //= int($!);
+	$args{stack} //= _build_stack();
+	$args{hostname} //= hostname();
+
+	my $self = $class->SUPER::new(%args);
+
+	return $self;
+}
+
+sub print
+{
+	my $self = shift;
+	my $fh = shift || \*STDERR;
+
+	print $fh $self->{message} . "\n";
+}
+
+sub stringify
+{
+	my $self = shift;
+
+	my $ret = '';
+
+	if (defined($self->{exception})) {
+		$ret .= $self->{exception};
+	}
+
+	if (defined($self->{exception_list})) {
+		foreach my $e (@{ $self->{exception_list} }) {
+			$ret .= $e;
+		}
+	}
+
+	# XML::Twig::Elts are noisy so exclude them below debug level 4.
+	my $d_obj = Data::Dumper->new([ $self->{obj} ]);
+	$d_obj->Indent(1);
+	$d_obj->Terse(1);
+	$d_obj->Sortkeys(sub {
+		my $h = $_[0];
+		if ($DEBUG < 4 && ref($h) eq 'XML::Twig::Elt') {
+			$h->{_excluded_} = 'Set $Redmirror::Exception::DEBUG >= 4 to dump this object';
+			return [ '_excluded_' ];
+		}
+		else {
+			return [ sort(keys(%$h)) ]
+		}
+	});
+
+	my $d_data = Data::Dumper->new([ $self->{data} ]);
+	$d_data->Indent(1);
+	$d_data->Terse(1);
+
+	# Make the message simpler in the $DEBUG = 1 case.
+	if ($DEBUG == 1) {
+		my $host = ' ';
+		if (hostname() ne $self->{hostname}) {
+			$host = " [from $self->{hostname}] ";
+		}
+
+		$ret .= "Error:$host$self->{message}\n";
+	}
+	elsif ($DEBUG >= 2) {
+		$ret .= "Exception: [$self->{hostname}] $self->{message}\n";
+	}
+
+	if ($DEBUG >= 3) {
+		$ret .= (defined($self->{obj}) ? "obj: " . $d_obj->Dump() : '');
+		$ret .= (defined($self->{data}) ? "data: " . $d_data->Dump() : '');
+	}
+	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
+
+	return $ret;
 }
 
 1;

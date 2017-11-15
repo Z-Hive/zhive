@@ -28,6 +28,10 @@ use Redmirror::Exception;
 
 use File::Temp qw/tempfile/;
 
+################################################################################
+### Redmirror Internal Methods #################################################
+################################################################################
+
 sub _class_api_methods
 {
 	return [
@@ -37,6 +41,10 @@ sub _class_api_methods
 		)
 	];
 }
+
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub add
 {
@@ -57,13 +65,6 @@ sub add
 	}
 
 	return 1;
-}
-
-sub pcs
-{
-	my ($self, @action) = @_;
-
-	return $self->add(@action);
 }
 
 sub commit
@@ -90,32 +91,19 @@ sub commit
 	return 1;
 }
 
-sub location_info
+sub DESTROY
 {
 	my $self = shift;
 
-	my $xml = $self->_parse_xml();
-	my $rsc_locations = $xml->{configuration}->{constraints}->{rsc_location};
+	return unless (defined($self->{_tmpfile}) && -e $self->{_tmpfile});
 
-	return Redmirror::Pacemaker::_rsc_location_to_vm_host($rsc_locations);
+	unlink($self->{_tmpfile});
+	delete($self->{_tmpfile});
 }
 
-sub resource_attr
-{
-	my ($self, %opts) = @_;
-
-	my $res = $opts{resource};
-
-	if (!defined($res)) {
-		$self->throw("Missing required argument 'resource'.");
-	}
-
-	my $xml = $self->_parse_xml();
-
-	my $attrs = $xml->{configuration}->{resources}->{primitive}->{$res};
-
-	return Redmirror::Pacemaker->resource_attr(%opts, _attr_hash => $attrs);
-}
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
 
 sub _parse_xml
 {
@@ -154,14 +142,42 @@ sub _init_tmpfile
 	return $self->{_tmpfile} = $filename;
 }
 
-sub DESTROY
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub pcs
+{
+	my ($self, @action) = @_;
+
+	return $self->add(@action);
+}
+
+sub location_info
 {
 	my $self = shift;
 
-	return unless (defined($self->{_tmpfile}) && -e $self->{_tmpfile});
+	my $xml = $self->_parse_xml();
+	my $rsc_locations = $xml->{configuration}->{constraints}->{rsc_location};
 
-	unlink($self->{_tmpfile});
-	delete($self->{_tmpfile});
+	return Redmirror::Pacemaker::_rsc_location_to_vm_host($rsc_locations);
+}
+
+sub resource_attr
+{
+	my ($self, %opts) = @_;
+
+	my $res = $opts{resource};
+
+	if (!defined($res)) {
+		$self->throw("Missing required argument 'resource'.");
+	}
+
+	my $xml = $self->_parse_xml();
+
+	my $attrs = $xml->{configuration}->{resources}->{primitive}->{$res};
+
+	return Redmirror::Pacemaker->resource_attr(%opts, _attr_hash => $attrs);
 }
 
 1;
