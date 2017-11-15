@@ -28,6 +28,10 @@ use IO::Socket::UNIX;
 use IO::Select;
 use JSON;
 
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
 sub new
 {
 	my ($class, %args) = @_;
@@ -38,6 +42,16 @@ sub new
 
 	return $self;
 }
+
+sub DESTROY
+{
+	my $self = shift;
+	close($self->{_sock}) if (defined($self->{_sock}));
+}
+
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 # This method takes a list of filters that match the keys coming in from the alert socket.
 # If any key matches any filter, it will return the event.
@@ -103,6 +117,10 @@ sub waitfor
 	return $ret;
 }
 
+################################################################################
+### Class Internal Methods #####################################################
+################################################################################
+
 sub _get_event_fd
 {
 	my $self = shift;
@@ -125,12 +143,6 @@ sub _get_event_fd
 	$self->{_sock} = $sock;
 
 	return $sock;
-}
-
-sub DESTROY
-{
-	my $self = shift;
-	close($self->{_sock}) if (defined($self->{_sock}));
 }
 
 1;
