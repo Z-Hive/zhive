@@ -102,7 +102,7 @@ our $global_config = {
 		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
 		GPG_KEY_DIR				=> '/var/lib/redmirror/shared/keys/luks',
 		LOCAL_THINMETA_DIR		=> '/var/lib/redmirror/thinmeta',
-		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){5})',
+		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,
 	}
@@ -336,8 +336,9 @@ method and can be chained to go deeper in the configuration tree. For
 example, to get { lvm => { pool_default => 'default_pool_name' } },
 you would issue Redmirror::Config->lvm->pool_default().
 
-Currently the configuration tree, including default values, looks
-likes this:
+Currently the configuration tree, including default values, looks likes
+this as a Perl hash, but redmirror.conf is respresented in JSON (Note
+that JSON requires escaping '\' as '\\'):
 
 =begin text
 {
@@ -348,6 +349,29 @@ likes this:
 	drbd => {
 		al_stripes				=> 1,
 		al_stripe_size_kb		=> 64,
+		first_port				=> 7101,
+		first_minor				=> 101,
+	},
+	ocf => {
+		op => {
+			monitor => {
+				interval		=> 10,
+				timeout			=> 300,
+			},
+			start => {
+				timeout			=> 120,
+			},
+			stop => {
+				timeout			=> 300,
+			},
+			migrate_to => {
+				timeout			=> 600,
+				on_fail			=> 'block',
+			},
+			migrate_from => {
+				timeout			=> 600,
+			},
+		},
 	},
 	limits => {
 		concurrent_starts		=> 4,
@@ -385,12 +409,11 @@ likes this:
 		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
 		GPG_KEY_DIR				=> '/var/lib/redmirror/shared/keys/luks',
 		LOCAL_THINMETA_DIR		=> '/var/lib/redmirror/thinmeta',
-		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){5})',
+		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,
 	}
 }
-
 =end text
 
 =back
