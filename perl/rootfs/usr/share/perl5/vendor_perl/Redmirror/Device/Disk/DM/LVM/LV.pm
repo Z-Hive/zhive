@@ -108,6 +108,20 @@ sub resize
 	return 1;
 }
 
+sub activate
+{
+	my $self = shift;
+
+	return $self->_lvchange(activate => 1, skipactive => 0);
+}
+
+sub deactivate
+{
+	my $self = shift;
+
+	return $self->_lvchange(activate => 0, skipactive => 1);
+}
+
 sub delete
 {
 	my $self = shift;
@@ -268,6 +282,16 @@ Return the name of $lv.
 =item my $vg = $lv->get_vg();
 
 Return the volume group of $lv. $vg is a L<Redmirror::Device::Disk::DM::LVM::VG> object.
+
+
+=item $lv->activate();
+
+Activate $lv.
+
+
+=item $lv->deactivate();
+
+Deactivate $lv.
 
 
 =item $lv->delete();

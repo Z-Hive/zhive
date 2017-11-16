@@ -199,6 +199,7 @@ sub delete
 		$drbd_api->down();
 
 		$ll_dev_api->rename(%opts);
+		$ll_dev_api->deactivate();
 		$drbd_api->_delete_res();
 	}
 

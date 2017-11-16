@@ -546,6 +546,7 @@ sub drbd_revert
 		$drbd_local->down();
 
 		$ll_dev_local->rename(date => $backup_date, tag => $backup_tag);
+		$ll_dev_local->deactivate();
 
 		$lv_local->snapshot(setactivationskip => 'n', name => $name);
 
@@ -562,6 +563,7 @@ sub drbd_revert
 
 			$ll_dev_remote = $drbd_remote->get_ll_dev();
 			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
+			$ll_dev_remote->deactivate();
 
 			$lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
 			$lv_remote->snapshot(setactivationskip => 'n', name => $name);
