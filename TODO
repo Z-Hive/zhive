@@ -49,9 +49,6 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	* Fix activation skip on revert and deleted snapshots
-		* Volume is being renamed, not snapshotted. Need to add logic to deactive volume.
-
 	* drbd-snapshot fails if there is a single node pacemaker but drbd
 	  resources reference some other node. It's fine, but it should say
 	  "other node is not part of pacemaker, use --local".
