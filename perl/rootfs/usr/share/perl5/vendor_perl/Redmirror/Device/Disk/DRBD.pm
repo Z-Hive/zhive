@@ -854,19 +854,25 @@ sub ll_dev_snapshot
 
 	$self->connect() if $disconnect && ! $no_reconnect;
 
-	my @exceptions;
-	foreach my $key (keys %ll_devs) {
-		my $e = Redmirror::API::Request->result_ignored_exception($ll_devs{$key});
+	my %exceptions;
+	foreach my $host (keys %ll_devs) {
+		my $e = Redmirror::API::Request->result_ignored_exception($ll_devs{$host});
 		if ($e) {
-			push(@exceptions, $e);
+			push(@{ $exceptions{$host} }, $e);
 		}
 		else {
-			$ll_devs{$key} = Redmirror::API::Request->result($ll_devs{$key});
+			$ll_devs{$host} = Redmirror::API::Request->result($ll_devs{$host});
 		}
 	}
 
-	if (@exceptions) {
-		$self->throw("Failed to snapshot $self->{name} on one or more hosts.", exception_list => \@exceptions);
+	if (%exceptions) {
+		if (! $exceptions{$localhost}) {
+			$self->throw("Failed to snapshot $self->{name} on remote host. Make sure it's a member of Pacemaker or use the option 'local'.", exception_list => [ map { @$_ } values(%exceptions) ]);
+		}
+		else {
+			$self->throw("Failed to snapshot $self->{name} on one or more hosts.",
+				exception_list => [ map { @$_ } values(%exceptions) ]);
+		}
 	}
 
 	return \%ll_devs;
