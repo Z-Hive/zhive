@@ -1,3 +1,15 @@
+83247bc Redmirror::Device::Disk::DRBD * Updated exception handling in ll_dev_snapshot to give more meaningful   error messages.
+d1b38d7 Updated TODO
+69ef077 Redmirror::Device::Disk::DM::LVM::LV * Wrote activate and deactivate methods
+2bc968c Re-organizing methods within class files
+801d659 Updated TODO
+811f744 Redmirror::Config * Fixed THINDUMP_REGEX regex and updated documentation for JSON in   redmirror.conf
+adcad33 Re-organizing methods within class files
+e57bb64 Re-organizing methods within class files
+596fa8c Method organization
+5551ba1 Redmirror::Exception * Added note about try/catch fix
+164aa07 Redmirror::Device::Disk::DM::LUKS * Fixed snapshot activation issue related to populating name field
+1659726 rpmbuild redmirror-perl-1.4-11
 ba03855 rpmbuild redmirror-thintools-1.4-3.el7
 4a23dd8 rpmbuild redmirror-luks-1.4-5.el7
 c7dbbb8 rpmbuild redmirror-1.4-11.el7
