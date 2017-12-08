@@ -237,7 +237,6 @@ sub popen3
 		throw("popen3: First argument must be an array.");
 	}
 
-	throw('$stdin must be a scalar ref') if defined $stdin and ref($stdin) ne 'SCALAR';
 	throw('$stdout must be a scalar or glob ref') if defined $stdout and ref($stdout) ne 'SCALAR' and ref($stdout) ne 'GLOB';
 	throw('$stderr must be a scalar or glob ref') if defined $stderr and ref($stderr) ne 'SCALAR' and ref($stderr) ne 'GLOB';
 
