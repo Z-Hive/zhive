@@ -291,6 +291,10 @@ sub popen3
 	if (defined($stdin) && $stdin ne '') {
 		$s->add($to_child);
 	}
+	else {
+		close($to_child);
+		$to_child = undef;
+	}
 
 	do {
 		IO::Select->select($s, $s, $s, undef);
@@ -476,16 +480,20 @@ arguments. STDERR is not redirected. As with most forking calls, $? can
 provide process information.
 
 
-=item my $output = popen3([ I<@cmd> ], I<\$stdin>, I<\$stdout>, I<\$stderr>);
+=item my $output = popen3([ I<@cmd> ], I<$stdin>, I<\$stdout>, I<\$stderr>);
+
+Note that $stdout and $stderr are passed as SCALAR references.
 
 Execute I<@cmd>, send to it $stdin via STDIN, and collect STDOUT and STDERR
 to I<$stdout> and I<$stderr> respectively. As a convenience, popen3() returns
 STDOUT that was collected from the command even if undef is passed as
 I<\$stdout>. Note that any of STDIO variables can be passed as undef. If
 I<\$stdout> or \$stderr are filehandles, then the output which I<@cmd> provided
-will be written to those file handles. At this time, I<\$stdin> does not
+will be written to those file handles. At this time, I<$stdin> does not
 support a filehandle as an input. As with most forking calls, $? can
 provide process information.
+
+If I<$stdin> is undef or '', then STDIN is closed to the child.
 
 
 =item my @pids = pid_find(I<$regex>);
