@@ -49,9 +49,27 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* vm-clone broken with luks disks (Disk is cloned, but attached as drbd. Not sure if luks key is copied)
+
 	* drbd-snapshot fails if there is a single node pacemaker but drbd
 	  resources reference some other node. It's fine, but it should say
 	  "other node is not part of pacemaker, use --local".
+
+		** This is what I get when I try to produce the above:
+		[root@hvtest3 ~]# drbd-snapshot -DD aV7w6yk7GGy_0
+		Exception: [hvtest3.ewheeler.net] Couldn't establish connection to /var/run/redmirror//api/hvtest4.ewheeler.net.sock: Connection refused
+		obj: bless( {
+		  'host' => 'hvtest4.ewheeler.net'
+		}, 'Redmirror::API::Client::Socket' )
+		Stack trace:
+		  8. /usr/bin/drbd-snapshot:67: while calling Redmirror::drbd_ll_dev_snapshot
+		  7. /usr/share/perl5/vendor_perl/Redmirror.pm:441: (Redmirror::drbd_ll_dev_snapshot) while calling Redmirror::Device::Disk::DRBD::ll_dev_snapshot
+		  6. /usr/share/perl5/vendor_perl/Redmirror/Device/Disk/DRBD.pm:853: (Redmirror::Device::Disk::DRBD::ll_dev_snapshot) while calling Redmirror::API::Request::async_send_requests
+		  5. /usr/share/perl5/vendor_perl/Redmirror/API/Request.pm:226: (Redmirror::API::Request::async_send_requests) while calling Redmirror::API::Client::Socket::_json_send
+		  4. /usr/share/perl5/vendor_perl/Redmirror/API/Client/Socket.pm:87: (Redmirror::API::Client::Socket::_json_send) while calling Redmirror::API::Client::Socket::_connect
+		  3. /usr/share/perl5/vendor_perl/Redmirror/API/Client/Socket.pm:54: (Redmirror::API::Client::Socket::_connect) while calling Redmirror::Exception::throw
+		  2. /usr/share/perl5/vendor_perl/Redmirror/Exception.pm:156: (Redmirror::Exception::throw) while calling Redmirror::Exception::new
+		  1. /usr/share/perl5/vendor_perl/Redmirror/Exception.pm:203: (Redmirror::Exception::new) while calling Redmirror::Exception::_build_stack
 
 	* scripts
 		* pool-add
@@ -218,6 +236,7 @@ ocf:
 
 
 ===== Future =====
+	* On migrate, balloon the machines evenly if they are above a memory over-commit threshold
 	* On shutdown options:
 		* Destroy after timeout
 		* Suspend to disk
