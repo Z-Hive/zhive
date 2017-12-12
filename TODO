@@ -51,6 +51,11 @@ Release:
 
 	* vm-clone broken with luks disks (Disk is cloned, but attached as drbd. Not sure if luks key is copied)
 
+	* VM template:
+		* Can't use memory_max of more than the server can support
+
+	* drbdadd -l -- secondary volume
+
 	* drbd-snapshot fails if there is a single node pacemaker but drbd
 	  resources reference some other node. It's fine, but it should say
 	  "other node is not part of pacemaker, use --local".
