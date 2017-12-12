@@ -310,11 +310,13 @@ sub pre_attach
 {
 	my ($self, $vm) = @_;
 
-	my $twig = $self->get_twig;
-	if (defined($twig)) {
+	if (defined($self->get_twig())) {
 		if (!$self->get_twig_attr('disk.target.dev')) {
 			my $next_letter = $vm->get_next_disk_letter($self->get_twig_attr('disk.target.bus'));
 			$self->set_twig_attr('disk.target.dev' => $next_letter);
+		}
+		else {
+			print STDERR "Could not find 'disk.target.dev' for " . $self->get_name() . "\n";
 		}
 	}
 

@@ -49,6 +49,21 @@ sub _class_vars
 ### Class Methods ##############################################################
 ################################################################################
 
+# If a Twig is passed, then we need to call set_twig in order to keep the Twig
+# root to prevent garbage collection. See set_twig for more detail.
+sub new
+{
+	my ($class, %args) = @_;
+
+	my $self = $class->SUPER::new(%args);
+
+	if ($args{twig}) {
+		$self->set_twig($args{twig});
+	}
+
+	return $self;
+}
+
 # get_xml and set_xml will not use twig unless the twig was used earlier
 # with either of set_twig or get_twig. Until either of set/get_twig are
 # used, the xml remains plain text.
@@ -71,7 +86,12 @@ sub set_xml
 	delete($self->{twig});
 	delete($self->{_twig_root});
 
-	return $self->{xml} = $xml;
+	$self->{xml} = $xml;
+
+	# Parse the twig immediately hoping that we can help avoid
+	# an interleaved parse/paste bug in Twig::XML.
+	# See bug sent on 12/11/17.
+	return $self->get_twig();
 }
 
 # The "xml" attribute is not deserialized into a Twig, but calling get_twig
