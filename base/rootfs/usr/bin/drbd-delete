@@ -26,7 +26,7 @@ use Pod::Usage;
 
 my %opts;
 GetOptions(
-	"local|l" => \$opts{local},
+	"local-only|l" => \$opts{local},
 
 	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
@@ -76,9 +76,9 @@ See drbd-list(8) for more information about these arguments.
 
 =head2 Optional:
 
-  --local|-l  Delete locally only.
+  --local-only|-l  Delete locally only.
 
-  --debug|-D  Add additional debugging information for errors.
+  --debug|-D       Add additional debugging information for errors.
 
 
 =head1 SEE ALSO

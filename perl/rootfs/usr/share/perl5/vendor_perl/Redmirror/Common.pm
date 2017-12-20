@@ -190,6 +190,28 @@ sub hashdive
 	return $h;
 }
 
+sub get_sys_mem_kb
+{
+	if (open(my $fh, '<', '/proc/meminfo')) {
+		my $mem;
+		while (my $line = <$fh>) {
+			if ($line =~ m!^MemTotal:\s+(\d+)\s+kB$!) {
+				$mem = $1;
+			}
+		}
+		close($fh);
+
+		if (!defined($mem)) {
+			throw("get_sys_mem_kb: Couldn't determine system memory.");
+		}
+
+		return $mem;
+	}
+	else {
+		throw("get_sys_mem_kb: Couldn't get meminfo.");
+	}
+}
+
 sub popen
 {
 	my @args = @_;

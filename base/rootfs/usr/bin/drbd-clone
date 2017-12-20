@@ -28,7 +28,7 @@ use Pod::Usage;
 my %opts;
 GetOptions(
 	"no-disconnect"	=> sub { $opts{disconnect} = 0 },
-	"local|l"		=> \$opts{snap_local},
+	"local-only|l"	=> \$opts{snap_local},
 
 	"tag|t=s"		=> \$opts{tag},
 	"date|d=s"		=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
@@ -75,7 +75,7 @@ source_drbd [dest_drbd1] [...]
 =head2 Optional:
 
   --no-disconnect                Do not disconnect source_drbd before snapshot.
-  --local|-l                     Only clone locally.
+  --local-only|-l                Only clone locally.
   --tag|-t  <tag>
   --date|-d <YY-mm-dd_HH-MM-SS>  Snapshot date (default is `date +%F_%H-%M-%S`)";
 

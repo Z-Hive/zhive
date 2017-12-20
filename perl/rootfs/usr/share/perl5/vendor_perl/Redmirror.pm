@@ -276,8 +276,12 @@ sub drbd_add
 			# Revert any settings to those specified by the config.
 			$drbd_remote->adjust();
 		}
-		else {
+		else { # Local only
+			# If we don't force primary, the following error message occurs:
+			# "State change failed: (-2) Need access to UpToDate data"
+			# Force primary and then secondary to avoid this error.
 			$drbd_local->primary('force');
+			$drbd_local->secondary();
 		}
 
 		$drbd_local->adjust();

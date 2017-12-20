@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use Redmirror;
+use Redmirror::Common;
 use Redmirror::Template;
 use Redmirror::VM;
 use Redmirror::Device::Disk::DRBD;
@@ -40,6 +41,8 @@ GetOptions(
 	"iso|i=s"				=> \@{ $opts{isos} },
 	"start|s"				=> \$opts{start},
 	"from-snapshot|S=s"		=> \$opts{from_snapshot},
+
+	"force|f"				=> \$opts{force},
 
 	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
@@ -82,13 +85,36 @@ if (! defined($vm_opts{template}->{memory})) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
+my $sys_mem_mb = int(Redmirror::Common::get_sys_mem_kb() / 1024);
+my $mem_max = int($sys_mem_mb * .8);
+
+if ($vm_opts{template}->{memory} > $mem_max) {
+	if ($opts{force}) {
+		print STDERR "Warning: You are allocating memory to more than 80% of the system memory to a single VM ($vm_opts{template}->{memory} vs $sys_mem_mb).\n";
+	}
+	else {
+		print STDERR "Refusing to allocate memory to more than 80% of the system memory to a single VM ($vm_opts{template}->{memory} vs $sys_mem_mb).\n";
+		exit 1;
+	}
+}
+if ($vm_opts{template}->{memory_max} && $vm_opts{template}->{memory_max} > $mem_max) {
+	if ($opts{force}) {
+		print STDERR "Warning: You are allocating memory-max to more than 80% of the system memory to a single VM ($vm_opts{template}->{memory} vs $sys_mem_mb).\n";
+	}
+	else {
+		print STDERR "Refusing to allocate memory-max to more than 80% of the system memory to a single VM ($vm_opts{template}->{memory_max} vs $sys_mem_mb).\n";
+		exit 1;
+	}
+}
+
 if (@{ $opts{isos} } > 2) {
 	print STDERR "You can only specify --iso up to two times.\n";
 	exit 1;
 }
 
 # Unless specified, allow memory ballooning up to 4x the allocated memory by default.
-$vm_opts{template}->{memory_max} //= $vm_opts{template}->{memory} * 4;
+my $mem_max_default = $vm_opts{template}->{memory} * 4;
+$vm_opts{template}->{memory_max} //= ( $mem_max_default < $mem_max ? $mem_max_default : $mem_max );
 
 my @drbds;
 foreach my $disk_opts (@{ $opts{disks} }) {
@@ -204,6 +230,8 @@ Add a virtual machine to be managed by Redmirror
                     Default is 'scsi-unmap'; you can create your own templates.
                     For example, you might specify -d 1g,type=ide .
   --start|-s        Start the VM locally once added.
+
+  --force|-f        Ignore warnings about system memory constraints.
 
   --debug|-D        Add additional debugging information for errors.
 
