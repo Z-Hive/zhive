@@ -51,10 +51,8 @@ Release:
 
 	* vm-clone broken with luks disks (Disk is cloned, but attached as drbd. Not sure if luks key is copied)
 
-	* VM template:
-		* Can't use memory_max of more than the server can support
-
-	* drbdadd -l -- secondary volume
+	* vm-add:
+		* Added --force option to ignore memory constraints
 
 	* drbd-snapshot fails if there is a single node pacemaker but drbd
 	  resources reference some other node. It's fine, but it should say
@@ -89,6 +87,9 @@ Release:
 
 	* Redmirror::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
+			* Retain disk letter order (i.e. sda before sdb)
+			* If a disk has a number, use the same number for clone
+			* If a disk does not have a number, give it an unused number
 
 
 	* lsyncd
