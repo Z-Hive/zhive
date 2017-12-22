@@ -1,3 +1,15 @@
+6d24e63 Pulled out lsyncd and replaced it with unison
+1a67f47 Updated TODO
+15ead9e Updated TODO
+e1e0af4 Updated TODO
+f4b45ec /usr/bin/drbd-clone /usr/bin/drbd-delete * Updated option local to be local-only to be consistent with other   scripts
+20483dd Updated TODO
+639fde5 Redmirror::Device::Disk * Added else case when checking twig attr for debugging purposes
+3cee093 Updated TODO
+0478286 Redmirror::Common * Fixed bug related to how $stdin is passed in (it's not supposed to be a reference * Close $to_child if $stdin is not defined or an empty string
+24445ae mkspec * Fixed bug related to POSTIN and virst installation
+58e723d Updated TODO
+8e7337a rpmbuild redmirror-perl-1.4-12
 83247bc Redmirror::Device::Disk::DRBD * Updated exception handling in ll_dev_snapshot to give more meaningful   error messages.
 d1b38d7 Updated TODO
 69ef077 Redmirror::Device::Disk::DM::LVM::LV * Wrote activate and deactivate methods
