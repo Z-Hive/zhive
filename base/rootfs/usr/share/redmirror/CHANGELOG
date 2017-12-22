@@ -1,3 +1,4 @@
+b57d06b rpmbuild redmirror-1.4-12
 6d24e63 Pulled out lsyncd and replaced it with unison
 1a67f47 Updated TODO
 15ead9e Updated TODO
