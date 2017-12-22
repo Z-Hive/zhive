@@ -49,6 +49,9 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* unison
+		* Package unison
+
 	* Snapshots
 		* Date limits to prevent stale snapshots
 
