@@ -49,6 +49,12 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* Snapshots
+		* Date limits to prevent stale snapshots
+
+	* drbd create-md bug
+		* When a volume is an LV and PV attached to a VM, create-md will fail unless that PV is unfiltered in global_filter.
+
 	* vm-clone broken with luks disks (Disk is cloned, but attached as drbd. Not sure if luks key is copied)
 
 	* vm-add:
