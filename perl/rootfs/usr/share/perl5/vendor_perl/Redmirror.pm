@@ -1310,7 +1310,7 @@ sub vm_snapshot_delete
 	}
 	async_send_requests(values(%requests));
 
-	# lsyncd will handle remote deletions of snapshot files, so just do it locally.
+	# unison will handle remote deletions of snapshot files, so just do it locally.
 	foreach my $snapshot (@snapshots) {
 		$snapshot->delete();
 	}
@@ -2696,12 +2696,12 @@ bans.
 
 =item $r->vm_snapshot([I<\%opts>, ]I<@vm_names>);
 
-Snapshot each VM in I<@vm_names>. Snapshotting a VM will save its XML
-as well as issuing a snapshot to each of the attached disks. This
+Snapshot each VM in I<@vm_names>. Snapshotting a VM will save its
+XML as well as issuing a snapshot to each of the attached disks. This
 method will snapshot each VM where it is running (or assigned if not
-running). The lsyncd service (or some other service that replicates
-/var/lib/redmirror/shared/) is responsible for transfering metadata on
-that host to other hypervisors.
+running). The redmirror-unison service (or some other service that
+replicates /var/lib/redmirror/shared/) is responsible for transfering
+metadata on that host to other hypervisors.
 
 Allowed options are:
 

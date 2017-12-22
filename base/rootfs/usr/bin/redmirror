@@ -37,13 +37,12 @@ GetOptions(
 										exit 0;
 									}, # function will exit() on call
 	"authorize-ssh-redmirror=s"	=> sub {
-										authorize_ssh_apikey($ARGV[0], $_[1], '/usr/libexec/redmirror-lsyncd-rsync');
+										authorize_ssh_apikey($ARGV[0], $_[1], '/usr/bin/unison -server');
 										chmod(0640, $ARGV[0]);
 										my $gid = getgrnam('redmirror');
 										chown(0, $gid, $ARGV[0]);
 										exit 0;
 									}, # function will exit() on call
-	"disable-lsyncd"	=> \$opts{disable_lsyncd}
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if ($opts{check}) {
@@ -133,9 +132,7 @@ if (defined($opts{init})) {
 		system(qw/pcs property set stonith-enabled=false/);
 		system(qw/pcs property set no-quorum-policy=ignore/);
 		system(qw!pcs alert create id=redmirror-pcs-events path=/usr/libexec/redmirror-pcs-alert!);
-		if (!$opts{disable_lsyncd}) {
-			system(qw/redmirror-api systemctl enable redmirror-lsyncd/);
-		}
+		system(qw/pcs resource create unison systemd:redmirror-unison.service/);
 	}
 	else {
 		print STDERR "Unable to authenticate $host.\n";
@@ -154,11 +151,6 @@ if (defined($opts{add})) {
 	if (!$pcsd_started) {
 		system(qw/redmirror-api systemctl start pcsd/);
 	}
-
-	# If the user has enabled lsyncd, then enable it on new nodes. If it is disabled on this host,
-	# then don't enable it anywhere else.
-	system(qw/systemctl is-enabled redmirror-lsyncd/);
-	my $lsyncd_enabled = ($? >> 8) == 0;
 
 	my $ssh_dir = Redmirror::Config->paths->varlib() . '/.ssh/';
 
@@ -206,7 +198,7 @@ if (defined($opts{add})) {
 			) || exit 1;
 		authorize_ssh_apikey("$ssh_dir/authorized_keys",
 				popen(qw/redmirror-api --host/, $host, 'get_pubkey_redmirror'),
-				'/usr/libexec/redmirror-lsyncd-rsync'
+				'/usr/bin/unison -server'
 			) || exit 1;
 		chmod(0640, "$ssh_dir/authorized_keys");
 		my $gid = getgrnam(Redmirror::Config->perms->snapshot_user());
@@ -235,17 +227,10 @@ if (defined($opts{add})) {
 		if (!$pcsd_started) {
 			system(qw/redmirror-api --host/, $host, qw/systemctl stop pcsd/);
 		}
-		if ($lsyncd_enabled) {
-			system(qw/redmirror-api --host/, $host, qw/systemctl enable redmirror-lsyncd/);
-			system(qw/redmirror-api --host/, $host, qw/systemctl start redmirror-lsyncd/);
-		}
 	}
 
 	if (!$pcsd_started) {
 		system(qw/redmirror-api systemctl stop pcsd/);
-	}
-	if ($lsyncd_enabled) {
-		system(qw/systemctl restart redmirror-lsyncd/);
 	}
 
 	system(qw/systemctl restart redmirror-apid.service/);
@@ -417,7 +402,6 @@ NONE
                                  the specified host.
   --add  hostname[,alt-ip]       Add an additional host. This option can be
                                  specified as many times as desired.
-  --disable-lsyncd               Disable the use of lsyncd.
   --check|-c                     Run checks for recommended and required
                                  settings.
 
@@ -617,8 +601,8 @@ this assumption will fail.
 
 There are two keys that Redmirror uses: One is for root access that is
 used by the API, the other is for non-root access for things like file
-replication used by lsyncd. The root SSH key is in /etc/redmirror/ssh,
-and the user-owned SSH key for lsyncd is in redmirror user's home
+replication used by unison. The root SSH key is in /etc/redmirror/ssh,
+and the user-owned SSH key for unison is in redmirror user's home
 directory /var/lib/redmirror/.ssh .
 
 

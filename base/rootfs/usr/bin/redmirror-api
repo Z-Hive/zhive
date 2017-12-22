@@ -58,12 +58,8 @@ my $cmds = {
 
 	systemctl	=> {
 		start	=> {
-			redmirror			=> sub { exec(@{ $_[0] }) },
-			pcsd				=> sub { exec(@{ $_[0] }) },
-			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }) },
-		},
-		restart	=> {
-			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }) },
+			redmirror	=> sub { exec(@{ $_[0] }) },
+			pcsd		=> sub { exec(@{ $_[0] }) },
 		},
 		stop	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },
@@ -73,16 +69,12 @@ my $cmds = {
 			redmirror	=> sub { exec(@{ $_[0] }, '--quiet') },
 			pcsd		=> sub { exec(@{ $_[0] }, '--quiet') },
 		},
-		'is-enabled' => {
-			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }, '--quiet') },
-		},
 		status	=> {
 			redmirror	=> sub { exec(@{ $_[0] }, '-l') },
 			pcsd		=> sub { exec(@{ $_[0] }, '-l') },
 		},
 		enable	=> {
-			redmirror			=> sub { exec(@{ $_[0] }) },
-			'redmirror-lsyncd'	=> sub { exec(@{ $_[0] }) },
+			redmirror	=> sub { exec(@{ $_[0] }) },
 		},
 		disable => {
 			redmirror	=> sub { exec(@{ $_[0] }) },
