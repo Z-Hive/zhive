@@ -101,9 +101,6 @@ Release:
 			* If a disk does not have a number, give it an unused number
 
 
-	* lsyncd
-		* switch to using tmpdir and ignoretmp instead of inplace
-
 	* Check for an update for device-mapper-persistent-data
 
 	* perldoc updates for perl scripts
@@ -278,10 +275,6 @@ ocf:
 			* kernel.sched_rt_runtime_us=-1
 	* Redmirror::Device::Disk
 		* Review snapshot functions and move them to an appropriate location
-	* Support configurable paths in lsyncd.conf
-		* Possibly create hash_to_dots support in
-		Redmirror::Config so taht the paths can be looked up by
-		"paths.snapshots"
 	* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
 		* pvchange --uuid /physical/volume/path
 		* vgchange --uuid /volume/group/name
