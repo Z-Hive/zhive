@@ -1,0 +1,73 @@
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of Redmirror.
+#
+# Redmirror is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Redmirror is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use Redmirror;
+use Redmirror::Common;
+use Redmirror::Config;
+
+use IO::Select;
+use Sys::Hostname;
+
+my $r = Redmirror->new();
+my @hvs = $r->hv_list('@all');
+my @hv_names = grep { $_ ne hostname() } map { $_->get_name() } @hvs;
+
+my $shared_dir = Redmirror::Config->paths->shared();
+
+my $s = IO::Select->new();
+
+my %unison;
+my %sockets;
+while (1) {
+	foreach my $host (@hv_names) {
+		if (!defined($unison{$host})) {
+			my $fd = launch_unison($host);
+			$unison{$host} = $fd;
+			$sockets{$fd} = $host;
+			$s->add($unison{$host});
+		}
+	}
+
+	foreach my $fd ($s->can_read(0)) {
+		my $line = <$fd>;
+		if (!defined($line)) {
+			$s->remove($fd);
+			my $host = delete($sockets{$fd});
+			delete($unison{$host});
+			close($fd);
+			next;
+		}
+	}
+}
+
+exit 0;
+
+sub launch_unison
+{
+	my $host = shift;
+
+	if (open(my $fd, '-|', qw/unison -batch -repeat watch/, $shared_dir, "ssh://$host/$shared_dir/")) {
+		return $fd;
+	}
+	else {
+		die "$host:$shared_dir: $!";
+	}
+}
