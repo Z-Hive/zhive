@@ -159,7 +159,7 @@ if (defined($opts{add})) {
 		my $host = shift(@rings);
 
 		my @configured_nodes = get_configured_nodes();
-		if (grep { $host } @configured_nodes) {
+		if (grep { $host eq $_ } @configured_nodes) {
 			print STDERR "The host $host is already a member of Redmirror.\n";
 			next;
 		}
