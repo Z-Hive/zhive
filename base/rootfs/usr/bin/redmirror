@@ -78,7 +78,7 @@ if (defined($opts{init}) || defined($opts{add})) {
 
 if (defined($opts{init})) {
 	my @configured_nodes = get_configured_nodes();
-	if (grep { hostname() } @configured_nodes) {
+	if (grep { hostname() eq $_ } @configured_nodes) {
 		print STDERR "This host already a member of Redmirror.\n";
 		exit 1;
 	}
