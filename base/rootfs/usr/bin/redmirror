@@ -21,6 +21,7 @@ use warnings;
 
 use Redmirror::Config;
 use Redmirror::Common;
+use Redmirror::Pacemaker::CIB;
 
 use Sys::Hostname;
 use Getopt::Long qw(:config bundling);
@@ -129,10 +130,12 @@ if (defined($opts{init})) {
 
 		system(qw/redmirror-api systemctl enable redmirror/);
 		system(qw/redmirror-api systemctl start redmirror/);
-		system(qw/pcs property set stonith-enabled=false/);
-		system(qw/pcs property set no-quorum-policy=ignore/);
-		system(qw!pcs alert create id=redmirror-pcs-events path=/usr/libexec/redmirror-pcs-alert!);
-		system(qw/pcs resource create unison systemd:redmirror-unison.service/);
+		my $cib = Redmirror::Pacemaker::CIB->new();
+		$cib->add(qw/property set stonith-enabled=false/);
+		$cib->add(qw/property set no-quorum-policy=ignore/);
+		$cib->add(qw!alert create id=redmirror-pcs-events path=/usr/libexec/redmirror-pcs-alert!);
+		$cib->add(qw/resource create unison systemd:redmirror-unison.service/);
+		$cib->commit();
 	}
 	else {
 		print STDERR "Unable to authenticate $host.\n";
@@ -183,6 +186,10 @@ if (defined($opts{add})) {
 				exit 1;
 			}
 			close(PWD);
+			if (($? >> 8) != 0) {
+				print STDERR "Failed to SSH to $host: $!\n";
+				exit 1;
+			}
 		}
 		else {
 			print STDERR "Failed changed password for hacluster on $host.\n";
