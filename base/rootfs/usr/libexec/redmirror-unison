@@ -64,7 +64,7 @@ sub launch_unison
 {
 	my $host = shift;
 
-	my $logfile = Redmirror::Config->paths->logs() . "/unison/$host.log"
+	my $logfile = Redmirror::Config->paths->logs() . "/unison/$host.log";
 	if (open(my $fd, '-|', qw/unison -silent -logfile/, $logfile, qw/-batch -repeat watch/, $shared_dir, "ssh://$host/$shared_dir/")) {
 		return $fd;
 	}
