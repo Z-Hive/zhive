@@ -1,3 +1,5 @@
+32377a3 Updated device-mapper-persistent-data dependency for redmirror-thintools
+9377508 rpmbuild redmirror-1.4-17
 bf1c424 /usr/libexec/redmirror-unison * Added sshargs to unison options * Fixed 100% CPU load issue
 9f8a896 Updated TODO
 28a0ab2 rpmbuild redmirror-1.4-16
