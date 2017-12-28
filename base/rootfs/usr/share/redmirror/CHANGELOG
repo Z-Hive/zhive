@@ -1,3 +1,5 @@
+14cc6c0 /usr/libexec/redmirror-unison * Fixed typo
+74367a6 rpmbuild redmirror-1.4-15
 85533d2 /usr/libexec/redmirror-unison * Added logfile and silent options
 07397b7 rpmbuild redmirror-1.4-14
 52ea7de rpmbuild redmirror-perl-1.4-14
