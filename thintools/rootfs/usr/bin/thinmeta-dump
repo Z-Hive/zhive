@@ -51,6 +51,11 @@ if (! -d $dir) {
 	exit 1;
 }
 
+if (! -e "/dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool") {
+	print STDERR "/dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool does not exist. Inactive or no volumes yet?\n";
+	exit 1;
+}
+
 my $o = '';
 my $line;
 my $file = "/etc/lvm/backup/$vol_grp";
@@ -95,7 +100,7 @@ if ($metadata_snap ne "-") {
 }
 
 END {
-	if (defined($vol_grp_mapper) && defined($thin_pool_mapper)) {
+	if (defined($vol_grp_mapper) && defined($thin_pool_mapper) && -e "/dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool") {
 		my $metadata_snap = popen("dmsetup status |grep $vol_grp_mapper-$thin_pool_mapper-tpool |cut -d ' ' -f8");
 		chomp($metadata_snap);
 		if ($metadata_snap ne "-") {
