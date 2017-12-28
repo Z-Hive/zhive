@@ -1,3 +1,6 @@
+bf1c424 /usr/libexec/redmirror-unison * Added sshargs to unison options * Fixed 100% CPU load issue
+9f8a896 Updated TODO
+28a0ab2 rpmbuild redmirror-1.4-16
 14cc6c0 /usr/libexec/redmirror-unison * Fixed typo
 74367a6 rpmbuild redmirror-1.4-15
 85533d2 /usr/libexec/redmirror-unison * Added logfile and silent options
