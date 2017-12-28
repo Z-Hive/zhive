@@ -1,3 +1,5 @@
+dd3fda3 base/buildscripts/mkspec /etc/logrotate.d/redmirror * Added /etc/logrotate.d/redmirror
+428ff18 rpmbuild redmirror-perl-1.4-15
 e54be42 Redmirror::API::Client::Socket * Added message when evaluating remote sockets to clarify the problem to the user
 115e1a7 Updated TODO
 f28b8c3 rpmbuild redmirror-thintools-1.4-5
