@@ -136,6 +136,8 @@ if (defined($opts{init})) {
 		# to_syslog, so let's not duplicate IOs hitting disk.
 		redmirror_api('corosync_disable_logfile');
 
+		print "Starting Redmirror, please wait.\n";
+
 		redmirror_api(qw/systemctl enable redmirror/);
 		redmirror_api(qw/systemctl start redmirror/);
 		my $cib = Redmirror::Pacemaker::CIB->new();
@@ -274,6 +276,9 @@ if (defined($opts{add})) {
 
 	system(qw/systemctl restart redmirror-apid.service/);
 }
+
+system(qw/pcs status/);
+print "\nPlease see \`man redmirror\` for documentation.\nThank you for installing Redmirror!\n";
 
 exit 0;
 

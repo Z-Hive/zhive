@@ -1,0 +1,10 @@
+/var/log/redmirror/unison/*.log {
+    compress
+    dateext
+    weekly
+    rotate 12
+    maxage 365
+    notifempty
+    missingok
+    copytruncate
+}

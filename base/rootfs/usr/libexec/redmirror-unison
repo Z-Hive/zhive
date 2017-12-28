@@ -65,6 +65,10 @@ sub launch_unison
 	my $host = shift;
 
 	my $logfile = Redmirror::Config->paths->logs() . "/unison/$host.log";
+	if (open(my $log, '>>', $logfile)) {
+		close($log);
+	}
+	
 	if (open(my $fd, '-|', qw/unison -silent -batch -repeat watch/,
 			'-logfile', $logfile,
 			'-sshargs', '-F /etc/redmirror/ssh/ssh_config -i /var/lib/redmirror/.ssh/id_ed25519',
