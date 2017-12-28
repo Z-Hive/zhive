@@ -56,6 +56,20 @@ my $cmds = {
 	corosync_enable_secauth	=> sub { exec(qw(perl -p -i -e), 's/secauth:\s*off/secauth: on/', '/etc/corosync/corosync.conf') },
 	corosync_disable_logfile	=> sub { exec(qw(perl -p -i -e), 's/to_logfile:\s*yes/to_logfile: no/', '/etc/corosync/corosync.conf') },
 
+	firewalld	=> {
+		enable_ha	=> sub {
+							system(qw/firewall-cmd --permanent --add-service=high-availability/);
+							exec(qw/firewall-cmd --add-service=high-availability/);
+						},
+		enable_drbd	=> sub {
+							my $first_port = Redmirror::Config->drbd->first_port();
+							system(qw/firewall-cmd --permanent/,
+								"--add-port=$first_port-" . ($first_port+500) . '/tcp');
+							exec('firewall-cmd',
+								"--add-port=$first_port-" . ($first_port+500) . '/tcp');
+						},
+	},
+
 	systemctl	=> {
 		start	=> {
 			redmirror	=> sub { exec(@{ $_[0] }) },
@@ -66,6 +80,7 @@ my $cmds = {
 			pcsd		=> sub { exec(@{ $_[0] }) },
 		},
 		'is-active' => {
+			firewalld	=> sub { exec(@{ $_[0] }, '--quiet') },
 			redmirror	=> sub { exec(@{ $_[0] }, '--quiet') },
 			pcsd		=> sub { exec(@{ $_[0] }, '--quiet') },
 		},

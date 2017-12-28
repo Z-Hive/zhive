@@ -70,10 +70,10 @@ if (defined($opts{init}) || defined($opts{add})) {
 		exit 1;
 	}
 
-	$pubkey = popen(qw/redmirror-api get_pubkey/);
+	$pubkey = redmirror_api('get_pubkey');
 	chomp($pubkey);
 
-	$pubkey_redmirror = popen(qw/redmirror-api get_pubkey_redmirror/);
+	$pubkey_redmirror = redmirror_api('get_pubkey_redmirror');
 	chomp($pubkey_redmirror);
 }
 
@@ -101,11 +101,19 @@ if (defined($opts{init})) {
 		$opts{name} = 'redmirror';
 	}
 
-	system(qw/redmirror-api systemctl is-active pcsd/);
+	redmirror_api({ nofail => 1 }, qw/systemctl is-active pcsd/);
 	my $pcsd_started = !($? >> 8);
 
 	if (!$pcsd_started) {
-		system(qw/redmirror-api systemctl start pcsd/);
+		redmirror_api(qw/systemctl start pcsd/);
+	}
+
+	redmirror_api({ nofail => 1 }, qw/systemctl is-active firewalld/);
+	my $firewalld_started = !($? >> 8);
+
+	if ($firewalld_started) {
+		redmirror_api(qw/firewalld enable_ha/);
+		redmirror_api(qw/firewalld enable_drbd/);
 	}
 
 	my @cmd = (qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
@@ -117,19 +125,19 @@ if (defined($opts{init})) {
 			exit 1;
 		}
 
-		system(qw/redmirror-api disable_os_prober/);
+		redmirror_api('disable_os_prober');
 
 		# Turn on secure authentication for Corosync
 		if (! -e '/etc/corosync/authkey') {
 			system(qw(corosync-keygen --less-secure --key-file=/etc/corosync/authkey));
 		}
-		system(qw/redmirror-api corosync_enable_secauth/);
+		redmirror_api('corosync_enable_secauth');
 		# This is already logged to /var/log/messages via
 		# to_syslog, so let's not duplicate IOs hitting disk.
-		system(qw/redmirror-api corosync_disable_logfile/);
+		redmirror_api('corosync_disable_logfile');
 
-		system(qw/redmirror-api systemctl enable redmirror/);
-		system(qw/redmirror-api systemctl start redmirror/);
+		redmirror_api(qw/systemctl enable redmirror/);
+		redmirror_api(qw/systemctl start redmirror/);
 		my $cib = Redmirror::Pacemaker::CIB->new();
 		$cib->add(qw/property set stonith-enabled=false/);
 		$cib->add(qw/property set no-quorum-policy=ignore/);
@@ -143,16 +151,16 @@ if (defined($opts{init})) {
 	}
 
 	if (!$pcsd_started) {
-		system(qw/redmirror-api systemctl stop pcsd/);
+		redmirror_api(qw/systemctl stop pcsd/);
 	}
 }
 
 if (defined($opts{add})) {
-	system(qw/redmirror-api systemctl is-active pcsd/);
+	redmirror_api({ nofail => 1 }, qw/systemctl is-active pcsd/);
 	my $pcsd_started = !($? >> 8);
 
 	if (!$pcsd_started) {
-		system(qw/redmirror-api systemctl start pcsd/);
+		redmirror_api(qw/systemctl start pcsd/);
 	}
 
 	my $ssh_dir = Redmirror::Config->paths->varlib() . '/.ssh/';
@@ -194,50 +202,74 @@ if (defined($opts{add})) {
 		else {
 			print STDERR "Failed changed password for hacluster on $host.\n";
 			if (!$pcsd_started) {
-				system(qw/redmirror-api systemctl stop pcsd/);
+				redmirror_api(qw/systemctl stop pcsd/);
 			}
 			exit 1;
 		}
 
 		authorize_ssh_apikey('/root/.ssh/authorized_keys',
-				popen(qw/redmirror-api --host/, $host, 'get_pubkey'),
+				redmirror_api('--host', $host, 'get_pubkey'),
 				'redmirror-api $SSH_ORIGINAL_COMMAND'
 			) || exit 1;
 		authorize_ssh_apikey("$ssh_dir/authorized_keys",
-				popen(qw/redmirror-api --host/, $host, 'get_pubkey_redmirror'),
+				redmirror_api('--host', $host, 'get_pubkey_redmirror'),
 				'/usr/bin/unison -server'
 			) || exit 1;
 		chmod(0640, "$ssh_dir/authorized_keys");
 		my $gid = getgrnam(Redmirror::Config->perms->snapshot_user());
 		chown(0, $gid, "$ssh_dir/authorized_keys");
 
-		$host = popen(qw/redmirror-api --host/, $host, 'hostname');
+		$host = redmirror_api('--host', $host, 'hostname');
 		chomp($host);
 
-		system(qw/redmirror-api --host/, $host, qw/systemctl is-active pcsd/);
+		redmirror_api({ nofail => 1 }, '--host', $host, qw/systemctl is-active pcsd/);
 		my $pcsd_started = !($? >> 8);
 
 		if (!$pcsd_started) {
-			system(qw/redmirror-api --host/, $host, qw/systemctl start pcsd/);
+			redmirror_api('--host', $host, qw/systemctl start pcsd/);
 		}
 
-		system(qw/redmirror-api --host/, $host, 'disable_os_prober');
-		system(qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
-		system(qw/pcs cluster node add/, join(',', $host, @rings));
-		system(qw/redmirror-api --host/, $host, qw/corosync_enable_secauth/);
+		redmirror_api({ nofail => 1 }, '--host', $host, qw/systemctl is-active firewalld/);
+		my $firewalld_started = !($? >> 8);
+
+		if ($firewalld_started) {
+			redmirror_api('--host', $host, qw/firewalld enable_ha/);
+			redmirror_api('--host', $host, qw/firewalld enable_drbd/);
+		}
+
+		redmirror_api('--host', $host, 'disable_os_prober');
+
+		my ($out, $err);
+		popen3([ qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password ], undef, \$out, \$err);
+		if (($? >> 8) != 0) {
+			$out //= '';
+			$err //= '';
+			print STDERR "Failed to 'pcs cluster auth $host':\n$out $err";
+			exit 1;
+		}
+
+		popen3([ qw/pcs cluster node add/, join(',', $host, @rings) ], undef, \$out, \$err);
+		if (($? >> 8) != 0) {
+			$out //= '';
+			$err //= '';
+			print STDERR "Failed to add $host to Pacemaker:\n$out $err";
+			exit 1;
+		}
+
+		redmirror_api('--host', $host, qw/corosync_enable_secauth/);
 		# This is already logged to /var/log/messages via
 		# to_syslog, so let's not duplicate IOs hitting disk.
-		system(qw/redmirror-api --host/, $host, qw/corosync_disable_logfile/);
-		system(qw/redmirror-api --host/, $host, qw/systemctl enable redmirror/);
-		system(qw/redmirror-api --host/, $host, qw/systemctl start redmirror/);
+		redmirror_api('--host', $host, qw/corosync_disable_logfile/);
+		redmirror_api('--host', $host, qw/systemctl enable redmirror/);
+		redmirror_api('--host', $host, qw/systemctl start redmirror/);
 
 		if (!$pcsd_started) {
-			system(qw/redmirror-api --host/, $host, qw/systemctl stop pcsd/);
+			redmirror_api('--host', $host, qw/systemctl stop pcsd/);
 		}
 	}
 
 	if (!$pcsd_started) {
-		system(qw/redmirror-api systemctl stop pcsd/);
+		redmirror_api(qw/systemctl stop pcsd/);
 	}
 
 	system(qw/systemctl restart redmirror-apid.service/);
@@ -246,6 +278,27 @@ if (defined($opts{add})) {
 exit 0;
 
 ####################
+
+sub redmirror_api
+{
+	my @args = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift @args;
+	}
+
+	my ($out, $err);
+	popen3([ 'redmirror-api', @args ], undef, \$out, \$err);
+	if (!$opts->{nofail} && ($? >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		print STDERR "Call to redmirror-api" . join(' ', @args) . ":\n$out $err\n";
+		exit 1;
+	}
+
+	return $out;
+}
 
 sub authorize_ssh_apikey
 {

@@ -259,8 +259,8 @@ sub popen3
 		throw("popen3: First argument must be an array.");
 	}
 
-	throw('$stdout must be a scalar or glob ref') if defined $stdout and ref($stdout) ne 'SCALAR' and ref($stdout) ne 'GLOB';
-	throw('$stderr must be a scalar or glob ref') if defined $stderr and ref($stderr) ne 'SCALAR' and ref($stderr) ne 'GLOB';
+	throw('$stdout must be a scalar or glob ref') if defined($stdout) && (!ref($stdout) || (ref($stdout) ne 'SCALAR' && ref($stdout) ne 'GLOB'));
+	throw('$stderr must be a scalar or glob ref') if defined($stderr) && (!ref($stderr) || (ref($stderr) ne 'SCALAR' && ref($stderr) ne 'GLOB'));
 
 	# Avoid being interrupted by some other SIGCHLD handler.
 	my $old_sigchld;
@@ -269,10 +269,10 @@ sub popen3
 		$SIG{CHLD} = undef;
 	}
 
-	if (!defined $stdout) {
+	if (!defined($stdout)) {
 		$stdout = \my $outfoo;
 	}
-	if (!defined $stderr) {
+	if (!defined($stderr)) {
 		$stderr = \my $errfoo;
 	}
 
@@ -280,14 +280,17 @@ sub popen3
 	$$stdout = undef if ref($stdout) eq 'SCALAR';
 	$$stderr = undef if ref($stderr) eq 'SCALAR';
 
+	pipe(my $in_from_parent, my $to_child);
 	pipe(my $out_from_child, my $out_to_parent);
 	pipe(my $err_from_child, my $err_to_parent);
 
-	my $pid = open(my $to_child, "|-");
+	my $pid = fork();
 	if (!$pid) {
 		close($err_from_child);
 		close($out_from_child);
+		close($to_child);
 
+		open(STDIN, "<&", $in_from_parent);
 		open(STDOUT, ">&", $out_to_parent);
 		open(STDERR, ">&", $err_to_parent);
 
@@ -301,8 +304,9 @@ sub popen3
 		exit 0;
 	}
 
-	close($err_to_parent);
+	close($in_from_parent);
 	close($out_to_parent);
+	close($err_to_parent);
 
 	$to_child->autoflush(1);
 
@@ -310,6 +314,7 @@ sub popen3
 
 	$s->add($out_from_child);
 	$s->add($err_from_child);
+
 	if (defined($stdin) && $stdin ne '') {
 		$s->add($to_child);
 	}
@@ -326,10 +331,10 @@ sub popen3
 			if ($fh == $out_from_child) {
 				my $data;
 
-				my $len = sysread($out_from_child, $data, 65536);
+				my $len = sysread($out_from_child, $data, 1048576);
 				if ($len) {
 					if (ref($stdout) eq 'SCALAR') {
-						$$stdout = '' if ! defined $$stdout;
+						$$stdout = '' if ! defined($$stdout);
 						$$stdout .= $data;
 					}
 					elsif (ref($stdout) eq 'GLOB') {
@@ -344,10 +349,10 @@ sub popen3
 			elsif($fh == $err_from_child) {
 				my $data;
 
-				my $len = sysread($err_from_child, $data, 65536);
+				my $len = sysread($err_from_child, $data, 1048576);
 				if ($len) {
 					if (ref($stderr) eq 'SCALAR') {
-						$$stderr = '' if ! defined $$stderr;
+						$$stderr = '' if ! defined($$stderr);
 						$$stderr .= $data;
 					}
 					elsif (ref($stderr) eq 'GLOB') {
@@ -378,7 +383,7 @@ sub popen3
 						$to_child->blocking(1);
 					}
 				}
-				else {
+				elsif ($! != EAGAIN) {
 					$s->remove($to_child);
 					close($to_child);
 					$to_child = undef;

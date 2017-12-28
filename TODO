@@ -51,6 +51,10 @@ Release:
 
 	* unison
 		* Package unison
+		* review read-only issues
+
+	* redmirror-apid
+		* spins when remote host is up but key changed
 
 	* Snapshots
 		* Date limits to prevent stale snapshots

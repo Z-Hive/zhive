@@ -49,6 +49,12 @@ pre_start()
 		while [ 0$(coro-query --joined-node-count) -lt $CFG_NODE_COUNT ] &&
 				! [ -e '/var/run/redmirror/continue' ]; do
 			if [ $(($i%300)) == 0 ]; then
+				for host in $(coro-query --list-hosts); do
+					if ! getent hosts $host &> /dev/null; then
+						echo "WARNING: $host cannot resolve. This will probably break cluster membership."
+					fi
+				done
+
 				echo "Waiting for Corosync total membership: 'touch /var/run/redmirror/continue' to force start."
 			fi
 			sleep .1
@@ -144,7 +150,7 @@ stop()
 			fi
 		fi
 	done
-	FAILED_VMS=$(vm-list --failed $VMS)
+	[ -n "$VMS" ] && FAILED_VMS=$(vm-list --failed $VMS)
 	[ -n "$FAILED_VMS" ] && vm-cleanup $FAILED_VMS
 
 	if ! hv-list --quiet --standby $(hostname); then

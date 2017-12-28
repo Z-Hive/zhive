@@ -30,7 +30,7 @@ GetOptions(
 	"date|d=s"				=> sub { $opts{date} = Redmirror::Date->new(date => $_[1]) },
 	"tag|t=s"				=> \$opts{tag},
 	"pause|p"				=> \$opts{pause},
-	"deadline|d=i"			=> \$opts{deadline},
+	"deadline=i"			=> \$opts{deadline},
 
 	# These options are intended for Redmirror::VM::Snapshot->list() only.
 	# Note that date and tag are also used with list.
@@ -131,7 +131,7 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
   --tag|-t             <tag> Tag to create, list or delete snapshot(s).
   --date|-d           <date> Date to create, list or delete snapshot(s).
   --pause|-p                 Pause each VM while it is being snapshot.
-  --deadline|-d              Number of minutes to spread out snapshots.
+  --deadline                 Number of minutes to spread out snapshots.
   --list|-l                  List snapshots rather than creating them.
   --delete                   Delete snapshots rather than create them.
   --name|n            <name> Name of the VM for which to list/delete

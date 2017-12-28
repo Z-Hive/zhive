@@ -13,8 +13,10 @@ echo 'Prefix: /'
 echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
 echo 'Requires: corosync'
 echo 'Requires: device-mapper'
+echo 'Requires: bash-completion' # Needed for drbd-bash-completion
 echo 'Requires: drbd-utils'
 echo 'Requires: drbd-udev'
+echo 'Requires: drbd-bash-completion'
 echo 'Requires: kmod-drbd'
 echo 'Requires: libcgroup-tools'
 echo 'Requires: libvirt'
@@ -105,7 +107,9 @@ echo '/etc/systemd/system/pacemaker.service.d/redmirror-override.conf'
 echo '/usr/lib/ocf/resource.d/redmirror'
 echo '/var/lib/redmirror'
 echo '%attr(-, redmirror, redmirror) /var/lib/redmirror/shared'
+echo '%attr(0770, redmirror, redmirror) /var/lib/redmirror/.unison'
 echo '/var/log/redmirror'
+echo '%attr(0755, redmirror, redmirror) /var/log/redmirror/unison'
 for SCRIPT in $SCRIPTS; do
 echo "%attr(0755, root, root) /usr/bin/$SCRIPT"
 done
