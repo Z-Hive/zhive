@@ -1,3 +1,6 @@
+b3e8eba /usr/bin/thinmeta-dump * Tested to make sure pool is active/has volumes prior to dumping meta
+333b177 thintools/buildscripts/mkspec /usr/lib64/ewheeler_emitter.so * Added /usr/lib64/ewheeler_emitter.so
+6bb123d rpmbuild redmirror-thintools-1.4-4
 32377a3 Updated device-mapper-persistent-data dependency for redmirror-thintools
 9377508 rpmbuild redmirror-1.4-17
 bf1c424 /usr/libexec/redmirror-unison * Added sshargs to unison options * Fixed 100% CPU load issue
