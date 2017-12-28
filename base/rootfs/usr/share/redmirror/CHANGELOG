@@ -1,3 +1,6 @@
+e54be42 Redmirror::API::Client::Socket * Added message when evaluating remote sockets to clarify the problem to the user
+115e1a7 Updated TODO
+f28b8c3 rpmbuild redmirror-thintools-1.4-5
 b3e8eba /usr/bin/thinmeta-dump * Tested to make sure pool is active/has volumes prior to dumping meta
 333b177 thintools/buildscripts/mkspec /usr/lib64/ewheeler_emitter.so * Added /usr/lib64/ewheeler_emitter.so
 6bb123d rpmbuild redmirror-thintools-1.4-4
