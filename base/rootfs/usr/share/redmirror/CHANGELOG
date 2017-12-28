@@ -1,3 +1,9 @@
+cb9bd3a Updated TODO
+86418ea TODO * Updated TODO
+067a5c4 Added Pacemaker::CIB and checked return of SSH pipe open
+263dc76 Fixed bug when adding a host in /usr/bin/redmirror in --init
+1a66d96 Fixed bug when adding a host in /usr/bin/redmirror
+2760238 rpmbuild redmirror-1.4-13
 110d72e Added unison bits
 c1d0d07 rpmbuild redmirror-perl-1.4-13
 b57d06b rpmbuild redmirror-1.4-12
