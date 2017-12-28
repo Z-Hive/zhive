@@ -40,6 +40,7 @@ echo '/var/log/redmirror/thinmeta'
 echo '/usr/libexec/thinmeta-dump-all'
 echo '/usr/libexec/thinmeta-cleanup'
 echo '/usr/libexec/drbd-trigger-snapshot'
+echo '/usr/lib64/ewheeler_emitter.so'
 for SCRIPT in $SCRIPTS; do
 echo "/usr/bin/$SCRIPT"
 done
