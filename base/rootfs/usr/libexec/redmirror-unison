@@ -46,7 +46,7 @@ while (1) {
 		}
 	}
 
-	foreach my $fd ($s->can_read(0)) {
+	foreach my $fd ($s->can_read()) {
 		my $line = <$fd>;
 		if (!defined($line)) {
 			$s->remove($fd);
@@ -65,7 +65,10 @@ sub launch_unison
 	my $host = shift;
 
 	my $logfile = Redmirror::Config->paths->logs() . "/unison/$host.log";
-	if (open(my $fd, '-|', qw/unison -silent -logfile/, $logfile, qw/-batch -repeat watch/, $shared_dir, "ssh://$host/$shared_dir/")) {
+	if (open(my $fd, '-|', qw/unison -silent -batch -repeat watch/,
+			'-logfile', $logfile,
+			'-sshargs', '-F /etc/redmirror/ssh/ssh_config -i /var/lib/redmirror/.ssh/id_ed25519',
+			$shared_dir, "ssh://$host/$shared_dir/")) {
 		return $fd;
 	}
 	else {
