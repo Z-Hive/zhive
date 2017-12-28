@@ -49,10 +49,6 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	* unison
-		* review read-only issues
-			* Deploy and test
-
 	* redmirror-apid
 		* spins when remote host is up but key changed
 
