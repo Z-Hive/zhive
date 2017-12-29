@@ -699,6 +699,7 @@ VirtualDomain_Migrate_To() {
 		fi
 		# Scared of that sed expression? So am I. :-)
 		remoteuri=$(echo ${OCF_RESKEY_hypervisor} | sed -e "s,\(.*\)://[^/:]*\(:\?[0-9]*\)/\(.*\),\1${transport_suffix}://${target_node}\2/\3,")
+		remoteuri="$remoteuri?command=/usr/libexec/redmirror-api.virsh"
 
 		# OK, we know where to connect to. Now do the actual migration.
 		ocf_log info "$DOMAIN_NAME: Starting live migration to ${target_node} (using remote hypervisor URI ${remoteuri} ${migrateuri})."
@@ -745,9 +746,23 @@ VirtualDomain_Migrate_To() {
 			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --suspend"
 		fi
 
-		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS --live $DOMAIN_NAME ${remoteuri} ${migrateuri}"
+		LIVE=$(perl -MRedmirror::Config -le 'print Redmirror::Config->libvirt->migration->live()')
+		if ocf_is_true $LIVE; then
+			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --live"
+		fi
+
+		TRANSPORT=$(perl -MRedmirror::Config -le 'print Redmirror::Config->libvirt->migration->transport()')
+		if [ "$TRANSPORT" = "ssh-tunnelled" ]; then
+			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --p2p --tunnelled"
+		elif [ "$TRANSPORT" != "tcp-connect" ]; then
+			ocf_log error "Unknown migration transport '$TRANSPORT' in redmirror.conf"
+			ocf_exit_reason "Unknown migration transport '$TRANSPORT' in redmirror.conf"
+			return $OCF_ERR_GENERIC
+		fi
+
+		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS $DOMAIN_NAME ${remoteuri} ${migrateuri}"
 		ocf_log debug "Luks is $LUKS"
-		OUTPUT=$($VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS --live $DOMAIN_NAME ${remoteuri} ${migrateuri} 2>&1)
+		OUTPUT=$($VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS $DOMAIN_NAME ${remoteuri} ${migrateuri} 2>&1)
 		rc=$?
 
 		if [ $rc -ne 0 ]; then
@@ -796,7 +811,7 @@ VirtualDomain_Monitor() {
 	VirtualDomain_Status
 	rc=$?
 	if [ ${rc} -eq ${OCF_SUCCESS} ]; then
-		if drbd-list --dstate ^UpToDate $DRBD_RESOURCES; then
+		if [ -n "$DRBD_RESOURCES" ] && drbd-list --dstate ^UpToDate $DRBD_RESOURCES; then
 			ocf_log warn "Not all DRBDs are UpToDate locally, migrating VM."
 			vm-assign --reason 'drbd-error' --score -INFINITY --host $(hostname) $DOMAIN_NAME
 		fi

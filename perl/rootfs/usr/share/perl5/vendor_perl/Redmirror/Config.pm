@@ -38,6 +38,13 @@ our $global_config = {
 	lvm =>  {
 		pool_default			=> undef,
 	},
+	libvirt => {
+		migration => {
+			transport			=> 'tcp-connect', # Supports 'tcp-connect' or 'ssh-tunnelled'
+			live				=> 1,
+#			bw_limit_mb			=> 0,
+		},
+	},
 	gpg => {},
 	drbd => {
 		al_stripes				=> 1,
@@ -70,7 +77,7 @@ our $global_config = {
 		concurrent_starts		=> 4,
 		concurrent_shutdowns	=> 4,
 		concurrent_migrations	=> 4,
-		drbd_reconect => {
+		drbd_reconnect => {
 			parallel			=> 3,
 			max_tries			=> 3,
 			timeout				=> 30,
@@ -281,6 +288,18 @@ sub _fetch_config
 	return $ret;
 }
 
+sub _json_defaults
+{
+	require JSON;
+
+	my $json = JSON->new->allow_nonref();
+
+	my $ret = "#!javascript\n";
+
+	$ret .= $json->pretty->canonical(1)->encode( $global_config );
+	return $ret;
+}
+
 # Enable the calling of configuration parameters like so:
 #   Redmirror::Config->drbd->al_stripes
 sub AUTOLOAD {
@@ -345,6 +364,13 @@ that JSON requires escaping '\' as '\\'):
 	lvm =>  {
 		pool_default			=> undef,
 	},
+	libvirt => {
+		migration => {
+			transport			=> 'tcp-connect', # Supports 'tcp-connect' or 'ssh-tunnelled'
+			live				=> 1,
+#			bw_limit_mb			=> 0, # Not yet implemented
+		},
+	},
 	gpg => {},
 	drbd => {
 		al_stripes				=> 1,
@@ -377,7 +403,7 @@ that JSON requires escaping '\' as '\\'):
 		concurrent_starts		=> 4,
 		concurrent_shutdowns	=> 4,
 		concurrent_migrations	=> 4,
-		drbd_reconect => {
+		drbd_reconnect => {
 			parallel			=> 3,
 			max_tries			=> 3,
 			timeout				=> 30,
@@ -413,7 +439,7 @@ that JSON requires escaping '\' as '\\'):
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,
 	}
-}
+};
 =end text
 
 =back

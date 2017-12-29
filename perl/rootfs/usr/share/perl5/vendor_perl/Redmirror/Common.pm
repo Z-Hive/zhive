@@ -405,6 +405,8 @@ sub popen3
 		close($to_child);
 	}
 
+	waitpid($pid, 0);
+
 	$SIG{CHLD} = $old_sigchld if defined($old_sigchld);
 
 	return $$stdout;

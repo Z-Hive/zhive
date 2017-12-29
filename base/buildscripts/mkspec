@@ -80,6 +80,7 @@ echo '/usr/bin/checkmodule -M -m -o /usr/share/doc/redmirror/redmirror.mod /usr/
 echo '/usr/bin/semodule_package -o /usr/share/doc/redmirror/redmirror.pp -m /usr/share/doc/redmirror/redmirror.mod > /dev/null'
 echo '/usr/sbin/semodule -s targeted -i /usr/share/doc/redmirror/redmirror.pp > /dev/null'
 echo 'systemctl daemon-reload'
+echo 'perl -MRedmirror::Config -e "print Redmirror::Config->_json_defaults()" > /etc/redmirror/redmirror.conf.example'
 echo ''
 cd $TAR_PATH
 echo '%files'

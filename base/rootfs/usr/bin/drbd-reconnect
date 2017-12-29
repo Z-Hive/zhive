@@ -29,10 +29,10 @@ use IO::Select;
 my (%opts, %drbds, @drbds, %connect_tries, %up_start_time, %upped, %start_time);
 
 # Defaults
-$opts{parallel}		= Redmirror::Config->limits->drbd_reconect->parallel();
-$opts{max_tries}	= Redmirror::Config->limits->drbd_reconect->max_tries();
-$opts{timeout}		= Redmirror::Config->limits->drbd_reconect->timeout();
-$opts{up_timeout}	= Redmirror::Config->limits->drbd_reconect->up_timeout();
+$opts{parallel}		= Redmirror::Config->limits->drbd_reconnect->parallel();
+$opts{max_tries}	= Redmirror::Config->limits->drbd_reconnect->max_tries();
+$opts{timeout}		= Redmirror::Config->limits->drbd_reconnect->timeout();
+$opts{up_timeout}	= Redmirror::Config->limits->drbd_reconnect->up_timeout();
 
 GetOptions(
 	"parallel|p=i"		=> \$opts{parallel},
