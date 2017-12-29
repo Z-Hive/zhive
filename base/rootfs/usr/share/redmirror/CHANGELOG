@@ -1,3 +1,4 @@
+67ebb18 rpmbuild redmirror-1.4-19
 51d204a Redmirror::Config * Added libvirt section for migration options transport and live * Added _json_defaults function to produce example redmirror.conf
 777a061 Updated TODO
 6e3c2cd rpmbuild redmirror-1.4-18
