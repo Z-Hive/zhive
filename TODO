@@ -49,6 +49,9 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* vm-drbd ocf
+		* Attempt to secondary remote if primary and only fail if it failes to secondary and then re-primary on migrate
+
 	* redmirror-apid
 		* spins when remote host is up but key changed
 
@@ -116,9 +119,13 @@ Release:
 			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
 		* redmirror.conf is now JSON. Convert legacy_bash if any.
-	* /etc/redmirror/vm-luks-keys/ is now in
-	  /var/lib/redmirror/shared/keys/luks/ and per-drbd volume instead
-	  of per-vm.
+		* /etc/redmirror/vm-luks-keys/ is now in
+		  /var/lib/redmirror/shared/keys/luks/ and per-drbd volume instead
+		  of per-vm.
+		* Transaction check error:
+		    file /etc/redmirror/groups from install of redmirror-1.4-18.noarch conflicts with file from package redmirror-1.4-17.noarch
+		    file /etc/redmirror/templates from install of redmirror-1.4-18.noarch conflicts with file from package redmirror-1.4-17.noarch
+
 
 	* git grep fixes
 		* git grep _map_drbd_to_pcs
