@@ -70,11 +70,6 @@ Release:
 		base/rootfs/usr/bin/vm-unmanage:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
 
 
-	* VG
-		* renamed add_pool to pool_add
-		* pool_add
-			* Call lvconvert with objects instead of (e.g. get_path)
-
 	* vm-drbd ocf
 		* Attempt to secondary remote if primary and only fail if it failes to secondary and then re-primary on migrate
 
