@@ -49,26 +49,6 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	* Missing comma:
-		base/rootfs/usr/bin/vm-assign:L<redmirror(8)> L<vm-add(8)>, L<vm-attach(8)>, L<vm-attr(8)>,
-		base/rootfs/usr/bin/vm-attr:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-cleanup:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-clone:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-config:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-delete:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-device:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attr(8)>,
-		base/rootfs/usr/bin/vm-import:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-list:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-locate:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-manage:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-media:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-revert:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-snapshot:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-split-brain:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-start:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-stop:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-		base/rootfs/usr/bin/vm-unmanage:L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
-
 
 	* vm-drbd ocf
 		* Attempt to secondary remote if primary and only fail if it failes to secondary and then re-primary on migrate

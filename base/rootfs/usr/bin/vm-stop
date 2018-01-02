@@ -131,7 +131,7 @@ See L<vm-list(8)> for more information about these arguments.
 
 =head1 SEE ALSO
 
-L<redmirror(8)> L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
+L<redmirror(8)>, L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
 L<vm-attr(8)>, L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>,
 L<vm-config(8)>, L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>,
 L<vm-floppy(8)>, L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>,
