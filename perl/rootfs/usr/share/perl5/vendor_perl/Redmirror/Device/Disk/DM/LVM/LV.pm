@@ -65,6 +65,37 @@ sub new
 	return $class->SUPER::new(%args, major => 253);
 }
 
+sub lvconvert
+{
+	my ($self, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	if (!@args) {
+		push(@args, $self->get_path());
+	}
+
+	my $txt;
+	popen3(
+		[ qw/lvconvert --force --yes/,
+			$opts->{type} ? ('--type', $opts->{type}) : (),
+			$opts->{poolmetadata} ? ('--poolmetadata', $opts->{poolmetadata}) : (),
+			$opts->{chunksize} ? ('--chunksize', $opts->{chunksize}) : (),
+			@args
+		],
+		undef, \$txt, \$txt
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
 # Rename will use tags and dates to rename a volume to something like
 # 2017-04-05_11-56-15_manual_vm-template unless "name" is passed as an
 # argument, in which case it uses that name exactly.
@@ -242,6 +273,31 @@ L<Redmirror::Device::Disk::DM>
 =head2 Methods
 
 =over 4
+
+=item $lv->lv_convert(\%opts, @args);
+
+Convert $lv. Currently allowed options are:
+
+=over 4
+
+=item I<type>
+
+Type of conversion. Currently only supports 'thin-pool'.
+
+=item I<poolmetadata>
+
+Path to the LV for thinpool's metadata.
+
+=item I<chunkasize>
+
+Chunksize for the thinpool.
+
+=item I<@args>
+
+List of arguments. Defaults to $lv->get_path().
+
+=back
+
 
 =item $lv->rename(%args);
 

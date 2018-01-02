@@ -773,6 +773,13 @@ VirtualDomain_Migrate_To() {
 
 			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
 			ocf_log error "Output: $OUTPUT"
+
+			# Modify the exit_reason to try to fit into 128 characters
+			if [[ "$OUTPUT" =~ 'unable to connect to server' ]]; then
+				OUTPUT=$(echo "$OUTPUT" |sed "s/error: unable to connect to server at/Can't connect to/" |sed 's/:[^:]*$//')
+				OUTPUT="$OUTPUT (Fix firewall or set libvirt.migration.transport=ssh-tunnelled in redmirror.conf)"
+			fi
+
 			ocf_exit_reason "$OUTPUT"
 			return $OCF_ERR_GENERIC
 		else

@@ -26,8 +26,6 @@ use Redmirror::Device::Disk::DM::LVM::LV;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
 
-use JSON;
-
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
@@ -168,6 +166,8 @@ sub detect_class
 
 sub _lvs
 {
+	require JSON;
+
 	my @args = @_;
 
 	my ($json, $err);
@@ -180,7 +180,7 @@ sub _lvs
 	my $json_out;
 
 	try {
-		$json_out = from_json($json);
+		$json_out = JSON::from_json($json);
 	};
 	catch {
 		throw("Invalid JSON from lvs: $json: $@", data => \@args);

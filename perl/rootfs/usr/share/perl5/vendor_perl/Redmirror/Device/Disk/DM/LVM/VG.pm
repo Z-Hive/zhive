@@ -22,7 +22,9 @@ use strict;
 use warnings;
 
 use Redmirror::Common;
+use Redmirror::Exception;
 use Redmirror::Device::Disk::DM::LVM;
+use Redmirror::Device::Disk::DM::LVM::PV;
 use Redmirror::Device::Disk::DM::LVM::LV;
 use Redmirror::Device::Disk::DM::LVM::LV::Thin;
 
@@ -57,6 +59,56 @@ sub _api_local
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
+
+sub lvcreate
+{
+	my ($self, %args) = @_;
+
+	my $txt;
+	popen3(
+		[ 'lvcreate', qw/--autobackup n/,
+			'--name', $args{name},
+			'--size', $args{size},
+			$self->{name},
+			@{ $args{pvs} } ? map { $_->get_path() } @{ $args{pvs} } : (),
+		],
+		undef, \$txt, \$txt
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	delete($args{size});
+	delete($args{pvs});
+
+	return Redmirror::Device::Disk::DM::LVM::LV->new(%args, vg => $self);
+}
+
+sub add_pool
+{
+	my ($self, %args) = @_;
+
+	my @meta_pvs;
+	if ($args{meta_pv}) {
+		push(@meta_pvs, $args{meta_pv});
+	}
+	else {
+		@meta_pvs = @{ $args{pvs} };
+	}
+
+	my $data_lv = $self->lvcreate(size => $args{poolsize}, name => $args{poolname}, pvs => $args{pvs});
+	my $meta_lv = $self->lvcreate(size => $args{metasize}, name => "$args{poolname}_meta", pvs => \@meta_pvs);
+
+	$data_lv->lvconvert({
+			type => 'thin-pool',
+			poolmetadata => $meta_lv->get_path(),
+			chunksize => $args{chunksize}
+		}
+	);
+
+	return Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $self, name => $args{poolname});
+}
 
 sub get_name
 {
@@ -116,6 +168,36 @@ sub get_extent_size_kb
 	return $ext_size;
 }
 
+sub get_pvs
+{
+	require JSON;
+
+	my $self = shift;
+
+	my $err;
+	my $json = popen3([ 'pvs', '-o', 'pv_name,vg_name', qw/--reportformat json/ ],
+		undef,
+		undef,
+		\$err
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($err);
+	}
+
+	my $h = JSON::from_json($json);
+	my @pvs = @{ $h->{report}[0]->{pv} };
+
+	my @ret;
+	foreach my $pv (@pvs) {
+		if ($pv->{vg_name} eq $self->{name}) {
+			push(@ret, Redmirror::Device::Disk::DM::LVM::PV->new(path => $pv->{pv_name}));
+		}
+	}
+
+	return @ret;
+}
+
 1;
 __END__
 
@@ -140,6 +222,66 @@ L<Redmirror::Object>
 
 =over 4
 
+=item my $lv = $vg->lvcreate(%args);
+
+Create a new L<Redmirror::Device::Disk::DM::LVM::LV> object and returns it.
+
+Currently allowed arguments are:
+
+=over 4
+
+=item I<name>
+
+Name of the logical volume
+
+=item I<size>
+
+Size of the logcal volume
+
+=item I<pvs>
+
+An arrayref of L<Redmirror::Device::Disk::DM::LVM::PV> objects to put the
+LV extents on.
+
+=back
+
+
+=item my $thinpool = $vg->add_pool(%args);
+
+Create a thinpool on $vg. Returns a
+L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object.
+
+Allowed aguments are:
+
+=over 4
+
+=item I<poolname>
+
+Name of the thinpool
+
+=item I<poolsize>
+
+Size of the thinpool
+
+=item I<metasize>
+
+Size of the metadata
+
+=item I<chunksize>
+
+Chunksize of the thinpool
+
+=item I<pvs>
+
+Array ref of L<Redmirror::Device::Disk::DM::LVM::PV> objects to use for
+the thinpool
+
+=item I<meta_pv>
+
+Physical volume to put the metadata extents on.
+
+=back
+
 =item my $name = $vg->get_name();
 
 Returns the name of $vg
@@ -158,6 +300,11 @@ Returns an LV object of the name $name
 =item my $ext_size = $vg->get_extent_size_kb();
 
 Returns the extend size in kb
+
+
+=item my @pvs = $vg->get_pvs();
+
+Returns an array of L<Redmirror::Device::Disk::DM::LVM::PV> objects.
 
 
 =back
