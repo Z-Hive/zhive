@@ -68,15 +68,9 @@ Release:
 		* Added --force option to ignore memory constraints
 
 	* scripts
-		* pool-add
-			* fail above 15.81tb unless -c is specified for chunk size > 64k
-			* default -c to 64k
-			* ssd to pass for meta volume
 		* pool-resize
 			* scale metadata (16gb meta for 15.81tb)
 			* warn above 15.81tb
-		* pool-list
-			lv_full_name,%data,%meta
 
 	* Redmirror::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
