@@ -26,8 +26,6 @@ use Redmirror::Device::Disk::DM::LVM::VG;
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
-pv_move('data', 'pool0', '/dev/vdb');
-
 my $name_regex = qr(^[a-zA-Z0-9_.-]+$);
 my $size_regex = qr(^[1-9][0-9.]*[bBkKmMgGtT]$);
 my $path_regex = qr(^(/[a-zA-Z0-9._-]+)+/?$);
@@ -128,7 +126,7 @@ foreach my $pv (@pvs) {
 
 }
 
-$vg->add_pool(%opts, pvs => \@pv_objects);
+$vg->pool_add(%opts, pvs => \@pv_objects);
 
 exit 0;
 

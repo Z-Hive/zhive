@@ -74,17 +74,14 @@ sub lvconvert
 		$opts = shift(@args);
 	}
 
-	if (!@args) {
-		push(@args, $self->get_path());
-	}
-
 	my $txt;
 	popen3(
 		[ qw/lvconvert --force --yes/,
 			$opts->{type} ? ('--type', $opts->{type}) : (),
-			$opts->{poolmetadata} ? ('--poolmetadata', $opts->{poolmetadata}) : (),
+			$opts->{poolmetadata} ? ('--poolmetadata', $opts->{poolmetadata}->get_path()) : (),
 			$opts->{chunksize} ? ('--chunksize', $opts->{chunksize}) : (),
-			@args
+			$self->get_path(),
+			#@args # Passing args could lead to the exploitation of lvconvert, so implement only if needed.
 		],
 		undef, \$txt, \$txt
 	);
@@ -274,7 +271,7 @@ L<Redmirror::Device::Disk::DM>
 
 =over 4
 
-=item $lv->lv_convert(\%opts, @args);
+=item $lv->lvconvert(\%opts);
 
 Convert $lv. Currently allowed options are:
 
@@ -291,10 +288,6 @@ Path to the LV for thinpool's metadata.
 =item I<chunkasize>
 
 Chunksize for the thinpool.
-
-=item I<@args>
-
-List of arguments. Defaults to $lv->get_path().
 
 =back
 

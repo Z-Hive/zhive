@@ -85,7 +85,7 @@ sub lvcreate
 	return Redmirror::Device::Disk::DM::LVM::LV->new(%args, vg => $self);
 }
 
-sub add_pool
+sub pool_add
 {
 	my ($self, %args) = @_;
 
@@ -102,7 +102,7 @@ sub add_pool
 
 	$data_lv->lvconvert({
 			type => 'thin-pool',
-			poolmetadata => $meta_lv->get_path(),
+			poolmetadata => $meta_lv,
 			chunksize => $args{chunksize}
 		}
 	);
@@ -246,7 +246,7 @@ LV extents on.
 =back
 
 
-=item my $thinpool = $vg->add_pool(%args);
+=item my $thinpool = $vg->pool_add(%args);
 
 Create a thinpool on $vg. Returns a
 L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object.
