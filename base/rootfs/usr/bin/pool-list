@@ -1,0 +1,126 @@
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of Redmirror.
+#
+# Redmirror is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Redmirror is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use Redmirror::Common;
+use Redmirror::Exception;
+use Redmirror::Device::Disk::DM::LVM;
+
+use Getopt::Long qw(:config bundling);
+use Pod::Usage;
+
+my $show_all;
+GetOptions(
+	"all|a"		=> \$show_all,
+
+	"help|h"	=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
+
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
+) or pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+
+if (!@ARGV && !$show_all) {
+	pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+}
+
+my %list_opts = (
+	select => "lv_layout = pool",
+	fields => 'lv_full_name,data_percent,metadata_percent'
+);
+
+foreach my $vol (@ARGV) {
+	$vol =~ s!^/dev/!!;
+
+	my ($vg, $pool) = split('/', $vol);
+
+	push(@{ $list_opts{vg_name} }, $vg) if $vg;
+	push(@{ $list_opts{lv_name} }, $pool) if $pool;
+}
+
+my @pools = Redmirror::Device::Disk::DM::LVM->lv_list(%list_opts);
+
+printf("%-25s %-6s %-6s\n", 'Pool', 'Data%', 'Meta%') if @pools;
+foreach my $pool (@pools) {
+	printf("%-25s %6s %6s\n", $pool->get_path(), $pool->get_data_percent(), $pool->get_metadata_percent());
+}
+
+exit 0;
+
+__END__
+
+=head1 NAME
+
+pool-list
+
+
+=head1 SYNOPSIS
+
+pool-list [options] [/dev/]vg1[/pool1] [[/dev/]vg2[/pool2] ...]
+
+
+=head1 DESCRIPTION
+
+List the thinpools on the system filtered by the passed arguments.
+
+
+=head1 ARGUMENTS
+
+[/dev/]vg1[/pool1] [[/dev/]vg2[/pool2] ...]
+
+
+=head1 OPTIONS
+
+=head2 Optional:
+
+  --all|-a    List all pools on the system.
+
+  --help|-h   Print this help menu.
+
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<pool-add(8)>, L<pool-resize(8)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

@@ -36,11 +36,13 @@ sub lv_list
 
 	$args{path} //= $args{vg_name};
 
-	my $snap_name = $args{name};
-	my $snap_date = $args{date};
-	my $snap_tag = $args{tag};
-	my $snap_date_min = $args{date_min};
-	my $snap_date_max = $args{date_max};
+	my $snap_name = delete($args{name});
+	my $snap_date = delete($args{date});
+	my $snap_tag = delete($args{tag});
+	my $snap_date_min = delete($args{date_min});
+	my $snap_date_max = delete($args{date_max});
+	my $lvs_select = delete($args{select});
+	my $fields = delete($args{fields});
 
 	my @paths;
 	if (defined($args{path})) {
@@ -55,18 +57,16 @@ sub lv_list
 		}
 	}
 
-	delete($args{name});
-	delete($args{date});
-	delete($args{tag});
-	delete($args{date_min});
-	delete($args{date_max});
 	delete($args{path});
 
-	my $lvs_fields = "lv_name,lv_layout,vg_name," . join(",", keys %args);
+	my $lvs_fields = "lv_name,lv_layout,vg_name," . join(",", keys(%args));
+	$lvs_fields .= ",$fields" if $fields;;
 
-	my $json = _lvs(defined($lvs_fields) ? ('-o', $lvs_fields) : (),
-					@paths);
-
+	my $json = _lvs(
+					defined($lvs_fields) ? ('--options', $lvs_fields) : (),
+					defined($lvs_select) ? ('--select', $lvs_select) : (),
+					@paths
+				);
 	my $lv_list = $json->{report}[0]->{lv};
 
 	my @ret;
@@ -115,7 +115,14 @@ sub lv_list
 
 		if ($matched) {
 			my $class = detect_class($lv);
-			push(@ret, $class->new(name => $lv->{lv_name}, vg => $lv->{vg_name}));
+			my %new_args = (name => $lv->{lv_name}, vg => $lv->{vg_name});
+
+			if ($class eq 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool') {
+				$new_args{data_percent} = $lv->{data_percent};
+				$new_args{metadata_percent} = $lv->{metadata_percent};
+			}
+
+			push(@ret, $class->new(%new_args));
 		}
 	}
 
@@ -227,6 +234,18 @@ and 'path', 'vg_name' will be ignored.
 =item name => I<name>
 
 Name of snapshots.
+
+=item fields => I<fields>
+
+Comma separated list of fields to include in the lvs output. For example,
+'lv_full_name,data_percent'.
+
+=item select => I<expression>
+
+Return logical volumes based on certain parameters. For
+example, passing 'lv_layout = pool' will return
+L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> objects only. See
+L<lvs(8)> for more information on the 'select' option.
 
 =back
 

@@ -34,6 +34,18 @@ sub _class_vars_required
 	return [ qw/vg name/ ];
 }
 
+sub _class_vars
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars_serializable() },
+		data_percent => 'float_t',
+		metadata_percent => 'float_t'
+	};
+}
+
+
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
@@ -60,6 +72,30 @@ sub lvcreate
 	delete $args{size};
 
 	return Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
+}
+
+sub get_data_percent
+{
+	my $self = shift;
+
+	return $self->{data_percent} if defined($self->{data_percent});
+
+	my $o = popen(qw/lvs --noheading -o data_percent/, $self->get_path());
+	chomp($o);
+
+	return $self->{data_percent} = $o;
+}
+
+sub get_metadata_percent
+{
+	my $self = shift;
+
+	return $self->{metadata_percent} if defined($self->{metadata_percent});
+
+	my $o = popen(qw/lvs --noheading -o metadata_percent/, $self->get_path());
+	chomp($o);
+
+	return $self->{metadata_percent} = $o;
 }
 
 1;
@@ -102,5 +138,15 @@ Name of thin volume
 Size of thin volume. Default unit is M.
 
 =back
+
+=item my $data_percent = $thinpool->get_data_percent()
+
+Returns the thinpool's used data percentage.
+
+
+=item my $metadata_percent = $thinpool->get_metadata_percent()
+
+Returns the thinpool's used metadata percentage.
+
 
 =back

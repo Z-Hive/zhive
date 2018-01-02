@@ -40,6 +40,7 @@ sub _class_var_types
 	BEGIN {
 		$types = {
 			int_t					=> qr(^\d+$),
+			float_t					=> qr(^\d*\.?\d+$),
 			path_relative_t			=> qr(^(/?[a-zA-Z0-9._-]+)+/?$),
 			path_t					=> qr(^(/[a-zA-Z0-9._-]+)+/?$),
 			open_path_t				=> qr(^[<>]{0,2}(/[a-zA-Z0-9._-]+)+/?$),
