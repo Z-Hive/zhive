@@ -55,7 +55,9 @@ sub new
 	if (defined($args{path}) && $args{path} =~ m!/dev/([^/]+)/([^/]+)$!) {
 		$args{vg} //= $1;
 		$args{name} //= $2;
+	}
 
+	if (! ref($args{vg})) {
 		# If $args{vg} is 'mapper', that's because the #
 		# /dev/mapper/vg-lv format was used. we want to parse the
 		# vg and lv from the name.
@@ -66,9 +68,7 @@ sub new
 			$args{vg} =~ s!/!-!g;
 			$args{name} =~ s!/!-!g;
 		}
-	}
 
-	if (! ref($args{vg})) {
 		$args{vg} = Redmirror::Device::Disk::DM::LVM::VG->new(name => $args{vg});
 	}
 	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
