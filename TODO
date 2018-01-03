@@ -61,9 +61,6 @@ Release:
 
 	* vm-clone broken with luks disks (Disk is cloned, but attached as drbd. Not sure if luks key is copied)
 
-	* vm-add:
-		* Added --force option to ignore memory constraints
-
 	* Redmirror::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 			* Retain disk letter order (i.e. sda before sdb)
