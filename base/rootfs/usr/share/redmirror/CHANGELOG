@@ -1,3 +1,4 @@
+81ab058 rpmbuild redmirror-perl-1.4-17
 f2de165 Updated TODO
 b11c666 /usr/bin/pool-add /usr/bin/pool-list * Made executable
 84c4802 /usr/bin/pool-list * Added script
