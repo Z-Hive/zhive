@@ -1,3 +1,13 @@
+f2de165 Updated TODO
+b11c666 /usr/bin/pool-add /usr/bin/pool-list * Made executable
+84c4802 /usr/bin/pool-list * Added script
+289a0ac Updated TODO
+5cc5049 Fixed formatting issue in perl scripts pod2man
+6604ecb Redmirror::Device::Disk::DM::LVM::LV * Removed @args at the end of lvconvert call * Changed poolmetadata argument to be an LV object instead of a path
+0a6b5b0 Updated TODO
+c9bc2da /usr/bin/pool-add * Wrote pool-add
+fe5a284 Updated TODO
+54294ea rpmbuild redmirror-perl-1.4-16
 67ebb18 rpmbuild redmirror-1.4-19
 51d204a Redmirror::Config * Added libvirt section for migration options transport and live * Added _json_defaults function to produce example redmirror.conf
 777a061 Updated TODO
