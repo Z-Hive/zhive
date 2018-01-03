@@ -294,10 +294,7 @@ sub _json_defaults
 
 	my $json = JSON->new->allow_nonref();
 
-	my $ret = "#!javascript\n";
-
-	$ret .= $json->pretty->canonical(1)->encode( $global_config );
-	return $ret;
+	return $json->pretty->canonical(1)->encode( $global_config );
 }
 
 # Enable the calling of configuration parameters like so:

@@ -908,7 +908,7 @@ sub vm_start
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list({ stopped => 1, notfailed => 1, managed => 1 }, @vm_names);
+	my @vms = $self->vm_list({ stopped => 1, managed => 1 }, @vm_names);
 
 	if (!@vms) {
 		$self->throw("No stopped VMs found for the given names. Perhaps they are already running?");
@@ -917,6 +917,7 @@ sub vm_start
 	my $cib = Redmirror::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
+		$vm->cleanup(cib => $cib) if $vm->{vm_failed};
 		$vm->enable(cib => $cib);
 	}
 
@@ -933,11 +934,11 @@ sub vm_start
 		@vms = $self->vm_list(keys(%vms));
 		foreach my $vm (@vms) {
 			my $vmname = $vm->get_name();
-			if ($vm->{vm_running} == 1) {
+			if ($vm->{vm_failed} == 1) {
+				push(@failed_vms, $vm);
 				delete($vms{$vmname});
 			}
-			elsif ($vm->{vm_failed} == 1) {
-				push(@failed_vms, $vm);
+			elsif ($vm->{vm_running} == 1) {
 				delete($vms{$vmname});
 			}
 		}
@@ -949,13 +950,12 @@ sub vm_start
 
 	# If any VMs failed, disable them to where they are running and clean up:
 	foreach my $vm (@failed_vms) {
-		$vm->disable(cib => $cib);
-		$vm->cleanup(cib => $cib);
+		$vm->disable();
 	}
-	eval { $cib->commit() };
 
 	if (@failed_vms) {
-		$self->throw("The following VM(s) failed to start: " . join(' ', map { $_->get_name() } @failed_vms));
+		$self->throw("The following VM(s) failed to start (see vm-cleanup(8)): \n" .
+			join(' ', map { $_->get_name() . ": " . $_->{vm_failure_reason} . "\n" } @failed_vms));
 	}
 
 	return 1;
@@ -976,7 +976,7 @@ sub vm_stop
 	my @vms = $self->vm_list({ started => 1, notfailed => 1, managed => 1 }, @vm_names);
 
 	if (!@vms) {
-		$self->throw("No VMs are eligable for stop: Perhaps they are in a failed state, unmanaged, or stopped.");
+		$self->throw("Cannot stop VM(s) if they are failed, unmanaged, or stopped. See vm-cleanup(8), vm-manage(8) or vm-start(8).");
 	}
 
 	my $cib = Redmirror::Pacemaker::CIB->new();
@@ -2007,13 +2007,13 @@ sub vm_cleanup
 		$self->throw("No failed VMs found for the given names.");
 	}
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	$opts->{cib} //= Redmirror::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
-		$vm->cleanup(cib => $cib);
+		$vm->cleanup(%$opts);
 	}
 
-	eval { $cib->commit() };
+	eval { $opts->{cib}->commit() };
 
 	return 1;
 }

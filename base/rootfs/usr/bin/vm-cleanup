@@ -26,7 +26,10 @@ use Pod::Usage;
 
 my %opts;
 GetOptions(
-	"debug|D" => sub { $Redmirror::Exception::DEBUG++ }
+	"start"		=> \$opts{enable},
+	"stop"		=> \$opts{disable},
+
+	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 my @vm_names = @ARGV;
@@ -34,8 +37,13 @@ if (!@vm_names) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
+if ($opts{enable} && $opts{disable}) {
+	print STDERR "--start and --stop are mutually exclusive options.\n";
+	exit 1;
+}
+
 my $r = Redmirror->new();
-$r->vm_cleanup(@vm_names);
+$r->vm_cleanup(\%opts, @vm_names);
 
 exit 0;
 
@@ -66,6 +74,10 @@ Clean up the error state of the specified VM(s) and/or VM group(s)
 =head1 OPTIONS
 
 =head2 Optional:
+
+  --start     Flag the VM start after cleanup.
+
+  --stop      Flag the VM stop after cleanup.
 
   --debug|-D  Add additional debugging information for errors.
 

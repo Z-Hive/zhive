@@ -375,6 +375,18 @@ sub cleanup
 {
 	my ($self, %args) = @_;
 
+	if ($args{enable} && $args{disable}) {
+		$self->throw("'enable' and 'disable' are mutually exclusive options.");
+	}
+
+	if ($args{enable}) {
+		_pcs_resource($args{cib}, 'enable', $self->{vm_name});
+	}
+
+	if ($args{disable}) {
+		_pcs_resource($args{cib}, 'disable', $self->{vm_name});
+	}
+
 	return _pcs_resource($args{cib}, 'cleanup', $self->{vm_name});
 }
 
@@ -1669,6 +1681,16 @@ Options include:
 
 I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
+
+
+=item enable => 1
+
+Enable the VM when cleaning its state.
+
+
+=item disable => 1
+
+Disable the VM when cleaning its state.
 
 =back
 
