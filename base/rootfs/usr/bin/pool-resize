@@ -1,0 +1,232 @@
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of Redmirror.
+#
+# Redmirror is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Redmirror is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use Redmirror::Common;
+use Redmirror::Exception;
+use Redmirror::Device::Disk::DM::LVM::VG;
+
+use Getopt::Long qw(:config bundling);
+use Pod::Usage;
+
+my %opts;
+GetOptions(
+	"size|L|s=s"	=> \$opts{size},
+	"metasize|m=s"	=> \$opts{meta_size},
+
+	"help|h"		=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
+
+	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
+) or pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+
+if (!@ARGV) {
+	pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+}
+
+my @pools = map { s!/+!/!g; s!^/dev/!!; Redmirror::Device::Disk->detect(path => "/dev/$_") } @ARGV;
+foreach my $pool (@pools) {
+	if (ref($pool) ne 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool') {
+		print STDERR $pool->get_path() . " is not a thinpool, skipping.\n";
+		next;
+	}
+
+	$pool->resize($opts{size}) if $opts{size};
+
+	my $new_size = $pool->getsize64() . 'b';
+	my $chunk_size = $pool->get_chunk_size();
+	if (convert_units($new_size, 't') >= 15.81 && $chunk_size >= '65536') {
+		print STDERR "Warning: " . $pool->get_path() .
+			" is as large as it can be for its chunksize ($chunk_size).\n";
+
+	my $tmeta = $pool->get_tmeta();
+	my $meta_size_g = convert_units($tmeta->getsize64() . 'b', 'g');
+
+	if ($meta_size_g == 16) {
+		next;
+	}
+
+	my $new_meta_size = $opts{meta_size};
+	if (!$new_meta_size) {
+		$new_meta_size = get_meta_size($new_size);
+
+		if (convert_units($new_meta_size, 'g') < $meta_size_g) {
+			next;
+		}
+	}
+	else {
+		my $new_meta_size_g = convert_units($new_meta_size, 'g');
+		if ($new_meta_size =~ s/^\+//) {
+			$new_meta_size = $meta_size_g + $new_meta_size_g;
+			$new_meta_size .= 'g';
+		}
+
+		if ($new_meta_size_g > 16) {
+			$new_meta_size = '16g';
+		}
+	}
+
+	$tmeta->resize($new_meta_size);
+}
+
+exit 0;
+
+sub get_meta_size
+{
+	my $pool_size = shift;
+
+	$pool_size = convert_units($pool_size, 't');
+
+	my $meta_size;
+	if ($pool_size >= 16) {
+		$meta_size = '16g';
+	}
+	else {
+		$meta_size = "${pool_size}g";
+	}
+
+	return $meta_size;
+}
+
+sub convert_units
+{
+	my ($size, $unit) = @_;
+
+	if ($unit !~ m/^[bkmgt]$/) {
+		print STDERR "Unknown unit to convert to: '$unit'\n";
+		exit 1;
+	}
+
+	my $c_unit = $size;
+	$c_unit =~ s/[0-9\.]+//g;
+	$size =~ s/[a-zA-z]//g;
+
+	# Assume bytes if missing
+	if ($unit eq '' || !defined($unit)) {
+		$unit = 'b';
+	}
+
+	if ($c_unit eq $unit) {
+		return $size;
+	}
+
+	if (lc($c_unit) eq 't') {
+		$size *= 1024 * 1024 * 1024 * 1024;
+	}
+	elsif (lc($c_unit) eq 'g') {
+		$size *= 1024 * 1024 * 1024;
+	}
+	elsif (lc($c_unit) eq 'm') {
+		$size *= 1024 * 1024;
+	}
+	elsif (lc($c_unit) eq 'k') {
+		$size *= 1024;
+	}
+	elsif (lc($c_unit) ne 'b') {
+		print STDERR "Unknown unit '$c_unit'.\n";
+		exit 1;
+	}
+
+	my $ret_size;
+	if (lc($unit) eq 'b') {
+		$ret_size = $size;
+	}
+	elsif (lc($unit) eq 'k') {
+		$ret_size = $size / 1024;
+	}
+	elsif (lc($unit) eq 'm') {
+		$ret_size = $size / 1024 / 1024;
+	}
+	elsif (lc($unit) eq 'g') {
+		$ret_size = $size / 1024 / 1024 / 1024;
+	}
+	else {
+		$ret_size = $size / 1024 / 1024 / 1024 / 1024;
+	}
+
+	return $ret_size;
+}
+
+__END__
+
+=head1 NAME
+
+pool-resize
+
+
+=head1 SYNOPSIS
+
+pool-resize [options] [/dev/]vg/pool1 [[/dev/]vg/pool2 ...]
+
+
+=head1 DESCRIPTION
+
+Resize thinpool(s) and their metadata using the passed options.
+
+
+=head1 ARGUMENTS
+
+[/dev/]vg/pool1 [[/dev/]vg/pool2 ...]
+
+
+=head1 OPTIONS
+
+=head2 Required:
+
+  --size|-s|-L   <size> Format is [+]<size>[bskmgtpe].
+
+  --metasize|-m  <size> Format is [+]<size>[bskmgtpe].
+
+
+=head2 Optional:
+
+  --help|-h      Print this help menu.
+
+  --debug|-D     Add additional debugging information for errors.
+
+
+=head1 SEE ALSO
+
+L<redmirror(8)>, L<pool-add(8)>, L<pool-list(8)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of Redmirror.
+
+Redmirror is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with Redmirror. If not, see <http://www.gnu.org/licenses/>.

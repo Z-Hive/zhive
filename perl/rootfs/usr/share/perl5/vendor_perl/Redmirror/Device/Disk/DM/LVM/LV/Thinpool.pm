@@ -39,7 +39,7 @@ sub _class_vars
 	my $self = shift;
 
 	return {
-		%{ $self->SUPER::_class_vars_serializable() },
+		%{ $self->SUPER::_class_vars() },
 		data_percent => 'float_t',
 		metadata_percent => 'float_t'
 	};
@@ -72,6 +72,22 @@ sub lvcreate
 	delete $args{size};
 
 	return Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
+}
+
+sub get_chunk_size
+{
+	my $self = shift;
+
+	my @table = $self->get_table();
+
+	return $table[5] * 512;
+}
+
+sub get_tmeta
+{
+	my $self = shift;
+
+	return Redmirror::Device::Disk->detect(path => $self->get_path() . '_tmeta');
 }
 
 sub get_data_percent
@@ -139,12 +155,24 @@ Size of thin volume. Default unit is M.
 
 =back
 
-=item my $data_percent = $thinpool->get_data_percent()
+
+=item my $chunk_size = $thinpool->get_chunk_size();
+
+Returns the chunksize (in bytes) of $thinpool.
+
+
+=item my $tmeta = $thinpool->get_tmeta();
+
+Returns the tmeta of $thinpool as a
+L<Redmirror::Device::Disk::DM::LVM::LV> object.
+
+
+=item my $data_percent = $thinpool->get_data_percent();
 
 Returns the thinpool's used data percentage.
 
 
-=item my $metadata_percent = $thinpool->get_metadata_percent()
+=item my $metadata_percent = $thinpool->get_metadata_percent();
 
 Returns the thinpool's used metadata percentage.
 

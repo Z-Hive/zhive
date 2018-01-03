@@ -55,6 +55,17 @@ sub new
 	if (defined($args{path}) && $args{path} =~ m!/dev/([^/]+)/([^/]+)$!) {
 		$args{vg} //= $1;
 		$args{name} //= $2;
+
+		# If $args{vg} is 'mapper', that's because the #
+		# /dev/mapper/vg-lv format was used. we want to parse the
+		# vg and lv from the name.
+		if ($args{vg} eq 'mapper') {
+			my $temp = $args{name};
+			$temp =~ s!--!/!g;
+			($args{vg}, $args{name}) = split('-', $temp);
+			$args{vg} =~ s!/!-!g;
+			$args{name} =~ s!/!-!g;
+		}
 	}
 
 	if (! ref($args{vg})) {
@@ -186,6 +197,19 @@ sub get_attrs
 	return split('', $attrs);
 }
 
+sub get_mapper_path
+{
+	my $self = shift;
+
+	my $name = $self->get_name();
+	my $vg_name = $self->get_vg->get_name();
+
+	$name =~ s/-/--/g;
+	$vg_name =~ s/-/--/g;
+
+	return "/dev/mapper/$vg_name-$name";
+}
+
 sub is_active
 {
 	my $self = shift;
@@ -243,6 +267,22 @@ sub _lvchange
 	}
 
 	return 1;
+}
+
+################################################################################
+### Overloaded Methods #########################################################
+################################################################################
+
+sub get_path
+{
+	my $self = shift;
+
+	my $path = $self->SUPER::get_path();
+	if (! -b $path) {
+		$path = $self->get_mapper_path();
+	}
+
+	return $path;
 }
 
 1;
@@ -351,6 +391,18 @@ Delete $lv and invalidate the object.
 =item my @attrs = $lv->get_attrs();
 
 Returns the list of attributes of $lv. see L<lvs(8)> for more information.
+
+
+=item my $mapper_path = $lv->get_mapper_path();
+
+Returns the /dev/mapper/<vg>-<lv> path for $lv.
+
+
+=item my $path = $lv->get_path();
+
+Returns the path of $lv. If the path does not exist (e.g. an inactive
+logical volume or thinpool meta volume), returns $lv->get_mapper_path()
+instead.
 
 
 =item my $active = $lv->is_active();

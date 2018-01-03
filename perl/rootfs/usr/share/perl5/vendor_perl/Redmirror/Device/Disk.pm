@@ -193,11 +193,12 @@ sub _detect_class
 		if (! defined($args{path})) {
 			throw("Redmirror::Device::Disk::_detect_class: Missing required argument path.");
 		}
-		if ($args{path} =~ m!^/+dev/+[^/]+/+[^/]+$!) {
-			$args{major} = 253;
-		}
-		elsif ($args{path} =~ m!^/dev/drbd!) {
+
+		if ($args{path} =~ m!^/dev/drbd!) {
 			return 'Redmirror::Device::Disk::DRBD';
+		}
+		elsif ($args{path} =~ m!^/+dev/+[^/]+/+[^/]+$!) {
+			$args{major} = 253;
 		}
 		else {
 			throw("Redmirror::Device::Disk::_detect_class: '$args{path}' does not exist.");
