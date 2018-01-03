@@ -893,6 +893,10 @@ sub _drbdadm
 	$stderr //= '';
 
 	if (($? >> 8) != 0) {
+		if ($stderr =~ /modinfo/) {
+			$stderr =~ s/\s*$//s;
+			$stderr .= "\nIs the DRBD kernel module (drbd.ko) loaded?";
+		}
 		throw("'drbdadm " . join(' ', @args) . "' failed: $stderr $stdout");
 	}
 
