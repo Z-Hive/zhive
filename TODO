@@ -50,9 +50,6 @@ Release:
 			* Redmirror
 
 
-	* vm-drbd ocf
-		* Attempt to secondary remote if primary and only fail if it failes to secondary and then re-primary on migrate
-
 	* redmirror-apid
 		* spins when remote host is up but key changed
 
@@ -66,11 +63,6 @@ Release:
 
 	* vm-add:
 		* Added --force option to ignore memory constraints
-
-	* scripts
-		* pool-resize
-			* scale metadata (16gb meta for 15.81tb)
-			* warn above 15.81tb
 
 	* Redmirror::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
