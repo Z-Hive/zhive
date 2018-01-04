@@ -1,3 +1,4 @@
+5e3ed5a rpmbuild redmirror-luks-1.5-1.el7
 b246793 rpmbuild redmirror-1.5-1.el7
 8ec36ba Bumped version and reset releases
 695433c Added drbd module checking in _drbdadm
