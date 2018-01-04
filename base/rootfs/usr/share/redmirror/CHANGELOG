@@ -1,3 +1,9 @@
+8ec36ba Bumped version and reset releases
+695433c Added drbd module checking in _drbdadm
+a5f97d7 Redmirror::Config * Fixed broken comment in _json_defaults()
+d38b774 Updated TODO
+b23290e Redmirror::Device::Disk::DM::LVM::LV * Fix bug in new()
+a549e7b rpmbuild redmirror-1.4-20
 81ab058 rpmbuild redmirror-perl-1.4-17
 f2de165 Updated TODO
 b11c666 /usr/bin/pool-add /usr/bin/pool-list * Made executable
