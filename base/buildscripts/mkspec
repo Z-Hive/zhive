@@ -11,6 +11,9 @@ echo 'Group: Application'
 echo 'License: Restricted'
 echo 'Prefix: /'
 echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
+echo "Requires: perl(Redmirror) >= $VERSION"
+echo "Requires: redmirror-luks >= $VERSION"
+echo "Requires: redmirror-thintools >= $VERSION"
 echo 'Requires: corosync'
 echo 'Requires: device-mapper'
 echo 'Requires: bash-completion' # Needed for drbd-bash-completion
@@ -30,13 +33,10 @@ echo 'Requires: pacemaker'
 echo 'Requires: pcs'
 echo 'Requires: perl'
 echo 'Requires: perl(Getopt::Long)'
-echo 'Requires: perl(Redmirror)'
 echo 'Requires: perl(Switch)'
 echo 'Requires: perl(Sys::Syslog)'
 echo 'Requires: perl(Time::Local)'
 echo 'Requires: qemu-kvm'
-echo 'Requires: redmirror-luks'
-echo 'Requires: redmirror-thintools'
 echo 'Requires: socat'
 echo 'Requires: selinux-policy >= %{selinux_policyver}'
 
