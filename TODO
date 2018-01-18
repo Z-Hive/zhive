@@ -50,6 +50,9 @@ Release:
 			* Redmirror
 
 
+	* pool-list
+		* Should filtered parameters be included in the objects? (i.e. data_percent added to object)
+
 	* redmirror-apid
 		* spins when remote host is up but key changed
 
@@ -99,6 +102,7 @@ Release:
 		* Add --luks support (using popen for now)
 
 	* backward incompatibilities:
+		* Update authorized_keys forced commands for unison
 		* Assignment reasons are now delimited by '_' instead of '-'
 			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
