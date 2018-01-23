@@ -70,6 +70,7 @@ sub launch_unison
 	}
 	
 	if (open(my $fd, '-|', qw/unison -silent -batch -repeat watch/,
+			'-ignore', 'lost+found',
 			'-logfile', $logfile,
 			'-sshargs', '-F /etc/redmirror/ssh/ssh_config -i /var/lib/redmirror/.ssh/id_ed25519',
 			$shared_dir, "ssh://$host/$shared_dir/")) {

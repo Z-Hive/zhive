@@ -25,18 +25,20 @@ use Redmirror::Device::Disk::DM::LVM;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
+use JSON;
 
-my $show_all;
+my %opts;
 GetOptions(
-	"all|a"		=> \$show_all,
+	"all|a"		=> \$opts{show_all},
+	"json"		=> \$opts{json},
 
 	"help|h"	=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 
 	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
-) or pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!@ARGV && !$show_all) {
-	pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+if (!@ARGV && !$opts{show_all}) {
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my %list_opts = (
@@ -55,9 +57,14 @@ foreach my $vol (@ARGV) {
 
 my @pools = Redmirror::Device::Disk::DM::LVM->lv_list(%list_opts);
 
-printf("%-25s %-6s %-6s\n", 'Pool', 'Data%', 'Meta%') if @pools;
-foreach my $pool (@pools) {
-	printf("%-25s %6s %6s\n", $pool->get_path(), $pool->get_data_percent(), $pool->get_metadata_percent());
+if ($opts{json}) {
+	print to_json([ @pools ], { pretty => 1, convert_blessed => 1 });
+}
+else {
+	printf("%-25s %-6s %-6s\n", 'Pool', 'Data%', 'Meta%') if @pools;
+	foreach my $pool (@pools) {
+		printf("%-25s %6s %6s\n", $pool->get_path(), $pool->get_data_percent(), $pool->get_metadata_percent());
+	}
 }
 
 exit 0;
@@ -71,7 +78,7 @@ pool-list
 
 =head1 SYNOPSIS
 
-pool-list [options] [/dev/]vg1[/pool1] [[/dev/]vg2[/pool2] ...]
+pool-list [options] [--all|[/dev/]vg1[/pool1] [[/dev/]vg2[/pool2] ...]]
 
 
 =head1 DESCRIPTION
@@ -89,6 +96,8 @@ List the thinpools on the system filtered by the passed arguments.
 =head2 Optional:
 
   --all|-a    List all pools on the system.
+
+  --json      List all pools as json.
 
   --help|-h   Print this help menu.
 

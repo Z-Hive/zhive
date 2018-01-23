@@ -34,10 +34,10 @@ GetOptions(
 	"help|h"		=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 
 	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
-) or pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (!@ARGV) {
-	pod2usage(-verbose =>, -output => \*STDERR) && exit 1;
+	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my @pools = map { s!/+!/!g; s!^/dev/!!; Redmirror::Device::Disk->detect(path => "/dev/$_") } @ARGV;
