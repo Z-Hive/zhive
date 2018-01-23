@@ -49,6 +49,8 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* Look at libvirt-guests.sh:
+		* How does it spam the screen on shutdown?
 
 	* pool-list
 		* Should filtered parameters be included in the objects? (i.e. data_percent added to object)
@@ -102,6 +104,7 @@ Release:
 		* Add --luks support (using popen for now)
 
 	* backward incompatibilities:
+		* Check resource timeouts
 		* Update authorized_keys forced commands for unison
 		* Assignment reasons are now delimited by '_' instead of '-'
 			* reassign all VMs to where they are currently running
