@@ -45,7 +45,9 @@ our $global_config = {
 #			bw_limit_mb			=> 0,
 		},
 	},
-	gpg => {},
+	gpg => {
+		daemon_file				=> '/dev/shm/gpg.sh',
+	},
 	drbd => {
 		al_stripes				=> 1,
 		al_stripe_size_kb		=> 64,
@@ -86,6 +88,9 @@ our $global_config = {
 	},
 	paths => {
 		etc						=> '/etc/redmirror/',
+		gpg	=> {
+			key_dir				=> '/var/lib/redmirror/shared/keys/luks/',
+		},
 		groups					=> '/etc/redmirror/groups/',
 		templates				=> '/etc/redmirror/templates/',
 		varrun					=> '/var/run/redmirror/',

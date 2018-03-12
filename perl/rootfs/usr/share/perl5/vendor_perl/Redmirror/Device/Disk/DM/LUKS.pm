@@ -23,6 +23,7 @@ use warnings;
 
 use Redmirror::Date;
 use Redmirror::Config;
+use Redmirror::Common;
 
 use File::Copy;
 
@@ -101,6 +102,78 @@ sub snapshot
 
 	my $ll_dev = $self->get_ll_dev();
 	return $ll_dev->snapshot(%opts);
+}
+
+sub activate
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+	if (! $ll_dev) {
+		$self->throw("Failed to get lower level device.");
+	}
+	$ll_dev->activate();
+
+	my $daemon_file = Redmirror::Config->gpg->daemon_file();
+	my $key_dir = Redmirror::Config->paths->gpg->key_dir();
+
+	if (! -e $daemon_file) {
+		$self->throw("No daemon file found. Is the GPG agent running?");
+	}
+
+	my $daemon_info;
+	if (open(my $fh, '<', $daemon_file)) {
+		$daemon_info = <$fh>;
+		close($fh);
+
+		if ($daemon_info =~ m!(GPG_AGENT_INFO)=([^;]+);!) {
+			$ENV{$1} = $2;
+		}
+		else {
+			$self->throw("Failed to get GPG_AGENT_INFO");
+		}
+	}
+
+	my $key_file = "$key_dir/" . $self->get_name() . ".gpg";
+
+	my ($key, $out, $err);
+	popen3([ qw/gpg --yes --no-tty -d/, $key_file ], undef, \$key, \$err);
+	my $rc = $?;
+
+	if (($rc >> 8) != 0) {
+		$self->throw("Failed decrypt key: $err");
+	}
+
+	popen3([ qw!cryptsetup luksOpen!, $ll_dev->get_path(), qw!lukstest-luks --key-file -! ],
+	$key, \$out, \$err);
+	$rc = $?;
+
+	if (($rc >> 8) != 0) {
+		$self->throw("Failed to unlock volume: $err");
+	}
+
+	return 1;
+}
+
+sub deactivate
+{
+	my $self = shift;
+
+	my ($out, $err);
+	popen3([ qw!cryptsetup luksClose!, $self->get_path() ], undef, \$out, \$err);
+	my $rc = $?;
+
+	if (($rc >> 8) != 0) {
+		$self->throw("Failed to close LUKS volume: $err");
+	}
+
+	my $ll_dev = $self->get_ll_dev();
+	if (! $ll_dev) {
+		$self->throw("Failed to get lower level device.");
+	}
+	$ll_dev->deactivate();
+
+	return 1;
 }
 
 1;

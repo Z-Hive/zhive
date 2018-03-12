@@ -633,13 +633,27 @@ sub sh_status
 	return $drbds;
 }
 
+sub dump_xml_common
+{
+	my $xml = _dump_xml();
+
+	return $xml->{common};
+}
+
 sub dump_xml_all
+{
+	my $xml = _dump_xml();
+
+	return $xml->{resource};
+}
+
+sub _dump_xml
 {
 	require XML::LibXML::Simple;
 
-	my $xml = _drbdadm('dump-xml');
+	my $raw_xml = _drbdadm('dump-xml');
 
-	my $resources = XML::LibXML::Simple::XMLin($xml,
+	my $xml = XML::LibXML::Simple::XMLin($raw_xml,
 						ForceArray => 'section',
 							KeyAttr => {
 								section => 'name',
@@ -651,7 +665,7 @@ sub dump_xml_all
 							ContentKey => '-value'
 						);
 
-	return $resources->{resource};
+	return $xml;
 }
 
 sub get_remote_hosts
@@ -740,6 +754,13 @@ sub get_next_port
 ### Overloaded Methods #########################################################
 ################################################################################
 
+sub get_ko_count
+{
+	my $self = shift;
+
+	my $ko_count = $self->_xml_get_ko_count(_dump_xml());
+}
+
 sub get_minor
 {
 	my $self = shift;
@@ -816,6 +837,20 @@ sub post_detach
 	my $ll_dev = $self->get_ll_dev();
 
 	return $self->secondary() && $ll_dev->post_detach();
+}
+
+sub activate
+{
+	my $self = shift;
+
+	return $self->primary();
+}
+
+sub deactivate
+{
+	my $self = shift;
+
+	return $self->secondary();
 }
 
 sub ll_dev_snapshot
@@ -1020,6 +1055,25 @@ sub _xml_get_ll_dev
 	return [ keys(%{ $xml->{host}->{$hostname}->{volume} }) ]->[0];
 }
 
+sub _xml_get_ko_count
+{
+	my ($self, $xml) = @_;
+
+	# It would be really nice to have a drbdadm command to query the current
+	# value, but that doesn't appear to exist so we must parse the config.
+
+	# First check if resource configuration file defines it.
+	my $ko_count = $xml->{resource}->{$self->get_name()}->{section}->{net}->{option}->{'ko-count'};
+
+	# If not, check common (global_common.conf)
+	$ko_count //= $xml->{common}->[0]->{section}->{net}->{option}->{'ko-count'};
+
+	# If all else fails, see drbd/linux/drbd_limits.h:#define DRBD_KO_COUNT_DEF  7
+	$ko_count //= 7;
+
+	return $ko_count;
+}
+
 sub _xml_get_minor
 {
 	my ($xml, $hostname) = @_;
@@ -1111,6 +1165,16 @@ Initialize the DRBD
 
 Resize $drbd's lower level devices and then itself. Only send resize
 request to $drbd if $size is not passed.
+
+
+=item $drbd->activate();
+
+Same as $drbd->primary()
+
+
+=item $drbd->deactivate();
+
+Same as $drbd->secondary()
 
 
 =item $ll_dev_hashref = $drbd->ll_dev_snapshot(%opts);

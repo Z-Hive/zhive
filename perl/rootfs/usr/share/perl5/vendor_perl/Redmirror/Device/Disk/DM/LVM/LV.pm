@@ -151,12 +151,22 @@ sub activate
 {
 	my $self = shift;
 
+	my $ll_dev = $self->get_ll_dev();
+	if ($ll_dev) {
+		$ll_dev->activate();
+	}
+
 	return $self->_lvchange(activate => 1, skipactive => 0);
 }
 
 sub deactivate
 {
 	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+	if ($ll_dev) {
+		$ll_dev->deactivate();
+	}
 
 	return $self->_lvchange(activate => 0, skipactive => 1);
 }

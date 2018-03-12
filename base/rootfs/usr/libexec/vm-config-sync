@@ -37,7 +37,7 @@ if (! @vms) {
 
 foreach my $vm (@vms) {
 	try {
-		$vm->_config_sync();
+		$vm->config_sync();
 	};
 	catch {
 		print STDERR $@ . "\n"

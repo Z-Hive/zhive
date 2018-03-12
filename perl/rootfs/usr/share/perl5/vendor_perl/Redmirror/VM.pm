@@ -438,6 +438,48 @@ sub state_reason
 	return $_sysvirt_vm_state_reason{$state}->{$reason};
 }
 
+sub libvirt_migrate
+{
+	my ($self, $dest) = @_;
+
+	if (! defined($dest)) {
+		$self->throw("Missing required argument destination.");
+	}
+
+	my $r = Redmirror->new();
+	if (! $r->hv_list($dest)) {
+		$self->throw("The host $dest is not managed by Redmirror.");
+	}
+
+	my $dom = $self->_sysvirt_dom();
+	try {
+		$dom->migrate_to_uri("qemu+ssh://$dest/system", {},
+		    Sys::Virt::Domain::MIGRATE_LIVE |
+			Sys::Virt::Domain::MIGRATE_PEER2PEER |
+			Sys::Virt::Domain::MIGRATE_TUNNELLED);
+
+	};
+	catch {
+		$self->throw("Failed to start $self->{vm_name}.");
+	};
+}
+
+sub libvirt_create
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->create();
+	};
+	catch {
+		$self->throw("Failed to start $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
 sub libvirt_destroy
 {
 	my $self = shift;
@@ -449,6 +491,22 @@ sub libvirt_destroy
 	};
 	catch {
 		$self->throw("Failed to destroy $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
+sub libvirt_shutdown
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->shutdown();
+	};
+	catch {
+		$self->throw("Failed to shutdown $self->{vm_name}.");
 	};
 
 	return 1;
@@ -1109,6 +1167,34 @@ sub refresh_disks
 	return 1;
 }
 
+sub activate_disks
+{
+	my $self = shift;
+
+	my $ret = 1;
+	my @disks = $self->get_disks();
+
+	foreach my $disk (@disks) {
+		$ret &= $disk->activate();
+	}
+
+	return $ret;
+}
+
+sub deactivate_disks
+{
+	my $self = shift;
+
+	my $ret = 1;
+	my @disks = $self->get_disks();
+
+	foreach my $disk (@disks) {
+		$ret &= $disk->deactivate();
+	}
+
+	return $ret;
+}
+
 sub get_vm_by_name
 {
 	my ($class, $name) = @_;
@@ -1423,7 +1509,7 @@ sub _update_config_date
 		'meta', "config_last_updated=$opts{location}," . time());
 }
 
-sub _config_sync
+sub config_sync
 {
 	my $self = shift;
 
@@ -1456,10 +1542,7 @@ sub _config_sync
 		$pcs_mod_epoch = time();
 	}
 
-	my $config = $self->get_pcs_attr(type => 'instance', key => 'config');
-	if (! $config) {
-		$self->throw("Could not determine the Libvirt configuration file for $self->{vm_name}.");
-	}
+	my $config = Redmirror::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml";
 
 	my $config_mod_epoch;
 	if (-e $config) {
@@ -1940,6 +2023,16 @@ Pause the VM during snapshot. Default is 1.
 =item $vm->refresh_disks();
 
 Send a resize request to the attached disks and send a size update to $vm.
+
+
+=item $vm->activate_disks();
+
+Activate each disk attached to $vm.
+
+
+=item $vm->deactivate_disks();
+
+Deactivate each disk attached to $vm.
 
 
 =item my $vm = Redmirror::VM->get_vm_by_name(I<$vm_name>);

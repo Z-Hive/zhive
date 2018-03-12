@@ -404,6 +404,18 @@ sub clone
 	return $self->snapshot(@args, clone => 1);
 }
 
+sub activate
+{
+	my ($self, @args) = @_;
+	return 1;
+}
+
+sub deactivate
+{
+	my ($self, @args) = @_;
+	return 1;
+}
+
 1;
 __END__
 
@@ -502,6 +514,18 @@ $disk's lower level device.
 Clone $disk into a new L<Redmirror::Device::Disk>::* of the same
 time. For arguments, see the snapshot method in the class of
 $disk's lower level device.
+
+
+=item $disk->activate();
+
+For Disks with the concept of active/inactive, this method will activate
+the disk.
+
+
+=item $disk->deactivate();
+
+For Disks with the concept of active/inactive, this method will deactivate
+the disk.
 
 
 =item $disk->pre_attach(I<$vm>);

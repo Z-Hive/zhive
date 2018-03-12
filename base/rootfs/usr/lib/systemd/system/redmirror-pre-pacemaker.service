@@ -23,6 +23,7 @@ After=corosync.service
 After=sshd.service
 
 Requires=corosync.service
+Requires=systemd-logind.service
 
 Wants=ntpd.service
 Wants=ntpdate.service

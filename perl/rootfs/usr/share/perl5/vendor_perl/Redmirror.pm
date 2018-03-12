@@ -109,11 +109,12 @@ sub libvirt
 {
 	my $reset = shift;
 
+	my $uri = "qemu:///system";
 	if ($reset) {
-		return $libvirt_connection = Sys::Virt->new(uri => 'qemu:///system');
+		return $libvirt_connection = Sys::Virt->new(uri => $uri);
 	}
 
-	return $libvirt_connection //= Sys::Virt->new(uri => 'qemu:///system');
+	return $libvirt_connection //= Sys::Virt->new(uri => $uri);
 }
 
 
@@ -948,7 +949,7 @@ sub vm_start
 		sleep 1;
 	} while (keys(%vms));
 
-	# If any VMs failed, disable them to where they are running and clean up:
+	# If any VMs failed, disable them:
 	foreach my $vm (@failed_vms) {
 		$vm->disable();
 	}
@@ -1853,7 +1854,7 @@ sub vm_config
 		my $remote = $req->add($self);
 		my $ret = $remote->vm_config($opts, $vm_name);
 		async_send_requests($req);
-		$vm->_config_sync();
+		$vm->config_sync();
 
 		return $req->result($ret);
 	}
@@ -2094,7 +2095,7 @@ sub _vm_list_match
 	my ($opt, $r) = @_;
 
 	return 0 unless defined($r);
-	return 0 unless $r->{resource_agent} eq 'ocf::redmirror:vm-drbd';
+	return 0 unless ($r->{resource_agent} eq 'ocf::redmirror:vm-drbd' || $r->{resource_agent} eq 'ocf::redmirror:vm-drbd-dev');
 
 	return 0 if !$opt->{stopped} && $opt->{host} && !defined $r->{node}->{$opt->{host}};
 	return 0 if $opt->{started} && $r->{active} eq 'false';
