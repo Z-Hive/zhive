@@ -44,7 +44,7 @@ current authority and downloads from that authority if necessary.
 The service redmirror-configd uses inotify to watch /etc/libvirt/qemu/
 for changes and updates config_last_updated when there is a configuration
 change after a short delay (3 seconds). In order to prevent looping,
-the vm-config-sync cron job (Redmirror::VM::_config_sync) will create
+the vm-config-sync cron job (Redmirror::VM::config_sync) will create
 /etc/libvirt/qemu/<vm_name>.xml.config_sync so that redmirror-configd
 can ignore that particular Libvirt XML update caused by Libvirt define.
 

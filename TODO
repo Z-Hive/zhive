@@ -49,6 +49,21 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
+	* VM
+		* create activate_disks
+	* Disks
+		* create activate (e.g. disk->activate())
+		* document pre_attach/post_detach
+
+	* systemd service for redmirror-pre-pacemaker
+		* depend on systemd-logind
+		* We do not wish systemd-logind to shutdown before all VMs have
+
+	* drbd global conf
+		* c-min-rate - set to 0 and document
+
+	* Troubleshot redmirror-unison issues
+
 	* Look at libvirt-guests.sh:
 		* How does it spam the screen on shutdown?
 
