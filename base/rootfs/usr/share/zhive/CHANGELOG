@@ -1,3 +1,4 @@
+05f6cb4 rpmbuild zhive-1.5-4.el7
 40b9367 Rename from Redmirror to ZHive part 2: Added 'Obsoletes: PACKAGE' in each mkspec
 1c90fa9 Rename from Redmirror to ZHive part 2: File and Directory Renames * Redmirror -> ZHive * redmirror -> zhive
 dd72b9f Rename from Redmirror to ZHive part 1: references within files * REDMIRROR -> ZHIVE * Redmirror -> ZHive * redmirror -> zhive
