@@ -3,9 +3,9 @@
 use strict;
 use warnings;
 
-use Redmirror::Config;
+use ZHive::Config;
 
-my $h = Redmirror::Config->legacy_bash->{config_hash};
+my $h = ZHive::Config->legacy_bash->{config_hash};
 
 foreach my $key (keys %$h) {
 	$h->{$key} =~ s/'/'\\''/g;

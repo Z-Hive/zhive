@@ -6,10 +6,10 @@ use warnings;
 use Test::Simple tests => 4;
 use File::Temp qw/tempfile/;
 
-use Redmirror;
-use Redmirror::Exception;
+use ZHive;
+use ZHive::Exception;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
 my ($fh, $randname) = tempfile();
 close($fh);
@@ -23,7 +23,7 @@ my %hv_list_opts = (
 	online => 'true'
 );
 
-ok($r = Redmirror->new(), "new");
+ok($r = ZHive->new(), "new");
 ok($r->_map_drbd_to_pcs(), "_map_drbd_to_pcs");
 ok($r->hv_list(\%hv_list_opts, '@all'), "hv_list");
 ok($r->get_pool(), "get_pool");

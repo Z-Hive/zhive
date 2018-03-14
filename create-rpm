@@ -10,37 +10,37 @@ if [ -z "$PACKAGE" ]; then
 fi
 
 case $PACKAGE in
-	redmirror)
-		REDMIRROR_PATH='/usr/src/redmirror-git/base'
+	zhive)
+		ZHIVE_PATH='/usr/src/zhive-git/base'
 	;;
-	redmirror-luks)
-		REDMIRROR_PATH='/usr/src/redmirror-git/luks'
+	zhive-luks)
+		ZHIVE_PATH='/usr/src/zhive-git/luks'
 	;;
-	redmirror-thintools)
-		REDMIRROR_PATH='/usr/src/redmirror-git/thintools'
+	zhive-thintools)
+		ZHIVE_PATH='/usr/src/zhive-git/thintools'
 	;;
-	redmirror-repo)
-		REDMIRROR_PATH='/usr/src/redmirror-git/repo'
+	zhive-repo)
+		ZHIVE_PATH='/usr/src/zhive-git/repo'
 	;;
-	redmirror-optimizations)
-		REDMIRROR_PATH='/usr/src/redmirror-git/optimizations'
+	zhive-optimizations)
+		ZHIVE_PATH='/usr/src/zhive-git/optimizations'
 	;;
-	redmirror-perl)
-		REDMIRROR_PATH='/usr/src/redmirror-git/perl'
+	zhive-perl)
+		ZHIVE_PATH='/usr/src/zhive-git/perl'
 	;;
-	redmirror-testing)
-		REDMIRROR_PATH='/usr/src/redmirror-git/testing'
+	zhive-testing)
+		ZHIVE_PATH='/usr/src/zhive-git/testing'
 	;;
-	redmirror-zram)
+	zhive-zram)
 		if [ -z "$DIST" ]; then
-			echo "Distribution is required for package redmirror-zram!"
+			echo "Distribution is required for package zhive-zram!"
 			exit 1
 		elif [ "$DIST" != 'el6' ] && [ "$DIST" != 'el7' ]; then
 			echo "$DIST is not a supported distribution."
 			exit 1
 		fi
 
-		REDMIRROR_PATH='/usr/src/redmirror-git/zram'
+		ZHIVE_PATH='/usr/src/zhive-git/zram'
 	;;
 	*)
 		echo "Package $PACKAGE is not supported."
@@ -49,7 +49,7 @@ case $PACKAGE in
 esac
 
 # Change directories so git will work.
-cd /usr/src/redmirror-git
+cd /usr/src/zhive-git
 
 if [ -n "$(git status --porcelain)" ]; then
 	echo 1>&2 "Git is not clean. Please commit changes before building."
@@ -57,7 +57,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 # Set up global variables
-TAR_PATH="/$REDMIRROR_PATH/tmp/"
+TAR_PATH="/$ZHIVE_PATH/tmp/"
 
 if [ -n "$DIST" ]; then
 	SUBRELEASE=".$DIST"
@@ -65,31 +65,31 @@ else
 	SUBRELEASE=''
 fi
 
-cd $REDMIRROR_PATH
-VERSION=$(cat /usr/src/redmirror-git/.version)
-$REDMIRROR_PATH/buildscripts/mkrelease
-PKGRELEASE=$(cat $REDMIRROR_PATH/.release)$SUBRELEASE
+cd $ZHIVE_PATH
+VERSION=$(cat /usr/src/zhive-git/.version)
+$ZHIVE_PATH/buildscripts/mkrelease
+PKGRELEASE=$(cat $ZHIVE_PATH/.release)$SUBRELEASE
 ARCH='noarch'
 TARBALL="${PACKAGE}-$VERSION-${PKGRELEASE}.${ARCH}.tar"
 
-cd /usr/src/redmirror-git
-git log --oneline > base/rootfs/usr/share/redmirror/CHANGELOG
-git commit base/rootfs/usr/share/redmirror/CHANGELOG $REDMIRROR_PATH/.release -m "rpmbuild $PACKAGE-$VERSION-$PKGRELEASE"
+cd /usr/src/zhive-git
+git log --oneline > base/rootfs/usr/share/zhive/CHANGELOG
+git commit base/rootfs/usr/share/zhive/CHANGELOG $ZHIVE_PATH/.release -m "rpmbuild $PACKAGE-$VERSION-$PKGRELEASE"
 
 # Build the RPM
 mkdir $TAR_PATH
 
-cp -a $REDMIRROR_PATH/rootfs/* $TAR_PATH/
+cp -a $ZHIVE_PATH/rootfs/* $TAR_PATH/
 
-if [ -n "$DIST" ] && [ -d "$REDMIRROR_PATH/rootfs-$DIST" ]; then
-	cp -a $REDMIRROR_PATH/rootfs-$DIST/* $TAR_PATH/
+if [ -n "$DIST" ] && [ -d "$ZHIVE_PATH/rootfs-$DIST" ]; then
+	cp -a $ZHIVE_PATH/rootfs-$DIST/* $TAR_PATH/
 fi
 
-if [ "$PACKAGE" = 'redmirror-repo' ]; then
-	gpg --armor --export > $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-redmirror.org
+if [ "$PACKAGE" = 'zhive-repo' ]; then
+	gpg --armor --export > $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-zhive.org
 fi
 
-if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
+if [ $PACKAGE != 'zhive-repo' ] || [ $PACKAGE != 'zhive-perl' ]; then
 	if cd $TAR_PATH/usr/bin; then
 		SCRIPTS=$(ls)
 
@@ -107,14 +107,14 @@ if [ $PACKAGE != 'redmirror-repo' ] || [ $PACKAGE != 'redmirror-perl' ]; then
 	fi
 fi
 
-cd $REDMIRROR_PATH
+cd $ZHIVE_PATH
 export VERSION PKGRELEASE DIST ARCH SCRIPTS MAN_DOCS TARBALL TAR_PATH
-$REDMIRROR_PATH/buildscripts/mkspec > $REDMIRROR_PATH/${PACKAGE}.spec
+$ZHIVE_PATH/buildscripts/mkspec > $ZHIVE_PATH/${PACKAGE}.spec
 
 tar -C $TAR_PATH -cf $TARBALL ./
 rm -rf $TAR_PATH
 
-rpmbuild -bb $REDMIRROR_PATH/${PACKAGE}.spec
-rm -f $REDMIRROR_PATH/$TARBALL
+rpmbuild -bb $ZHIVE_PATH/${PACKAGE}.spec
+rm -f $ZHIVE_PATH/$TARBALL
 
 exit 0

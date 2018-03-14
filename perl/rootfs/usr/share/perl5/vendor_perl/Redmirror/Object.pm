@@ -1,37 +1,37 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Object;
+package ZHive::Object;
 
 use strict;
 use warnings;
 
-use Redmirror::Exception;
+use ZHive::Exception;
 
 use overload
 	'""' => 'stringify';
 
-# This function is defined by Redmirror::Exception because it exports throw.
+# This function is defined by ZHive::Exception because it exports throw.
 # It is noted here just for reference, and it does support being called classfully
-# from Redmirror::Object derived classes.
+# from ZHive::Object derived classes.
 #  sub throw { }
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_var_types
@@ -60,18 +60,18 @@ sub _class_var_types
 			# ref types
 			HASH					=> qr(^HASH$),
 			ARRAY					=> qr(^ARRAY$),
-			redmirror_t				=> qr(^Redmirror:?[a-zA-Z:]*$),
+			zhive_t				=> qr(^ZHive:?[a-zA-Z:]*$),
 
 			# Direct class mappings need to be at the end for some strange reason. Don't
 			# put anything below this map.
 			map { $_ => qr(^$_$) } (
-				'Redmirror',
-				'Redmirror::Date',
-				'Redmirror::Date::Partial',
-				'Redmirror::Exception',
-				'Redmirror::API::Request',
-				'Redmirror::API::Request::Part',
-				'Redmirror::Device::Disk::DM::LVM::VG',
+				'ZHive',
+				'ZHive::Date',
+				'ZHive::Date::Partial',
+				'ZHive::Exception',
+				'ZHive::API::Request',
+				'ZHive::API::Request::Part',
+				'ZHive::Device::Disk::DM::LVM::VG',
 				'XML::Twig::Elt'
 			),
 		 };
@@ -120,7 +120,7 @@ sub _class_vars_default
 }
 
 # Functions mapped as true in this hash will not make remote calls when
-# Redmirror::API->AUTOLOAD() is called.
+# ZHive::API->AUTOLOAD() is called.
 sub _api_local
 {
 	return {};
@@ -187,7 +187,7 @@ sub TO_JSON
 	# This may not be ideal if the serialized object points at a third machine that a second
 	# machine is supposed to call from, but hopefully we do not have that issue.
 	my $obj = $self;
-	$obj = $self->{_obj} if ref($self) =~ /^Redmirror::API::Client/;
+	$obj = $self->{_obj} if ref($self) =~ /^ZHive::API::Client/;
 
 	# Note that in _obj we require that the key is defined in order to serialize.
 	# This may need to be relaxed if a serialized object needs the key to exist
@@ -232,7 +232,7 @@ sub _sanitize_data
 		}
 
 		if ($data !~ m[$types->{ $expected_type }]) {
-			if ($data =~ m/^Redmirror::API::Client/ && ref($self->{$key}->{_obj}) =~ m[$types->{ $expected_type }]) {
+			if ($data =~ m/^ZHive::API::Client/ && ref($self->{$key}->{_obj}) =~ m[$types->{ $expected_type }]) {
 				next;
 			}
 			$self->throw("$class\->$key failed sanitization for type '$expected_type': $data " . $types->{ $expected_type });
@@ -257,8 +257,8 @@ __END__
 
 =head1 NAME
 
-Redmirror::Object - Base class for Redmirror objects. If an object
-has a concept of its own XML, Redmirror::Object::XML will be its base
+ZHive::Object - Base class for ZHive objects. If an object
+has a concept of its own XML, ZHive::Object::XML will be its base
 class instead.
 
 =head1 SYNOPSIS

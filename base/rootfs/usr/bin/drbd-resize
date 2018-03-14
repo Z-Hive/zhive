@@ -1,27 +1,27 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror;
-use Redmirror::API::Request;
-use Redmirror::Device::Disk::DRBD;
+use ZHive;
+use ZHive::API::Request;
+use ZHive::Device::Disk::DRBD;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -31,7 +31,7 @@ my %opts;
 GetOptions(
 	"size|s=s"	=> \$opts{size},
 
-	"debug|D"	=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"	=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (!@ARGV) {
@@ -42,7 +42,7 @@ elsif (@ARGV != 1) {
 	exit 1;
 }
 
-my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($ARGV[0]);
+my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($ARGV[0]);
 if (!$drbd) {
 	print STDERR "No DRBD found of the given name.\n";
 	exit 1;
@@ -50,7 +50,7 @@ if (!$drbd) {
 
 $drbd->resize($opts{size});
 
-my $r = Redmirror->new();
+my $r = ZHive->new();
 
 my @vms = $r->drbd_get_vms($drbd);
 @vms = $r->vm_list({ started => 1 }, @vms);
@@ -63,7 +63,7 @@ foreach my $vm (@vms) {
 		$vm->refresh_disks();
 	}
 	else {
-		$reqs{$loc} //= Redmirror::API::Request->new(host => $loc);
+		$reqs{$loc} //= ZHive::API::Request->new(host => $loc);
 		$reqs{$loc}->add($vm)->refresh_disks();
 	}
 }
@@ -106,10 +106,10 @@ drbd_name
 
 =head1 SEE ALSO
 
-L<redmirror(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<zhive(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
 L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>,
 L<drbd-reconnect(8)>, L<drbd-revert(8)>, L<drbd-snapshot(8)>,
-L<drbd-watch(8)>, L<Redmirror(3)>, L<Redmirror::Device::Disk::DRBD(3)>
+L<drbd-watch(8)>, L<ZHive(3)>, L<ZHive::Device::Disk::DRBD(3)>
 
 
 =head1 AUTHOR
@@ -122,17 +122,17 @@ and Eric Wheeler.
 
 Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
 
-This file is part of Redmirror.
+This file is part of ZHive.
 
-Redmirror is free software: you can redistribute it and/or modify it
+ZHive is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the
 Free Software Foundation, either version 3 of the License, or (at your
 option) any later version.
 
-Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ZHive is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
 for more details.
 
 You should have received a copy of the GNU General Public License along
-with Redmirror. If not, see <http://www.gnu.org/licenses/>.
+with ZHive. If not, see <http://www.gnu.org/licenses/>.

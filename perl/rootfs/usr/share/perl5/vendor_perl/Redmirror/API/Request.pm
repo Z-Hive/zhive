@@ -1,26 +1,26 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::API::Request;
-use parent 'Redmirror::Object';
+package ZHive::API::Request;
+use parent 'ZHive::Object';
 
-use Redmirror::API::Client;
-use Redmirror::API::Request::Part;
-use Redmirror::Exception;
+use ZHive::API::Client;
+use ZHive::API::Request::Part;
+use ZHive::Exception;
 
 use Scalar::Util 'refaddr';
 use Data::Dumper;
@@ -36,8 +36,8 @@ of requests.
 
 Usage:
 
-my $req = Redmirror::API::Request->new(host => 'remotehost.fqdn');
-my $drbd_class = $req->add('Redmirror::Device::Disk::DRBD');
+my $req = ZHive::API::Request->new(host => 'remotehost.fqdn');
+my $drbd_class = $req->add('ZHive::Device::Disk::DRBD');
 my $drbd = $drbd_class->get_drbd_by_name('foo');
 $drbd->up();
 
@@ -46,7 +46,7 @@ async_send_requests($req);
 $drbd = $req->result($drbd);
 
 The resulting DRBD object can be used directly, but it will be wrapped by
-Redmirror::API::Client so calls will by synchronous. If you would like to use
+ZHive::API::Client so calls will by synchronous. If you would like to use
 this again as an async object:
 
 $drbd = $req->add($drbd);
@@ -65,7 +65,7 @@ The wire format is as follows:
 [
 	{
 		# Options can be sent to the backend. Currently available options are
-		# implemented and documented in Redmirror::API::Server.
+		# implemented and documented in ZHive::API::Server.
 		%options,
 
 		# Object cache: Each index represents an object that is used in the request
@@ -131,11 +131,11 @@ sub add
 {
 	my ($self, $o) = @_;
 
-	if (ref($o) =~ /^Redmirror::API::Client/) {
+	if (ref($o) =~ /^ZHive::API::Client/) {
 		$o = $o->{_obj};
 	}
 
-	if (ref($o) =~ /^Redmirror::API::Request::Part/) {
+	if (ref($o) =~ /^ZHive::API::Request::Part/) {
 		# If this request part is a resultant object from a call that instantiated
 		# it as part of the return list (i.e., It was not provided with an object
 		# by the API::Request caller), then its object must be set to that of the
@@ -163,7 +163,7 @@ sub add
 		$self->throw("Cannot add a request part without a result") if ! defined($o->{obj});
 	}
 
-	return Redmirror::API::Request::Part->new(
+	return ZHive::API::Request::Part->new(
 			obj => $o,
 			req => $self,
 			req_serial => $self->{req_serial}
@@ -221,7 +221,7 @@ sub async_send_requests
 	foreach my $req (@requests) {
 		next unless defined $req;
 
-		my $api = Redmirror::API::Client->new(host => $req->{host});
+		my $api = ZHive::API::Client->new(host => $req->{host});
 
 		$api->_json_send($req->_build_json(%args));
 

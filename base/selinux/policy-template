@@ -1,7 +1,7 @@
 # To update rules:
 #  1. add error to this file
-#  2. cat policy-template | audit2allow -M redmirror
-#  3. checkmodule -M -m -o redmirror.mod redmirror.te
+#  2. cat policy-template | audit2allow -M zhive
+#  3. checkmodule -M -m -o zhive.mod zhive.te
 
 type=AVC msg=audit(1457477821.779:1347): avc:  denied  { read } for  pid=29008 comm="ssh" scontext=system_u:system_r:virsh_ssh_t:s0 tcontext=system_u:system_r:cluster_t:s0 tclass=key permissive=0
 type=AVC msg=audit(1457477821.779:1351): avc:  denied  { view } for  pid=29008 comm="ssh" scontext=system_u:system_r:virsh_ssh_t:s0 tcontext=system_u:system_r:cluster_t:s0 tclass=key permissive=0

@@ -1,22 +1,22 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Exception;
-use parent 'Redmirror::Object';
+package ZHive::Exception;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
@@ -51,7 +51,7 @@ $SIG{__DIE__} //=
 	sub
 	{
 		if (ref($_[0])) {
-			if (ref($_[0]) eq 'Redmirror::Exception') {
+			if (ref($_[0]) eq 'ZHive::Exception') {
 				die $_[0];
 			}
 			else {
@@ -68,7 +68,7 @@ $SIG{__DIE__} //=
 #$SIG{__WARN__} //= $SIG{__DIE__};
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -79,7 +79,7 @@ sub _class_vars_serializable
 		message			=> 'freetext_t',
 		stack			=> 'ARRAY',
 		hostname		=> 'hostname_t',
-		exception		=> 'Redmirror::Exception',	# Chained exception, automatically populated if within a catch block
+		exception		=> 'ZHive::Exception',	# Chained exception, automatically populated if within a catch block
 		errno				=> 'int_t',		# POSIX errno at time of throw
 		errno_constructor	=> 'int_t',		# POSIX errno at time of instantiation
 		exception_list		=> 'ARRAY'		# List of exception objects
@@ -117,12 +117,12 @@ sub catch(&) {
 	}
 }
 
-# 1. If called as a Redmirror::Exception object, just throw.
+# 1. If called as a ZHive::Exception object, just throw.
 # 2. If called as some other object, then package the message as the fist argument;
-#    all other arguments are passed to the Redmirror::Exception constructor. "data"
+#    all other arguments are passed to the ZHive::Exception constructor. "data"
 #    is assigned as the object ($o) that called $o->throw().
 # 3. If called without a class, message is the first argument; all other arguments
-#    are passed to the Redmirror::Exception constructor.
+#    are passed to the ZHive::Exception constructor.
 sub throw
 {
 	# $arg1 should be considered $self if this is called classfully.
@@ -131,7 +131,7 @@ sub throw
 	if (ref($arg1) eq __PACKAGE__) {
 		# Exception objects should never be called with an
 		# argument to throw(), since it is simply intended to throw
-		# the exception. However, Redmirror::Object must do this
+		# the exception. However, ZHive::Object must do this
 		# during sanitization, so include any passed arguments in
 		# the die if they exist.
 		$arg1->{errno} = int($!);
@@ -144,7 +144,7 @@ sub throw
 	}
 
 	if (! ref($arg1)) {
-		die Redmirror::Exception->new(
+		die ZHive::Exception->new(
 				message => $arg1,
 				errno => int($!),
 				(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
@@ -153,7 +153,7 @@ sub throw
 	}
 
 	my $message = shift @args;
-	die Redmirror::Exception->new(
+	die ZHive::Exception->new(
 			message => $message,
 			obj => $arg1,
 			errno => int($!),
@@ -239,7 +239,7 @@ sub stringify
 	$d_obj->Sortkeys(sub {
 		my $h = $_[0];
 		if ($DEBUG < 4 && ref($h) eq 'XML::Twig::Elt') {
-			$h->{_excluded_} = 'Set $Redmirror::Exception::DEBUG >= 4 to dump this object';
+			$h->{_excluded_} = 'Set $ZHive::Exception::DEBUG >= 4 to dump this object';
 			return [ '_excluded_' ];
 		}
 		else {

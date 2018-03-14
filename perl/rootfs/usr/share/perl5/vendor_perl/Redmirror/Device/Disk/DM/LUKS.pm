@@ -1,29 +1,29 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::DM::LUKS;
-use parent 'Redmirror::Device::Disk::DM';
+package ZHive::Device::Disk::DM::LUKS;
+use parent 'ZHive::Device::Disk::DM';
 
 use strict;
 use warnings;
 
-use Redmirror::Date;
-use Redmirror::Config;
-use Redmirror::Common;
+use ZHive::Date;
+use ZHive::Config;
+use ZHive::Common;
 
 use File::Copy;
 
@@ -48,7 +48,7 @@ sub resize
 
 # To get the ll_dev we must assume that if it ends in -luks and it is
 # not open, that is must be a DRBD volume. This may not hold true forever,
-# but for Redmirror today it is sufficient.
+# but for ZHive today it is sufficient.
 sub get_ll_dev
 {
 	my $self = shift;
@@ -56,14 +56,14 @@ sub get_ll_dev
 	my $ret;
 	if (-b $self->{path}) {
 		my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
-		$ret = Redmirror::Device::Disk->detect(major => $major, minor => $minor);
+		$ret = ZHive::Device::Disk->detect(major => $major, minor => $minor);
 	}
 	else {
 		my $p = $self->{path};
 		$p =~ s!^.*/!!;
 		$p =~ s!-luks$!!;
 
-		$ret = Redmirror::Device::Disk::DRBD->new(name => $p);
+		$ret = ZHive::Device::Disk::DRBD->new(name => $p);
 	}
 
 	return $ret;
@@ -92,7 +92,7 @@ sub snapshot
 	my ($self, %opts) = @_;
 
 	if ($opts{clone}) {
-		my $path = Redmirror::Config->paths->shared() . "keys/luks/";
+		my $path = ZHive::Config->paths->shared() . "keys/luks/";
 		my $src = "$path/" . $self->get_name() . ".gpg";
 		my $dst = "$path/$opts{name}.gpg";
 		if (! copy($src, $dst)) {
@@ -114,8 +114,8 @@ sub activate
 	}
 	$ll_dev->activate();
 
-	my $daemon_file = Redmirror::Config->gpg->daemon_file();
-	my $key_dir = Redmirror::Config->paths->gpg->key_dir();
+	my $daemon_file = ZHive::Config->gpg->daemon_file();
+	my $key_dir = ZHive::Config->paths->gpg->key_dir();
 
 	if (! -e $daemon_file) {
 		$self->throw("No daemon file found. Is the GPG agent running?");
@@ -181,17 +181,17 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk::DM::LUKS - Manage a DM LUKS object
+ZHive::Device::Disk::DM::LUKS - Manage a DM LUKS object
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk::DM::LUKS;
+    use ZHive::Device::Disk::DM::LUKS;
 
 
 =head2 Parent
 
-L<Redmirror::Device::Disk::DM>
+L<ZHive::Device::Disk::DM>
 
 
 =head2 Methods
@@ -221,4 +221,4 @@ Lock $luks and then deactivate the lower level devices.
 
 =back
 
-See L<Redmirror::Device::Disk::DM> for more available methods
+See L<ZHive::Device::Disk::DM> for more available methods

@@ -1,31 +1,31 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 
 # This class instantiates HTTP::Daemon->new() from its local Package call to $class->new()
-# but encapsulates the HTTP::Daemon object as $self->{_daemon} in a Redmirror::Object class.
+# but encapsulates the HTTP::Daemon object as $self->{_daemon} in a ZHive::Object class.
 
-package Redmirror::API::Server::HTTPD;
-use parent 'Redmirror::API::Server';
+package ZHive::API::Server::HTTPD;
+use parent 'ZHive::API::Server';
 
 use warnings;
 use strict;
 
-use Redmirror::Exception;
+use ZHive::Exception;
 
 use HTTP::Daemon;
 use HTTP::Response;

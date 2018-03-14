@@ -1,25 +1,25 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 [Unit]
-Description=Redmirror Libvirt XML Update Announcement Service
+Description=ZHive Libvirt XML Update Announcement Service
 
 Before=pacemaker.service
-After=redmirror-pre-pacemaker.service
+After=zhive-pre-pacemaker.service
 
 [Install]
 WantedBy=multi-user.target
@@ -29,4 +29,4 @@ StandardOutput=journal
 StandardError=journal
 Restart=on-failure
 
-ExecStart=/usr/libexec/redmirror-configd
+ExecStart=/usr/libexec/zhive-configd

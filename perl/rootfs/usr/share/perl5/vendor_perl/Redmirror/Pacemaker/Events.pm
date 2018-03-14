@@ -1,28 +1,28 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Pacemaker::Events;
-use parent 'Redmirror::Object';
+package ZHive::Pacemaker::Events;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
-use Redmirror::Config;
-use Redmirror::Exception;
+use ZHive::Config;
+use ZHive::Exception;
 
 use IO::Socket::UNIX;
 use IO::Select;
@@ -129,7 +129,7 @@ sub _get_event_fd
 		return $self->{_sock};
 	}
 
-	my $socket = Redmirror::Config->paths->varrun() . '/pcs-alertd/server.sock';
+	my $socket = ZHive::Config->paths->varrun() . '/pcs-alertd/server.sock';
 	if (! -S $socket) {
 		$self->throw("$socket does not exist.");
 	}
@@ -150,14 +150,14 @@ __END__
 
 =head1 NAME
 
-Redmirror::Pacemaker::Events - Manage Pacemaker events.
+ZHive::Pacemaker::Events - Manage Pacemaker events.
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Pacemaker::Events;
+    use ZHive::Pacemaker::Events;
 
-    my $events = Redmirror::Pacemaker::Events->new();
+    my $events = ZHive::Pacemaker::Events->new();
     my $event = $events->waitfor(alert_rsc => { virtual_machine_1 }, alert_task => 'stop');
 
 
@@ -165,7 +165,7 @@ Redmirror::Pacemaker::Events - Manage Pacemaker events.
 
 =over 4
 
-=item my $events = Redmirror::Events->new();
+=item my $events = ZHive::Events->new();
 
 Note that you must instantiate the object (connect) before any Pacemaker
 operations that you will be waiting for so that they are not missed in

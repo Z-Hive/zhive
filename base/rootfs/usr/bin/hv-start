@@ -1,20 +1,20 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
@@ -28,7 +28,7 @@ GetOptions(
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if ($opts{force}) {
-	my $file = '/var/run/redmirror/continue';
+	my $file = '/var/run/zhive/continue';
 	my $fh;
 	if (! open($fh, '>', $file)) {
 		print STDERR "Failed to touch file $file: $!\n";
@@ -37,7 +37,7 @@ if ($opts{force}) {
 	close($fh);
 }
 
-exec(qw/systemctl start redmirror.service/);
+exec(qw/systemctl start zhive.service/);
 
 __END__
 
@@ -53,7 +53,7 @@ hv-start [options]
 
 =head1 DESCRIPTION
 
-Start Redmirror on current node.
+Start ZHive on current node.
 
 
 =head1 ARGUMENTS
@@ -70,8 +70,8 @@ N/A
 
 =head1 SEE ALSO
 
-L<redmirror(8)>, L<hv-list(8)>, L<hv-stop(8)>, L<hv-standby(8)>,
-L<hv-unstandby(8)>, L<Redmirror(3)>
+L<zhive(8)>, L<hv-list(8)>, L<hv-stop(8)>, L<hv-standby(8)>,
+L<hv-unstandby(8)>, L<ZHive(3)>
 
 
 =head1 AUTHOR
@@ -84,17 +84,17 @@ and Eric Wheeler.
 
 Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
 
-This file is part of Redmirror.
+This file is part of ZHive.
 
-Redmirror is free software: you can redistribute it and/or modify it
+ZHive is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the
 Free Software Foundation, either version 3 of the License, or (at your
 option) any later version.
 
-Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ZHive is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
 for more details.
 
 You should have received a copy of the GNU General Public License along
-with Redmirror. If not, see <http://www.gnu.org/licenses/>.
+with ZHive. If not, see <http://www.gnu.org/licenses/>.

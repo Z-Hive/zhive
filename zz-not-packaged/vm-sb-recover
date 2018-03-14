@@ -1,6 +1,6 @@
 #!/bin/bash
 
-. /etc/redmirror/functions
+. /etc/zhive/functions
 
 while [[ "$1" =~ ^-- ]]; do
 	case "$1" in
@@ -32,7 +32,7 @@ elif [ "$HV_TO_RECOVER" = "$REMOTE_HV_FQDN" ]; then
 	DESTROY_LOC="$(hostname)"
 	RECOVER_LOC="$REMOTE_HV_FQDN"
 else
-	echo "Hypervisor $HV_TO_RECOVER does not exist in Redmirror." 1>&2
+	echo "Hypervisor $HV_TO_RECOVER does not exist in ZHive." 1>&2
 	exit 1
 fi
 

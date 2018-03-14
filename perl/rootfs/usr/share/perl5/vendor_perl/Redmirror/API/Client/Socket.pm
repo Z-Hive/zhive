@@ -1,33 +1,33 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::API::Client::Socket;
-use parent 'Redmirror::API';
+package ZHive::API::Client::Socket;
+use parent 'ZHive::API';
 
 use strict;
 use warnings;
 
-use Redmirror::Config;
+use ZHive::Config;
 
 use IO::Socket::UNIX;
 
 # Many of these functions start with underscores to stay out of the way of
 # AUTOLOAD more than to indicate private methods. Still, these methods should
-# really only be called by other descendants of Redmirror::API::
+# really only be called by other descendants of ZHive::API::
 
 sub _class_vars
 {
@@ -46,7 +46,7 @@ sub _connect
 		return $self->{_sock};
 	}
 
-	my $socket = Redmirror::Config->paths->varrun() . "/api/$self->{host}.sock";
+	my $socket = ZHive::Config->paths->varrun() . "/api/$self->{host}.sock";
 	if (! -S $socket) {
 		$self->throw("$socket does not exist. Is this host a member of Pacemaker?");
 	}

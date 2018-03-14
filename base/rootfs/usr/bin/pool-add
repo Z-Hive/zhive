@@ -1,27 +1,27 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror::Common;
-use Redmirror::Exception;
-use Redmirror::Device::Disk::DM::LVM::VG;
+use ZHive::Common;
+use ZHive::Exception;
+use ZHive::Device::Disk::DM::LVM::VG;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -45,7 +45,7 @@ GetOptions(
 
 	"help|h"		=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 
-	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (!@ARGV) {
@@ -82,7 +82,7 @@ elsif ($opts{metasize} !~ m/$size_regex/) {
 }
 
 if (!defined($opts{poolname})) {
-	my @pools = Redmirror::Device::Disk::DM::LVM->lv_list(
+	my @pools = ZHive::Device::Disk::DM::LVM->lv_list(
 		vg_name => $vgname,
 		select => "lv_layout = pool");
 
@@ -113,7 +113,7 @@ if ($opts{chunksize} !~ m/$size_regex/) {
 	exit 1;
 }
 
-my $vg = Redmirror::Device::Disk::DM::LVM::VG->new(name => $vgname);
+my $vg = ZHive::Device::Disk::DM::LVM::VG->new(name => $vgname);
 
 assert_chunk_size($opts{poolsize}, $opts{chunksize});
 
@@ -235,7 +235,7 @@ sub pv_move
 {
 	my ($vg, $pool, $dest_pv) = @_;
 
-	my $vg_obj = Redmirror::Device::Disk::DM::LVM::VG->new(name => $vg);
+	my $vg_obj = ZHive::Device::Disk::DM::LVM::VG->new(name => $vg);
 
 	my @pvs = map { $_->get_path() } $vg_obj->get_pvs();
 	if (! grep { $_ eq $dest_pv } @pvs) {
@@ -307,7 +307,7 @@ volumegroup [/path/to/pv [...]]
 
 =head1 SEE ALSO
 
-L<redmirror(8)>, L<pool-resize(8)>, L<pool-list(8)>
+L<zhive(8)>, L<pool-resize(8)>, L<pool-list(8)>
 
 
 =head1 AUTHOR
@@ -320,17 +320,17 @@ and Eric Wheeler.
 
 Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
 
-This file is part of Redmirror.
+This file is part of ZHive.
 
-Redmirror is free software: you can redistribute it and/or modify it
+ZHive is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the
 Free Software Foundation, either version 3 of the License, or (at your
 option) any later version.
 
-Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ZHive is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
 for more details.
 
 You should have received a copy of the GNU General Public License along
-with Redmirror. If not, see <http://www.gnu.org/licenses/>.
+with ZHive. If not, see <http://www.gnu.org/licenses/>.

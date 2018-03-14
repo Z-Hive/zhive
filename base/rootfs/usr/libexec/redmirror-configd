@@ -1,31 +1,31 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror::Config;
-use Redmirror::VM;
-use Redmirror::Pacemaker::CIB;
+use ZHive::Config;
+use ZHive::VM;
+use ZHive::Pacemaker::CIB;
 
 use IO::Select;
 
-my $qemu_dir = Redmirror::Config->paths->libvirt->qemu();
+my $qemu_dir = ZHive::Config->paths->libvirt->qemu();
 
 open(my $inotify, "inotifywait -m $qemu_dir -e MOVED_TO |")
 	or die "Failed to run command: $!";
@@ -49,10 +49,10 @@ while (1) {
 
 	# If we timeout waiting for inotify, then it is a good time to announce any recent updates.
 	if (!$s->can_read(3) && keys %vms_to_update) {
-		my $cib = Redmirror::Pacemaker::CIB->new();
+		my $cib = ZHive::Pacemaker::CIB->new();
 
 		foreach my $vm_name (keys %vms_to_update) {
-			my $vm = eval { Redmirror::VM->get_vm_by_name($vm_name) };
+			my $vm = eval { ZHive::VM->get_vm_by_name($vm_name) };
 			if (defined($vm)) {
 				print STDERR "Announcing VM configuration update: $vm_name\n";
 				$vm->_update_config_date(cib => $cib);

@@ -1,36 +1,36 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror;
-use Redmirror::Common;
-use Redmirror::Config;
+use ZHive;
+use ZHive::Common;
+use ZHive::Config;
 
 use IO::Select;
 use Sys::Hostname;
 
-my $r = Redmirror->new();
+my $r = ZHive->new();
 my @hvs = $r->hv_list('@all');
 my @hv_names = grep { $_ ne hostname() } map { $_->get_name() } @hvs;
 
-my $shared_dir = Redmirror::Config->paths->shared();
+my $shared_dir = ZHive::Config->paths->shared();
 
 my $s = IO::Select->new();
 
@@ -64,7 +64,7 @@ sub launch_unison
 {
 	my $host = shift;
 
-	my $logfile = Redmirror::Config->paths->logs() . "/unison/$host.log";
+	my $logfile = ZHive::Config->paths->logs() . "/unison/$host.log";
 	if (open(my $log, '>>', $logfile)) {
 		close($log);
 	}
@@ -72,7 +72,7 @@ sub launch_unison
 	if (open(my $fd, '-|', qw/unison -silent -batch -repeat watch/,
 			'-logfile', $logfile,
 			'-ignore', 'Regex lost\+found',
-			'-sshargs', '-F /etc/redmirror/ssh/ssh_config -i /var/lib/redmirror/.ssh/id_ed25519',
+			'-sshargs', '-F /etc/zhive/ssh/ssh_config -i /var/lib/zhive/.ssh/id_ed25519',
 			$shared_dir, "ssh://$host/$shared_dir/")) {
 		return $fd;
 	}

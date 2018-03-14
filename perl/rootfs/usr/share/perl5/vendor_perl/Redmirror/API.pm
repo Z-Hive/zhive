@@ -1,28 +1,28 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::API;
-use parent 'Redmirror::Object';
+package ZHive::API;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
 # You must use any package that is instantiated by the API.
-use Redmirror::Exception;
+use ZHive::Exception;
 
 use JSON;
 use Data::Dumper;
@@ -37,7 +37,7 @@ sub _class_vars
 
 	return {
 		%{ $self->SUPER::_class_vars() },
-		_obj	=> 'redmirror_t',
+		_obj	=> 'zhive_t',
 	};
 }
 
@@ -48,11 +48,11 @@ sub _can_deserialize
 	my $class = shift;
 
 	my $ok = [
-		qr/^Redmirror::Device::[a-zA-Z:]*$/,
-		qr/^Redmirror::Exception$/,
-		qr/^Redmirror::VM(::Snapshot)?$/,
-		qr/^Redmirror::Date(::Partial)?$/,
-		qr/^Redmirror$/
+		qr/^ZHive::Device::[a-zA-Z:]*$/,
+		qr/^ZHive::Exception$/,
+		qr/^ZHive::VM(::Snapshot)?$/,
+		qr/^ZHive::Date(::Partial)?$/,
+		qr/^ZHive$/
 	];
 
 	foreach my $regex (@$ok) {
@@ -146,7 +146,7 @@ sub _instantiate_from_deserialized_hash
 
 	if (ref($h) eq 'HASH' && keys(%$h) == 3 && defined($h->{_obj}) && defined($h->{_class})) {
 		if (!$self->_can_deserialize($h->{_class})) {
-			$self->throw("Deserializing $h->{_class} is not supported. See Redmirror::API::_can_serialize");
+			$self->throw("Deserializing $h->{_class} is not supported. See ZHive::API::_can_serialize");
 		}
 
 		my $class = $h->{_class};
@@ -158,8 +158,8 @@ sub _instantiate_from_deserialized_hash
 
 		# Servers expect fully deserialized objects,
 		# whereas, clients expect objects wrapper as an API:
-		if (ref($self) =~ /^Redmirror::API::Client/ && ref($obj) ne 'Redmirror::Exception') {
-			# Create the API wrapper object. Note that ref($self) should be a decendant of Redmirror::API.
+		if (ref($self) =~ /^ZHive::API::Client/ && ref($obj) ne 'ZHive::Exception') {
+			# Create the API wrapper object. Note that ref($self) should be a decendant of ZHive::API.
 			$ret = ref($self)->new(
 				# Copy all public keys from self into the new API object that encapsulates the deserialized object.
 				( map { $_ => $self->{$_} } keys ( %{$self->_class_vars_public()} ) ),

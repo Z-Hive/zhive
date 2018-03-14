@@ -1,26 +1,26 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror;
-use Redmirror::Config;
+use ZHive;
+use ZHive::Config;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -29,10 +29,10 @@ use IO::Select;
 my (%opts, %drbds, @drbds, %connect_tries, %up_start_time, %upped, %start_time);
 
 # Defaults
-$opts{parallel}		= Redmirror::Config->limits->drbd_reconnect->parallel();
-$opts{max_tries}	= Redmirror::Config->limits->drbd_reconnect->max_tries();
-$opts{timeout}		= Redmirror::Config->limits->drbd_reconnect->timeout();
-$opts{up_timeout}	= Redmirror::Config->limits->drbd_reconnect->up_timeout();
+$opts{parallel}		= ZHive::Config->limits->drbd_reconnect->parallel();
+$opts{max_tries}	= ZHive::Config->limits->drbd_reconnect->max_tries();
+$opts{timeout}		= ZHive::Config->limits->drbd_reconnect->timeout();
+$opts{up_timeout}	= ZHive::Config->limits->drbd_reconnect->up_timeout();
 
 GetOptions(
 	"parallel|p=i"		=> \$opts{parallel},
@@ -40,14 +40,14 @@ GetOptions(
 	"up-timeout|u=i"	=> \$opts{up_timeout},
 	"timeout|t=i"		=> \$opts{timeout},
 
-	"debug|D"			=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"			=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (! defined($ARGV[0])) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = Redmirror->new();
+my $r = ZHive->new();
 
 $drbds{outdated} = { map { $_->{name} => $_ }
 	$r->drbd_list({ cstate => '^Connected', disk => 'Outdated' }, @ARGV) };
@@ -183,10 +183,10 @@ See L<drbd-list(8)> for more information about these arguments.
 
 =head1 SEE ALSO
 
-L<redmirror(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<zhive(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
 L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>, L<drbd-resize(8)>,
-L<drbd-revert(8)>, L<drbd-snapshot(8)>, L<drbd-watch(8)>, L<Redmirror(3)>,
-L<Redmirror::Config(3)>
+L<drbd-revert(8)>, L<drbd-snapshot(8)>, L<drbd-watch(8)>, L<ZHive(3)>,
+L<ZHive::Config(3)>
 
 
 =head1 AUTHOR
@@ -199,17 +199,17 @@ and Eric Wheeler.
 
 Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
 
-This file is part of Redmirror.
+This file is part of ZHive.
 
-Redmirror is free software: you can redistribute it and/or modify it
+ZHive is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the
 Free Software Foundation, either version 3 of the License, or (at your
 option) any later version.
 
-Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ZHive is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
 for more details.
 
 You should have received a copy of the GNU General Public License along
-with Redmirror. If not, see <http://www.gnu.org/licenses/>.
+with ZHive. If not, see <http://www.gnu.org/licenses/>.

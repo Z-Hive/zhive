@@ -1,48 +1,48 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
 use Sys::Hostname;
 use Sys::Syslog qw(:standard :macros);
-use Redmirror;
-use Redmirror::Config;
-use Redmirror::Common;
-use Redmirror::Exception;
-use Redmirror::API::Server;
+use ZHive;
+use ZHive::Config;
+use ZHive::Common;
+use ZHive::Exception;
+use ZHive::API::Server;
 use JSON;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
 if (!@ARGV) {
 	print STDERR "No arguments.\n";
 	exit 1;
 }
 
-openlog("redmirror-api", 'pid', LOG_USER);
+openlog("zhive-api", 'pid', LOG_USER);
 
 my $ARGS;
 
 if ($ARGV[0] eq '--host') {
 	shift @ARGV;
 	if ($ARGV[0] ne hostname()) {
-		exec('ssh', '-F', Redmirror::Config->paths->etc() . '/ssh/ssh_config', @ARGV);
+		exec('ssh', '-F', ZHive::Config->paths->etc() . '/ssh/ssh_config', @ARGV);
 	}
 	else {
 		shift @ARGV;
@@ -62,7 +62,7 @@ my $cmds = {
 							exec(qw/firewall-cmd --add-service=high-availability/);
 						},
 		enable_drbd	=> sub {
-							my $first_port = Redmirror::Config->drbd->first_port();
+							my $first_port = ZHive::Config->drbd->first_port();
 							system(qw/firewall-cmd --permanent/,
 								"--add-port=$first_port-" . ($first_port+500) . '/tcp');
 							exec('firewall-cmd',
@@ -72,27 +72,27 @@ my $cmds = {
 
 	systemctl	=> {
 		start	=> {
-			redmirror	=> sub { exec(@{ $_[0] }) },
+			zhive	=> sub { exec(@{ $_[0] }) },
 			pcsd		=> sub { exec(@{ $_[0] }) },
 		},
 		stop	=> {
-			redmirror	=> sub { exec(@{ $_[0] }) },
+			zhive	=> sub { exec(@{ $_[0] }) },
 			pcsd		=> sub { exec(@{ $_[0] }) },
 		},
 		'is-active' => {
 			firewalld	=> sub { exec(@{ $_[0] }, '--quiet') },
-			redmirror	=> sub { exec(@{ $_[0] }, '--quiet') },
+			zhive	=> sub { exec(@{ $_[0] }, '--quiet') },
 			pcsd		=> sub { exec(@{ $_[0] }, '--quiet') },
 		},
 		status	=> {
-			redmirror	=> sub { exec(@{ $_[0] }, '-l') },
+			zhive	=> sub { exec(@{ $_[0] }, '-l') },
 			pcsd		=> sub { exec(@{ $_[0] }, '-l') },
 		},
 		enable	=> {
-			redmirror	=> sub { exec(@{ $_[0] }) },
+			zhive	=> sub { exec(@{ $_[0] }) },
 		},
 		disable => {
-			redmirror	=> sub { exec(@{ $_[0] }) },
+			zhive	=> sub { exec(@{ $_[0] }) },
 		},
 	},
 
@@ -134,7 +134,7 @@ my $cmds = {
 				}
 			}
 	},
-	'redmirror-api' => {
+	'zhive-api' => {
 		while_file_in_use	=> sub {
 				my $file = $ARGV[1];
 				my $done = 0;
@@ -149,21 +149,21 @@ my $cmds = {
 				exit;
 			},
 		get_pubkey				=> \&get_pubkey,
-		get_pubkey_redmirror	=> \&get_pubkey_redmirror,
+		get_pubkey_zhive	=> \&get_pubkey_zhive,
 		disable_os_prober		=> \&disable_os_prober,
 	},
 };
 
 
 # This allows the script to be called as either:
-#   redmirror-api redmirror-api while_file_in_use
+#   zhive-api zhive-api while_file_in_use
 #     or
-#   redmirror-api while_file_in_use
+#   zhive-api while_file_in_use
 #
-# This allows configurations that override authorized_keys to always call redmirror-api
+# This allows configurations that override authorized_keys to always call zhive-api
 #   to support API calls transparently, or not.
-if (defined($cmds->{'redmirror-api'}->{$ARGV[0]})) {
-	unshift @ARGV, 'redmirror-api';
+if (defined($cmds->{'zhive-api'}->{$ARGV[0]})) {
+	unshift @ARGV, 'zhive-api';
 }
 
 my $h = $cmds;
@@ -196,7 +196,7 @@ sub unsafe_exec
 
 sub get_pubkey
 {
-	my $key_dir = Redmirror::Config->paths->etc() . '/ssh/';
+	my $key_dir = ZHive::Config->paths->etc() . '/ssh/';
 
 	if (! -f "$key_dir/id_ed25519") {
 		system("ssh-keygen -f $key_dir/id_ed25519 -t ed25519 -N '' -q");
@@ -213,12 +213,12 @@ sub get_pubkey
 	exit 0;
 }
 
-sub get_pubkey_redmirror
+sub get_pubkey_zhive
 {
-	my $uid = getpwnam(Redmirror::Config->perms->snapshot_user());
-	my $gid = getgrnam(Redmirror::Config->perms->snapshot_group());
+	my $uid = getpwnam(ZHive::Config->perms->snapshot_user());
+	my $gid = getgrnam(ZHive::Config->perms->snapshot_group());
 
-	my $key_dir = Redmirror::Config->paths->varlib() . '/.ssh/';
+	my $key_dir = ZHive::Config->paths->varlib() . '/.ssh/';
 
 	if (! -f "$key_dir/id_ed25519") {
 		mkdir($key_dir);
@@ -312,7 +312,7 @@ sub api_worker
 {
 	$|++;
 
-	my $api = Redmirror::API::Server->new();
+	my $api = ZHive::API::Server->new();
 	while (defined(my $json = <STDIN>)) {
 		try {
 			print $api->_do_api_call($json) . "\n";

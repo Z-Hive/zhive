@@ -1,28 +1,28 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::HV;
-use parent 'Redmirror::Object';
+package ZHive::HV;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -74,19 +74,19 @@ __END__
 
 =head1 NAME
 
-Redmirror::HV - Manage Redmirror hypervisor objects
+ZHive::HV - Manage ZHive hypervisor objects
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::HV;
+    use ZHive::HV;
 
-    $hv = Redmirror::HV->new(hv_name => $name);
+    $hv = ZHive::HV->new(hv_name => $name);
 
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 
 =head2 Methods

@@ -1,20 +1,20 @@
 #!/bin/bash
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 #
 # This OCF script is used to manage a virtual machine that is backed by a DRBD volume.
@@ -53,7 +53,7 @@ DRBDADM="${SUDO}drbdadm"
 : ${OCF_FUNCTIONS_DIR=${OCF_ROOT}/lib/heartbeat}
 . ${OCF_FUNCTIONS_DIR}/ocf-shellfuncs
 
-. /etc/redmirror/functions
+. /etc/zhive/functions
 
 LOCKFILE="${HA_RSCTMP}/vm-drbd_monitor.lock"
 LOCKFD=99
@@ -699,7 +699,7 @@ VirtualDomain_Migrate_To() {
 		fi
 		# Scared of that sed expression? So am I. :-)
 		remoteuri=$(echo ${OCF_RESKEY_hypervisor} | sed -e "s,\(.*\)://[^/:]*\(:\?[0-9]*\)/\(.*\),\1${transport_suffix}://${target_node}\2/\3,")
-		remoteuri="$remoteuri?command=/usr/libexec/redmirror-api.virsh"
+		remoteuri="$remoteuri?command=/usr/libexec/zhive-api.virsh"
 
 		# OK, we know where to connect to. Now do the actual migration.
 		ocf_log info "$DOMAIN_NAME: Starting live migration to ${target_node} (using remote hypervisor URI ${remoteuri} ${migrateuri})."
@@ -739,24 +739,24 @@ VirtualDomain_Migrate_To() {
 			fi
 		fi
 
-		$VIRSH dumpxml "$DOMAIN_NAME" --inactive | redmirror-api --host ${target_node} "$VIRSH define /proc/self/fd/0"
+		$VIRSH dumpxml "$DOMAIN_NAME" --inactive | zhive-api --host ${target_node} "$VIRSH define /proc/self/fd/0"
 
 		VIRSH_MIGRATE_OPTS=''
 		if ocf_is_true $LUKS; then
 			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --suspend"
 		fi
 
-		LIVE=$(perl -MRedmirror::Config -le 'print Redmirror::Config->libvirt->migration->live()')
+		LIVE=$(perl -MZHive::Config -le 'print ZHive::Config->libvirt->migration->live()')
 		if ocf_is_true $LIVE; then
 			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --live"
 		fi
 
-		TRANSPORT=$(perl -MRedmirror::Config -le 'print Redmirror::Config->libvirt->migration->transport()')
+		TRANSPORT=$(perl -MZHive::Config -le 'print ZHive::Config->libvirt->migration->transport()')
 		if [ "$TRANSPORT" = "ssh-tunnelled" ]; then
 			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --p2p --tunnelled"
 		elif [ "$TRANSPORT" != "tcp-connect" ]; then
-			ocf_log error "Unknown migration transport '$TRANSPORT' in redmirror.conf"
-			ocf_exit_reason "Unknown migration transport '$TRANSPORT' in redmirror.conf"
+			ocf_log error "Unknown migration transport '$TRANSPORT' in zhive.conf"
+			ocf_exit_reason "Unknown migration transport '$TRANSPORT' in zhive.conf"
 			return $OCF_ERR_GENERIC
 		fi
 
@@ -777,7 +777,7 @@ VirtualDomain_Migrate_To() {
 			# Modify the exit_reason to try to fit into 128 characters
 			if [[ "$OUTPUT" =~ 'unable to connect to server' ]]; then
 				OUTPUT=$(echo "$OUTPUT" |sed "s/error: unable to connect to server at/Can't connect to/" |sed 's/:[^:]*$//')
-				OUTPUT="$OUTPUT (Fix firewall or set libvirt.migration.transport=ssh-tunnelled in redmirror.conf)"
+				OUTPUT="$OUTPUT (Fix firewall or set libvirt.migration.transport=ssh-tunnelled in zhive.conf)"
 			fi
 
 			ocf_exit_reason "$OUTPUT"
@@ -793,7 +793,7 @@ VirtualDomain_Migrate_To() {
 			drbd_change_role secondary
 
 			if ocf_is_true $LUKS; then
-				redmirror-api --host $target_node virsh resume $DOMAIN_NAME
+				zhive-api --host $target_node virsh resume $DOMAIN_NAME
 			fi
 
 			return $OCF_SUCCESS
@@ -908,7 +908,7 @@ vm_can_migrate()
 	RSS=$(virsh dommemstat $DOMAIN_NAME |grep ^rss |cut -d ' ' -f2)
 	RSS_INFLATE=$(((110 * $RSS) / 100))
 
-	MEMSTATS=$(redmirror-api --host $target_node cat /proc/meminfo)
+	MEMSTATS=$(zhive-api --host $target_node cat /proc/meminfo)
 	SWAP_FREE=$(echo "$MEMSTATS" |grep ^SwapFree |awk '{print $2}')
 	MEM_FREE=$(echo "$MEMSTATS" |grep ^MemAvailable |awk '{print $2}')
 	TOTAL_FREE=$(($SWAP_FREE / $FREE_SWAP_DIVISOR + $MEM_FREE))
@@ -932,7 +932,7 @@ vm_can_migrate()
 			return $OCF_ERR_GENERIC
 		fi
 		if [[ "$role" =~ Primary$ ]]; then
-			redmirror-api --host $target_node drbdadm secondary $DRBD_VOL
+			zhive-api --host $target_node drbdadm secondary $DRBD_VOL
 			role=`$DRBDADM role $DRBD_VOL`
 
 			if [[ "$role" =~ Primary$ ]]; then
@@ -952,7 +952,7 @@ drbd_change_cstate()
 	TARGET=$2
 
 	if ! [ -z "$TARGET" ]; then
-		TARGET="redmirror-api --host $TARGET"
+		TARGET="zhive-api --host $TARGET"
 	else
 		TARGET=""
 	fi
@@ -968,9 +968,9 @@ drbd_change_role()
 	TARGET=$2
 
 	if ! [ -z "$TARGET" ]; then
-		TARGET="redmirror-api --host $TARGET"
+		TARGET="zhive-api --host $TARGET"
 	else
-		TARGET="redmirror-api"
+		TARGET="zhive-api"
 	fi
 
 	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
@@ -1077,7 +1077,7 @@ luks_open()
 	if [ "$TARGET" = 'localhost' ]; then
 		TARGET=""
 	else
-		TARGET="redmirror-api --host $TARGET"
+		TARGET="zhive-api --host $TARGET"
 	fi
 
 	$TARGET luks-gpg-open $LUKS_DRBDS

@@ -1,25 +1,25 @@
 #!/bin/bash
 # chkconfig: 2345 99 01
-# description: eWheeler, Inc. Redmirror Virtual Environment
+# description: eWheeler, Inc. ZHive Virtual Environment
 
-redmirror_start()
+zhive_start()
 {
-	for i in /etc/redmirror/pre-start.d/*; do
+	for i in /etc/zhive/pre-start.d/*; do
 		/$i 2> /dev/null
 	done
 
 	service pacemaker start
 
-	for i in /etc/redmirror/post-start.d/*; do
+	for i in /etc/zhive/post-start.d/*; do
 		/$i 2> /dev/null
 	done
 
-	touch /var/lock/subsys/redmirror
+	touch /var/lock/subsys/zhive
 }
 
-redmirror_stop()
+zhive_stop()
 {
-	for i in /etc/redmirror/pre-stop.d/*; do
+	for i in /etc/zhive/pre-stop.d/*; do
 		/$i 2> /dev/null
 	done
 
@@ -42,16 +42,16 @@ redmirror_stop()
 		drbdadm down all
 	fi
 
-	for i in /etc/redmirror/post-stop.d/*; do
+	for i in /etc/zhive/post-stop.d/*; do
 		/$i 2> /dev/null
 	done
 
-	rm -f /var/lock/subsys/redmirror
+	rm -f /var/lock/subsys/zhive
 }
 
 case "$1" in
-	start) redmirror_start 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-start ;;
-	stop) redmirror_stop 2>&1 |tee /proc/self/fd/2 |logger -t redmirror-stop ;;
+	start) zhive_start 2>&1 |tee /proc/self/fd/2 |logger -t zhive-start ;;
+	stop) zhive_stop 2>&1 |tee /proc/self/fd/2 |logger -t zhive-stop ;;
 	*)
 		echo "Action $ACTION not supported."
 		exit 1

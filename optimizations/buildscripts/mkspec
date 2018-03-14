@@ -1,7 +1,7 @@
 #!/bin/bash
 
-echo 'Name: redmirror-optimizations'
-echo 'Summary: eWheeler, Inc. Redmirror Virtual Environment system optimizations.'
+echo 'Name: zhive-optimizations'
+echo 'Summary: eWheeler, Inc. ZHive Virtual Environment system optimizations.'
 echo "Version: $VERSION"
 echo "Release: $PKGRELEASE"
 echo "BuildArch: $ARCH"
@@ -16,7 +16,7 @@ echo ''
 echo '%description'
 echo ''
 echo '%build'
-echo "cp /usr/src/redmirror-git/optimizations/$TARBALL %{_builddir}/$TARBALL"
+echo "cp /usr/src/zhive-git/optimizations/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%install'
 echo 'mkdir -p $RPM_BUILD_ROOT/'

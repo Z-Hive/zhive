@@ -6,16 +6,16 @@ use warnings;
 use Test::Simple tests => 4;
 use File::Temp qw/tempfile/;
 
-use Redmirror::Lock;
-use Redmirror::Exception;
+use ZHive::Lock;
+use ZHive::Exception;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
 my $l;
 my ($fh, $randfile) = tempfile();
 close($fh);
 
-ok($l = Redmirror::Lock->new(file => $randfile), "Get lock object");
+ok($l = ZHive::Lock->new(file => $randfile), "Get lock object");
 ok($l->lock(), "Lock");
 ok($l->unlock(), "Unlock");
 ok($l->close(), "Close");

@@ -1,40 +1,40 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk;
-use parent 'Redmirror::Device';
+package ZHive::Device::Disk;
+use parent 'ZHive::Device';
 
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen popen3/;
-use Redmirror::Exception;
-use Redmirror::Date;
-use Redmirror::Device::Disk::Removable;
-use Redmirror::Device::Disk::DRBD;
-use Redmirror::Device::Disk::DM::LUKS;
-use Redmirror::Device::Disk::DM::LVM::LV;
-use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Common qw/popen popen3/;
+use ZHive::Exception;
+use ZHive::Date;
+use ZHive::Device::Disk::Removable;
+use ZHive::Device::Disk::DRBD;
+use ZHive::Device::Disk::DM::LUKS;
+use ZHive::Device::Disk::DM::LVM::LV;
+use ZHive::Device::Disk::DM::LVM::LV::Thin;
 
 use Sys::Hostname;
 use POSIX;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -185,29 +185,29 @@ sub _detect_class
 
 	$args{disk_type} //= 'disk';
 
-	return 'Redmirror::Device::Disk::Removable' if ($args{disk_type} eq 'cdrom' || $args{disk_type} eq 'floppy');
-	return 'Redmirror::Device::Disk::DRBD' if (defined($args{major}) && $args{major} == 147);
+	return 'ZHive::Device::Disk::Removable' if ($args{disk_type} eq 'cdrom' || $args{disk_type} eq 'floppy');
+	return 'ZHive::Device::Disk::DRBD' if (defined($args{major}) && $args{major} == 147);
 
 	# If major is undefined, then guess to see if this is LVM.
 	if (! defined($args{major})) {
 		if (! defined($args{path})) {
-			throw("Redmirror::Device::Disk::_detect_class: Missing required argument path.");
+			throw("ZHive::Device::Disk::_detect_class: Missing required argument path.");
 		}
 
 		if ($args{path} =~ m!^/dev/drbd!) {
-			return 'Redmirror::Device::Disk::DRBD';
+			return 'ZHive::Device::Disk::DRBD';
 		}
 		elsif ($args{path} =~ m!^/+dev/+[^/]+/+[^/]+$!) {
 			$args{major} = 253;
 		}
 		else {
-			throw("Redmirror::Device::Disk::_detect_class: '$args{path}' does not exist.");
+			throw("ZHive::Device::Disk::_detect_class: '$args{path}' does not exist.");
 		}
 	}
 
 	if ($args{major} == 253) {
 		if (! -b $args{path} && $args{path} =~ m!/mapper/.*-luks$!) {
-			return 'Redmirror::Device::Disk::DM::LUKS';
+			return 'ZHive::Device::Disk::DM::LUKS';
 		}
 
 		# TODO: dmsetup table could be optimized by directly calling
@@ -219,17 +219,17 @@ sub _detect_class
 		}
 
 		if (defined($table[2])) {
-			return 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
-			return 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool' if ($table[2] eq 'thin-pool');
-			return 'Redmirror::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
-			return 'Redmirror::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
+			return 'ZHive::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
+			return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool' if ($table[2] eq 'thin-pool');
+			return 'ZHive::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
+			return 'ZHive::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 		}
 		else {
-			return Redmirror::Device::Disk::DM::LVM::detect_class($args{path});
+			return ZHive::Device::Disk::DM::LVM::detect_class($args{path});
 		}
 	}
 
-	return 'Redmirror::Device::Disk' if (-b $args{path});
+	return 'ZHive::Device::Disk' if (-b $args{path});
 
 	throw("$args{path} is an unknown disk type.");
 }
@@ -242,9 +242,9 @@ sub _snapshot_name
 {
 	my %args = @_;
 
-	throw("Redmirror::Device::Disk::_snapshot_name: 'name' must be specified") unless defined $args{name};
+	throw("ZHive::Device::Disk::_snapshot_name: 'name' must be specified") unless defined $args{name};
 
-	$args{date} //= Redmirror::Date->new();
+	$args{date} //= ZHive::Date->new();
 	$args{tag} //= 'manual';
 
 	return "$args{date}_$args{tag}_$args{name}";
@@ -263,7 +263,7 @@ sub _snapshot_name_parse
 	my ($date, $time, $tag, @name) = split ('_', $snap_name);
 	my $name = join('_', @name);
 	
-	$date = Redmirror::Date->new(date => "${date}_$time");
+	$date = ZHive::Date->new(date => "${date}_$time");
 
 	if (!defined($name) || !length($name)) {
 		throw("Invalid snapshot name: $snap_name");
@@ -421,27 +421,27 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk - Manage disk objects
+ZHive::Device::Disk - Manage disk objects
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk;
+    use ZHive::Device::Disk;
 
-    $disk = Redmirror::Device::Disk->detect($path);
+    $disk = ZHive::Device::Disk->detect($path);
     $disk->getsize64();
 
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 
 =head2 Methods
 
 =over 4
 
-=item my $disk = Redmirror::Device::Disk->detect(I<%opts>);
+=item my $disk = ZHive::Device::Disk->detect(I<%opts>);
 
 Detects the class of given arguments and returns appropriate disk object.
 
@@ -511,7 +511,7 @@ $disk's lower level device.
 
 =item my $clone = $disk->clone(I<@args>);
 
-Clone $disk into a new L<Redmirror::Device::Disk>::* of the same
+Clone $disk into a new L<ZHive::Device::Disk>::* of the same
 time. For arguments, see the snapshot method in the class of
 $disk's lower level device.
 

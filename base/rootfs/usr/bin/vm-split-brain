@@ -1,28 +1,28 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror;
-use Redmirror::VM;
-use Redmirror::Common qw/Error/;
-use Redmirror::API::Request;
+use ZHive;
+use ZHive::VM;
+use ZHive::Common qw/Error/;
+use ZHive::API::Request;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -33,7 +33,7 @@ GetOptions(
 	'keep-newest'		=> \$opts{keep_newest},
 	'in-favor-of=s'		=> \$opts{in_favor_of},
 
-	'debug|D'			=> sub { $Redmirror::Exception::DEBUG++ }
+	'debug|D'			=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 my @vmnames = @ARGV;
@@ -44,7 +44,7 @@ if (! @ARGV) {
 
 my $exit = 0;
 
-my $r = Redmirror->new();
+my $r = ZHive->new();
 my @hvs = $r->hv_list('@all');
 my @vms = $r->vm_list(@ARGV);
 
@@ -112,17 +112,17 @@ sub check
 	my %vms;
 	foreach my $hv (@hvs) {
 		my $hvname = $hv->get_name();
-		my $req = Redmirror::API::Request->new(host => $hvname);
+		my $req = ZHive::API::Request->new(host => $hvname);
 		push @reqs, $req;
 
-		my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
+		my $vm = $req->add('ZHive::VM')->get_vm_by_name($vmname);
 
 		$vms{$hvname} = $vm->get_start_time();
 	}
 
 	async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, @reqs);
 
-	$vms{$_} = Redmirror::API::Request->result($vms{$_}) foreach (keys %vms);
+	$vms{$_} = ZHive::API::Request->result($vms{$_}) foreach (keys %vms);
 
 	my ($newest_time, $oldest_time);
 	my ($newest_hv, $oldest_hv);
@@ -158,16 +158,16 @@ sub check
 sub fix {
 	my ($vmname, $in_favor_of, @hvs) = @_;
 
-	my $fix_req = Redmirror::API::Request->new(host => $in_favor_of);
+	my $fix_req = ZHive::API::Request->new(host => $in_favor_of);
 	my @reqs;
 
 	foreach my $hv (@hvs) {
 		next if ($hv eq $in_favor_of);
 
-		my $req = Redmirror::API::Request->new(host => $hv);
+		my $req = ZHive::API::Request->new(host => $hv);
 		push @reqs, $req;
 
-		my $vm = $req->add('Redmirror::VM')->get_vm_by_name($vmname);
+		my $vm = $req->add('ZHive::VM')->get_vm_by_name($vmname);
 		$vm->libvirt_suspend();
 		$vm->snapshot(snap_local => 1, tag => 'split-brain-reject');
 		$vm->libvirt_destroy();
@@ -180,7 +180,7 @@ sub fix {
 
 	async_send_requests(@reqs);
 
-	my $vm = $fix_req->add('Redmirror::VM')->get_vm_by_name($vmname);
+	my $vm = $fix_req->add('ZHive::VM')->get_vm_by_name($vmname);
 
 	foreach my $drbd ($vm->get_drbd_disks()) {
 		$drbd->connect();
@@ -228,14 +228,14 @@ group(s).
 
 =head1 SEE ALSO
 
-L<redmirror(8)>, L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
+L<zhive(8)>, L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>,
 L<vm-attr(8)>, L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>,
 L<vm-config(8)>, L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>,
 L<vm-floppy(8)>, L<vm-import(8)>, L<vm-list(8)>, L<vm-locate(8)>,
 L<vm-manage(8)>, L<vm-media(8)>, L<vm-migrate(8)>, L<vm-revert(8)>,
 L<vm-snapshot(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-unmanage(8)>,
-L<Redmirror(3)>, L<Redmirror::VM(3)>, L<Redmirror::Common(3)>,
-L<Redmirror::API::Request(3)>
+L<ZHive(3)>, L<ZHive::VM(3)>, L<ZHive::Common(3)>,
+L<ZHive::API::Request(3)>
 
 
 =head1 AUTHOR
@@ -248,17 +248,17 @@ and Eric Wheeler.
 
 Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
 
-This file is part of Redmirror.
+This file is part of ZHive.
 
-Redmirror is free software: you can redistribute it and/or modify it
+ZHive is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the
 Free Software Foundation, either version 3 of the License, or (at your
 option) any later version.
 
-Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ZHive is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
 for more details.
 
 You should have received a copy of the GNU General Public License along
-with Redmirror. If not, see <http://www.gnu.org/licenses/>.
+with ZHive. If not, see <http://www.gnu.org/licenses/>.

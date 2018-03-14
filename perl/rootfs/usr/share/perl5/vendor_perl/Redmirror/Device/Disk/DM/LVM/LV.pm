@@ -1,31 +1,31 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::DM::LVM::LV;
-use parent 'Redmirror::Device::Disk::DM';
+package ZHive::Device::Disk::DM::LVM::LV;
+use parent 'ZHive::Device::Disk::DM';
 
 use strict;
 use warnings;
 
-use Redmirror::Common;
-use Redmirror::Device::Disk::DM::LVM::VG;
+use ZHive::Common;
+use ZHive::Device::Disk::DM::LVM::VG;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -35,7 +35,7 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		name	=> 'name_t',
-		vg		=> 'Redmirror::Device::Disk::DM::LVM::VG',
+		vg		=> 'ZHive::Device::Disk::DM::LVM::VG',
 	};
 }
 
@@ -69,7 +69,7 @@ sub new
 			$args{name} =~ s!/!-!g;
 		}
 
-		$args{vg} = Redmirror::Device::Disk::DM::LVM::VG->new(name => $args{vg});
+		$args{vg} = ZHive::Device::Disk::DM::LVM::VG->new(name => $args{vg});
 	}
 	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
 
@@ -113,7 +113,7 @@ sub rename
 
 	my $name = $args{name};
 	if (!defined($name)) {
-		$name = Redmirror::Device::Disk::_snapshot_name(name => $self->{name}, %args);
+		$name = ZHive::Device::Disk::_snapshot_name(name => $self->{name}, %args);
 	}
 	elsif (defined($args{tag}) || defined($args{date})) {
 		$self->throw("You cannot pass a name with a date and tag since name overrides the name.");
@@ -300,21 +300,21 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk::DM::LVM::LV - Manage LVM volumes
+ZHive::Device::Disk::DM::LVM::LV - Manage LVM volumes
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk::DM::LVM::LV;
+    use ZHive::Device::Disk::DM::LVM::LV;
 
-    $lv = Redmirror::Device::Disk::DM::LVM::LV->new(name => $name, vg => $vg);
+    $lv = ZHive::Device::Disk::DM::LVM::LV->new(name => $name, vg => $vg);
 
     $lv->rename(name => $newname);
 
 
 =head2 Parent
 
-L<Redmirror::Device::Disk::DM>
+L<ZHive::Device::Disk::DM>
 
 
 =head2 Methods
@@ -350,7 +350,7 @@ Rename $lv. Allowed arguments are:
 
 =item I<date>
 
-Override the date with a L<Redmirror::Date> object.
+Override the date with a L<ZHive::Date> object.
 
 =item I<tag>
 
@@ -380,7 +380,7 @@ Return the name of $lv.
 
 =item my $vg = $lv->get_vg();
 
-Return the volume group of $lv. $vg is a L<Redmirror::Device::Disk::DM::LVM::VG> object.
+Return the volume group of $lv. $vg is a L<ZHive::Device::Disk::DM::LVM::VG> object.
 
 
 =item $lv->activate();

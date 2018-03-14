@@ -1,7 +1,7 @@
 #!/bin/bash
 
-echo 'Name: perl-Redmirror'
-echo 'Summary: eWheeler, Inc. Perl package for Redmirror Virtual Environment'
+echo 'Name: perl-ZHive'
+echo 'Summary: eWheeler, Inc. Perl package for ZHive Virtual Environment'
 echo "Version: $VERSION"
 echo "Release: $PKGRELEASE"
 echo "BuildArch: $ARCH"
@@ -14,14 +14,14 @@ echo 'Requires: perl(JSON)'
 echo 'Requires: perl(Sys::Virt)'
 echo 'Requires: perl(XML::Twig)'
 
-echo 'Provides: perl(Redmirror)'
+echo 'Provides: perl(ZHive)'
 echo 'Provides: perl(XML::LibXML::Simple)'
 echo 'AutoReqProv: no'
 echo ''
 echo '%description'
 echo ''
 echo '%build'
-echo "cp /usr/src/redmirror-git/perl/$TARBALL %{_builddir}/$TARBALL"
+echo "cp /usr/src/zhive-git/perl/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%install'
 echo 'mkdir -p $RPM_BUILD_ROOT/'
@@ -35,11 +35,11 @@ echo 'rm -fr $RPM_BUILD_ROOT'
 echo ''
 echo '%post'
 echo ''
-echo 'systemctl is-active --quiet redmirror-apid && systemctl reload redmirror-apid'
+echo 'systemctl is-active --quiet zhive-apid && systemctl reload zhive-apid'
 echo 'true'
 echo ''
 echo '%files'
 echo '%defattr (-, root, root)'
 echo '/usr/share/perl5/vendor_perl/XML/LibXML/Simple.pm'
-echo '/usr/share/perl5/vendor_perl/Redmirror.pm'
-echo '/usr/share/perl5/vendor_perl/Redmirror'
+echo '/usr/share/perl5/vendor_perl/ZHive.pm'
+echo '/usr/share/perl5/vendor_perl/ZHive'

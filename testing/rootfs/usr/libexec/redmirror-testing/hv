@@ -5,14 +5,14 @@ use warnings;
 
 use Test::Simple tests => 2;
 
-use Redmirror::HV;
-use Redmirror::Exception;
+use ZHive::HV;
+use ZHive::Exception;
 
 use Sys::Hostname;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
 my $hv;
 
-ok($hv = Redmirror::HV->new(hv_name => hostname()), "Get HV object");
+ok($hv = ZHive::HV->new(hv_name => hostname()), "Get HV object");
 ok($hv->get_name(), "get_name");

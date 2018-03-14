@@ -1,4 +1,4 @@
-/var/log/redmirror/unison/*.log {
+/var/log/zhive/unison/*.log {
     compress
     dateext
     weekly

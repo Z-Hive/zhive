@@ -1,22 +1,22 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::Removable;
-use parent 'Redmirror::Device::Disk';
+package ZHive::Device::Disk::Removable;
+use parent 'ZHive::Device::Disk';
 
 use strict;
 use warnings;
@@ -82,20 +82,20 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Removable - Manage removable devices, such as CDROMs
+ZHive::Device::Removable - Manage removable devices, such as CDROMs
 
 
 =head1 SYNPOSIS
 
-    use Redmirror::Device::Removable;
+    use ZHive::Device::Removable;
 
-    my $device = Redmirror::Device->from_xml($xml);
+    my $device = ZHive::Device->from_xml($xml);
     my $disk = $device->eject();
 
 
 =head2 Parent
 
-L<Redmirror::Device>
+L<ZHive::Device>
 
 
 =head2 Methods

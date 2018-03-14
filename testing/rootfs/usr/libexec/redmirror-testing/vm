@@ -7,18 +7,18 @@ use Test::Simple tests => 29;
 use File::Temp qw/tempfile/;
 use Sys::Hostname;
 
-use Redmirror;
-use Redmirror::Exception;
-use Redmirror::Common;
-use Redmirror::Date;
-use Redmirror::Template;
-use Redmirror::VM;
-use Redmirror::VM::Snapshot;
-use Redmirror::Device;
-use Redmirror::Device::Disk;
-use Redmirror::Device::Disk::DRBD;
+use ZHive;
+use ZHive::Exception;
+use ZHive::Common;
+use ZHive::Date;
+use ZHive::Template;
+use ZHive::VM;
+use ZHive::VM::Snapshot;
+use ZHive::Device;
+use ZHive::Device::Disk;
+use ZHive::Device::Disk::DRBD;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
 my ($fh, $randname) = tempfile();
 close($fh);
@@ -39,21 +39,21 @@ my %disk_opts = (
 	vol => "/dev/drbd/by-res/${randname}_0"
 );
 my %revert_opts = (
-	date => Redmirror::Date->new(),
+	date => ZHive::Date->new(),
 	tag => 'manual'
 );
 
 my ($vmname, $dev, $vmsnap, @drbds);
 my $hostname = hostname();
 
-ok($xml = Redmirror::Template::parse_template('emulators', 'kvm', %template_opts), "Get XML");
-ok($vm = Redmirror::VM->import_xml($xml), "Import XML: $randname");
-ok($r = Redmirror->new(), "Get redmirror object");
+ok($xml = ZHive::Template::parse_template('emulators', 'kvm', %template_opts), "Get XML");
+ok($vm = ZHive::VM->import_xml($xml), "Import XML: $randname");
+ok($r = ZHive->new(), "Get zhive object");
 ok($r->drbd_add({ size => '1g' }, "${randname}_0"), "Create DRBD");
-ok($dev = Redmirror::Device->from_template(%disk_opts), "from_template");
+ok($dev = ZHive::Device->from_template(%disk_opts), "from_template");
 ok($vm->attach_device($dev), "Attach drbd");
 ok(($dev) = $vm->find_devices('disk', $disk_opts{vol}), "find_devices");
-ok($dev = Redmirror::Device->from_template(%disk_opts), "from_template");
+ok($dev = ZHive::Device->from_template(%disk_opts), "from_template");
 ok($vm->detach_device($dev), "detach drbd");
 ok($vm->attach_device($dev), "Attach drbd");
 ok(! $vm->is_active(), "is_active (negated)");
@@ -71,7 +71,7 @@ foreach my $drbd (@drbds) {
 ok($r->vm_migrate($vmname), "migrate");
 ok($vm->cleanup(), "cleanup");
 ok($vm->refresh_disks(), "refresh_disks");
-ok($vm = Redmirror::VM->get_vm_by_name($randname), "get_vm_by_name");
+ok($vm = ZHive::VM->get_vm_by_name($randname), "get_vm_by_name");
 ok($vm->assign(host => $hostname), "assign $hostname");
 while (! $vm->is_active()) {
 	select(undef, undef, undef, .1);
@@ -82,6 +82,6 @@ while ($r->vm_list({ stopped => 1 }, $vmname, $vmsnap->get_name())) {
 	select(undef, undef, undef, .1);
 }
 ok($r->vm_stop({ destroy => 1 }, $vmname, $vmsnap->get_name()), "vm_stop");
-$drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name("${randname}_0");
+$drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name("${randname}_0");
 ok($r->drbd_get_vms($drbd), "drbd_get_vms");
 ok($r->vm_delete($vmname, $vmsnap->get_name()), "vm_delete");

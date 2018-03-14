@@ -115,12 +115,12 @@ use Data::Dumper;
 
 $Data::Dumper::Indent = 1;
 
-use Redmirror;
+use ZHive;
 
 my $ocf = OCF->new(meta => {
 	agent => 'vm-drbd',
 	version => 1.3,
-	desc => 'Redmirror Virtual Machine resource',
+	desc => 'ZHive Virtual Machine resource',
 	parameters => {
 		config => {
 			desc => 'libvirt XML file',
@@ -183,8 +183,8 @@ my $ocf = OCF->new(meta => {
 });
 
 my $vmm = Sys::Virt->new(uri => "qemu:///system");
-my $r = Redmirror->new();
-my %redvars = Redmirror::redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
+my $r = ZHive->new();
+my %redvars = ZHive::redvars(qr/^(LOCAL_|REMOTE_|DRBD_)/);
 
 switch ($ARGV[0]) {
 	case 'meta-data' { print $ocf->meta_data() . "\n" }

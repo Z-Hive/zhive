@@ -1,39 +1,39 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Config;
-use parent 'Redmirror::Object';
+package ZHive::Config;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
-use Redmirror::Exception;
+use ZHive::Exception;
 
 # Do not $self->throw() in this class. If it throws remotely, then
 # the config will need to serialize in order to return the response to
 # the client. Since configs are mostly global, a simple classless throw
 # is sufficient.
 
-use constant _DEFAULT_CONFIG_FILE => '/etc/redmirror/redmirror.conf';
+use constant _DEFAULT_CONFIG_FILE => '/etc/zhive/zhive.conf';
 
-# These are the configuration defaults that Redmirror will used. They
-# can be overridden either by modifying /etc/redmirror/redmirror.conf
+# These are the configuration defaults that ZHive will used. They
+# can be overridden either by modifying /etc/zhive/zhive.conf
 # or by creating a configuration object specifying config_file like so:
-#   Redmirror::Config->new(config_file => '/path/to/config.json').
+#   ZHive::Config->new(config_file => '/path/to/config.json').
 our $global_config = {
 	lvm =>  {
 		pool_default			=> undef,
@@ -87,33 +87,33 @@ our $global_config = {
 		},
 	},
 	paths => {
-		etc						=> '/etc/redmirror/',
+		etc						=> '/etc/zhive/',
 		gpg	=> {
-			key_dir				=> '/var/lib/redmirror/shared/keys/luks/',
+			key_dir				=> '/var/lib/zhive/shared/keys/luks/',
 		},
-		groups					=> '/etc/redmirror/groups/',
-		templates				=> '/etc/redmirror/templates/',
-		varrun					=> '/var/run/redmirror/',
-		varlib					=> '/var/lib/redmirror/',
-		shared					=> '/var/lib/redmirror/shared/',
-		snapshots				=> '/var/lib/redmirror/shared/snapshots/',
-		cache					=> '/var/cache/redmirror/',
-		logs					=> '/var/log/redmirror/',
+		groups					=> '/etc/zhive/groups/',
+		templates				=> '/etc/zhive/templates/',
+		varrun					=> '/var/run/zhive/',
+		varlib					=> '/var/lib/zhive/',
+		shared					=> '/var/lib/zhive/shared/',
+		snapshots				=> '/var/lib/zhive/shared/snapshots/',
+		cache					=> '/var/cache/zhive/',
+		logs					=> '/var/log/zhive/',
 		libvirt => { 
 			qemu				=> '/etc/libvirt/qemu/'
 		},
 	},
 	perms => {
-		snapshot_user			=> 'redmirror',
-		snapshot_group			=> 'redmirror',
+		snapshot_user			=> 'zhive',
+		snapshot_group			=> 'zhive',
 		snapshot_umask			=> 007,
 	},
 	legacy_bash => {
-		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/redmirror-migration-limit.sem',
+		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/zhive-migration-limit.sem',
 		GPG_USER				=> '',
 		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
-		GPG_KEY_DIR				=> '/var/lib/redmirror/shared/keys/luks',
-		LOCAL_THINMETA_DIR		=> '/var/lib/redmirror/thinmeta',
+		GPG_KEY_DIR				=> '/var/lib/zhive/shared/keys/luks',
+		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
 		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,
@@ -123,7 +123,7 @@ our $global_config = {
 our $AUTOLOAD;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars
@@ -247,12 +247,12 @@ sub _merge_config
 # This is called by the autoloaded, however this could be called by
 # helper functions that bypass the autoloader if that is ever useful
 # for performance. If the element being requested ($x) is in the config,
-# then either return it or new Redmirror::Config reference.
+# then either return it or new ZHive::Config reference.
 sub _fetch_config
 {
 	my ($arg0, $x) = @_;
 
-	our $global_self //= Redmirror::Config->new();
+	our $global_self //= ZHive::Config->new();
 	my $self;
 	if (!ref($arg0)) {
 		$self = $global_self;
@@ -274,7 +274,7 @@ sub _fetch_config
 		$ret = $val;
 	}
 	elsif (ref($val) eq 'HASH') {
-		$ret = Redmirror::Config->new(config_hash => $val);
+		$ret = ZHive::Config->new(config_hash => $val);
 		$config->{$x} = $ret;
 	}
 	elsif (ref($val) eq 'CODE') {
@@ -303,7 +303,7 @@ sub _json_defaults
 }
 
 # Enable the calling of configuration parameters like so:
-#   Redmirror::Config->drbd->al_stripes
+#   ZHive::Config->drbd->al_stripes
 sub AUTOLOAD {
 	our $depth;	BEGIN { $depth = 0; }
 
@@ -333,17 +333,17 @@ __END__
 
 =head1 NAME
 
-Redmirror::Config - Manage Redmirror's configuration
+ZHive::Config - Manage ZHive's configuration
 
 =head1 SYNOPSIS
 
-    use Redmirror::Config;
+    use ZHive::Config;
 
-    my $concurrent_starts = Redmirror::Config->limits->concurrent_starts();
+    my $concurrent_starts = ZHive::Config->limits->concurrent_starts();
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 =head2 Methods
 
@@ -351,14 +351,14 @@ L<Redmirror::Object>
 
 =item AUTOLOAD
 
-The way that Redmirror::Config works is by using AUTOLOAD to decend
-Redmirror's configuration. Each configuration item is autoloaded as a
+The way that ZHive::Config works is by using AUTOLOAD to decend
+ZHive's configuration. Each configuration item is autoloaded as a
 method and can be chained to go deeper in the configuration tree. For
 example, to get { lvm => { pool_default => 'default_pool_name' } },
-you would issue Redmirror::Config->lvm->pool_default().
+you would issue ZHive::Config->lvm->pool_default().
 
 Currently the configuration tree, including default values, looks likes
-this as a Perl hash, but redmirror.conf is respresented in JSON (Note
+this as a Perl hash, but zhive.conf is respresented in JSON (Note
 that JSON requires escaping '\' as '\\'):
 
 =begin text
@@ -413,30 +413,30 @@ that JSON requires escaping '\' as '\\'):
 		},
 	},
 	paths => {
-		etc						=> '/etc/redmirror/',
-		groups					=> '/etc/redmirror/groups/',
-		templates				=> '/etc/redmirror/templates/',
-		varrun					=> '/var/run/redmirror/',
-		varlib					=> '/var/lib/redmirror/',
-		shared					=> '/var/lib/redmirror/shared/',
-		snapshots				=> '/var/lib/redmirror/shared/snapshots/',
-		cache					=> '/var/cache/redmirror/',
-		logs					=> '/var/log/redmirror/',
+		etc						=> '/etc/zhive/',
+		groups					=> '/etc/zhive/groups/',
+		templates				=> '/etc/zhive/templates/',
+		varrun					=> '/var/run/zhive/',
+		varlib					=> '/var/lib/zhive/',
+		shared					=> '/var/lib/zhive/shared/',
+		snapshots				=> '/var/lib/zhive/shared/snapshots/',
+		cache					=> '/var/cache/zhive/',
+		logs					=> '/var/log/zhive/',
 		libvirt => { 
 			qemu				=> '/etc/libvirt/qemu/'
 		},
 	},
 	perms => {
-		snapshot_user			=> 'redmirror',
-		snapshot_group			=> 'redmirror',
+		snapshot_user			=> 'zhive',
+		snapshot_group			=> 'zhive',
 		snapshot_umask			=> 007,
 	},
 	legacy_bash => {
-		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/redmirror-migration-limit.sem',
+		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/zhive-migration-limit.sem',
 		GPG_USER				=> '',
 		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
-		GPG_KEY_DIR				=> '/var/lib/redmirror/shared/keys/luks',
-		LOCAL_THINMETA_DIR		=> '/var/lib/redmirror/thinmeta',
+		GPG_KEY_DIR				=> '/var/lib/zhive/shared/keys/luks',
+		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
 		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,

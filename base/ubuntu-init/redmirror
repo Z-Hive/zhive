@@ -1,6 +1,6 @@
-# redmirror - mirrored hypervisor manager
+# zhive - mirrored hypervisor manager
 
-description "Redmirror upstart"
+description "ZHive upstart"
 
 kill timeout 180
 
@@ -10,7 +10,7 @@ stop on starting rc RUNLEVEL=[016] or stopping libvirt-bin
 pre-start script
 	set +e
 
-	for i in /etc/redmirror/pre-start.d/*; do
+	for i in /etc/zhive/pre-start.d/*; do
 		/$i 2> /dev/null
 	done
 
@@ -43,13 +43,13 @@ pre-start script
 	service pacemaker start
 	service corosync start
 
-	for i in /etc/redmirror/post-start.d/*; do
+	for i in /etc/zhive/post-start.d/*; do
 		/$i 2> /dev/null
 	done
 end script
 
 pre-stop script
-	for i in /etc/redmirror/pre-stop.d/*; do
+	for i in /etc/zhive/pre-stop.d/*; do
 		/$i 2> /dev/null
 	done
 
@@ -74,7 +74,7 @@ pre-stop script
 		drbdadm down all
 	fi
 
-	for i in /etc/redmirror/post-stop.d/*; do
+	for i in /etc/zhive/post-stop.d/*; do
 		/$i 2> /dev/null
 	done
 end script

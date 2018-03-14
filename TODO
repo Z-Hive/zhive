@@ -1,20 +1,20 @@
 Release:
 	* Documentation:
 		* Add missing documentation:
-			* # for i in  `find /usr/share/perl5/vendor_perl/Redmirror* -type f  | cut -f6- -d/ | grep pm$| sed 's\//::/g' | sed s/.pm$// `; do perldoc $i ; done
+			* # for i in  `find /usr/share/perl5/vendor_perl/ZHive* -type f  | cut -f6- -d/ | grep pm$| sed 's\//::/g' | sed s/.pm$// `; do perldoc $i ; done
 		* Organize functions
 			* Add section in each perl package for overloaded functions for organizational purposes
 			* Methods intended to be overloaded in base classes should be in their own section of the package
 		* Perldoc todo:
-			* Redmirror::API
-			* Redmirror::API::Client
-			* Redmirror::API::Client::Socket
-			* Redmirror::API::Request
-			* Redmirror::API::Request::Part
-			* Redmirror::API::Server
-			* Redmirror::API::Server::HTTPD
-			* Redmirror::Exception
-			* redmirror (fix up usage)
+			* ZHive::API
+			* ZHive::API::Client
+			* ZHive::API::Client::Socket
+			* ZHive::API::Request
+			* ZHive::API::Request::Part
+			* ZHive::API::Server
+			* ZHive::API::Server::HTTPD
+			* ZHive::Exception
+			* zhive (fix up usage)
 				* Pod sections
 					* INSTALLATION
 						* Fix link
@@ -24,30 +24,30 @@ Release:
 					* startup/shutdown
 						* dependency ordering & overrides
 		* Perldoc up to date:
-			* Redmirror::Device::Disk::DM::LVM::LV::Thinpool
-			* Redmirror::Device::Disk::DM::LVM::LV::Thin
-			* Redmirror::Device::Disk::DM::LVM::LV
-			* Redmirror::Device::Disk::DM::LVM
-			* Redmirror::Device::Disk::DM
-			* Redmirror::Device::Disk::Removable
-			* Redmirror::Device::Disk
-			* Redmirror::Device::Interface
-			* Redmirror::Device
-			* Redmirror::Date::Partial
-			* Redmirror::Date
-			* Redmirror::VM::Snapshot
-			* Redmirror::VM
-			* Redmirror::Pacemaker::Events
-			* Redmirror::Pacemaker::CIB
-			* Redmirror::Pacemaker
-			* Redmirror::Template
-			* Redmirror::Common
-			* Redmirror::Config
-			* Redmirror::Object::XML
-			* Redmirror::Object
-			* Redmirror::Lock
-			* Redmirror::HV
-			* Redmirror
+			* ZHive::Device::Disk::DM::LVM::LV::Thinpool
+			* ZHive::Device::Disk::DM::LVM::LV::Thin
+			* ZHive::Device::Disk::DM::LVM::LV
+			* ZHive::Device::Disk::DM::LVM
+			* ZHive::Device::Disk::DM
+			* ZHive::Device::Disk::Removable
+			* ZHive::Device::Disk
+			* ZHive::Device::Interface
+			* ZHive::Device
+			* ZHive::Date::Partial
+			* ZHive::Date
+			* ZHive::VM::Snapshot
+			* ZHive::VM
+			* ZHive::Pacemaker::Events
+			* ZHive::Pacemaker::CIB
+			* ZHive::Pacemaker
+			* ZHive::Template
+			* ZHive::Common
+			* ZHive::Config
+			* ZHive::Object::XML
+			* ZHive::Object
+			* ZHive::Lock
+			* ZHive::HV
+			* ZHive
 
 	* drbd global conf
 		* c-min-rate - set to 0 and document
@@ -55,7 +55,7 @@ Release:
 	* Look at libvirt-guests.sh:
 		* How does it spam the screen on shutdown?
 
-	* redmirror-apid
+	* zhive-apid
 		* spins when remote host is up but key changed
 
 	* Snapshots
@@ -66,15 +66,15 @@ Release:
 
 	* vm-clone broken with luks disks (Disk is cloned, but attached as drbd. Not sure if luks key is copied)
 
-	* Redmirror::VM::Snapshot
+	* ZHive::VM::Snapshot
 		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
 			* Retain disk letter order (i.e. sda before sdb)
 			* If a disk has a number, use the same number for clone
 			* If a disk does not have a number, give it an unused number
 
 
-	* redmirror --init
-		* Refactor redmirror --authorize-ssh-* to always take a file and call it --authorize-ssh
+	* zhive --init
+		* Refactor zhive --authorize-ssh-* to always take a file and call it --authorize-ssh
 
 	* Review drbd on-io-error setting and test ll_dev suspend behavior
 
@@ -96,7 +96,7 @@ Release:
 
 	* bcache detection in udev: create /etc/bcache.conf to limit devices
 
-	* Review redmirror-api
+	* Review zhive-api
 
 	* failed VMs on a node that is shutting down will prevent shutdown or timeout
 
@@ -109,20 +109,20 @@ Release:
 		* Assignment reasons are now delimited by '_' instead of '-'
 			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
-		* redmirror.conf is now JSON. Convert legacy_bash if any.
-		* /etc/redmirror/vm-luks-keys/ is now in
-		  /var/lib/redmirror/shared/keys/luks/ and per-drbd volume instead
+		* zhive.conf is now JSON. Convert legacy_bash if any.
+		* /etc/zhive/vm-luks-keys/ is now in
+		  /var/lib/zhive/shared/keys/luks/ and per-drbd volume instead
 		  of per-vm.
 		* Transaction check error:
-		    file /etc/redmirror/groups from install of redmirror-1.4-18.noarch conflicts with file from package redmirror-1.4-17.noarch
-		    file /etc/redmirror/templates from install of redmirror-1.4-18.noarch conflicts with file from package redmirror-1.4-17.noarch
+		    file /etc/zhive/groups from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
+		    file /etc/zhive/templates from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
 
 
 	* git grep fixes
 		* git grep _map_drbd_to_pcs
 			* eval or try where we don't care if it fails
 		* $@->message inside of catch is unecessary with chaining (maybe ->message())
-		* redmirror-api
+		* zhive-api
 		* API::Client
 		* TODO:
 		* Error: convert to STDERR
@@ -143,14 +143,14 @@ LUKS:
 	* drbd-clone
 		* when cloning a drbd, clone the luks key (symlink)
 	* luks-gpg-genkey
-		* add redmirror-api luks-gpg getkey VM_NAME
-		* Update to use /var/lib/redmirror/shared/keys/luks
+		* add zhive-api luks-gpg getkey VM_NAME
+		* Update to use /var/lib/zhive/shared/keys/luks
 
 	* luks-gpg-open
 		* use the host of config_last_updated to fetch the key if you don't have one
-		* Update to use /var/lib/redmirror/shared/keys/luks
+		* Update to use /var/lib/zhive/shared/keys/luks
 
-	* mv /root/.gnupg to /etc/redmirror/gpg/ (gpg --homedir)
+	* mv /root/.gnupg to /etc/zhive/gpg/ (gpg --homedir)
 
 organize packages for open source vs commercial
 hot clone: qemu monitor: `migrate "exec: clone-helper vmname"; send header, xml, stdin to virsh restore
@@ -167,7 +167,7 @@ hv-standby:
 	* require --force for vm-list --failed @all
 	* require --force for DRBDs in unusual state
 
-create a redmirror-mgmt git (redmirror-desktop based?)
+create a zhive-mgmt git (zhive-desktop based?)
 	-icewm
 	-virt-manager (with patch)
 	-lightdm
@@ -189,7 +189,7 @@ ocf:
 	* attempt to secondary peer if primary on migration
 		* might need to try to close luks
 
-/etc/redmirror/functions
+/etc/zhive/functions
 	* replacing all locking to dynamically set LOCKFD
 		(check semaphore code)
 
@@ -202,8 +202,8 @@ ocf:
 
 	* install microsoft hyper-v, xen and virtualbox in VM and test viability
 	* 3 or more HVs deep?
-	* run all commands with redmirror stopped. Everything should fail gracefully
-	* test kernel command line = redmirror=0
+	* run all commands with zhive stopped. Everything should fail gracefully
+	* test kernel command line = zhive=0
 	* Test VMs with: 
 		* No cluster resource
 		* No libvirt resource on 1 HV or the other or both
@@ -219,7 +219,7 @@ ocf:
 		* Suspend to disk
 		* Wait forever
 	* bash auto completion:
-		* Maybe include _redmirror_ in the function name
+		* Maybe include _zhive_ in the function name
 		* try to get everything in bin to work with bash completion
 			complete -F _comp_vm_start vm-start
 			_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
@@ -238,13 +238,13 @@ ocf:
 		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
 			# Make it so I can assign ionice granularities per process:
 			* kernel.sched_rt_runtime_us=-1
-	* Redmirror::Device::Disk
+	* ZHive::Device::Disk
 		* Review snapshot functions and move them to an appropriate location
 	* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
 		* pvchange --uuid /physical/volume/path
 		* vgchange --uuid /volume/group/name
 		* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
-	* Redmirror::Object::XML
+	* ZHive::Object::XML
 		* Remove deep dereference to prevent null pointer dereference in get_twig_path
 	* convert to perl
 		* drbd-watch
@@ -275,7 +275,7 @@ ocf:
 	* snapshot mounting in mgmt
 	* UPS refactor
 		* dbus (Google for CentOS 7 UPS power events) geekdesk has a UPS
-	* Consider removing Redmirror::Common
+	* Consider removing ZHive::Common
 		* Unused functions:
 			lcm
 			gcd

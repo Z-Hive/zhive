@@ -1,24 +1,24 @@
 #!/bin/bash
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 set -e
 
-. /etc/redmirror/functions
+. /etc/zhive/functions
 
 if [[ "$1" =~ \. ]]; then
 	VLAN_INTERFACE=$(echo $1 |cut -d . -f1)
@@ -35,14 +35,14 @@ fi
 CONF_DIR='/etc/sysconfig/network-scripts/'
 
 if [ -z "$VLAN_INTERFACE" ]; then
-	echo "You must set \$VLAN_INTERFACE in /etc/redmirror/redmirror.conf,"
+	echo "You must set \$VLAN_INTERFACE in /etc/zhive/zhive.conf,"
 	echo "  or pass the interface on the command line."
 	exit 1
 fi
 
 if ! [ -e "$CONF_DIR/ifcfg-$VLAN_INTERFACE" ]; then
 	echo "$VLAN_INTERFACE does not exist on your system."
-	echo "Try setting VLAN_INTERFACE= in /etc/redmirror/redmirror.conf"
+	echo "Try setting VLAN_INTERFACE= in /etc/zhive/zhive.conf"
 	exit 1
 fi
 

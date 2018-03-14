@@ -1,30 +1,30 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device;
-use parent 'Redmirror::Object::XML';
+package ZHive::Device;
+use parent 'ZHive::Object::XML';
 
 use strict;
 use warnings;
 
-use Redmirror::Exception;
-use Redmirror::Template;
-use Redmirror::Device::Disk;
-use Redmirror::Device::Interface;
+use ZHive::Exception;
+use ZHive::Template;
+use ZHive::Device::Disk;
+use ZHive::Device::Interface;
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -34,9 +34,9 @@ sub from_template
 {
 	my ($class, %vars) = @_;
 
-	my $xml = Redmirror::Template::parse_template('devices', $vars{type}, %vars);
+	my $xml = ZHive::Template::parse_template('devices', $vars{type}, %vars);
 
-	return Redmirror::Device->from_xml($xml);
+	return ZHive::Device->from_xml($xml);
 }
 
 sub from_xml
@@ -58,8 +58,8 @@ sub from_twig
 	my ($class, $twig) = @_;
 
 	my %class = (
-			disk		=> 'Redmirror::Device::Disk',
-			interface	=> 'Redmirror::Device::Interface'
+			disk		=> 'ZHive::Device::Disk',
+			interface	=> 'ZHive::Device::Interface'
 		);
 
 	my $tag = $twig->tag();
@@ -77,7 +77,7 @@ sub load_template
 {
 	my ($self, %vars) = @_;
 
-	my $xml = Redmirror::Template::parse_template('devices', $vars{type}, %vars);
+	my $xml = ZHive::Template::parse_template('devices', $vars{type}, %vars);
 
 	return $self->set_xml($xml);
 }
@@ -150,58 +150,58 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device - Manage device objects.
+ZHive::Device - Manage device objects.
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device;
+    use ZHive::Device;
 
-    my $device = Redmirror::Device->from_xml($xml);
+    my $device = ZHive::Device->from_xml($xml);
 
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 
 =head2 Methods
 
 =over 4
 
-=item my $dev = Redmirror::Device->detect(I<%vars>);
+=item my $dev = ZHive::Device->detect(I<%vars>);
 
-Detect the Redmirror::Device class and returns it. Since this method is
-in the base class, it will return a generic Redmirror::Device object.
+Detect the ZHive::Device class and returns it. Since this method is
+in the base class, it will return a generic ZHive::Device object.
 
 
-=item my $dev = Redmirror::Device->from_template(I<$type>, I<%vars>);
+=item my $dev = ZHive::Device->from_template(I<$type>, I<%vars>);
 
 Returns a device object of I<$type> from the template variables I<%vars>. See
-L<Redmirror::Template> for more information.
+L<ZHive::Template> for more information.
 
 
-=item my $dev = Redmirror::Device->from_xml(I<$xml>);
+=item my $dev = ZHive::Device->from_xml(I<$xml>);
 
 Returns a device object from I<$xml>. This method detects the appropriate
 child class from the XML and its contents and returns it. For
 example, if the XML is of a LVM thin device, it will use the device
 path in I<$xml> determine that it is an LVM thin device and return a
-L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
+L<ZHive::Device::Disk::DM::LVM::LV::Thin> object.
 
 
-=item my $dev = Redmirror::Device->from_twig(I<$twig>);
+=item my $dev = ZHive::Device->from_twig(I<$twig>);
 
 Returns a device object from I<$twig>. This method detects the appropriate
 child class from the I<$twig> and its contents and returns it. For
 example, if the I<$twig> is of a LVM thin device, it will use the device
 path in I<$twig> determine that it is an LVM thin device and return a
-L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object.
+L<ZHive::Device::Disk::DM::LVM::LV::Thin> object.
 
 
 =item $dev->load_template(I<%vars>);
 
-Load an XML template for $dev. See L<Redmirror::Template> for more
+Load an XML template for $dev. See L<ZHive::Template> for more
 information.
 
 

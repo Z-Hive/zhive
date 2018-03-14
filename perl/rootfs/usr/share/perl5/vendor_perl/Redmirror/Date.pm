@@ -1,27 +1,27 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Date;
-use parent 'Redmirror::Object';
+package ZHive::Date;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
-use Redmirror::Exception;
+use ZHive::Exception;
 
 use POSIX;
 
@@ -43,7 +43,7 @@ use overload
 	'""' => \&_date_format;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -133,7 +133,7 @@ sub _swap_and_validate
 	}
 
 	if (!ref($self) || !ref($other)) {
-		$self->throw("Both operator and operand must be Redmirror::Date objects.",
+		$self->throw("Both operator and operand must be ZHive::Date objects.",
 			data => [ $self, $op, $other ]);
 	}
 
@@ -165,25 +165,25 @@ __END__
 
 =head1 NAME
 
-Redmirror::Date
+ZHive::Date
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Date;
-    my $date = Redmirror::Date->new();
+    use ZHive::Date;
+    my $date = ZHive::Date->new();
 
 
 =head2 Parent
 
-Redmirror::Object
+ZHive::Object
 
 
 =head2 Methods
 
 =over 4
 
-=item my $date = Redmirror::Date->new([ date => C<YYYY-mm-dd_HH-MM-SS> ]);
+=item my $date = ZHive::Date->new([ date => C<YYYY-mm-dd_HH-MM-SS> ]);
 
 Creates a new date object. if C<date> is not specified, the date of
 object instantiation will be used.
@@ -192,7 +192,7 @@ object instantiation will be used.
 =item my $bool = $date->begins_with(I<$date2>);
 
 Compares $date with I<$date2> and returns if $date begins with
-I<$date2>. I<$date2> is a L<Redmirror::Date::Partial> object. See
-L<Redmirror::Date::Partial> for more information.
+I<$date2>. I<$date2> is a L<ZHive::Date::Partial> object. See
+L<ZHive::Date::Partial> for more information.
 
 =back

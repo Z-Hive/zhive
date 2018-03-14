@@ -1,27 +1,27 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Pacemaker;
+package ZHive::Pacemaker;
 
 use strict;
 use warnings;
 
-use Redmirror::Common;
-use Redmirror::Exception;
+use ZHive::Common;
+use ZHive::Exception;
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -186,26 +186,26 @@ __END__
 
 =head1 NAME
 
-Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
+ZHive::Pacemaker::CIB - Stage bulk pcs actions to be commited together
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Pacemaker;
+    use ZHive::Pacemaker;
 
-    $status = Redmirror::Pacemaker->pcs('status');
+    $status = ZHive::Pacemaker->pcs('status');
 
 
 =head2 Methods
 
 =over 4
 
-=item Redmirror::Pacemaker->pcs(@action);
+=item ZHive::Pacemaker->pcs(@action);
 
 Execute pcs @action and return its stdout
 
 
-=item $h = Redmirror::Pacemaker->location_info();
+=item $h = ZHive::Pacemaker->location_info();
 
 Returns the following hash:
 
@@ -214,12 +214,12 @@ $h->{vmname}->{nodename}->{ node => nodename, score => 100, id => constraint_id 
 The above hash is populated for each location constraint.
 
 
-=item $location = Redmirror::Pacemaker->locate($resource_name);
+=item $location = ZHive::Pacemaker->locate($resource_name);
 
 Returns the node where it is running or undef if stopped; throws on error.
 
 
-=item my $attr = Redmirror::Pacemaker->resource_attr(I<%args>);
+=item my $attr = ZHive::Pacemaker->resource_attr(I<%args>);
 
 Returns the attribute of a resource given the arguments.
 

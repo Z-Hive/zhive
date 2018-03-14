@@ -1,27 +1,27 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Template;
+package ZHive::Template;
 
 use strict;
 use warnings;
 
-use Redmirror::Config;
-use Redmirror::Exception;
+use ZHive::Config;
+use ZHive::Exception;
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -33,7 +33,7 @@ sub parse_template
 	my $file = shift;
 	my %vars = @_;
 
-	my $pwd = Redmirror::Config->paths->templates() . "/$type";
+	my $pwd = ZHive::Config->paths->templates() . "/$type";
 	chdir $pwd;
 
 	$file //= 'default';
@@ -180,14 +180,14 @@ __END__
 
 =head1 NAME
 
-Redmirror::Template - Manage Redmirror templates
+ZHive::Template - Manage ZHive templates
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Template;
+    use ZHive::Template;
 
-    my $xml = Redmirror::Template::parse_template(I<$type>, I<$filename>, I<%vars>);
+    my $xml = ZHive::Template::parse_template(I<$type>, I<$filename>, I<%vars>);
 
 
 =head2 Parent
@@ -199,7 +199,7 @@ None
 
 =over 4
 
-=item my $xml = Redmirror::Template::parse_template(I<$type>, I<$filename>, I<%vars>);
+=item my $xml = ZHive::Template::parse_template(I<$type>, I<$filename>, I<%vars>);
 
 Parse an XML template and do variable replacement using I<%vars>.
 
@@ -221,7 +221,7 @@ will be used.
 
 =item I<%vars>
 
-Variables within the template to replace. The names and expected values of the variables depends on which template you use. See /etc/redmirror/templates/ to view current templates or to make your own.
+Variables within the template to replace. The names and expected values of the variables depends on which template you use. See /etc/zhive/templates/ to view current templates or to make your own.
 
 =item Template Features
 

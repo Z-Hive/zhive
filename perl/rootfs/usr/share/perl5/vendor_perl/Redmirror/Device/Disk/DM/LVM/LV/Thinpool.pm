@@ -1,32 +1,32 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
-use parent 'Redmirror::Device::Disk::DM::LVM::LV';
+package ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use parent 'ZHive::Device::Disk::DM::LVM::LV';
 
 use strict;
 use warnings;
 
-use Redmirror::Common;
+use ZHive::Common;
 
 use POSIX qw(strftime);
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_required
@@ -69,7 +69,7 @@ sub lvcreate
 
 	delete $args{size};
 
-	return Redmirror::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
+	return ZHive::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
 }
 
 sub get_chunk_size
@@ -85,7 +85,7 @@ sub get_tmeta
 {
 	my $self = shift;
 
-	return Redmirror::Device::Disk->detect(path => $self->get_path() . '_tmeta');
+	return ZHive::Device::Disk->detect(path => $self->get_path() . '_tmeta');
 }
 
 1;
@@ -93,20 +93,20 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk::DM::LVM::LV::Thinpool - Manage an LVM thinpool
+ZHive::Device::Disk::DM::LVM::LV::Thinpool - Manage an LVM thinpool
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
+    use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
 
-    $thinpool = Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $vg, name => $name);
+    $thinpool = ZHive::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $vg, name => $name);
     $lvthin = $thinpool->lvcreate(name => $name, size => $size);
 
 
 =head2 Parent
 
-L<Redmirror::Device::Disk::DM::LVM::LV>
+L<ZHive::Device::Disk::DM::LVM::LV>
 
 
 =head2 Methods
@@ -115,7 +115,7 @@ L<Redmirror::Device::Disk::DM::LVM::LV>
 
 =item my $lvthin = $thinpool->lvcreate(%opts);
 
-Creates and returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thin> object. Allowed arguments are:
+Creates and returns a L<ZHive::Device::Disk::DM::LVM::LV::Thin> object. Allowed arguments are:
 
 =over 4
 
@@ -138,7 +138,7 @@ Returns the chunksize (in bytes) of $thinpool.
 =item my $tmeta = $thinpool->get_tmeta();
 
 Returns the tmeta of $thinpool as a
-L<Redmirror::Device::Disk::DM::LVM::LV> object.
+L<ZHive::Device::Disk::DM::LVM::LV> object.
 
 
 =back

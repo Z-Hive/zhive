@@ -1,25 +1,25 @@
 #!/bin/bash
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 pre_start()
 {
-	if grep -q 'redmirror=0' /proc/cmdline && ! [ -e '/var/run/redmirror/continue' ]; then
-		echo >&2 'Redmirror disabled on kernel cmdline. Use `hv-start --force` to continue.'
+	if grep -q 'zhive=0' /proc/cmdline && ! [ -e '/var/run/zhive/continue' ]; then
+		echo >&2 'ZHive disabled on kernel cmdline. Use `hv-start --force` to continue.'
 		exit 1
 	fi
 
@@ -29,25 +29,25 @@ pre_start()
 	done
 	echo 'Corosync membership established.'
 
-	mkdir -p /var/run/redmirror/
-	chmod 711 /var/run/redmirror/
-	chown redmirror /var/run/redmirror/
+	mkdir -p /var/run/zhive/
+	chmod 711 /var/run/zhive/
+	chown zhive /var/run/zhive/
 
-	# pre-starts might activate the thin volume group required by Redmirror, so don't
+	# pre-starts might activate the thin volume group required by ZHive, so don't
 	# dot functions until after running the pre-start scripts or it will error.
-	for i in /etc/redmirror/pre-start.d/*; do
+	for i in /etc/zhive/pre-start.d/*; do
 		[ -x "$i" ] && "$i"
 	done
 
 	# Functions must be dotted only after corosync has started.
-	. /etc/redmirror/functions
+	. /etc/zhive/functions
 
 	# Test remote access to HV2 if more than one node
 	CFG_NODE_COUNT=0$(coro-query --cfg-node-count)
 	if [ $CFG_NODE_COUNT -ge 2 ]; then
 		i=0
 		while [ 0$(coro-query --joined-node-count) -lt $CFG_NODE_COUNT ] &&
-				! [ -e '/var/run/redmirror/continue' ]; do
+				! [ -e '/var/run/zhive/continue' ]; do
 			if [ $(($i%300)) == 0 ]; then
 				for host in $(coro-query --list-hosts); do
 					if ! getent hosts $host &> /dev/null; then
@@ -55,7 +55,7 @@ pre_start()
 					fi
 				done
 
-				echo "Waiting for Corosync total membership: 'touch /var/run/redmirror/continue' to force start."
+				echo "Waiting for Corosync total membership: 'touch /var/run/zhive/continue' to force start."
 			fi
 			sleep .1
 			i=$(($i+1))
@@ -70,7 +70,7 @@ pre_start()
 			udevadm settle
 
 			# Outdate local volumes for each remote that is primary
-			for i in $(redmirror-api --host "$host" drbd-list --role Primary @all); do
+			for i in $(zhive-api --host "$host" drbd-list --role Primary @all); do
 				CSTATE=$(drbdadm cstate $i 2> /dev/null)
 				if [ -z "$CSTATE" ] ||
 						[ "$CSTATE" = 'StandAlone' ] ||
@@ -90,12 +90,12 @@ pre_start()
 
 start()
 {
-	. /etc/redmirror/functions
+	. /etc/zhive/functions
 
 	mkdir -p "$(dirname $MIGRATION_SEMAPHORE)"
 	sem_init $MIGRATION_SEMAPHORE $CONCURRENT_MIGRATIONS
 
-	redmirror --check
+	zhive --check
 
 	while ! hv-list $(hostname) --online --quiet &> /dev/null; do
 		sleep .1
@@ -111,14 +111,14 @@ start()
 
 post_start()
 {
-	for i in /etc/redmirror/post-start.d/*; do
+	for i in /etc/zhive/post-start.d/*; do
 		[ -x "$i" ] && "$i"
 	done
 }
 
 pre_stop()
 {
-	for i in /etc/redmirror/pre-stop.d/*; do
+	for i in /etc/zhive/pre-stop.d/*; do
 		[ -x "$i" ] && "$i"
 	done
 }
@@ -127,7 +127,7 @@ stop()
 {
 	pre_stop
 
-	. /etc/redmirror/functions
+	. /etc/zhive/functions
 
 	pcs node attribute $(hostname) disable_migration=true
 
@@ -180,7 +180,7 @@ stop()
 
 post_stop()
 {
-	for i in /etc/redmirror/post-stop.d/*; do
+	for i in /etc/zhive/post-stop.d/*; do
 		[ -x "$i" ] && "$i"
 	done
 }

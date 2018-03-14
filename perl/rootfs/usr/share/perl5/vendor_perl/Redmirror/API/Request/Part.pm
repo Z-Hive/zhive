@@ -1,22 +1,22 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::API::Request::Part;
-use parent 'Redmirror::Object';
+package ZHive::API::Request::Part;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
@@ -28,8 +28,8 @@ our $AUTOLOAD;
 sub _class_vars
 {
 	return {
-		obj			=> 'redmirror_t',
-		req			=> 'Redmirror::API::Request',
+		obj			=> 'zhive_t',
+		req			=> 'ZHive::API::Request',
 		idx			=> 'int_t',
 		ret_obj_idx	=> 'int_t',
 		function	=> 'name_t',
@@ -69,7 +69,7 @@ sub AUTOLOAD {
 	$self->{args} = \@_;
 	my $cloned_part = $self->{req}->add_part($self);
 
-	my $part = Redmirror::API::Request::Part->new(
+	my $part = ZHive::API::Request::Part->new(
 			ret_obj_idx	=> $cloned_part->{idx},
 			req			=> $self->{req},
 			request_ref	=> $cloned_part,

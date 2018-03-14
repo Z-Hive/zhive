@@ -1,5 +1,5 @@
 
-module redmirror 1.0;
+module zhive 1.0;
 
 require {
 	type systemd_unit_file_t;

@@ -1,8 +1,8 @@
 [Unit]
-Description=Redmirror ZRAM SWAP service
+Description=ZHive ZRAM SWAP service
 
 After=local-fs.target
-After=redmirror.service
+After=zhive.service
 
 [Install]
 WantedBy=multi-user.target
@@ -13,5 +13,5 @@ RemainAfterExit=yes
 StandardOutput=journal
 StandardError=journal
 
-ExecStart=/usr/libexec/redmirror-zram start
-ExecStop=/usr/libexec/redmirror-zram stop
+ExecStart=/usr/libexec/zhive-zram start
+ExecStop=/usr/libexec/zhive-zram stop

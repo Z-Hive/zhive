@@ -1,35 +1,35 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::DM::LVM::VG;
-use parent 'Redmirror::Object';
+package ZHive::Device::Disk::DM::LVM::VG;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
-use Redmirror::Common;
-use Redmirror::Exception;
-use Redmirror::Device::Disk::DM::LVM;
-use Redmirror::Device::Disk::DM::LVM::PV;
-use Redmirror::Device::Disk::DM::LVM::LV;
-use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Common;
+use ZHive::Exception;
+use ZHive::Device::Disk::DM::LVM;
+use ZHive::Device::Disk::DM::LVM::PV;
+use ZHive::Device::Disk::DM::LVM::LV;
+use ZHive::Device::Disk::DM::LVM::LV::Thin;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -47,7 +47,7 @@ sub _class_vars_required
 	return [ qw/name/ ];
 }
 
-# Our parent is not Redmirror::Device::Disk so we must define our own:
+# Our parent is not ZHive::Device::Disk so we must define our own:
 sub _api_local
 {
 	return {
@@ -82,7 +82,7 @@ sub lvcreate
 	delete($args{size});
 	delete($args{pvs});
 
-	return Redmirror::Device::Disk::DM::LVM::LV->new(%args, vg => $self);
+	return ZHive::Device::Disk::DM::LVM::LV->new(%args, vg => $self);
 }
 
 sub pool_add
@@ -107,7 +107,7 @@ sub pool_add
 		}
 	);
 
-	return Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $self, name => $args{poolname});
+	return ZHive::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $self, name => $args{poolname});
 }
 
 sub get_name
@@ -140,7 +140,7 @@ sub get_lv_by_name
 		$lv_name = $2;
 	}
 
-	my $lv_class = Redmirror::Device::Disk::DM::LVM::detect_class("$vg_name/$lv_name");
+	my $lv_class = ZHive::Device::Disk::DM::LVM::detect_class("$vg_name/$lv_name");
 	my $lv = $lv_class->new(name => $lv_name, vg => $self);
 
 	return $lv;
@@ -191,7 +191,7 @@ sub get_pvs
 	my @ret;
 	foreach my $pv (@pvs) {
 		if ($pv->{vg_name} eq $self->{name}) {
-			push(@ret, Redmirror::Device::Disk::DM::LVM::PV->new(path => $pv->{pv_name}));
+			push(@ret, ZHive::Device::Disk::DM::LVM::PV->new(path => $pv->{pv_name}));
 		}
 	}
 
@@ -203,19 +203,19 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk::DM::LVM::VG - manage LVM volume group
+ZHive::Device::Disk::DM::LVM::VG - manage LVM volume group
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk::DM::LVM::VG;
+    use ZHive::Device::Disk::DM::LVM::VG;
 
-    $vg = Redmirror::Device::Disk::DM::LVM::VG->new(name => $name);
+    $vg = ZHive::Device::Disk::DM::LVM::VG->new(name => $name);
 
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 
 =head2 Methods
@@ -224,7 +224,7 @@ L<Redmirror::Object>
 
 =item my $lv = $vg->lvcreate(%args);
 
-Create a new L<Redmirror::Device::Disk::DM::LVM::LV> object and returns it.
+Create a new L<ZHive::Device::Disk::DM::LVM::LV> object and returns it.
 
 Currently allowed arguments are:
 
@@ -240,7 +240,7 @@ Size of the logcal volume
 
 =item I<pvs>
 
-An arrayref of L<Redmirror::Device::Disk::DM::LVM::PV> objects to put the
+An arrayref of L<ZHive::Device::Disk::DM::LVM::PV> objects to put the
 LV extents on.
 
 =back
@@ -249,7 +249,7 @@ LV extents on.
 =item my $thinpool = $vg->pool_add(%args);
 
 Create a thinpool on $vg. Returns a
-L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object.
+L<ZHive::Device::Disk::DM::LVM::LV::Thinpool> object.
 
 Allowed aguments are:
 
@@ -273,7 +273,7 @@ Chunksize of the thinpool
 
 =item I<pvs>
 
-Array ref of L<Redmirror::Device::Disk::DM::LVM::PV> objects to use for
+Array ref of L<ZHive::Device::Disk::DM::LVM::PV> objects to use for
 the thinpool
 
 =item I<meta_pv>
@@ -304,7 +304,7 @@ Returns the extend size in kb
 
 =item my @pvs = $vg->get_pvs();
 
-Returns an array of L<Redmirror::Device::Disk::DM::LVM::PV> objects.
+Returns an array of L<ZHive::Device::Disk::DM::LVM::PV> objects.
 
 
 =back

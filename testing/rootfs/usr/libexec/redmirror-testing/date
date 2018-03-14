@@ -5,16 +5,16 @@ use warnings;
 
 use Test::Simple tests => 26;
 
-use Redmirror::Date;
-use Redmirror::Date::Partial;
-use Redmirror::Exception;
+use ZHive::Date;
+use ZHive::Date::Partial;
+use ZHive::Exception;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
-my $date1 = Redmirror::Date->new(date => '2017-07-27_12-21-03');
-my $date2 = Redmirror::Date->new(date => '2017-07-27_12-21-03');
-my $date3 = Redmirror::Date::Partial->new(date => '2017-08-12');
-my $date4 = Redmirror::Date::Partial->new(date => '2017-07-27');
+my $date1 = ZHive::Date->new(date => '2017-07-27_12-21-03');
+my $date2 = ZHive::Date->new(date => '2017-07-27_12-21-03');
+my $date3 = ZHive::Date::Partial->new(date => '2017-08-12');
+my $date4 = ZHive::Date::Partial->new(date => '2017-07-27');
 
 ok($date1->begins_with($date4), "begins_with");
 

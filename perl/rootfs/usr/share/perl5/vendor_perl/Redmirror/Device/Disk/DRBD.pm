@@ -1,33 +1,33 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::DRBD;
-use parent 'Redmirror::Device::Disk';
+package ZHive::Device::Disk::DRBD;
+use parent 'ZHive::Device::Disk';
 
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen popen3 randbytes_base64/;
-use Redmirror::Exception;
-use Redmirror::Config;
-use Redmirror::API::Request;
-use Redmirror::Date;
-use Redmirror::Template;
-use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Common qw/popen popen3 randbytes_base64/;
+use ZHive::Exception;
+use ZHive::Config;
+use ZHive::API::Request;
+use ZHive::Date;
+use ZHive::Template;
+use ZHive::Device::Disk::DM::LVM::LV::Thin;
 
 use Sys::Hostname;
 use IO::Select;
@@ -35,7 +35,7 @@ use Socket;
 use POSIX;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -95,7 +95,7 @@ sub add_res
 
 	my (%requests, %hostinfo, %drbds_existing);
 	foreach my $host (keys %{ $opts{hosts} }) {
-		my $req = Redmirror::API::Request->new(host => $host);
+		my $req = ZHive::API::Request->new(host => $host);
 		my $drbd_class = $req->add($class);
 
 		if ($opts{overwrite}) {
@@ -110,7 +110,7 @@ sub add_res
 
 		$hostinfo{$host} = {
 				ll_dev	=> $req->add($opts{hosts}->{$host})->get_path(),
-				# TODO: Address should be taken from Redmirror->get_drbd_local_ip or something.
+				# TODO: Address should be taken from ZHive->get_drbd_local_ip or something.
 				address	=> inet_ntoa([ gethostbyname($host) ]->[4])
 			};
 
@@ -145,8 +145,8 @@ sub add_res
 		# Resolve the next port/minor issue described above.
 		my ($port, $minor) = (-1, -1);
 		foreach my $h (keys %{ $opts{hosts} }) {
-			my $p = Redmirror::API::Request->result($hostinfo{$h}->{port}->{$host});
-			my $m = Redmirror::API::Request->result($hostinfo{$h}->{minor}->{$host});
+			my $p = ZHive::API::Request->result($hostinfo{$h}->{port}->{$host});
+			my $m = ZHive::API::Request->result($hostinfo{$h}->{minor}->{$host});
 
 			$port = $p if $p > $port;
 			$minor = $m if $m > $minor;
@@ -167,7 +167,7 @@ sub add_res
 	$secret = substr($secret, 0, 40);
 
 	foreach my $host (keys %{ $opts{hosts} }) {
-		my $req = Redmirror::API::Request->new(host => $host);
+		my $req = ZHive::API::Request->new(host => $host);
 		my $drbd_class = $req->add($class);
 
 		$requests{$host} = $req;
@@ -192,7 +192,7 @@ sub delete
 	foreach my $host ($self->get_hosts()) {
 		next if $opts{local} && $host ne $localhost;
 
-		$reqs{$host} //= Redmirror::API::Request->new(host => $host);
+		$reqs{$host} //= ZHive::API::Request->new(host => $host);
 		my $drbd_api = $reqs{$host}->add($self);
 		my $ll_dev_api = $drbd_api->get_ll_dev();
 
@@ -219,8 +219,8 @@ sub init
 	_drbdadm(qw/-- --force wipe-md/, $self->{name});
 
 	_drbdadm(qw/-- --force --peer-max-bio-size 1M/,
-			'--al-stripes', Redmirror::Config->drbd->al_stripes(),
-			'--al-stripe-size-kB', Redmirror::Config->drbd->al_stripe_size_kb(),
+			'--al-stripes', ZHive::Config->drbd->al_stripes(),
+			'--al-stripe-size-kB', ZHive::Config->drbd->al_stripe_size_kb(),
 			'create-md', $self->{name},
 	);
 
@@ -247,7 +247,7 @@ sub resize
 
 		my @reqs;
 		foreach my $host ($self->get_hosts()) {
-			my $req = Redmirror::API::Request->new(host => $host);
+			my $req = ZHive::API::Request->new(host => $host);
 			$req->add($self)->get_ll_dev()->resize($size);
 			push @reqs, $req;
 		}
@@ -264,8 +264,8 @@ sub resize
 	my $error = 0;
 	try {
 		_drbdadm('--',
-				'--al-stripes', Redmirror::Config->drbd->al_stripes(),
-				'--al-stripe-size-kB', Redmirror::Config->drbd->al_stripe_size_kb(),
+				'--al-stripes', ZHive::Config->drbd->al_stripes(),
+				'--al-stripe-size-kB', ZHive::Config->drbd->al_stripe_size_kb(),
 				'--assume-clean', 'resize', $self->{name},
 		);
 	};
@@ -724,7 +724,7 @@ sub get_next_minor
 
 	my $xml = dump_xml_all();
 
-	my $next_minor = Redmirror::Config->drbd->first_minor() - 1;
+	my $next_minor = ZHive::Config->drbd->first_minor() - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $minor = _xml_get_minor($xml->{$drbd_name}, $hostname);
 
@@ -740,7 +740,7 @@ sub get_next_port
 
 	my $xml = dump_xml_all();
 
-	my $next_port = Redmirror::Config->drbd->first_port() - 1;
+	my $next_port = ZHive::Config->drbd->first_port() - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $port = _xml_get_port($xml->{$drbd_name}, $hostname);
 
@@ -789,7 +789,7 @@ sub get_ll_dev
 		chomp($self->{ll_dev});
 	}
 
-	return Redmirror::Device::Disk->detect(path => $self->{ll_dev});
+	return ZHive::Device::Disk->detect(path => $self->{ll_dev});
 }
 
 sub snapshot
@@ -804,8 +804,8 @@ sub snapshot
 	}
 	else {
 		# If no name is defined, create a resource with a date.
-		$opts{date} //= Redmirror::Date->new();
-		$name = Redmirror::Device::Disk::_snapshot_name(%opts, name => $self->{name});
+		$opts{date} //= ZHive::Date->new();
+		$name = ZHive::Device::Disk::_snapshot_name(%opts, name => $self->{name});
 	}
 
 	my $host_devices = $self->ll_dev_snapshot(%opts);
@@ -857,7 +857,7 @@ sub ll_dev_snapshot
 {
 	my ($self, %opts) = @_;
 
-	$opts{date} //= Redmirror::Date->new();
+	$opts{date} //= ZHive::Date->new();
 
 	my $snap_local = $opts{snap_local};
 	my $snap_remote = $opts{snap_remote};
@@ -879,7 +879,7 @@ sub ll_dev_snapshot
 		next if $snap_local && $host ne $localhost;
 		next if $snap_remote && $host eq $localhost;
 
-		$reqs{$host} //= Redmirror::API::Request->new(host => $host);
+		$reqs{$host} //= ZHive::API::Request->new(host => $host);
 
 		my $ll_dev_api = $reqs{$host}->add($self)->get_ll_dev();
 		$ll_devs{$host} = $ll_dev_api->snapshot(%opts);
@@ -891,12 +891,12 @@ sub ll_dev_snapshot
 
 	my %exceptions;
 	foreach my $host (keys %ll_devs) {
-		my $e = Redmirror::API::Request->result_ignored_exception($ll_devs{$host});
+		my $e = ZHive::API::Request->result_ignored_exception($ll_devs{$host});
 		if ($e) {
 			push(@{ $exceptions{$host} }, $e);
 		}
 		else {
-			$ll_devs{$host} = Redmirror::API::Request->result($ll_devs{$host});
+			$ll_devs{$host} = ZHive::API::Request->result($ll_devs{$host});
 		}
 	}
 
@@ -938,7 +938,7 @@ sub _drbdadm
 	return $stdout;
 }
 
-# Must be called classfully even if there is no object (i.e. Redmirror::Device::Disk::DRBD->_write_res();)
+# Must be called classfully even if there is no object (i.e. ZHive::Device::Disk::DRBD->_write_res();)
 sub _write_res
 {
 	my ($class, %opts) = @_;
@@ -984,7 +984,7 @@ sub _write_res
 
 	delete $opts{hosts};
 
-	$template = Redmirror::Template::parse_template('drbd', undef, %opts);
+	$template = ZHive::Template::parse_template('drbd', undef, %opts);
 
 	open(my $fh, '>', $res_file)
 		or throw("Couldn't write resource file for $opts{name}.");
@@ -1099,28 +1099,28 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk::DRBD - Manage DRBD volumes
+ZHive::Device::Disk::DRBD - Manage DRBD volumes
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk::DRBD;
+    use ZHive::Device::Disk::DRBD;
 
-    $drbd = Redmirror::Device::Disk::DRBD->new(name => $name);
+    $drbd = ZHive::Device::Disk::DRBD->new(name => $name);
 
     $drbd->up();
 
 
 =head2 Parent
 
-L<Redmirror::Device::Disk>
+L<ZHive::Device::Disk>
 
 
 =head2 Methods
 
 =over 4
 
-=item my $drbd = Redmirror::Device::Disk::DRBD->add_res(%opts);
+=item my $drbd = ZHive::Device::Disk::DRBD->add_res(%opts);
 
 Create a resource file for a new DRBD. Allowed arguments are:
 
@@ -1181,7 +1181,7 @@ Same as $drbd->secondary()
 
 Prepares $drbd to be attached to I<$vm>. if I<$vm> is running,
 pre_attach() will be called on the lower level devices of $drbd and it
-will be primaried. It also up-calls pre_attach() on L<Redmirror::Disk>
+will be primaried. It also up-calls pre_attach() on L<ZHive::Disk>
 to receive a drive letter.
 
 
@@ -1210,7 +1210,7 @@ Snapshot remotely only
 
 =item date => I<date>
 
-Override the date with a L<Redmirror::Date> object.
+Override the date with a L<ZHive::Date> object.
 
 =item tag => I<tag>
 
@@ -1224,7 +1224,7 @@ date and name.
 =back
 
 All non-drbd options are passed to $ll_dev->snapshot. For example,
-see L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
+see L<ZHive::Device::Disk::DM::LVM::LV::Thin>
 
 
 =item my $snapshot = $drbd->snapshot(%opts);
@@ -1372,7 +1372,7 @@ Return the minor of $drbd
 Return the secret of $drbd
 
 
-=item my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($name);
+=item my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($name);
 
 Returns a DRBD of the name $name
 
@@ -1429,17 +1429,17 @@ Change the disk options of $drbd. Format is I<option> => I<value>. See L<drbd.co
 Change the net options of $drbd. Format is I<option> => I<value>. See L<drbd.conf(8)>.
 
 
-=item my $drbds = Redmirror::Device::Disk::DRBD::sh_status();
+=item my $drbds = ZHive::Device::Disk::DRBD::sh_status();
 
 Returns a hashref of the status of all DRBDs in the format $drbds->{I<res>}->{I<var>} = I<val>
 
 
-=item my $xml = Redmirror::Device::Disk::DRBD::dump_xml_common()
+=item my $xml = ZHive::Device::Disk::DRBD::dump_xml_common()
 
 Returns the XML of /etc/drbd.d/global_common.conf
 
 
-=item my $xml = Redmirror::Device::Disk::DRBD::dump_xml_all()
+=item my $xml = ZHive::Device::Disk::DRBD::dump_xml_all()
 
 Returns the XML of all DRBD resources
 

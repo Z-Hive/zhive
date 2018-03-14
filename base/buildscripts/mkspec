@@ -2,8 +2,8 @@
 
 echo '# https://fedoraproject.org/wiki/SELinux_Policy_Modules_Packaging_Draft'
 echo '# https://wiki.centos.org/HowTos/SELinux'
-echo 'Name: redmirror'
-echo 'Summary: eWheeler, Inc. Redmirror Virtual Environment'
+echo 'Name: zhive'
+echo 'Summary: eWheeler, Inc. ZHive Virtual Environment'
 echo "Version: $VERSION"
 echo "Release: $PKGRELEASE"
 echo "BuildArch: $ARCH"
@@ -11,9 +11,9 @@ echo 'Group: Application'
 echo 'License: Restricted'
 echo 'Prefix: /'
 echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
-echo "Requires: perl(Redmirror) >= $VERSION"
-echo "Requires: redmirror-luks >= $VERSION"
-echo "Requires: redmirror-thintools >= $VERSION"
+echo "Requires: perl(ZHive) >= $VERSION"
+echo "Requires: zhive-luks >= $VERSION"
+echo "Requires: zhive-thintools >= $VERSION"
 echo 'Requires: corosync'
 echo 'Requires: device-mapper'
 echo 'Requires: bash-completion' # Needed for drbd-bash-completion
@@ -54,16 +54,16 @@ echo 'Requires: perl-JSON-Relaxed'
 echo 'Requires: unison'
 
 echo 'Requires(pre): /usr/sbin/useradd, /usr/bin/getent'
-echo 'Requires(post): redmirror, checkpolicy, policycoreutils-python, policycoreutils'
+echo 'Requires(post): zhive, checkpolicy, policycoreutils-python, policycoreutils'
 echo 'AutoReqProv: no'
 echo ''
 echo '%description'
 echo ''
 echo '%build'
-echo "cp /usr/src/redmirror-git/base/$TARBALL %{_builddir}/$TARBALL"
+echo "cp /usr/src/zhive-git/base/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%pre'
-echo '/usr/bin/getent passwd redmirror &> /dev/null || /usr/sbin/useradd -M -d /var/lib/redmirror -r -G haclient redmirror'
+echo '/usr/bin/getent passwd zhive &> /dev/null || /usr/sbin/useradd -M -d /var/lib/zhive -r -G haclient zhive'
 echo ''
 echo '%install'
 echo 'mkdir -p $RPM_BUILD_ROOT/'
@@ -76,17 +76,17 @@ echo '%clean'
 echo 'rm -fr $RPM_BUILD_ROOT'
 echo ''
 echo '%post'
-echo '/usr/bin/checkmodule -M -m -o /usr/share/doc/redmirror/redmirror.mod /usr/share/doc/redmirror/redmirror.te > /dev/null'
-echo '/usr/bin/semodule_package -o /usr/share/doc/redmirror/redmirror.pp -m /usr/share/doc/redmirror/redmirror.mod > /dev/null'
-echo '/usr/sbin/semodule -s targeted -i /usr/share/doc/redmirror/redmirror.pp > /dev/null'
+echo '/usr/bin/checkmodule -M -m -o /usr/share/doc/zhive/zhive.mod /usr/share/doc/zhive/zhive.te > /dev/null'
+echo '/usr/bin/semodule_package -o /usr/share/doc/zhive/zhive.pp -m /usr/share/doc/zhive/zhive.mod > /dev/null'
+echo '/usr/sbin/semodule -s targeted -i /usr/share/doc/zhive/zhive.pp > /dev/null'
 echo 'systemctl daemon-reload'
-echo 'perl -MRedmirror::Config -e "print Redmirror::Config->_json_defaults()" > /etc/redmirror/redmirror.conf.example'
+echo 'perl -MZHive::Config -e "print ZHive::Config->_json_defaults()" > /etc/zhive/zhive.conf.example'
 echo ''
 cd $TAR_PATH
 echo '%files'
 echo '%defattr (-, root, root)'
-echo '/etc/bash_completion.d/redmirror'
-echo '/etc/cron.d/redmirror'
+echo '/etc/bash_completion.d/zhive'
+echo '/etc/cron.d/zhive'
 echo '/etc/drbd.d/handlers/before-resync-target.d/01-disable-flush-before-resync-target'
 echo '/etc/drbd.d/handlers/after-resync-target.d/90-enable-flush-after-resync-target'
 echo '/etc/drbd.d/handlers/after-resync-target.d/10-fsync-after-resync-target'
@@ -95,46 +95,46 @@ echo '/etc/drbd.d/handlers/after-resync-target.d/cleanup-pacemaker-resource'
 echo '/etc/drbd.d/handlers/on-primary.d/10-ioprio'
 echo '/etc/drbd.d/handlers/on-secondary.d/10-ioprio'
 echo '/etc/drbd.d/handlers/on-up.d/10-ioprio'
-echo '/etc/logrotate.d/redmirror'
+echo '/etc/logrotate.d/zhive'
 echo '/etc/modprobe.d/kvm.conf'
-echo '/etc/modules-load.d/redmirror-drbd.conf'
-echo '/etc/redmirror'
-echo "%attr(-, redmirror, redmirror) /etc/redmirror/groups"
-echo "%attr(-, redmirror, redmirror) /etc/redmirror/templates"
-for i in `find etc/redmirror/templates ! -type d`; do
+echo '/etc/modules-load.d/zhive-drbd.conf'
+echo '/etc/zhive'
+echo "%attr(-, zhive, zhive) /etc/zhive/groups"
+echo "%attr(-, zhive, zhive) /etc/zhive/templates"
+for i in `find etc/zhive/templates ! -type d`; do
 echo "%config(noreplace) /$i"
 done
-echo '%config(noreplace) /etc/redmirror/ssh/ssh_config'
-echo '/etc/systemd/system/pacemaker.service.d/redmirror-override.conf'
-echo '/usr/lib/ocf/resource.d/redmirror'
-echo '/var/lib/redmirror'
-echo '%attr(-, redmirror, redmirror) /var/lib/redmirror/shared'
-echo '%attr(0770, redmirror, redmirror) /var/lib/redmirror/.unison'
-echo '/var/log/redmirror'
-echo '%attr(0755, redmirror, redmirror) /var/log/redmirror/unison'
+echo '%config(noreplace) /etc/zhive/ssh/ssh_config'
+echo '/etc/systemd/system/pacemaker.service.d/zhive-override.conf'
+echo '/usr/lib/ocf/resource.d/zhive'
+echo '/var/lib/zhive'
+echo '%attr(-, zhive, zhive) /var/lib/zhive/shared'
+echo '%attr(0770, zhive, zhive) /var/lib/zhive/.unison'
+echo '/var/log/zhive'
+echo '%attr(0755, zhive, zhive) /var/log/zhive/unison'
 for SCRIPT in $SCRIPTS; do
 echo "%attr(0755, root, root) /usr/bin/$SCRIPT"
 done
 for MAN_DOC in $MAN_DOCS; do
 echo "$MAN_DOC"
 done
-echo '/var/cache/redmirror'
-echo '%config(noreplace) /usr/lib/sysctl.d/10-redmirror-vmm-adjustments.conf'
-echo '/usr/lib/systemd/system/redmirror.service'
-echo '/usr/lib/systemd/system/redmirror-apid.service'
-echo '/usr/lib/systemd/system/redmirror-unison.service'
-echo '/usr/lib/systemd/system/redmirror-configd.service'
-echo '/usr/lib/systemd/system/redmirror-pcs-alertd.service'
-echo '/usr/lib/systemd/system/redmirror-pre-pacemaker.service'
+echo '/var/cache/zhive'
+echo '%config(noreplace) /usr/lib/sysctl.d/10-zhive-vmm-adjustments.conf'
+echo '/usr/lib/systemd/system/zhive.service'
+echo '/usr/lib/systemd/system/zhive-apid.service'
+echo '/usr/lib/systemd/system/zhive-unison.service'
+echo '/usr/lib/systemd/system/zhive-configd.service'
+echo '/usr/lib/systemd/system/zhive-pcs-alertd.service'
+echo '/usr/lib/systemd/system/zhive-pre-pacemaker.service'
 echo '/usr/libexec/map-drbd-to-pcs'
-echo '/usr/libexec/redmirror'
-echo '/usr/libexec/redmirror-apid'
-echo '/usr/libexec/redmirror-unison'
-echo '/usr/libexec/redmirror-configd'
-echo '/usr/libexec/redmirror-pcs-alert'
-echo '/usr/libexec/redmirror-pcs-alertd'
-echo '/usr/libexec/redmirror-api.virsh'
-echo '/usr/libexec/redmirror-legacy-bash'
+echo '/usr/libexec/zhive'
+echo '/usr/libexec/zhive-apid'
+echo '/usr/libexec/zhive-unison'
+echo '/usr/libexec/zhive-configd'
+echo '/usr/libexec/zhive-pcs-alert'
+echo '/usr/libexec/zhive-pcs-alertd'
+echo '/usr/libexec/zhive-api.virsh'
+echo '/usr/libexec/zhive-legacy-bash'
 echo '/usr/libexec/vm-config-sync'
-echo '/usr/share/redmirror'
-echo '/usr/share/doc/redmirror'
+echo '/usr/share/zhive'
+echo '/usr/share/doc/zhive'

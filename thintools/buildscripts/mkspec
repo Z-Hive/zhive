@@ -1,7 +1,7 @@
 #!/bin/bash
 
-echo 'Name: redmirror-thintools'
-echo 'Summary: eWheeler, Inc. Redmirror Virtual Environment Thin Tools'
+echo 'Name: zhive-thintools'
+echo 'Summary: eWheeler, Inc. ZHive Virtual Environment Thin Tools'
 echo "Version: $VERSION"
 echo "Release: $PKGRELEASE"
 echo "BuildArch: $ARCH"
@@ -9,14 +9,14 @@ echo 'Group: Application'
 echo 'License: Restricted'
 echo 'Prefix: /'
 echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
-echo 'Requires: redmirror'
+echo 'Requires: zhive'
 echo 'Requires: device-mapper-persistent-data >= 0.7'
 echo 'AutoReqProv: no'
 echo ''
 echo '%description'
 echo ''
 echo '%build'
-echo "cp /usr/src/redmirror-git/thintools/$TARBALL %{_builddir}/$TARBALL"
+echo "cp /usr/src/zhive-git/thintools/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%install'
 echo 'mkdir -p $RPM_BUILD_ROOT/'
@@ -30,13 +30,13 @@ echo 'rm -fr $RPM_BUILD_ROOT'
 echo ''
 echo '%files'
 echo '%defattr (-, root, root)'
-echo '%config(noreplace) /etc/cron.d/redmirror-thintools'
+echo '%config(noreplace) /etc/cron.d/zhive-thintools'
 echo '/etc/drbd.d/handlers/pri-lost-after-sb.d/50-snap-pri-lost-after-sb'
 echo '/etc/drbd.d/handlers/pri-lost.d/50-snap-pri-lost'
 echo '/etc/drbd.d/handlers/split-brain.d/50-snap-split-brain'
 echo '/etc/drbd.d/handlers/before-resync-target.d/50-snap-before-resync-target'
-echo '/var/lib/redmirror/thinmeta'
-echo '/var/log/redmirror/thinmeta'
+echo '/var/lib/zhive/thinmeta'
+echo '/var/log/zhive/thinmeta'
 echo '/usr/libexec/thinmeta-dump-all'
 echo '/usr/libexec/thinmeta-cleanup'
 echo '/usr/libexec/drbd-trigger-snapshot'

@@ -1,35 +1,35 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Pacemaker::CIB;
-use parent 'Redmirror::Object';
+package ZHive::Pacemaker::CIB;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
-use Redmirror;
-use Redmirror::Pacemaker;
-use Redmirror::Common;
-use Redmirror::Exception;
+use ZHive;
+use ZHive::Pacemaker;
+use ZHive::Common;
+use ZHive::Exception;
 
 use File::Temp qw/tempfile/;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_api_methods
@@ -160,7 +160,7 @@ sub location_info
 	my $xml = $self->_parse_xml();
 	my $rsc_locations = $xml->{configuration}->{constraints}->{rsc_location};
 
-	return Redmirror::Pacemaker::_rsc_location_to_vm_host($rsc_locations);
+	return ZHive::Pacemaker::_rsc_location_to_vm_host($rsc_locations);
 }
 
 sub resource_attr
@@ -177,7 +177,7 @@ sub resource_attr
 
 	my $attrs = $xml->{configuration}->{resources}->{primitive}->{$res};
 
-	return Redmirror::Pacemaker->resource_attr(%opts, _attr_hash => $attrs);
+	return ZHive::Pacemaker->resource_attr(%opts, _attr_hash => $attrs);
 }
 
 1;
@@ -185,14 +185,14 @@ __END__
 
 =head1 NAME
 
-Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
+ZHive::Pacemaker::CIB - Stage bulk pcs actions to be commited together
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Pacemaker::CIB;
+    use ZHive::Pacemaker::CIB;
 
-    $cib = Redmirror::Pacemaker::CIB->new();
+    $cib = ZHive::Pacemaker::CIB->new();
     $cib->add(qw/resource enable foo/);
     $cib->add(qw/resource enable bar/);
     $cib->commit();
@@ -200,7 +200,7 @@ Redmirror::Pacemaker::CIB - Stage bulk pcs actions to be commited together
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 
 =head2 Methods
@@ -215,7 +215,7 @@ Stage @action to be commited
 =item $cib->pcs(@action);
 
 Alias for $cib->add(@action) to make call conventions the same between
-classful L<Redmirror::Pacemaker::CIB> and classless L<Redmirror::Pacemaker>
+classful L<ZHive::Pacemaker::CIB> and classless L<ZHive::Pacemaker>
 
 
 =item $cib->commit();
@@ -229,7 +229,7 @@ Returns the hash $h->{vmname}->{nodename}->{ node => nodename, score => 100, id 
 
 The above hash is populated for each location constraint.
 
-Note: Unlike the call of Redmirror::Pacemaker->location_info(), this
+Note: Unlike the call of ZHive::Pacemaker->location_info(), this
 call gives the location info from the file that was created. That data
 may be stale.
 

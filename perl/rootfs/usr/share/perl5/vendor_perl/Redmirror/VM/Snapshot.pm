@@ -1,28 +1,28 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::VM::Snapshot;
-use parent 'Redmirror::VM';
+package ZHive::VM::Snapshot;
+use parent 'ZHive::VM';
 
 use strict;
 use warnings;
 
-use Redmirror::Config;
-use Redmirror::Exception;
+use ZHive::Config;
+use ZHive::Exception;
 
 use overload
 	'cmp' => sub { my ($self, $other, $swap) = @_;
@@ -36,7 +36,7 @@ use overload
 	'""' => sub { my $self = shift; return $self->snapshot_name(); };
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 # Don't inheret VM's API methods
@@ -65,7 +65,7 @@ sub _class_vars_serializable
 	return {
 			%{ $self->SUPER::_class_vars_serializable() },
 			tag		=> 'snapshot_tag_t',
-			date	=> 'Redmirror::Date',
+			date	=> 'ZHive::Date',
 		};
 }
 
@@ -79,11 +79,11 @@ sub new
 
 	my ($class, %args) = @_;
 
-	$args{date} //= Redmirror::Date->new();
+	$args{date} //= ZHive::Date->new();
 	$args{tag} //= 'manual';
 
 	if (!defined($args{xml}) && !defined($args{vm_name})) {
-		throw("Redmirror::VM::Snapshot: Either 'xml' or 'vm_name' is a required attribute");
+		throw("ZHive::VM::Snapshot: Either 'xml' or 'vm_name' is a required attribute");
 	}
 
 	my $twig;
@@ -114,7 +114,7 @@ sub from_vm
 	my $skip = delete($args{skip_disk_snapshots});
 	my $delay_per_disk = delete($args{delay_per_disk});
 
-	my $self = Redmirror::VM::Snapshot->new(%args, vm_name => $vm_name);
+	my $self = ZHive::VM::Snapshot->new(%args, vm_name => $vm_name);
 
 	$args{date} //= $self->{date};
 	$args{tag} //= $self->{tag};
@@ -146,9 +146,9 @@ sub get_snapshot
 {
 	my ($class, $snapshot_name) = @_;
 
-	my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot_name);
+	my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($snapshot_name);
 
-	return Redmirror::VM::Snapshot->new(vm_name => $name, tag => $tag, date => $date);
+	return ZHive::VM::Snapshot->new(vm_name => $name, tag => $tag, date => $date);
 }
 
 sub list
@@ -159,10 +159,10 @@ sub list
 		throw("tag is required when using exclude_newest");
 	}
 
-	my $dir = Redmirror::Config->paths->snapshots();
+	my $dir = ZHive::Config->paths->snapshots();
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
-	my @snapshots = map { [ Redmirror::Device::Disk::_snapshot_name_parse($_) ] }
+	my @snapshots = map { [ ZHive::Device::Disk::_snapshot_name_parse($_) ] }
 		grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z][a-zA-Z0-9.-]*$/ } readdir($dh);
 	closedir($dh);
 
@@ -178,7 +178,7 @@ sub list
 		$matched = 0 if (defined($args{date_max}) && $date ge $args{date_max});
 
 		push(@{ $snapshots{$name} },
-			Redmirror::VM::Snapshot->new(date => $date, tag => $tag, vm_name => $name)) if $matched;
+			ZHive::VM::Snapshot->new(date => $date, tag => $tag, vm_name => $name)) if $matched;
 	}
 
 	my @ret;
@@ -237,7 +237,7 @@ sub delete
 {
 	my $self = shift;
 
-	my $dir = Redmirror::Config->paths->snapshots() . "/". $self->snapshot_name();
+	my $dir = ZHive::Config->paths->snapshots() . "/". $self->snapshot_name();
 	
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 	my @files = grep { !/^\.+$/ } readdir($dh);
@@ -262,7 +262,7 @@ sub get_disk_hosts
 
 	my $self = shift;
 
-	my $path = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/metadata.json";
+	my $path = ZHive::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/metadata.json";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;
@@ -310,16 +310,16 @@ sub _save
 
 	my ($self, %data) = @_;
 
-	my $dir = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/";
+	my $dir = ZHive::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/";
 
-	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
+	my $prev_umask = umask(ZHive::Config->perms->snapshot_umask());
 
 	mkdir($dir);
 
 	umask($prev_umask);
 
-	_chown(Redmirror::Config->perms->snapshot_user(),
-		Redmirror::Config->perms->snapshot_group(),
+	_chown(ZHive::Config->perms->snapshot_user(),
+		ZHive::Config->perms->snapshot_group(),
 		$dir);
 
 	return $self->_save_file("$dir/libvirt.xml", $data{xml}) &&
@@ -330,15 +330,15 @@ sub _save_file
 {
 	my ($self, $file, $data) = @_;
 
-	my $prev_umask = umask(Redmirror::Config->perms->snapshot_umask());
+	my $prev_umask = umask(ZHive::Config->perms->snapshot_umask());
 
 	open(my $out, '>', $file) ||
 		$self->throw("Cannot save VM XML to $file: $!");
 
 	print $out $data;
 
-	_chown(Redmirror::Config->perms->snapshot_user(),
-		Redmirror::Config->perms->snapshot_group(),
+	_chown(ZHive::Config->perms->snapshot_user(),
+		ZHive::Config->perms->snapshot_group(),
 		$file);
 
 	close($out);
@@ -373,7 +373,7 @@ sub _read_xml
 {
 	my $self = shift;
 
-	my $path = Redmirror::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/libvirt.xml";
+	my $path = ZHive::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/libvirt.xml";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;
@@ -392,19 +392,19 @@ __END__
 
 =head1 NAME
 
-Redmirror::VM::Snapshot - Manage virtual machine snapshot objects
+ZHive::VM::Snapshot - Manage virtual machine snapshot objects
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::VM::Snapshot;
+    use ZHive::VM::Snapshot;
 
-    $vm = Redmirror::VM::Snapshot->from_vm($vm_name, %args);
+    $vm = ZHive::VM::Snapshot->from_vm($vm_name, %args);
 
 
 =head2 Parent
 
-L<Redmirror::VM>
+L<ZHive::VM>
 
 
 =head2 Methods
@@ -412,7 +412,7 @@ L<Redmirror::VM>
 =over 4
 
 
-=item my $snapshot = Redmirror::VM::Snapshot->new(I<%args>);
+=item my $snapshot = ZHive::VM::Snapshot->new(I<%args>);
 
 Create a new snapshot object.
 
@@ -434,7 +434,7 @@ C<vm_name> is specified.
 
 =item date => I<date>
 
-A L<Redmirror::Date> object with the date of the snapshot.
+A L<ZHive::Date> object with the date of the snapshot.
 
 
 =item tag => I<tag>
@@ -444,23 +444,23 @@ The tag of the snapshot.
 =back
 
 
-=item my $snapshot = Redmirror::VM::Snapshot->from_vm(I<$vm>, I<%args>);
+=item my $snapshot = ZHive::VM::Snapshot->from_vm(I<$vm>, I<%args>);
 
 Create a snapshot of I<$vm>. The arguments are the same as from C<new>
 but C<vm_name> is obtained from I<$vm> so is not required (and in fact
-will be overwritten if specified). Note that I<$vm> is a L<Redmirror::VM>
+will be overwritten if specified). Note that I<$vm> is a L<ZHive::VM>
 object.
 
 
-=item my $snapshot = Redmirror::VM::Snapshot->get_snapshot(I<$snapshot_name>);
+=item my $snapshot = ZHive::VM::Snapshot->get_snapshot(I<$snapshot_name>);
 
-Returns a Redmirror::VM::Snapshot object given a snapshot name in the
+Returns a ZHive::VM::Snapshot object given a snapshot name in the
 format <date>_<tag>_<vm_name>.
 
 
-=item my @snapshot_list = Redmirror::VM::Snapshot->list(I<%args>);
+=item my @snapshot_list = ZHive::VM::Snapshot->list(I<%args>);
 
-Returns an list of L<Redmirror::VM::Snapshot> objects filtered by the arguments in I<%args>.
+Returns an list of L<ZHive::VM::Snapshot> objects filtered by the arguments in I<%args>.
 
 Allowed arguments are:
 
@@ -468,18 +468,18 @@ Allowed arguments are:
 
 =item date => I<date>
 
-A specific date to filter snapshots with. I<date> is a L<Redmirror::Date>
+A specific date to filter snapshots with. I<date> is a L<ZHive::Date>
 object.
 
 =item date_min => I<date>
 
 A minimum date to filter snapshots with. I<date> is a
-L<Redmirror::Date::Partial> object.
+L<ZHive::Date::Partial> object.
 
 =item date_max => I<date>
 
 A maximum date to filter snapshots with. I<date> is a
-L<Redmirror::Date::Partial> object.
+L<ZHive::Date::Partial> object.
 
 =item tag => I<tag>
 
@@ -523,7 +523,7 @@ Returns the snapshot name in the format <date>_<tag>_<name>.
 
 =item my $snapshot_name = $snapshot->snapshot_date();
 
-Returns the L<Redmirror::Date> object of $snapshot.
+Returns the L<ZHive::Date> object of $snapshot.
 
 
 =item my $snapshot_name = $snapshot->snapshot_tag();
@@ -543,8 +543,8 @@ Returns the twig of $snapshot.
 
 =item my $xml = $snapshot->libvirt_get_xml();
 
-This method is an overload of the Redmirror::VM method of the same
-name. Since a Redmirror::VM::Snapshot object does not have an associated
+This method is an overload of the ZHive::VM method of the same
+name. Since a ZHive::VM::Snapshot object does not have an associated
 libvirt object, it acquires its XML from its snapshot XML instead
 of libvirt.
 

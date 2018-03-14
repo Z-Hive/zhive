@@ -1,48 +1,48 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror;
-use parent 'Redmirror::Object';
+package ZHive;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
-use Redmirror::Exception;
-use Redmirror::Common;
-use Redmirror::Config;
-use Redmirror::API::Request;
-use Redmirror::API::Client;
-use Redmirror::Date;
-use Redmirror::Device::Disk;
-use Redmirror::Device::Disk::DRBD;
-use Redmirror::Device::Disk::DM::LVM;
-use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
-use Redmirror::HV;
-use Redmirror::Lock;
-use Redmirror::Pacemaker;
-use Redmirror::Pacemaker::CIB;
-use Redmirror::Pacemaker::Events;
-use Redmirror::VM;
+use ZHive::Exception;
+use ZHive::Common;
+use ZHive::Config;
+use ZHive::API::Request;
+use ZHive::API::Client;
+use ZHive::Date;
+use ZHive::Device::Disk;
+use ZHive::Device::Disk::DRBD;
+use ZHive::Device::Disk::DM::LVM;
+use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::HV;
+use ZHive::Lock;
+use ZHive::Pacemaker;
+use ZHive::Pacemaker::CIB;
+use ZHive::Pacemaker::Events;
+use ZHive::VM;
 
 use Sys::Virt;
 use Sys::Hostname;
 use File::Basename;
 
-use constant drbd_pcs_cache => Redmirror::Config->paths->cache() . '/drbd-pacemaker-mapping';
+use constant drbd_pcs_cache => ZHive::Config->paths->cache() . '/drbd-pacemaker-mapping';
 
 our $libvirt_connection;
 
@@ -78,7 +78,7 @@ sub get_pools
 		}
 	}
 
-	my @pools = Redmirror::Device::Disk::DM::LVM->lv_list(%args);
+	my @pools = ZHive::Device::Disk::DM::LVM->lv_list(%args);
 	if (!@pools) {
 		$self->throw("Failed to get LVM thinpool.");
 	}
@@ -90,11 +90,11 @@ sub get_pool
 {
 	my ($self, $pool_name) = @_;
 
-	$pool_name //= Redmirror::Config->lvm->pool_default;
+	$pool_name //= ZHive::Config->lvm->pool_default;
 
 	my @pools = $self->get_pools($pool_name);
 	if (@pools > 1) {
-		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in /etc/redmirror/redmirror.conf", data => \@pools);
+		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in /etc/zhive/zhive.conf", data => \@pools);
 	}
 
 	return $pools[0];
@@ -152,12 +152,12 @@ sub drbd_add
 		}
 	}
 
-	my $req_local = Redmirror::API::Request->new(host => $local_host);
+	my $req_local = ZHive::API::Request->new(host => $local_host);
 	my $pool_local = $req_local->add($self)->get_pool($opts->{local_pool});
 
 	my ($req_remote, $pool_remote);
 	if ($remote_host) {
-		$req_remote = Redmirror::API::Request->new(host => $remote_host);
+		$req_remote = ZHive::API::Request->new(host => $remote_host);
 		$pool_remote = $req_remote->add($self)->get_pool($opts->{remote_pool});
 	}
 
@@ -186,7 +186,7 @@ sub drbd_add
 			# 	2017-06-07_07-00-03_hourly_test-1_0 -> test-1_0
 			my ($snapshot, $destname) = split(':', $name);
 			if (! defined($destname)) {
-				my ($date, $tag, $lvname) = Redmirror::Device::Disk::_snapshot_name_parse($snapshot);
+				my ($date, $tag, $lvname) = ZHive::Device::Disk::_snapshot_name_parse($snapshot);
 				$name = $lvname;
 			}
 			else {
@@ -239,7 +239,7 @@ sub drbd_add
 		$ll_dev_local = $req_local->result($ll_dev_local);
 		$ll_dev_remote = $req_remote->result($ll_dev_remote) if $remote_host;
 
-		my $drbd = Redmirror::Device::Disk::DRBD->add_res(
+		my $drbd = ZHive::Device::Disk::DRBD->add_res(
 			name	=> $name,
 			hosts	=> {
 				$local_host => $ll_dev_local,
@@ -247,7 +247,7 @@ sub drbd_add
 			}
 		);
 
-		my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
+		my $drbd_req_local = ZHive::API::Request->new(host => $local_host);
 		my $drbd_req_remote;
 
 		my $drbd_local = $drbd_req_local->add($drbd);
@@ -257,9 +257,9 @@ sub drbd_add
 		$drbd_local->disk_options('disk-flushes' => 'no', 'md-flushes' => 'no');
 
 		if ($remote_host) {
-			$drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+			$drbd_req_remote = ZHive::API::Request->new(host => $remote_host);
 
-			my $drbd_remote = $drbd_req_remote->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+			my $drbd_remote = $drbd_req_remote->add('ZHive::Device::Disk::DRBD')->get_drbd_by_name($name);
 
 			$drbd_remote->init();
 			$drbd_remote->up_noconnect();
@@ -327,7 +327,7 @@ sub drbd_import
 	}
 
 	my $pool_local = $self->get_pool($opts->{local_pool});
-	my $req_remote = Redmirror::API::Request->new(host => $remote_host);
+	my $req_remote = ZHive::API::Request->new(host => $remote_host);
 	my $drbd_list = $req_remote->add($self)->drbd_list(@drbd_names);
 
 	async_send_requests($req_remote);
@@ -360,11 +360,11 @@ sub drbd_import
 			next if $host eq $local_host;
 			next if $host eq $remote_host;
 
-			$req_old_hosts{$host} //= Redmirror::API::Request->new(host => $host);
+			$req_old_hosts{$host} //= ZHive::API::Request->new(host => $host);
 			my $req_old = $req_old_hosts{$host};
 			$req_old->options(ignore_undef_objects => 1);
 
-			my $old_drbd = $req_old->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+			my $old_drbd = $req_old->add('ZHive::Device::Disk::DRBD')->get_drbd_by_name($name);
 			$old_drbd->down();
 		}
 
@@ -386,7 +386,7 @@ sub drbd_import
 
 		my $ll_dev_local = $pool_local->lvcreate(name => $name, size => $req_remote->result($size) . 'B');
 
-		my $drbd = Redmirror::Device::Disk::DRBD->add_res(
+		my $drbd = ZHive::Device::Disk::DRBD->add_res(
 			overwrite	=> 1,
 			name		=> $name,
 			hosts		=> {
@@ -395,8 +395,8 @@ sub drbd_import
 			}
 		);
 
-		my $drbd_req_local = Redmirror::API::Request->new(host => $local_host);
-		my $drbd_req_remote = Redmirror::API::Request->new(host => $remote_host);
+		my $drbd_req_local = ZHive::API::Request->new(host => $local_host);
+		my $drbd_req_remote = ZHive::API::Request->new(host => $remote_host);
 
 		my $drbd_local = $drbd_req_local->add($drbd);
 		$drbd_remote = $drbd_req_remote->add($drbds_remote{$name}->{obj});
@@ -462,12 +462,12 @@ sub drbd_clone
 	$opts->{tag} //= 'clone';
 
 	my $source = shift(@drbd_names);
-	my $drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($source);
+	my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($source);
 	$self->throw("No such DRBD volume $source.") if not $drbd;
 
 	# If no destinations are passed, clone as date_tag_name
 	if (!@drbd_names) {
-		push @drbd_names, Redmirror::Device::Disk::_snapshot_name(%$opts, name => $source);
+		push @drbd_names, ZHive::Device::Disk::_snapshot_name(%$opts, name => $source);
 	}
 
 	my @drbds;
@@ -476,7 +476,7 @@ sub drbd_clone
 		my $clone = $drbd->clone(%$opts, name => $dest);
 
 		foreach my $host ($clone->get_hosts()) {
-			$reqs{$host} //= Redmirror::API::Request->new(host => $host);
+			$reqs{$host} //= ZHive::API::Request->new(host => $host);
 
 			my $req = $reqs{$host};
 			my $clone_api = $req->add($clone);
@@ -522,7 +522,7 @@ sub drbd_revert
 
 	my $local_host = hostname();
 
-	my $req_local = Redmirror::API::Request->new(host => $local_host);
+	my $req_local = ZHive::API::Request->new(host => $local_host);
 	my %req_remote;
 
 	foreach my $drbd (@drbds) {
@@ -531,7 +531,7 @@ sub drbd_revert
 
 		# Unless the date is passed, we want the date as close to the moment of snapshot
 		# as possible, so do it in the loop.
-		my $backup_date = $opts->{backup_date} // Redmirror::Date->new();
+		my $backup_date = $opts->{backup_date} // ZHive::Date->new();
 		my $backup_tag = $opts->{backup_tag} // 'reverted';
 
 		if (! $opts->{local_only} && $status->{cstate} !~ /Connected|Sync[ST]|Verify[ST]/) {
@@ -543,7 +543,7 @@ sub drbd_revert
 		}
 
 		# Somehow assert that $lv_local is defined before issuing the rename.
-		my $lv_local = $req_local->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
+		my $lv_local = $req_local->add('ZHive::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
 
 		my $drbd_local = $req_local->add($drbd);
 		my $ll_dev_local = $drbd_local->get_ll_dev();
@@ -561,16 +561,16 @@ sub drbd_revert
 		my ($remote_host, $ll_dev_remote, $lv_remote);
 		if (! $opts->{local_only}) {
 			$remote_host = $drbd->get_remote_hosts();
-			$req_remote{$remote_host} //= Redmirror::API::Request->new(host => $remote_host);
+			$req_remote{$remote_host} //= ZHive::API::Request->new(host => $remote_host);
 
-			my $drbd_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DRBD')->get_drbd_by_name($name);
+			my $drbd_remote = $req_remote{$remote_host}->add('ZHive::Device::Disk::DRBD')->get_drbd_by_name($name);
 			$drbd_remote->down();
 
 			$ll_dev_remote = $drbd_remote->get_ll_dev();
 			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
 			$ll_dev_remote->deactivate();
 
-			$lv_remote = $req_remote{$remote_host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
+			$lv_remote = $req_remote{$remote_host}->add('ZHive::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
 			$lv_remote->snapshot(setactivationskip => 'n', name => $name);
 
 			$drbd_remote->up_noconnect();
@@ -638,7 +638,7 @@ sub drbd_get_vms
 
 	return @vms if @vms;
 
-	my $lock = Redmirror::Lock->new(file => '>/var/lock/redmirror_drbd_get_vms.lock');
+	my $lock = ZHive::Lock->new(file => '>/var/lock/zhive_drbd_get_vms.lock');
 	$lock->lock();
 
 	if (! -e drbd_pcs_cache) {
@@ -700,13 +700,13 @@ sub drbd_list
 	delete($opts->{cache});
 
 	# Populate $xml->{$res}->{obj} as a hash ready for instantiation as a
-	# Redmirror::Device::Disk::DRBD object.
+	# ZHive::Device::Disk::DRBD object.
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $drbd = $xml->{$drbd_name};
 		my $obj = $drbd->{obj} = {};
 
 		$obj->{name} = $drbd_name;
-		$obj->{minor} = Redmirror::Device::Disk::DRBD::_xml_get_minor($xml->{$drbd_name});
+		$obj->{minor} = ZHive::Device::Disk::DRBD::_xml_get_minor($xml->{$drbd_name});
 		$obj->{hosts} = [ keys($drbd->{host}) ];
 	}
 
@@ -735,7 +735,7 @@ sub drbd_list
 	# instantiate.
 	my @drbds = grep { _drbd_list_match($opts, $drbds->{$_}) } @drbd_list;
 
-	return map { Redmirror::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
+	return map { ZHive::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
 }
 
 sub _drbd_list_match
@@ -764,7 +764,7 @@ sub _get_drbds
 {
 	my ($self, @drbds) = @_;
 
-	return $self->_group_buildlist(Redmirror::Config->paths->groups() . '/drbd', $self->{_drbd_xml}, {}, @drbds);
+	return $self->_group_buildlist(ZHive::Config->paths->groups() . '/drbd', $self->{_drbd_xml}, {}, @drbds);
 }
 
 sub _drbd_sh_status
@@ -776,7 +776,7 @@ sub _drbd_sh_status
 		return $self->{_drbd_sh_status};
 	}
 
-	$self->{_drbd_sh_status} = Redmirror::Device::Disk::DRBD::sh_status();
+	$self->{_drbd_sh_status} = ZHive::Device::Disk::DRBD::sh_status();
 
 	return $self->{_drbd_sh_status};
 }
@@ -789,7 +789,7 @@ sub _drbd_xml
 		return $self->{_drbd_xml};
 	}
 
-	$self->{_drbd_xml} = Redmirror::Device::Disk::DRBD::dump_xml_all();
+	$self->{_drbd_xml} = ZHive::Device::Disk::DRBD::dump_xml_all();
 
 	return $self->{_drbd_xml};
 }
@@ -804,7 +804,7 @@ sub _drbd_get_vms_from_cache
 
 		close($fh);
 
-		return map { s/.*://; chomp($_); Redmirror::VM->get_vm_by_name($_) } @lines;
+		return map { s/.*://; chomp($_); ZHive::VM->get_vm_by_name($_) } @lines;
 	}
 
 	return ();
@@ -851,14 +851,14 @@ sub hv_list
 			&& _hv_list_attr_match($attrs, $xml->{$_}->{attributes});
 		} $self->_get_hvs(@list);
 
-	return map { Redmirror::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
+	return map { ZHive::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
 }
 
 sub _get_hvs
 {
 	my ($self, @hvs) = @_;
 
-	return $self->_group_buildlist(Redmirror::Config->paths->groups() . '/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
+	return $self->_group_buildlist(ZHive::Config->paths->groups() . '/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
 }
 
 sub _hv_list_match
@@ -915,14 +915,14 @@ sub vm_start
 		$self->throw("No stopped VMs found for the given names. Perhaps they are already running?");
 	}
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	my $cib = ZHive::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
 		$vm->cleanup(cib => $cib) if $vm->{vm_failed};
 		$vm->enable(cib => $cib);
 	}
 
-	#my $events = Redmirror::Pacemaker::Events->new();
+	#my $events = ZHive::Pacemaker::Events->new();
 
 	eval { $cib->commit() };
 
@@ -980,7 +980,7 @@ sub vm_stop
 		$self->throw("Cannot stop VM(s) if they are failed, unmanaged, or stopped. See vm-cleanup(8), vm-manage(8) or vm-start(8).");
 	}
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	my $cib = ZHive::Pacemaker::CIB->new();
 
 	# TODO: Parallelize reboot/reset by using libvirt_reset/reboot over API
 	foreach my $vm (@vms) {
@@ -995,7 +995,7 @@ sub vm_stop
 		}
 	}
 
-	#my $events = Redmirror::Pacemaker::Events->new();
+	#my $events = ZHive::Pacemaker::Events->new();
 
 	eval { $cib->commit() };
 
@@ -1069,7 +1069,7 @@ sub vm_migrate
 		@hvs = $self->hv_list({ online => 'true' }, '@all');
 	}
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	my $cib = ZHive::Pacemaker::CIB->new();
 
 	my %vm_assignments;
 	foreach my $vm (@vms) {
@@ -1119,7 +1119,7 @@ sub vm_migrate
 
 	# We must have the events connection open before committing or the event might
 	# show up before we "waitfor" it.
-	my $events = Redmirror::Pacemaker::Events->new();
+	my $events = ZHive::Pacemaker::Events->new();
 
 	eval { $cib->commit() };
 
@@ -1182,7 +1182,7 @@ sub vm_assign
 		$self->throw("No VMs found for the given names.");
 	}
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	my $cib = ZHive::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
 		$vm->assign(%$opts, cib => $cib);
@@ -1229,7 +1229,7 @@ sub vm_snapshot
 	foreach my $vm (@vms) {
 		my $vm_name = $vm->get_name();
 		my $location = $vm->{vm_location};
-		$reqs{$location} //= Redmirror::API::Request->new(host => $location);
+		$reqs{$location} //= ZHive::API::Request->new(host => $location);
 		my $req = $reqs{$location};
 		$vm = $req->add($vm);
 
@@ -1241,12 +1241,12 @@ sub vm_snapshot
 	my @return;
 	my @exceptions;
 	foreach my $snap (@snapshots) {
-		my $e = Redmirror::API::Request->result_ignored_exception($snap);
+		my $e = ZHive::API::Request->result_ignored_exception($snap);
 		if ($e) {
 			push(@exceptions, $e);
 		}
 		else {
-			push(@return, Redmirror::API::Request->result($snap));
+			push(@return, ZHive::API::Request->result($snap));
 		}
 	}
 
@@ -1271,11 +1271,11 @@ sub vm_snapshot_delete
 	my @snapshots;
 	foreach my $snap_name (@vm_snapshot_names) {
 		my $snap;
-		if (ref($snap_name) eq 'Redmirror::VM::Snapshot') {
+		if (ref($snap_name) eq 'ZHive::VM::Snapshot') {
 			$snap = $snap_name;
 		}
 		else {
-			$snap = Redmirror::VM::Snapshot->get_snapshot($snap_name);
+			$snap = ZHive::VM::Snapshot->get_snapshot($snap_name);
 		}
 		push(@snapshots, $snap);
 	}
@@ -1297,8 +1297,8 @@ sub vm_snapshot_delete
 	my %lvs_results;
 	my %requests;
 	foreach my $host (keys %lv_names_by_host) {
-		$requests{$host} = Redmirror::API::Request->new(host => $host);
-		$lvs_results{$host} = $requests{$host}->add('Redmirror::Device::Disk::DM::LVM')->lv_list(lv_name => $lv_names_by_host{$host});
+		$requests{$host} = ZHive::API::Request->new(host => $host);
+		$lvs_results{$host} = $requests{$host}->add('ZHive::Device::Disk::DM::LVM')->lv_list(lv_name => $lv_names_by_host{$host});
 	}
 	async_send_requests(values(%requests));
 
@@ -1330,10 +1330,10 @@ sub vm_revert
 
 	return 0 if !@vm_names;
 
-	my @revert_to_names = grep { Redmirror::Device::Disk::_snapshot_name_valid($_) } @vm_names;
+	my @revert_to_names = grep { ZHive::Device::Disk::_snapshot_name_valid($_) } @vm_names;
 	my %revert_to_vms = map {
 			my %h;
-			@h{qw/date tag vm_name/} = Redmirror::Device::Disk::_snapshot_name_parse($_);
+			@h{qw/date tag vm_name/} = ZHive::Device::Disk::_snapshot_name_parse($_);
 			($h{vm_name} => \%h)
 		} @revert_to_names;
 
@@ -1361,13 +1361,13 @@ sub vm_revert
 			$self->throw($vm_name . " is running, will not revert unless destroy is specified.");
 		}
 
-		my $backup_date = $opts->{backup_date} // Redmirror::Date->new();
+		my $backup_date = $opts->{backup_date} // ZHive::Date->new();
 		my $backup_tag = $opts->{backup_tag} // 'reverted';
 
 		# We skip the disk snapshots because drbd_revert renames the lower level devices
 		# to their backup tag/date. This creates a backup snapshot of the VM that is not
 		# used again in this function.
-		Redmirror::VM::Snapshot->from_vm($vm,
+		ZHive::VM::Snapshot->from_vm($vm,
 			tag => $backup_tag,
 			date => $backup_date,
 			skip_disk_snapshots => 1);
@@ -1382,21 +1382,21 @@ sub vm_revert
 			$revert_opts{tag} = $opts->{tag};
 		}
 
-		my $snap = Redmirror::VM::Snapshot->new(%revert_opts, vm_name => $vm->get_name());
+		my $snap = ZHive::VM::Snapshot->new(%revert_opts, vm_name => $vm->get_name());
 		$vm->libvirt_define($snap->get_xml());
 
 		my @drbds;
 		my @disks = $vm->get_disks();
 		foreach my $disk (@disks) {
 			my $drbd;
-			if (ref($disk) eq 'Redmirror::Device::Disk::DM::LUKS') {
+			if (ref($disk) eq 'ZHive::Device::Disk::DM::LUKS') {
 				$drbd = $disk->get_ll_dev();
 			}
 			else {
 				$drbd = $disk;
 			}
 
-			if (ref($drbd) ne 'Redmirror::Device::Disk::DRBD') {
+			if (ref($drbd) ne 'ZHive::Device::Disk::DRBD') {
 				$self->throw("vm_revert: Only LUKS on top of DRBD and DRBD disks are currently supported.", data => { disk => $disk, ll_dev => $drbd });
 			}
 
@@ -1419,7 +1419,7 @@ sub vm_add_from_snapshot
 {
 	my ($self, $snapshot, $new_name, @devices) = @_;
 
-	my $snap = Redmirror::VM::Snapshot->get_snapshot($snapshot);
+	my $snap = ZHive::VM::Snapshot->get_snapshot($snapshot);
 
 	my $date = $snap->snapshot_date();
 	my $tag = $snap->snapshot_tag();
@@ -1439,7 +1439,7 @@ sub vm_add_from_snapshot
 	# such as UUID and MAC addresses.
 	if ($vmname eq $new_name) {
 		@drbd_names = map { 
-			Redmirror::Device::Disk::_snapshot_name(
+			ZHive::Device::Disk::_snapshot_name(
 				name => $_->get_name(),
 				tag => $tag,
 				date => $date)
@@ -1454,7 +1454,7 @@ sub vm_add_from_snapshot
 		my $i = 0;
 		foreach my $snap_disk (@snap_disks) {
 			push(@drbd_names,
-				Redmirror::Device::Disk::_snapshot_name(
+				ZHive::Device::Disk::_snapshot_name(
 					name => $snap_disk->get_name(),
 					tag => $tag,
 					date => $date)
@@ -1477,7 +1477,7 @@ sub vm_add_from_snapshot
 		$new_drbds[$i]->update_disk_path();
 	}
 
-	return Redmirror::VM->import_xml($snap->get_twig(), @devices);
+	return ZHive::VM->import_xml($snap->get_twig(), @devices);
 }
 
 sub vm_add
@@ -1486,7 +1486,7 @@ sub vm_add
 
 	$vm{type} //= 'kvm';
 
-	my $xml = Redmirror::Template::parse_template('emulators', $vm{type}, %{ $vm{template} });
+	my $xml = ZHive::Template::parse_template('emulators', $vm{type}, %{ $vm{template} });
 
 	my @devices = @{ $vm{devices} };
 
@@ -1519,7 +1519,7 @@ sub vm_add
 		$num++;
 	}
 
-	my $vm = Redmirror::VM->import_xml($xml, @devices);
+	my $vm = ZHive::VM->import_xml($xml, @devices);
 
 	return $vm;
 }
@@ -1545,7 +1545,7 @@ sub vm_import
 
 	my @vms;
 	foreach my $xml (@vm_xmls) {
-		push(@vms, Redmirror::VM->import_xml($xml));
+		push(@vms, ZHive::VM->import_xml($xml));
 	}
 
 	return @vms;
@@ -1573,13 +1573,13 @@ sub vm_delete
 	my @exceptions;
 	my %req;
 	foreach my $vm (@vms) {
-		my $date = Redmirror::Date->new();
+		my $date = ZHive::Date->new();
 
 		my @disks;
 
 		try {
 			# Skip disks because they are deleted below.
-			Redmirror::VM::Snapshot->from_vm($vm,
+			ZHive::VM::Snapshot->from_vm($vm,
 				date => $date,
 				tag => 'deleted',
 				skip_disk_snapshots => 1);
@@ -1609,7 +1609,7 @@ sub vm_delete
 
 		foreach my $hv (@hvs) {
 			my $hv_name = $hv->get_name();
-			$req{$hv_name} //= Redmirror::API::Request->new(host => $hv_name);
+			$req{$hv_name} //= ZHive::API::Request->new(host => $hv_name);
 			$req{$hv_name}->add($vm)->libvirt_undefine();
 		}
 	}
@@ -1639,7 +1639,7 @@ sub vm_device_attach
 		$self->throw("Attaching to a group of VMs is not supported.");
 	}
 
-	my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 
 	if (! defined($vm)) {
 		$self->throw("Could not find vm $vm_name.");
@@ -1647,7 +1647,7 @@ sub vm_device_attach
 
 	my $location = $vm->locate();
 	if (defined($location) && $location ne hostname()) {
-		my $req = Redmirror::API::Request->new(host => $location);
+		my $req = ZHive::API::Request->new(host => $location);
 		my $remote = $req->add($self);
 		my $ret = $remote->vm_device_attach($vm_name, @devices);
 		async_send_requests($req);
@@ -1666,7 +1666,7 @@ sub vm_device_detach
 		$self->throw("Attaching to a group of VMs is not supported.");
 	}
 
-	my $vm = Redmirror::VM->get_vm_by_name($vm_name);
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 
 	if (! defined($vm)) {
 		$self->throw("Could not find vm $vm_name.");
@@ -1676,7 +1676,7 @@ sub vm_device_detach
 
 	my $location = $vm->locate();
 	if (defined($location) && $location ne hostname()) {
-		my $req = Redmirror::API::Request->new(host => $location);
+		my $req = ZHive::API::Request->new(host => $location);
 		my $remote = $req->add($self);
 		$ret = $remote->vm_device_detach($vm_name, $devtype, @match_list);
 		async_send_requests($req);
@@ -1710,7 +1710,7 @@ sub vm_device_media
 
 	my $location = $vm->locate();
 	if (defined($location) && $location ne hostname()) {
-		my $req = Redmirror::API::Request->new(host => $location);
+		my $req = ZHive::API::Request->new(host => $location);
 		my $remote = $req->add($self);
 		my $ret = $remote->vm_device_media($opts, $vm_name, @match_filters);
 		async_send_requests($req);
@@ -1783,7 +1783,7 @@ sub vm_device_update
 
 	my $location = $vm->locate();
 	if (defined($location) && $location ne hostname()) {
-		my $req = Redmirror::API::Request->new(host => $location);
+		my $req = ZHive::API::Request->new(host => $location);
 		my $remote = $req->add($self);
 		my $ret = $remote->vm_device_update($opts, $vm_name, @filter);
 		async_send_requests($req);
@@ -1850,7 +1850,7 @@ sub vm_config
 
 	my $location = $vm->locate();
 	if (defined($location) && $location ne hostname()) {
-		my $req = Redmirror::API::Request->new(host => $location);
+		my $req = ZHive::API::Request->new(host => $location);
 		my $remote = $req->add($self);
 		my $ret = $remote->vm_config($opts, $vm_name);
 		async_send_requests($req);
@@ -1952,7 +1952,7 @@ sub vm_manage
 		$self->throw("No unmanaged VMs found for the given names.");
 	}
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	my $cib = ZHive::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
 		$vm->manage(cib => $cib);
@@ -1980,7 +1980,7 @@ sub vm_unmanage
 		$self->throw("No managed VMs found for the given names.");
 	}
 
-	my $cib = Redmirror::Pacemaker::CIB->new();
+	my $cib = ZHive::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
 		$vm->unmanage(cib => $cib);
@@ -2008,7 +2008,7 @@ sub vm_cleanup
 		$self->throw("No failed VMs found for the given names.");
 	}
 
-	$opts->{cib} //= Redmirror::Pacemaker::CIB->new();
+	$opts->{cib} //= ZHive::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
 		$vm->cleanup(%$opts);
@@ -2033,7 +2033,7 @@ sub vm_list
 	@list = map { ref($_) ? $_->get_name() : $_ } @list;
 
 	# Calculate assignments by score
-	my $rsc_location = Redmirror::Pacemaker->location_info();
+	my $rsc_location = ZHive::Pacemaker->location_info();
 	my $vm_assignments;
 	foreach my $vmname (keys %{ $rsc_location }) {
 		foreach my $c (values %{ $rsc_location->{$vmname} }) {
@@ -2077,7 +2077,7 @@ sub vm_list
 		$obj->{vm_assignment} = $vm_assignments->{$vm_name}->{node};
 
 		# Build the VM object to return;
-		push @ret, Redmirror::VM->new( %{ $obj } );
+		push @ret, ZHive::VM->new( %{ $obj } );
 	}
 
 	return @ret;
@@ -2087,7 +2087,7 @@ sub _get_vms
 {
 	my ($self, @res) = @_;
 
-	return $self->_group_buildlist(Redmirror::Config->paths->groups() . '/vm', $self->{_crm_mon_xml_resources}, {}, @res);
+	return $self->_group_buildlist(ZHive::Config->paths->groups() . '/vm', $self->{_crm_mon_xml_resources}, {}, @res);
 }
 
 sub _vm_list_match
@@ -2095,7 +2095,7 @@ sub _vm_list_match
 	my ($opt, $r) = @_;
 
 	return 0 unless defined($r);
-	return 0 unless ($r->{resource_agent} eq 'ocf::redmirror:vm-drbd' || $r->{resource_agent} eq 'ocf::redmirror:vm-drbd-dev');
+	return 0 unless ($r->{resource_agent} eq 'ocf::zhive:vm-drbd' || $r->{resource_agent} eq 'ocf::zhive:vm-drbd-dev');
 
 	return 0 if !$opt->{stopped} && $opt->{host} && !defined $r->{node}->{$opt->{host}};
 	return 0 if $opt->{started} && $r->{active} eq 'false';
@@ -2220,7 +2220,7 @@ sub _map_drbd_to_pcs
 		$hv //= $vm->{vm_location};
 		$hv //= hostname();
 
-		$requests{$hv} //= Redmirror::API::Request->new(host => $hv);
+		$requests{$hv} //= ZHive::API::Request->new(host => $hv);
 
 		my $vm_name = $vm->get_name();
 		$vm_reqs{$vm_name} = $requests{$hv};
@@ -2270,14 +2270,14 @@ __END__
 
 =head1 NAME
 
-Redmirror - Used to query and manage Redmirror
+ZHive - Used to query and manage ZHive
 
 
 =head1 SYNOPSIS
 
-    use Redmirror;
+    use ZHive;
 
-    my $r = Redmirror->new();
+    my $r = ZHive->new();
 
     # get a list of DRBDs
     my @drbds = $r->drbd_list();
@@ -2285,7 +2285,7 @@ Redmirror - Used to query and manage Redmirror
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 
 =head2 General Methods
@@ -2294,7 +2294,7 @@ L<Redmirror::Object>
 
 =item my @pools = $r->get_pools(I<$pool_name>);
 
-Returns an array of L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool>
+Returns an array of L<ZHive::Device::Disk::DM::LVM::LV::Thinpool>
 objects.
 
 
@@ -2304,9 +2304,9 @@ vg_name/pool_name. Either way, it must define a unique pool.
 
 =item my $pool = $r->get_pool(I<$pool_name>);
 
-Returns a L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> object. Throws
+Returns a L<ZHive::Device::Disk::DM::LVM::LV::Thinpool> object. Throws
 if more than one pool is found. You may define a default pool in
-/etc/redmirror/redmirror.conf.
+/etc/zhive/zhive.conf.
 
 I<$pool_name> is optional and can be either the pool name, or
 vg_name/pool_name. Either way, it must define a unique pool.
@@ -2328,7 +2328,7 @@ established.
 =item my @drbds = $r->drbd_add(I<\%opts>, I<@drbd_names>);
 
 Creates a new DRBD for each DRBD name passed. Returns an array of
-L<Redmirror::Device::Disk::DRBD> objects wrapped by L<Redmirror::API::Client>
+L<ZHive::Device::Disk::DRBD> objects wrapped by L<ZHive::API::Client>
 objects.
 
 Allowed options are:
@@ -2415,7 +2415,7 @@ if snapshotting a single DRBD's lower level device.
 
 =item date => I<date>
 
-Set the date of the snapshot(s) to I<date>, which is a L<Redmirror::Date> object.
+Set the date of the snapshot(s) to I<date>, which is a L<ZHive::Date> object.
 
 =item tag => I<tag>
 
@@ -2443,7 +2443,7 @@ Only clone locally. Default is 0.
 
 =item date => I<date>
 
-Set the date of the clone(s) to I<date>, which is a L<Redmirror::Date> object.
+Set the date of the clone(s) to I<date>, which is a L<ZHive::Date> object.
 
 =item tag => I<tag>
 
@@ -2473,7 +2473,7 @@ reverting locally but need the DRBD(s) to be resynced.
 
 =item date => I<date>
 
-Date of the snapshot(s) to revert from, which is a L<Redmirror::Date> object.
+Date of the snapshot(s) to revert from, which is a L<ZHive::Date> object.
 
 =item tag => I<tag>
 
@@ -2499,12 +2499,12 @@ Only delete the DRBD(s) locally.
 =item my $vm = $r->drbd_get_vms(I<$drbd>);
 
 Returns a VM object if $drbd is attached to said VM. $drbd is a
-L<Redmirror::Device::Disk::DRBD> object.
+L<ZHive::Device::Disk::DRBD> object.
 
 
 =item my @drbds = $r->drbd_list(I<\%opts>, I<@drbd_names>);
 
-Return a list of L<Redmirror::Device::Disk::DRBD> objects given filter
+Return a list of L<ZHive::Device::Disk::DRBD> objects given filter
 options and a list of names or groups (e.g. @all) of DRBDs.
 
 Allowed options are:
@@ -2558,7 +2558,7 @@ SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
 
 =item my @hvs = $r->hv_list(I<\%opts>, I<@hv_names>);
 
-Returns a list of L<Redmirror::HV> objects given filter options and a
+Returns a list of L<ZHive::HV> objects given filter options and a
 list of names or groups (e.g. @all) of HVs.
 
 Allowed options are:
@@ -2700,8 +2700,8 @@ bans.
 Snapshot each VM in I<@vm_names>. Snapshotting a VM will save its
 XML as well as issuing a snapshot to each of the attached disks. This
 method will snapshot each VM where it is running (or assigned if not
-running). The redmirror-unison service (or some other service that
-replicates /var/lib/redmirror/shared/) is responsible for transfering
+running). The zhive-unison service (or some other service that
+replicates /var/lib/zhive/shared/) is responsible for transfering
 metadata on that host to other hypervisors.
 
 Allowed options are:
@@ -2710,7 +2710,7 @@ Allowed options are:
 
 =item date => I<$date>
 
-Specify the date for the snapshots, which is a L<Redmirror::Date> object.
+Specify the date for the snapshots, which is a L<ZHive::Date> object.
 
 =item tag => I<$tag>
 
@@ -2736,7 +2736,7 @@ this method will throw.
 =item date => I<$date>
 
 Specify the date of the snapshot to revert from. I<$date> is a
-L<Redmirror::Date> object.
+L<ZHive::Date> object.
 
 =item tag => I<$tag>
 
@@ -2745,7 +2745,7 @@ Specify the tag for the snapshot to revert from.
 =item backup_date => I<$backup_date>
 
 Specify the date to use for the backup snapshot prior to
-reverting. I<$backup_date> is a L<Redmirror::Date> object.
+reverting. I<$backup_date> is a L<ZHive::Date> object.
 
 =item backup_tag => I<$backup_tag>
 
@@ -2761,7 +2761,7 @@ Add a VM from a snapshot. If I<$new_name> is not specified, it will use
 the name of the VM from the snapshot. This is useful if you are adding
 a VM from a snapshot of a VM that was deleted.
 
-I<@devices> is an array of L<Redmirror::Device>::* objects. Each device
+I<@devices> is an array of L<ZHive::Device>::* objects. Each device
 will be attached to the new VM after it is created.
 
 I<$snapshot> is the exact name of a VM snapshot in the format C<YYYY-mm-dd_HH-MM-SS_tag_vm-name>.
@@ -2797,7 +2797,7 @@ Given I<$devtype> and I<@match_list>, detach a device from I<$vm_name>. If
 more than one device is matched, the method will throw. Note that
 I<$devtype> can be undef. I<@match_list> is in the format
 [I<dot_hash>=]I<value>. See the method get_dot_hash in
-L<Redmirror::Object::XML> for more information on the dot hash format.
+L<ZHive::Object::XML> for more information on the dot hash format.
 
 
 =item $r->vm_device_media(I<$opts>, I<$vm_name>, [I<@match_list>]);
@@ -2898,13 +2898,13 @@ and startup config.
 
 =item $r->vm_manage(I<@vm_names>);
 
-For each unmanaged VM in I<@vm_names>, set it to be managed by Redmirror.
+For each unmanaged VM in I<@vm_names>, set it to be managed by ZHive.
 
 
 =item $r->vm_unmanage(I<@vm_names>);
 
 For each managed VM in I<@vm_names>, set it to not be managed by
-Redmirror.
+ZHive.
 
 
 =item $r->vm_cleanup(I<@vm_names>);
@@ -2914,7 +2914,7 @@ For each VM in I<@vm_names>, clean up any failed states it may have.
 
 =item my @vms = $r->vm_list([I<$opts>, ]I<@vm_names>);
 
-Returns a list of L<Redmirror::VM> objects filtered by the options and
+Returns a list of L<ZHive::VM> objects filtered by the options and
 list of VMs passed.
 
 Allowed options are:
@@ -2923,27 +2923,27 @@ Allowed options are:
 
 =item started => 1
 
-Only return L<Redmirror::VM> objects if the VMs are started.
+Only return L<ZHive::VM> objects if the VMs are started.
 
 =item stopped => 1
 
-Only return L<Redmirror::VM> objects if the VMs are stopped.
+Only return L<ZHive::VM> objects if the VMs are stopped.
 
 =item notfailed => 1
 
-Only return L<Redmirror::VM> objects if th VMs are not in failed states.
+Only return L<ZHive::VM> objects if th VMs are not in failed states.
 
 =item failed => 1
 
-Only return L<Redmirror::VM> objects if th VMs are in failed states.
+Only return L<ZHive::VM> objects if th VMs are in failed states.
 
 =item managed => 1
 
-Only return L<Redmirror::VM> objects if th VMs are managed.
+Only return L<ZHive::VM> objects if th VMs are managed.
 
 =item unmanaged => 1
 
-Only return L<Redmirror::VM> objects if th VMs are not managed.
+Only return L<ZHive::VM> objects if th VMs are not managed.
 
 =back
 

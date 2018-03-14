@@ -1,30 +1,30 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::DM::LVM;
+package ZHive::Device::Disk::DM::LVM;
 
 use strict;
 use warnings;
 
-use Redmirror::Common qw/popen3/;
-use Redmirror::Exception;
-use Redmirror::Device::Disk::DM::LVM::LV;
-use Redmirror::Device::Disk::DM::LVM::LV::Thin;
-use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::Common qw/popen3/;
+use ZHive::Exception;
+use ZHive::Device::Disk::DM::LVM::LV;
+use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -105,8 +105,8 @@ sub lv_list
 			}
 		}
 
-		if (Redmirror::Device::Disk::_snapshot_name_valid($lv->{lv_name})) {
-			my ($date, $tag, $name) = Redmirror::Device::Disk::_snapshot_name_parse($lv->{lv_name});
+		if (ZHive::Device::Disk::_snapshot_name_valid($lv->{lv_name})) {
+			my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($lv->{lv_name});
 			$matched = 0 if (defined($snap_date) && !$date->begins_with($snap_date));
 			$matched = 0 if (defined($snap_tag) && $snap_tag ne $tag);
 			$matched = 0 if (defined($snap_name) && $snap_name ne $name);
@@ -167,9 +167,9 @@ sub detect_class
 	my $layout = $lv->{lv_layout};
 
 	my $class;
-	$class = 'Redmirror::Device::Disk::DM::LVM::LV' if defined($lv);
-	$class = 'Redmirror::Device::Disk::DM::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
-	$class = 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
+	$class = 'ZHive::Device::Disk::DM::LVM::LV' if defined($lv);
+	$class = 'ZHive::Device::Disk::DM::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
+	$class = 'ZHive::Device::Disk::DM::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
 
 	return $class;
 }
@@ -208,21 +208,21 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk::DM::LVM - Manage LVM logical volumes
+ZHive::Device::Disk::DM::LVM - Manage LVM logical volumes
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk::DM::LVM;
+    use ZHive::Device::Disk::DM::LVM;
 
-    $lv = Redmirror::Device::Disk::DM::LVM::detect_class($path);
+    $lv = ZHive::Device::Disk::DM::LVM::detect_class($path);
 
 
 =head2 Methods
 
 =over 4
 
-=item my @lvs = Redmirror::Device::Disk::DM::LVM->lv_list(%opts);
+=item my @lvs = ZHive::Device::Disk::DM::LVM->lv_list(%opts);
 
 Returns a list of LV objects given search parameters. Allowed arguments are:
 
@@ -258,12 +258,12 @@ populated with $field_data->{I<lv_name>}->{data_percent} for each LV.
 
 Return logical volumes based on certain parameters. For
 example, passing 'lv_layout = pool' will return
-L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool> objects only. See
+L<ZHive::Device::Disk::DM::LVM::LV::Thinpool> objects only. See
 L<lvs(8)> for more information on the 'select' option.
 
 =back
 
-All I<date> values below are L<Redmirror::Date> objects.
+All I<date> values below are L<ZHive::Date> objects.
 
 =over 4
 
@@ -294,7 +294,7 @@ For I<filter> options, see --options in L<lvs(8)>.
 
 =back
 
-=item my $class = Redmirror::Device::Disk::DM::LVM::detect_class($path);
+=item my $class = ZHive::Device::Disk::DM::LVM::detect_class($path);
 
 Returns the class of the logical volume $path.
 
@@ -302,11 +302,11 @@ Currently supported classes are:
 
 =over 4
 
-=item L<Redmirror::Device::Disk::DM::LVM::LV>
+=item L<ZHive::Device::Disk::DM::LVM::LV>
 
-=item L<Redmirror::Device::Disk::DM::LVM::LV::Thin>
+=item L<ZHive::Device::Disk::DM::LVM::LV::Thin>
 
-=item L<Redmirror::Device::Disk::DM::LVM::LV::Thinpool>
+=item L<ZHive::Device::Disk::DM::LVM::LV::Thinpool>
 
 =back
 

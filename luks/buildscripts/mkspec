@@ -1,7 +1,7 @@
 #!/bin/bash
 
-echo 'Name: redmirror-luks'
-echo 'Summary: eWheeler, Inc. Redmirror Virtual Environment LUKs Tools'
+echo 'Name: zhive-luks'
+echo 'Summary: eWheeler, Inc. ZHive Virtual Environment LUKs Tools'
 echo "Version: $VERSION"
 echo "Release: $PKGRELEASE"
 echo "BuildArch: $ARCH"
@@ -9,14 +9,14 @@ echo 'Group: Application'
 echo 'License: Restricted'
 echo 'Prefix: /'
 echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
-echo 'Requires: redmirror'
+echo 'Requires: zhive'
 echo 'Requires: cryptsetup'
 echo 'AutoReqProv: no'
 echo ''
 echo '%description'
 echo ''
 echo '%build'
-echo "cp /usr/src/redmirror-git/luks/$TARBALL %{_builddir}/$TARBALL"
+echo "cp /usr/src/zhive-git/luks/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%install'
 echo 'mkdir -p $RPM_BUILD_ROOT/'

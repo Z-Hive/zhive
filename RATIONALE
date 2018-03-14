@@ -14,7 +14,7 @@ attribute.
 * $vm->find_devices() uses $vm->libvirt_get_xml()
 
 ===========================================================================
-The Redmirror OCF script denies shutdown when Pacemaker requests it.
+The ZHive OCF script denies shutdown when Pacemaker requests it.
 
 When Pacemaker enters certain failed states it will try to issue a
 shutdown to the resource. In many cases this is not desired since a
@@ -25,10 +25,10 @@ disabled.
 ===========================================================================
 Why DRBD 8.4 instead of 9
 
-During Redmirror's initial development, DRBD 9 was not sufficiently
+During ZHive's initial development, DRBD 9 was not sufficiently
 stable to use in production. The biggest change in DRBD 9 is the ability to
 have multiple hosts and multiple interconnects per resource. Keeping this
-in mind, we have done our best to implement Redmirror functions to support
+in mind, we have done our best to implement ZHive functions to support
 multiple hosts. As of this writing (July 2017) we have not tested DRBD 9,
 it should be a drop-in replacement with minimal changes necessary to
 support DRBDs connected to more than 2 hosts.
@@ -41,16 +41,16 @@ is the current authority for that VM's configuration. Every minute,
 each host checks to see if the local configuration is older than the
 current authority and downloads from that authority if necessary.
 
-The service redmirror-configd uses inotify to watch /etc/libvirt/qemu/
+The service zhive-configd uses inotify to watch /etc/libvirt/qemu/
 for changes and updates config_last_updated when there is a configuration
 change after a short delay (3 seconds). In order to prevent looping,
-the vm-config-sync cron job (Redmirror::VM::config_sync) will create
-/etc/libvirt/qemu/<vm_name>.xml.config_sync so that redmirror-configd
+the vm-config-sync cron job (ZHive::VM::config_sync) will create
+/etc/libvirt/qemu/<vm_name>.xml.config_sync so that zhive-configd
 can ignore that particular Libvirt XML update caused by Libvirt define.
 
 Because we are using inotify to propagate the configuration,
 configurations remain in sync whether a user uses `virsh edit` or any
-of the built-in Redmirror tools.
+of the built-in ZHive tools.
 
 ===========================================================================
 Requirement that Pacemaker node names are exactly equal to `hostname of
@@ -60,7 +60,7 @@ We use Sys::Hostname to check the identify of the host running code. If
 the node name differs from `hostname`, then this will not work.
 
 ===========================================================================
-ed25519 is the default key for Redmirror API SSH authentication
+ed25519 is the default key for ZHive API SSH authentication
 
 Provides low latency.
 

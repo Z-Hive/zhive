@@ -1,30 +1,30 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Object::XML;
-use parent 'Redmirror::Object';
+package ZHive::Object::XML;
+use parent 'ZHive::Object';
 
 use strict;
 use warnings;
 
-use Redmirror::Exception;
+use ZHive::Exception;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_serializable
@@ -493,19 +493,19 @@ __END__
 
 =head1 NAME
 
-Redmirror::Object::XML - Manage objects that use XML
+ZHive::Object::XML - Manage objects that use XML
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Object::XML;
+    use ZHive::Object::XML;
 
-    my $obj = Redmirror::Object::XML->new(xml => $xml);
+    my $obj = ZHive::Object::XML->new(xml => $xml);
 
 
 =head2 Parent
 
-L<Redmirror::Object>
+L<ZHive::Object>
 
 
 =head2 Methods
@@ -602,7 +602,7 @@ Delete $obj's twig and xml elements.
 Returns 1 if $obj has a twig or xml, otherwise returns 0.
 
 
-=item @hashes = Redmirror::Object::XML::hash_dedupe(I<@hashes>);
+=item @hashes = ZHive::Object::XML::hash_dedupe(I<@hashes>);
 
 Takes an array of hasherefs and removes all entries common to all
 hashes. For example, if every hashref in I<@hashes> has the entry

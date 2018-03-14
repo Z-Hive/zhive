@@ -1,27 +1,27 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror::Common;
-use Redmirror::Exception;
-use Redmirror::Device::Disk::DM::LVM::VG;
+use ZHive::Common;
+use ZHive::Exception;
+use ZHive::Device::Disk::DM::LVM::VG;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -33,16 +33,16 @@ GetOptions(
 
 	"help|h"		=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 
-	"debug|D"		=> sub { $Redmirror::Exception::DEBUG++ }
+	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (!@ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my @pools = map { s!/+!/!g; s!^/dev/!!; Redmirror::Device::Disk->detect(path => "/dev/$_") } @ARGV;
+my @pools = map { s!/+!/!g; s!^/dev/!!; ZHive::Device::Disk->detect(path => "/dev/$_") } @ARGV;
 foreach my $pool (@pools) {
-	if (ref($pool) ne 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool') {
+	if (ref($pool) ne 'ZHive::Device::Disk::DM::LVM::LV::Thinpool') {
 		print STDERR $pool->get_path() . " is not a thinpool, skipping.\n";
 		next;
 	}
@@ -203,7 +203,7 @@ Resize thinpool(s) and their metadata using the passed options.
 
 =head1 SEE ALSO
 
-L<redmirror(8)>, L<pool-add(8)>, L<pool-list(8)>
+L<zhive(8)>, L<pool-add(8)>, L<pool-list(8)>
 
 
 =head1 AUTHOR
@@ -216,17 +216,17 @@ and Eric Wheeler.
 
 Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
 
-This file is part of Redmirror.
+This file is part of ZHive.
 
-Redmirror is free software: you can redistribute it and/or modify it
+ZHive is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the
 Free Software Foundation, either version 3 of the License, or (at your
 option) any later version.
 
-Redmirror is distributed in the hope that it will be useful, but WITHOUT
+ZHive is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
 for more details.
 
 You should have received a copy of the GNU General Public License along
-with Redmirror. If not, see <http://www.gnu.org/licenses/>.
+with ZHive. If not, see <http://www.gnu.org/licenses/>.

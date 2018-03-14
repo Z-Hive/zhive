@@ -1,27 +1,27 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 [Unit]
-Description=Redmirror Virtual Environment
+Description=ZHive Virtual Environment
 
-Wants=redmirror-apid.service
-Before=redmirror-apid.service
-Wants=redmirror-pcs-alertd.service
-Wants=redmirror-configd.service
+Wants=zhive-apid.service
+Before=zhive-apid.service
+Wants=zhive-pcs-alertd.service
+Wants=zhive-configd.service
 
 After=pacemaker.service
 After=libvirt-guests.service
@@ -40,12 +40,12 @@ StandardOutput=journal
 StandardError=journal
 
 # Systemd does not have a wait forever option, so this will timeout in
-# 1 year. It is critical that Redmirror not timeout because it can cause
-# virtual machines to crash instead of shutdown gracefully. If Redmirror
+# 1 year. It is critical that ZHive not timeout because it can cause
+# virtual machines to crash instead of shutdown gracefully. If ZHive
 # does not stop, it is the system administrator's job to find out why
 # virtual machines are not migrating or shutting down properly.
 TimeoutStopSec=1year
 
-ExecStart=/usr/libexec/redmirror start
-ExecStartPost=/usr/libexec/redmirror post-start
-ExecStop=/usr/libexec/redmirror stop
+ExecStart=/usr/libexec/zhive start
+ExecStartPost=/usr/libexec/zhive post-start
+ExecStop=/usr/libexec/zhive stop

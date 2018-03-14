@@ -1,4 +1,4 @@
-IdentityFile /etc/redmirror/ssh/id_ed25519
+IdentityFile /etc/zhive/ssh/id_ed25519
 PubkeyAuthentication yes
 GSSAPIAuthentication no
 GSSAPIKeyExchange no

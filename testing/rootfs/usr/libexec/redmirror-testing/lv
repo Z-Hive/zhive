@@ -6,12 +6,12 @@ use warnings;
 use Test::Simple tests => 20;
 use File::Temp qw/tempfile/;
 
-use Redmirror;
-use Redmirror::Device::Disk::DM::LVM::LV::Thin;
-use Redmirror::Device::Disk::DM::LVM::LV::Thinpool;
-use Redmirror::Exception;
+use ZHive;
+use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::Exception;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
 my ($fh, $randname) = tempfile();
 close($fh);
@@ -21,23 +21,23 @@ $randname = 'a' . $randname;
 
 my ($tp, $lv, $snap);
 
-my $r = Redmirror->new();
+my $r = ZHive->new();
 my @pools = $r->get_pools();
 
 my $vg_name = $pools[0]->get_vg->get_name();
 my %thinpool_opts = (name => $pools[0]->get_name(), vg => $vg_name);
 
-ok($tp = Redmirror::Device::Disk::DM::LVM::LV::Thinpool->new(%thinpool_opts), "Thinpool object instantiation");
+ok($tp = ZHive::Device::Disk::DM::LVM::LV::Thinpool->new(%thinpool_opts), "Thinpool object instantiation");
 ok($lv = $tp->lvcreate(name => $randname, size => '1g'), "Thin volume creation");
 
-# Redmirror::Device::Disk
+# ZHive::Device::Disk
 ok($lv->get_path(), "get_path");
 ok($lv->get_name(), "get_name");
 ok($lv->getsize64(), "getsize64");
 ok($lv->get_minor(), "get_minor");
 ok($lv->get_hosts(), "get_hosts");
 
-ok($lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(vg => $vg_name, name => $randname), "Get previously created LV with new");
+ok($lv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(vg => $vg_name, name => $randname), "Get previously created LV with new");
 ok($lv->get_attrs(), "get_attrs");
 ok($lv->is_active(), "is_active");
 ok($lv->rename(name => "b$randname"), "Standard rename");

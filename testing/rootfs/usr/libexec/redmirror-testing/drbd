@@ -6,15 +6,15 @@ use warnings;
 use Test::Simple tests => 42;
 use File::Temp qw/tempfile/;
 
-use Redmirror;
-use Redmirror::Date;
-use Redmirror::Device::Disk::DRBD;
-use Redmirror::Exception;
+use ZHive;
+use ZHive::Date;
+use ZHive::Device::Disk::DRBD;
+use ZHive::Exception;
 
 use Sys::Hostname;
 use Data::Dumper;
 
-$Redmirror::Exception::DEBUG = 9;
+$ZHive::Exception::DEBUG = 9;
 
 my ($fh, $randname) = tempfile();
 close($fh);
@@ -23,15 +23,15 @@ $randname =~ s!.+/!!g;
 $randname = 'a' . $randname;
 
 my ($drbd, $snap, $clone);
-my $r = Redmirror->new();
-my $revert_date = Redmirror::Date->new();
+my $r = ZHive->new();
+my $revert_date = ZHive::Date->new();
 
 my %drbd_list_opts = (
 	role => 'Secondary'
 );
 
 ok($r->drbd_add({ size => '100m' }, $randname), "drbd_add");
-ok($drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
+ok($drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
 ok($r->drbd_list(\%drbd_list_opts, '@all'), "drbd_list");
 ok($drbd->get_name(), "get_name");
 ok($drbd->down(), "down");
@@ -67,7 +67,7 @@ ok($drbd->net_options(protocol => 'C', 'allow-two-primaries' => 'yes'), "net_opt
 ok($drbd->adjust(), "adjust");
 ok($drbd->delete(local => 1), "delete (local)");
 ok($r->drbd_import({ remote => get_remote_name($r), connect => 1 }, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
-$drbd = Redmirror::Device::Disk::DRBD->get_drbd_by_name($randname);
+$drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname);
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
 # There is a race where a disk is freshly UpToDate on one side but its
 # UpToDate state has not propagate to the other. In this case, down (which
@@ -79,7 +79,7 @@ ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'Up
 sleep 1;
 $drbd->disconnect();
 ok($drbd->new_current_uuid(), "new_current_uuid");
-ok(Redmirror::Device::Disk::DRBD::sh_status(), "Redmirror::Device::Disk::DRBD::sh_status");
+ok(ZHive::Device::Disk::DRBD::sh_status(), "ZHive::Device::Disk::DRBD::sh_status");
 ok($drbd->delete(), "delete");
 ok($clone->delete(), "delete (clone)");
 # TODO: Use lvs to find the snapshot by drbd name and clean up LVs

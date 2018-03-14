@@ -1,34 +1,34 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::Device::Disk::DM::LVM::LV::Thin;
-use parent 'Redmirror::Device::Disk::DM::LVM::LV';
+package ZHive::Device::Disk::DM::LVM::LV::Thin;
+use parent 'ZHive::Device::Disk::DM::LVM::LV';
 
 use strict;
 use warnings;
 
-use Redmirror::Common;
-use Redmirror::Device::Disk;
+use ZHive::Common;
+use ZHive::Device::Disk;
 
 use POSIX;
 use File::Basename;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_vars_required
@@ -47,7 +47,7 @@ sub snapshot
 	my %default_flags = (
 		# $self->getname() is last in the argument list since this is the default name.
 		# Don't let it get overwritten.
-		name				=> Redmirror::Device::Disk::_snapshot_name(%args, name => $self->{name}),
+		name				=> ZHive::Device::Disk::_snapshot_name(%args, name => $self->{name}),
 		# Activating large numbers of snapshots on boot time is slow, so only auto activate if
 		# name or clone are specified.
 		setactivationskip	=> (defined($args{name}) || $args{clone}) ? 'n' : 'y',
@@ -85,7 +85,7 @@ sub snapshot
 		$self->throw($txt);
 	}
 
-	my $newlv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
+	my $newlv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
 
 	return $newlv;
 }
@@ -95,19 +95,19 @@ __END__
 
 =head1 NAME
 
-Redmirror::Device::Disk::DM::LVM::LV::Thin - Manage LVM Thin volumes
+ZHive::Device::Disk::DM::LVM::LV::Thin - Manage LVM Thin volumes
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::Device::Disk::DM::LVM::LV::Thin;
+    use ZHive::Device::Disk::DM::LVM::LV::Thin;
 
-    $lv = Redmirror::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
+    $lv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
 
 
 =head2 Parent
 
-L<Redmirror::Device::Disk::DM::LVM::LV>
+L<ZHive::Device::Disk::DM::LVM::LV>
 
 
 =head2 Methods
@@ -122,7 +122,7 @@ Create a snapshot of $lvthin. Allowed arguments are:
 
 =item I<date>
 
-Override the date with a L<Redmirror::Date> object.
+Override the date with a L<ZHive::Date> object.
 
 =item I<tag>
 

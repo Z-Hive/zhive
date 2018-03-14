@@ -1,26 +1,26 @@
 #!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use strict;
 use warnings;
 
-use Redmirror;
-use Redmirror::Config;
+use ZHive;
+use ZHive::Config;
 
 use IO::Socket::UNIX;
 use IO::Select;
@@ -59,11 +59,11 @@ $SIG{USR2} = sub {
 		print STDERR "Reloading...\n";
 	};
 
-my $r = Redmirror->new();
+my $r = ZHive->new();
 my @hvs = $r->hv_list('@all');
 my $s = IO::Select->new();
 
-my $api_dir = Redmirror::Config->paths->varrun() . '/api/';
+my $api_dir = ZHive::Config->paths->varrun() . '/api/';
 
 umask(077);
 mkdir($api_dir);
@@ -129,7 +129,7 @@ while (1) {
 				STDOUT->fdopen($parent, 'w');
 				$parent->autoflush(1);
 				POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
-				exec(qw/redmirror-api --host/, $hv_servers{$hv_sock}->{hv_name}, 'api-worker');
+				exec(qw/zhive-api --host/, $hv_servers{$hv_sock}->{hv_name}, 'api-worker');
 			}
 			$child->autoflush(1);
 

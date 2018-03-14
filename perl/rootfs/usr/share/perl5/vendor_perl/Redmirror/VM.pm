@@ -1,44 +1,44 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::VM;
-use parent 'Redmirror::Object::XML';
+package ZHive::VM;
+use parent 'ZHive::Object::XML';
 
 use strict;
 use warnings;
 
-use Redmirror;
-use Redmirror::Config;
-use Redmirror::Common;
-use Redmirror::Exception;
-use Redmirror::API::Request;
-use Redmirror::Template;
-use Redmirror::Date;
-use Redmirror::Device;
-use Redmirror::Device::Disk;
-use Redmirror::VM::Snapshot;
-use Redmirror::Pacemaker;
-use Redmirror::Pacemaker::CIB;
+use ZHive;
+use ZHive::Config;
+use ZHive::Common;
+use ZHive::Exception;
+use ZHive::API::Request;
+use ZHive::Template;
+use ZHive::Date;
+use ZHive::Device;
+use ZHive::Device::Disk;
+use ZHive::VM::Snapshot;
+use ZHive::Pacemaker;
+use ZHive::Pacemaker::CIB;
 
 use Sys::Virt;
 use Sys::Hostname;
 
 ################################################################################
-### Redmirror Internal Methods #################################################
+### ZHive Internal Methods #################################################
 ################################################################################
 
 sub _class_api_methods
@@ -234,7 +234,7 @@ sub assign
 	}
 
 	my $cib = $args{cib};
-	$cib //= Redmirror::Pacemaker::CIB->new();
+	$cib //= ZHive::Pacemaker::CIB->new();
 
 	$args{score} //= 100;
 	$args{reason} //= 'migrate';
@@ -298,7 +298,7 @@ sub disable
 	my ($self, %args) = @_;
 
 	my $cib = $args{cib};
-	$cib //= Redmirror::Pacemaker::CIB->new();
+	$cib //= ZHive::Pacemaker::CIB->new();
 
 	if ($args{destroy}) {
 		$cib->pcs(qw/resource meta/, $self->{vm_name}, 'force_stop_once=true');
@@ -331,7 +331,7 @@ sub reboot
 
 	my $location = $self->locate();
 	if ($location ne hostname()) {
-		my $req = Redmirror::API::Request->new(host => $location);
+		my $req = ZHive::API::Request->new(host => $location);
 		my $r_vm = $req->add($self);
 		my $result = $r_vm->reboot();
 		async_send_requests($req);
@@ -347,7 +347,7 @@ sub reset
 
 	my $location = $self->locate();
 	if ($location ne hostname()) {
-		my $req = Redmirror::API::Request->new(host => $location);
+		my $req = ZHive::API::Request->new(host => $location);
 		my $r_vm = $req->add($self);
 		my $result = $r_vm->reset();
 		async_send_requests($req);
@@ -394,7 +394,7 @@ sub locate
 {
 	my $self = shift;
 
-	return Redmirror::Pacemaker->locate($self->{vm_name});
+	return ZHive::Pacemaker->locate($self->{vm_name});
 }
 
 sub is_active
@@ -558,9 +558,9 @@ sub libvirt_migrate
 		$self->throw("Missing required argument destination.");
 	}
 
-	my $r = Redmirror->new();
+	my $r = ZHive->new();
 	if (! $r->hv_list($dest)) {
-		$self->throw("The host $dest is not managed by Redmirror.");
+		$self->throw("The host $dest is not managed by ZHive.");
 	}
 
 	my $dom = $self->_sysvirt_dom();
@@ -595,7 +595,7 @@ sub libvirt_define
 {
 	my ($self, $xml) = @_;
 
-	my $virt = Redmirror::libvirt();
+	my $virt = ZHive::libvirt();
 	try {
 		$self->{_dom} = $virt->define_domain($xml);
 	};
@@ -882,7 +882,7 @@ sub find_devices
 	foreach my $dev_twig (@device_twigs) {
 		next if (defined($devtype) && $dev_twig->tag() ne $devtype);
 
-		my $device = Redmirror::Device->from_twig($dev_twig);
+		my $device = ZHive::Device->from_twig($dev_twig);
 
 		if ($device->match_dots(@match_list)) {
 			push (@devices_matched, $device);
@@ -1074,13 +1074,13 @@ sub import_xml
 	my $localhost = hostname();
 
 	# Note that $vm must exist as an object even though it does not yet exist in the cluster nor libvirt.
-	my $vm = Redmirror::VM->new(vm_name => $name);
+	my $vm = ZHive::VM->new(vm_name => $name);
 	$vm->libvirt_define($xml);
 
-	my $op_settings = Redmirror::Config->ocf->op();
-	my $cib = Redmirror::Pacemaker::CIB->new();
-	$cib->add(qw/resource create/, $name, 'ocf:redmirror:vm-drbd',
-			'config=' . Redmirror::Config->paths->libvirt->qemu() . "/$name.xml",
+	my $op_settings = ZHive::Config->ocf->op();
+	my $cib = ZHive::Pacemaker::CIB->new();
+	$cib->add(qw/resource create/, $name, 'ocf:zhive:vm-drbd',
+			'config=' . ZHive::Config->paths->libvirt->qemu() . "/$name.xml",
 			'hypervisor=qemu:///system',
 			'migration_transport=ssh',
 			qw/op monitor/,
@@ -1134,7 +1134,7 @@ sub snapshot
 
 	$self->libvirt_suspend() if $pause;
 
-	my $snap = Redmirror::VM::Snapshot->from_vm($self, %args);
+	my $snap = ZHive::VM::Snapshot->from_vm($self, %args);
 
 	$self->libvirt_resume() if $pause;
 
@@ -1262,7 +1262,7 @@ sub get_drbd_disks
 	my @drbds;
 	foreach my $disk (@disks) {
 		while (defined($disk)) {
-			if (ref($disk) eq 'Redmirror::Device::Disk::DRBD') {
+			if (ref($disk) eq 'ZHive::Device::Disk::DRBD') {
 				push(@drbds, $disk);
 				last;
 			}
@@ -1279,7 +1279,7 @@ sub get_pcs_attr
 {
 	my ($self, %opts) = @_;
 
-	return Redmirror::Pacemaker->resource_attr(%opts, resource => $self->{vm_name});
+	return ZHive::Pacemaker->resource_attr(%opts, resource => $self->{vm_name});
 }
 
 sub get_next_disk_letter
@@ -1364,7 +1364,7 @@ sub get_twig
 	return $twig;
 }
 
-# Redmirror::Object::XML calls Storable::dclone which breaks libvirt domain objects
+# ZHive::Object::XML calls Storable::dclone which breaks libvirt domain objects
 # so remove _dom and put it back later.
 sub TO_JSON
 {
@@ -1435,7 +1435,7 @@ sub _pcs_resource
 {
 	my ($cib, @args) = @_;
 
-	$cib //= 'Redmirror::Pacemaker';
+	$cib //= 'ZHive::Pacemaker';
 
 	$cib->pcs('resource', @args);
 
@@ -1503,7 +1503,7 @@ sub _update_config_date
 {
 	my ($self, %opts) = @_;
 	$opts{location} //= hostname();
-	$opts{cib} //= 'Redmirror::Pacemaker';
+	$opts{cib} //= 'ZHive::Pacemaker';
 
 	return $opts{cib}->pcs(qw/resource update/, $self->{vm_name},
 		'meta', "config_last_updated=$opts{location}," . time());
@@ -1542,7 +1542,7 @@ sub config_sync
 		$pcs_mod_epoch = time();
 	}
 
-	my $config = Redmirror::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml";
+	my $config = ZHive::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml";
 
 	my $config_mod_epoch;
 	if (-e $config) {
@@ -1554,16 +1554,16 @@ sub config_sync
 		}
 	}
 
-	my $r = Redmirror->new();
+	my $r = ZHive->new();
 	if ($location ne hostname() && $r->hv_list({ online => 'true' }, $location)) {
-			my $req = Redmirror::API::Request->new(host => $location);
+			my $req = ZHive::API::Request->new(host => $location);
 			my $r_vm = $req->add($self);
 			my $xml = $r_vm->libvirt_get_xml();
 			async_send_requests($req);
 			$xml = $req->result($xml);
 
-			# Indicate to redmirror-configd that it should not update config_last_updated.
-			if (open(my $fh, '>', Redmirror::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml.config_sync")) {
+			# Indicate to zhive-configd that it should not update config_last_updated.
+			if (open(my $fh, '>', ZHive::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml.config_sync")) {
 				close($fh);
 			}
 			$self->libvirt_define($xml);
@@ -1595,7 +1595,7 @@ sub _sysvirt_dom
 
 	return $self->{_dom} if defined $self->{_dom};
 
-	my $virt = Redmirror::libvirt();
+	my $virt = ZHive::libvirt();
 
 	try {
 		$self->{_dom} = $virt->get_domain_by_name($self->{vm_name});
@@ -1612,19 +1612,19 @@ __END__
 
 =head1 NAME
 
-Redmirror::VM - Manage virtual machine objects
+ZHive::VM - Manage virtual machine objects
 
 
 =head1 SYNOPSIS
 
-    use Redmirror::VM;
+    use ZHive::VM;
 
-    $vm = Redmirror::VM->get_vm_by_name($vm_name);
+    $vm = ZHive::VM->get_vm_by_name($vm_name);
 
 
 =head2 Parent
 
-L<Redmirror::Object::XML>
+L<ZHive::Object::XML>
 
 
 =head2 Methods
@@ -1678,7 +1678,7 @@ Options include:
 
 =item cib => I<$cib>
 
-I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
+I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1686,7 +1686,7 @@ $vm as part of a transaction.
 
 =item $vm->disable(%opts);
 
-Disable $vm, resulting in Redmirror issuing a shutdown.
+Disable $vm, resulting in ZHive issuing a shutdown.
 
 Options include:
 
@@ -1698,7 +1698,7 @@ Disable and force-stop the VM instead of gracefully shutting it down.
 
 =item cib => I<$cib>
 
-I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to disable
+I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to disable
 $vm as part of a transaction.
 
 =back
@@ -1730,7 +1730,7 @@ Options include:
 
 =item cib => I<$cib>
 
-I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to
+I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to
 enable $vm as part of a transaction.
 
 =back
@@ -1746,7 +1746,7 @@ Options include:
 
 =item cib => I<$cib>
 
-I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to
+I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to
 enable $vm as part of a transaction.
 
 =back
@@ -1762,7 +1762,7 @@ Options include:
 
 =item cib => I<$cib>
 
-I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
+I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 
@@ -1805,7 +1805,7 @@ a detailed textual description.
 =item $vm->delete(I<%opts>);
 
 Delete $vm. When a VM is deleted, its XML is back up to
-/var/lib/redmirror/shared/snapshots/xml/<date>_deleted_<vm_name>.xml
+/var/lib/zhive/shared/snapshots/xml/<date>_deleted_<vm_name>.xml
 and each attached DRBD lower-level device is renamed to
 <date>_deleted_<name>.
 
@@ -1815,7 +1815,7 @@ Options include:
 
 =item cib => I<$cib>
 
-I<$cib> is a L<Redmirror::Pacemaker::CIB> object which can be passed to enable
+I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 =back
@@ -1885,7 +1885,7 @@ success, otherwise throws.
 =item $vm->libvirt_update_device([{ config_only => 1 }, ]I<$device>);
 
 Update I<$device> attached to $vm. This method uses the modified XML
-of I<$device>. See the perldoc for the appropriate L<Redmirror::Device>::*
+of I<$device>. See the perldoc for the appropriate L<ZHive::Device>::*
 object for methods used to update device definitions. If config_only is
 set, only update the config.
 
@@ -1957,7 +1957,7 @@ Set the maximum vcpus to I<$vcpus>. Updates the inactive config.
 =item $vm->set_boot_order->(I<@devices>);
 
 Set the boot order for $vm using I<@devices>. Boot order is set in
-array order. I<@devices> is an array of L<Redmirror::Device>::* objects.
+array order. I<@devices> is an array of L<ZHive::Device>::* objects.
 Devices that do not support a boot order will silently ignore the setting.
 
 
@@ -1969,7 +1969,7 @@ devices using $vm->find_devices() will be commited using this method.
 
 =item my @devices = $vm->find_devices(I<$type>, I<@filters>);
 
-Returns a list of L<Redmirror::Device>::* objects of I<$type> filtered
+Returns a list of L<ZHive::Device>::* objects of I<$type> filtered
 by I<@filters>. I<$type> is the type of device, such as disk or
 interface. If you wish to find devices of all types, I<$type> can be
 set to undef. I<@filters> is in the format [I<dot_hash>=]I<value>.
@@ -1990,7 +1990,7 @@ Alias for $vm->update_devices(I<@args>);
 =item $vm->attach_devices(I<@devices>);
 
 Attach each device in I<@devices> to $vm. I<@devices> is an array
-of L<Redmirror::Device>::* objects.
+of L<ZHive::Device>::* objects.
 
 
 =item $vm->attach_device(I<@devices>);
@@ -2001,7 +2001,7 @@ Alias for $vm->attach_devices(I<@devices>);
 =item $vm->detach_devices(I<@devices>);
 
 Detach each device in I<@devices> from $vm. I<@devices> is an array of
-L<Redmirror::Device>::* objects.
+L<ZHive::Device>::* objects.
 
 
 =item $vm->detach_device(I<@devices>);
@@ -2009,11 +2009,11 @@ L<Redmirror::Device>::* objects.
 Alias for $vm->detach_devices(<@devices>);
 
 
-=item my $vm = Redmirror::VM->import_xml(I<$xml>, I<@devices>);
+=item my $vm = ZHive::VM->import_xml(I<$xml>, I<@devices>);
 
-Define and import new L<Redmirror::VM> object using I<$xml>. I<$xml>
+Define and import new L<ZHive::VM> object using I<$xml>. I<$xml>
 can be either text or an L<XML::Twig> object. I<@devices> is a list
-L<Redmirror::Device>::* objects.
+L<ZHive::Device>::* objects.
 
 
 =item $vm->snapshot(I<%opts>);
@@ -2026,7 +2026,7 @@ Allowed options are:
 
 =item date => I<date>
 
-Date used for the snapshot, must be a L<Redmirror::Date> object if defined.
+Date used for the snapshot, must be a L<ZHive::Date> object if defined.
 
 =item tag => I<tag>
 
@@ -2054,9 +2054,9 @@ Activate each disk attached to $vm.
 Deactivate each disk attached to $vm.
 
 
-=item my $vm = Redmirror::VM->get_vm_by_name(I<$vm_name>);
+=item my $vm = ZHive::VM->get_vm_by_name(I<$vm_name>);
 
-Returns a L<Redmirror::VM> object of the name I<$vm_name> if it exists,
+Returns a L<ZHive::VM> object of the name I<$vm_name> if it exists,
 otherwise returns undef.
 
 
@@ -2073,7 +2073,7 @@ started. Note that this resets on migration since it is a new process.
 
 =item my @disks = $vm->get_disks();
 
-Returns an array of L<Redmirror::Device::Disk>::* objects that are
+Returns an array of L<ZHive::Device::Disk>::* objects that are
 attacked to $vm.
 
 
@@ -2084,7 +2084,7 @@ Returns the number of disks that are attached to $vm.
 
 =item my @drbds = $vm->get_drbd_disks();
 
-Returns an array of L<Redmirror::Device::Disk::DRBD> objects. If there
+Returns an array of L<ZHive::Device::Disk::DRBD> objects. If there
 are disks attached to $vm that are not DRBDs but have a lower level device
 of a DRBD (Such as LUKS), the lower level DRBD device will be returned.
 
@@ -2093,7 +2093,7 @@ of a DRBD (Such as LUKS), the lower level DRBD device will be returned.
 
 Returns the cached libvirt XML definition of $vm. Use libvirt_get_xml()
 to referesh the cache. Internally, get_xml() uses the parent class
-L<Redmirror::Object::XML>::get_xml() which maintains the cache inside
+L<ZHive::Object::XML>::get_xml() which maintains the cache inside
 of an L<XML::Twig::Elt> object.
 
 

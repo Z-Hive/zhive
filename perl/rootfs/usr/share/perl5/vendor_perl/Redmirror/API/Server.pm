@@ -1,22 +1,22 @@
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
-# This file is part of Redmirror.
+# This file is part of ZHive.
 #
-# Redmirror is free software: you can redistribute it and/or modify
+# ZHive is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Redmirror is distributed in the hope that it will be useful,
+# ZHive is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Redmirror.  If not, see <http://www.gnu.org/licenses/>.
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package Redmirror::API::Server;
-use parent 'Redmirror::API';
+package ZHive::API::Server;
+use parent 'ZHive::API';
 
 use warnings;
 use strict;
@@ -59,7 +59,7 @@ sub _do_api_call
 	}
 	else {
 		# Prevent the for loop from processing requests, but return the response exception:
-		$resp[0] = { exception => Redmirror::Exception->new(message => "Invalid request type: " . ref($request)) };
+		$resp[0] = { exception => ZHive::Exception->new(message => "Invalid request type: " . ref($request)) };
 		$request = [];
 	}
 
@@ -86,14 +86,14 @@ sub _do_api_call
 			}
 			else {
 				my $orig_request = $request->[$req->{ret_obj_idx}];
-				my $e = Redmirror::Exception->new(message => "(ret_obj_idx=$req->{ret_obj_idx}) as returned by $orig_request->{function}() is an array with " . scalar(@$retval) . " elements, cannot use it as a returned object.", data => [ $orig_request, $retval, $req ]);
+				my $e = ZHive::Exception->new(message => "(ret_obj_idx=$req->{ret_obj_idx}) as returned by $orig_request->{function}() is an array with " . scalar(@$retval) . " elements, cannot use it as a returned object.", data => [ $orig_request, $retval, $req ]);
 				$resp->{exception} = $e;
 				last;
 			}
 		}
 
 		if (! defined($object)) {
-			my $e = Redmirror::Exception->new(message => "Object is undefined for request undef->$req->{function}()");
+			my $e = ZHive::Exception->new(message => "Object is undefined for request undef->$req->{function}()");
 			if ($request_options->{ignore_undef_objects}) {
 				$resp->{ignored_exception} = $e;
 				next;

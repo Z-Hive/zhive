@@ -1,8 +1,8 @@
 #!/bin/bash
 
 SSH_HOST="hvtest2"
-PACKAGES="redmirror:base redmirror-thintools:thintools redmirror-luks:luks redmirror-testing:testing perl-Redmirror:perl"
-BASEDIR="/usr/src/redmirror-git/"
+PACKAGES="zhive:base zhive-thintools:thintools zhive-luks:luks zhive-testing:testing perl-ZHive:perl"
+BASEDIR="/usr/src/zhive-git/"
 
 for p in $PACKAGES; do
 	RPMPKG=$(echo $p |cut -d : -f1)
