@@ -438,32 +438,6 @@ sub state_reason
 	return $_sysvirt_vm_state_reason{$state}->{$reason};
 }
 
-sub libvirt_migrate
-{
-	my ($self, $dest) = @_;
-
-	if (! defined($dest)) {
-		$self->throw("Missing required argument destination.");
-	}
-
-	my $r = Redmirror->new();
-	if (! $r->hv_list($dest)) {
-		$self->throw("The host $dest is not managed by Redmirror.");
-	}
-
-	my $dom = $self->_sysvirt_dom();
-	try {
-		$dom->migrate_to_uri("qemu+ssh://$dest/system", {},
-		    Sys::Virt::Domain::MIGRATE_LIVE |
-			Sys::Virt::Domain::MIGRATE_PEER2PEER |
-			Sys::Virt::Domain::MIGRATE_TUNNELLED);
-
-	};
-	catch {
-		$self->throw("Failed to start $self->{vm_name}.");
-	};
-}
-
 sub libvirt_create
 {
 	my $self = shift;
@@ -480,22 +454,6 @@ sub libvirt_create
 	return 1;
 }
 
-sub libvirt_destroy
-{
-	my $self = shift;
-
-	my $dom = $self->_sysvirt_dom();
-
-	try {
-		$dom->destroy();
-	};
-	catch {
-		$self->throw("Failed to destroy $self->{vm_name}.");
-	};
-
-	return 1;
-}
-
 sub libvirt_shutdown
 {
 	my $self = shift;
@@ -507,6 +465,22 @@ sub libvirt_shutdown
 	};
 	catch {
 		$self->throw("Failed to shutdown $self->{vm_name}.");
+	};
+
+	return 1;
+}
+
+sub libvirt_destroy
+{
+	my $self = shift;
+
+	my $dom = $self->_sysvirt_dom();
+
+	try {
+		$dom->destroy();
+	};
+	catch {
+		$self->throw("Failed to destroy $self->{vm_name}.");
 	};
 
 	return 1;
@@ -574,6 +548,32 @@ sub libvirt_reset
 	};
 
 	return 1;
+}
+
+sub libvirt_migrate
+{
+	my ($self, $dest) = @_;
+
+	if (! defined($dest)) {
+		$self->throw("Missing required argument destination.");
+	}
+
+	my $r = Redmirror->new();
+	if (! $r->hv_list($dest)) {
+		$self->throw("The host $dest is not managed by Redmirror.");
+	}
+
+	my $dom = $self->_sysvirt_dom();
+	try {
+		$dom->migrate_to_uri("qemu+ssh://$dest/system", {},
+		    Sys::Virt::Domain::MIGRATE_LIVE |
+			Sys::Virt::Domain::MIGRATE_PEER2PEER |
+			Sys::Virt::Domain::MIGRATE_TUNNELLED);
+
+	};
+	catch {
+		$self->throw("Failed to start $self->{vm_name}.");
+	};
 }
 
 sub libvirt_undefine
@@ -1821,6 +1821,18 @@ $vm as part of a transaction.
 =back
 
 
+=item $vm->libvirt_create();
+
+Start $vm. Connects to libvirt directly. Returns 1 on success,
+otherwise throws.
+
+
+=item $vm->libvirt_shutdown();
+
+Shutdown $vm. Connects to libvirt directly. Returns 1 on success,
+otherwise throws.
+
+
 =item $vm->libvirt_destroy();
 
 Destroy $vm. Connects to libvirt directly. Returns 1 on success,
@@ -1849,6 +1861,13 @@ success, otherwise throws.
 
 Reset $vm. Connects to libvirt directly. Returns 1 on
 success, otherwise throws.
+
+
+=item $vm->libvirt_migrate(I<$dest>);
+
+Migrate $vm to I<$dest>. Connects to libvirt directly. Note that you need
+to make sure all devices associated with $vm are active and available
+on I<$dest> prior to migration. Returns 1 on success, otherwise throws.
 
 
 =item $vm->libvirt_undefine();

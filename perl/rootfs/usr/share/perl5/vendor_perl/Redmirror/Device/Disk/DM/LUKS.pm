@@ -207,6 +207,18 @@ Resize lower level device and then $luks
 
 Returns the lower level device of $luks
 
+
+=item $luks->activate();
+
+Unlock $luks as /dev/mapper/$luks->{name}-luks. Activates lower level
+devices prior to attempt to unlock the volume.
+
+
+=item $luks->deactivate();
+
+Lock $luks and then deactivate the lower level devices.
+
+
 =back
 
 See L<Redmirror::Device::Disk::DM> for more available methods

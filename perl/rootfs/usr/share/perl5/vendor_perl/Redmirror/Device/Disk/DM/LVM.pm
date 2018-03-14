@@ -247,6 +247,13 @@ Name of snapshots.
 Comma separated list of fields to include in the lvs output. For example,
 'lv_full_name,data_percent'.
 
+=item field_data => I<\%field_data>
+
+If specified, the passed hashref will be populated with the fields data
+from the fields passed by "fields" for each logical volume found. For
+example, if you pass fields => data_percent, then field_data will be
+populated with $field_data->{I<lv_name>}->{data_percent} for each LV.
+
 =item select => I<expression>
 
 Return logical volumes based on certain parameters. For

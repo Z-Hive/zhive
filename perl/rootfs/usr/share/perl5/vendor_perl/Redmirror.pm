@@ -1046,7 +1046,7 @@ sub vm_migrate
 	my @vms = $self->vm_list({ started => 1 }, @vm_names);
 
 	if (!@vms) {
-		$self->throw("No running VMs found for the given names. Did you mean vm-assign?");
+		$self->throw("No running VMs found in a clean state for the given name(s). Make sure that the VM(s) are not failed or unmanaged");
 	}
 
 	if (defined($opts->{host})) {

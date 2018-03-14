@@ -817,6 +817,20 @@ sub snapshot
 	return $host_devices ? 1 : 0;
 }
 
+sub activate
+{
+	my $self = shift;
+
+	return $self->primary();
+}
+
+sub deactivate
+{
+	my $self = shift;
+
+	return $self->secondary();
+}
+
 sub pre_attach
 {
 	my ($self, $vm) = @_;
@@ -837,20 +851,6 @@ sub post_detach
 	my $ll_dev = $self->get_ll_dev();
 
 	return $self->secondary() && $ll_dev->post_detach();
-}
-
-sub activate
-{
-	my $self = shift;
-
-	return $self->primary();
-}
-
-sub deactivate
-{
-	my $self = shift;
-
-	return $self->secondary();
 }
 
 sub ll_dev_snapshot
@@ -1177,6 +1177,20 @@ Same as $drbd->primary()
 Same as $drbd->secondary()
 
 
+=item $drbd->pre_attach(I<$vm>);
+
+Prepares $drbd to be attached to I<$vm>. if I<$vm> is running,
+pre_attach() will be called on the lower level devices of $drbd and it
+will be primaried. It also up-calls pre_attach() on L<Redmirror::Disk>
+to receive a drive letter.
+
+
+=item $drbd->post_detach();
+
+Runs $drbd->secondary() and then calls post_detach on its lower level
+device.
+
+
 =item $ll_dev_hashref = $drbd->ll_dev_snapshot(%opts);
 
 Snapshot the ll_devs of $drbd. Returns a hash of lower level devices as {
@@ -1343,6 +1357,11 @@ Returns an array of remote hosts if wantarray, otherwise returns the first detec
 Return the port of $drbd
 
 
+=item my $ko_count = $drbd->get_ko_count();
+
+Return the ko_count of $drbd
+
+
 =item my $minor = $drbd->get_minor();
 
 Return the minor of $drbd
@@ -1413,5 +1432,15 @@ Change the net options of $drbd. Format is I<option> => I<value>. See L<drbd.con
 =item my $drbds = Redmirror::Device::Disk::DRBD::sh_status();
 
 Returns a hashref of the status of all DRBDs in the format $drbds->{I<res>}->{I<var>} = I<val>
+
+
+=item my $xml = Redmirror::Device::Disk::DRBD::dump_xml_common()
+
+Returns the XML of /etc/drbd.d/global_common.conf
+
+
+=item my $xml = Redmirror::Device::Disk::DRBD::dump_xml_all()
+
+Returns the XML of all DRBD resources
 
 =back
