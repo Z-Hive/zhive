@@ -43,6 +43,7 @@ sub lv_list
 	my $snap_date_max = delete($args{date_max});
 	my $lvs_select = delete($args{select});
 	my $fields = delete($args{fields});
+	my $field_data = delete($args{field_data});
 
 	my @paths;
 	if (defined($args{path})) {
@@ -60,7 +61,11 @@ sub lv_list
 	delete($args{path});
 
 	my $lvs_fields = "lv_name,lv_layout,vg_name," . join(",", keys(%args));
-	$lvs_fields .= ",$fields" if $fields;;
+	my @fields;
+	if ($fields) {
+		@fields = split(',', $fields);
+		$lvs_fields .= ",$fields";
+	}
 
 	my $json = _lvs(
 					defined($lvs_fields) ? ('--options', $lvs_fields) : (),
@@ -117,12 +122,14 @@ sub lv_list
 			my $class = detect_class($lv);
 			my %new_args = (name => $lv->{lv_name}, vg => $lv->{vg_name});
 
-			if ($class eq 'Redmirror::Device::Disk::DM::LVM::LV::Thinpool') {
-				$new_args{data_percent} = $lv->{data_percent};
-				$new_args{metadata_percent} = $lv->{metadata_percent};
-			}
+			my $obj = $class->new(%new_args);
+			push(@ret, $obj);
 
-			push(@ret, $class->new(%new_args));
+			if ($field_data) {
+				foreach my $field (@fields) {
+					$field_data->{$obj}->{$field} = $lv->{$field};
+				}
+			}
 		}
 	}
 

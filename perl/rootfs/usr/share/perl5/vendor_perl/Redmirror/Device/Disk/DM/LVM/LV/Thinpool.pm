@@ -40,8 +40,6 @@ sub _class_vars
 
 	return {
 		%{ $self->SUPER::_class_vars() },
-		data_percent => 'float_t',
-		metadata_percent => 'float_t'
 	};
 }
 
@@ -88,30 +86,6 @@ sub get_tmeta
 	my $self = shift;
 
 	return Redmirror::Device::Disk->detect(path => $self->get_path() . '_tmeta');
-}
-
-sub get_data_percent
-{
-	my $self = shift;
-
-	return $self->{data_percent} if defined($self->{data_percent});
-
-	my $o = popen(qw/lvs --noheading -o data_percent/, $self->get_path());
-	chomp($o);
-
-	return $self->{data_percent} = $o;
-}
-
-sub get_metadata_percent
-{
-	my $self = shift;
-
-	return $self->{metadata_percent} if defined($self->{metadata_percent});
-
-	my $o = popen(qw/lvs --noheading -o metadata_percent/, $self->get_path());
-	chomp($o);
-
-	return $self->{metadata_percent} = $o;
 }
 
 1;
@@ -165,16 +139,6 @@ Returns the chunksize (in bytes) of $thinpool.
 
 Returns the tmeta of $thinpool as a
 L<Redmirror::Device::Disk::DM::LVM::LV> object.
-
-
-=item my $data_percent = $thinpool->get_data_percent();
-
-Returns the thinpool's used data percentage.
-
-
-=item my $metadata_percent = $thinpool->get_metadata_percent();
-
-Returns the thinpool's used metadata percentage.
 
 
 =back

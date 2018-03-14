@@ -41,9 +41,11 @@ if (!@ARGV && !$opts{show_all}) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
+my $field_data = {};
 my %list_opts = (
 	select => "lv_layout = pool",
-	fields => 'lv_full_name,data_percent,metadata_percent'
+	fields => 'lv_full_name,data_percent,metadata_percent,lv_size,lv_metadata_size',
+	field_data => $field_data
 );
 
 foreach my $vol (@ARGV) {
@@ -61,9 +63,15 @@ if ($opts{json}) {
 	print to_json([ @pools ], { pretty => 1, convert_blessed => 1 });
 }
 else {
-	printf("%-25s %-6s %-6s\n", 'Pool', 'Data%', 'Meta%') if @pools;
+	printf("%-25s  %-9s  %-6s   %-9s  %-6s\n",
+		'Pool', 'Data Size', 'Data %', 'Meta Size', 'Meta %') if @pools;
 	foreach my $pool (@pools) {
-		printf("%-25s %6s %6s\n", $pool->get_path(), $pool->get_data_percent(), $pool->get_metadata_percent());
+		my $fd = $field_data->{$pool};
+		printf("%-25s  %9s  %6s   %9s  %6s\n",
+			$pool->get_path(),
+			$fd->{lv_size},	$fd->{data_percent},
+			$fd->{lv_metadata_size}, $fd->{metadata_percent}
+		);
 	}
 }
 
