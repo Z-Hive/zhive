@@ -49,26 +49,29 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	* VM
-		* create activate_disks
-	* Disks
-		* create activate (e.g. disk->activate())
-		* document pre_attach/post_detach
+	Documention:
+		need documention for activate/deactivate in LUKS
+		need documention for dump_xml_common and get_ko_count in DRBD
+		need documention for libvirt_migrate, libvirt_create, and libvirt_shutdown in VM
 
-	* systemd service for redmirror-pre-pacemaker
-		* depend on systemd-logind
-		* We do not wish systemd-logind to shutdown before all VMs have
+		[root@hvtest1 ~]# vm-migrate foo2
+		Error: No running VMs found for the given names. Did you mean vm-assign?
+
+		or failed/unmanaged
+
+	* LVM
+		* Document field_data in lv_list
+
+	* Disks
+		* document pre_attach/post_detach
 
 	* drbd global conf
 		* c-min-rate - set to 0 and document
 
-	* Troubleshot redmirror-unison issues
+	* Test unison on fresh install (log permissions, etc)
 
 	* Look at libvirt-guests.sh:
 		* How does it spam the screen on shutdown?
-
-	* pool-list
-		* Should filtered parameters be included in the objects? (i.e. data_percent added to object)
 
 	* redmirror-apid
 		* spins when remote host is up but key changed
