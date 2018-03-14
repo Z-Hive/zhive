@@ -1,3 +1,4 @@
+2f793a6 rpmbuild zhive-thintools-1.5-2.el7
 4c92ae2 rpmbuild zhive-luks-1.5-3.el7
 05f6cb4 rpmbuild zhive-1.5-4.el7
 40b9367 Rename from Redmirror to ZHive part 2: Added 'Obsoletes: PACKAGE' in each mkspec
