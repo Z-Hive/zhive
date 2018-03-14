@@ -1,3 +1,4 @@
+d1cb7f2 rpmbuild redmirror-perl-1.5-3
 fbf8262 rpmbuild redmirror-1.5-3.el7
 b6538d3 Redmirror::Device::Disk::DM::LVM * Added field_data option to lv_list to populate a hashref field specified   from the 'fields' option
 67ef723 Updated TODO
