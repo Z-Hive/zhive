@@ -49,26 +49,8 @@ Release:
 			* Redmirror::HV
 			* Redmirror
 
-	Documention:
-		need documention for activate/deactivate in LUKS
-		need documention for dump_xml_common and get_ko_count in DRBD
-		need documention for libvirt_migrate, libvirt_create, and libvirt_shutdown in VM
-
-		[root@hvtest1 ~]# vm-migrate foo2
-		Error: No running VMs found for the given names. Did you mean vm-assign?
-
-		or failed/unmanaged
-
-	* LVM
-		* Document field_data in lv_list
-
-	* Disks
-		* document pre_attach/post_detach
-
 	* drbd global conf
 		* c-min-rate - set to 0 and document
-
-	* Test unison on fresh install (log permissions, etc)
 
 	* Look at libvirt-guests.sh:
 		* How does it spam the screen on shutdown?
