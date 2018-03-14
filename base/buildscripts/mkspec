@@ -11,6 +11,7 @@ echo 'Group: Application'
 echo 'License: Restricted'
 echo 'Prefix: /'
 echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
+echo 'Obsoletes: redmirror'
 echo "Requires: perl(ZHive) >= $VERSION"
 echo "Requires: zhive-luks >= $VERSION"
 echo "Requires: zhive-thintools >= $VERSION"
