@@ -1,3 +1,6 @@
+b6538d3 Redmirror::Device::Disk::DM::LVM * Added field_data option to lv_list to populate a hashref field specified   from the 'fields' option
+67ef723 Updated TODO
+0c653dc rpmbuild redmirror-perl-1.5-2.el7
 719c121 rpmbuild redmirror-1.5-2.el7
 7d67498 /usr/bin/redmirror /usr/libexec/vm-config-sync * Renamed _config_sync -> config_sync
 2f29b71 Updated TODO and RATIONALE
