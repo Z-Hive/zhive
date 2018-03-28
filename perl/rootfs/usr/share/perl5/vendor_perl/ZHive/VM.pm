@@ -552,7 +552,9 @@ sub libvirt_reset
 
 sub libvirt_migrate
 {
-	my ($self, $dest) = @_;
+	my ($self, $dest, $opts) = @_;
+
+	$opts //= 0;
 
 	if (! defined($dest)) {
 		$self->throw("Missing required argument destination.");
@@ -568,12 +570,14 @@ sub libvirt_migrate
 		$dom->migrate_to_uri("qemu+ssh://$dest/system", {},
 		    Sys::Virt::Domain::MIGRATE_LIVE |
 			Sys::Virt::Domain::MIGRATE_PEER2PEER |
-			Sys::Virt::Domain::MIGRATE_TUNNELLED);
-
+			Sys::Virt::Domain::MIGRATE_TUNNELLED |
+			$opts);
 	};
 	catch {
 		$self->throw("Failed to start $self->{vm_name}.");
 	};
+
+	return 1;
 }
 
 sub libvirt_undefine
@@ -1335,6 +1339,20 @@ sub get_disk_paths
 	return @paths;
 }
 
+sub has_luks
+{
+	my $self = shift;
+
+	my @disks = $self->get_disks();
+	foreach my $disk (@disks) {
+		if (ref($disk) eq 'ZHive::Device::Disk::DM::LUKS') {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
 ################################################################################
 ### Overloaded Methods #########################################################
 ################################################################################
@@ -1863,11 +1881,14 @@ Reset $vm. Connects to libvirt directly. Returns 1 on
 success, otherwise throws.
 
 
-=item $vm->libvirt_migrate(I<$dest>);
+=item $vm->libvirt_migrate(I<$dest>[, I<$opts>]);
 
 Migrate $vm to I<$dest>. Connects to libvirt directly. Note that you need
 to make sure all devices associated with $vm are active and available
-on I<$dest> prior to migration. Returns 1 on success, otherwise throws.
+on I<$dest> prior to migration. I<$opts> is a collection of
+L<Sys::Virt::Domain> migrate options or'd together. See "MIGRATE
+OPTIONS" in L<Sys::Virt::Domain> for more information. Returns 1 on
+success, otherwise throws.
 
 
 =item $vm->libvirt_undefine();

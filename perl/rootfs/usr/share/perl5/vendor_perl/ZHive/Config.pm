@@ -49,6 +49,13 @@ our $global_config = {
 	gpg => {
 		daemon_file				=> '/dev/shm/gpg.sh',
 	},
+	luks => {
+		hash					=> undef,
+		cipher					=> undef,
+		key_size				=> undef,
+		iter_time				=> 10,
+		use_random				=> 0,
+	},
 	drbd => {
 		al_stripes				=> 1,
 		al_stripe_size_kb		=> 64,
@@ -346,9 +353,8 @@ Currently the configuration tree, including default values, looks likes
 this as a Perl hash, but zhive.conf is respresented in JSON (Note
 that JSON requires escaping '\' as '\\'):
 
-=back
-
 =begin text
+
 {
 	lvm =>  {
 		pool_default			=> undef,
@@ -362,6 +368,13 @@ that JSON requires escaping '\' as '\\'):
 	},
 	gpg => {
 		daemon_file				=> '/dev/shm/gpg.sh',
+	},
+	luks => {
+		hash					=> undef,
+		cipher					=> undef,
+		key_size				=> undef,
+		iter_time				=> 10,
+		use_random				=> 0,
 	},
 	drbd => {
 		al_stripes				=> 1,
@@ -435,4 +448,7 @@ that JSON requires escaping '\' as '\\'):
 		CONCURRENT_MIGRATIONS	=> 4,
 	}
 }
+
 =end text
+
+=back

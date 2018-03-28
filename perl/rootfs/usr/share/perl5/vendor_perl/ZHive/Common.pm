@@ -34,7 +34,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 read_json popen popen3 pid_find Error);
+	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 read_json pipeline_exec popen popen3 pid_find Error);
 	@EXPORT_OK = (@EXPORT);
 }
 
@@ -236,6 +236,31 @@ sub get_sys_mem_kb
 	}
 }
 
+sub pipeline_exec
+{
+	my @pipe = @_;
+
+	my $p = shift(@pipe);
+	if (scalar(@pipe) == 0) {
+		exec(@$p);
+	}
+
+	# Set up a pipe into the child
+	pipe(my $r, my $w);
+
+	if (fork()) {
+		close($w);
+		open(STDIN, '<&', $r);
+		pipeline_exec(@pipe);
+	}
+	close($r);
+
+	# Redirect stdout into the writing side of the pipe and exec so
+	# we pipe into the child.
+	open(STDOUT, '>&', $w);
+	exec(@$p);
+}
+
 sub popen
 {
 	my @args = @_;
@@ -279,8 +304,8 @@ sub popen3
 {
 	my ($cmd, $stdin, $stdout, $stderr) = @_;
 
-	if (ref($cmd) ne 'ARRAY') {
-		throw("popen3: First argument must be an array.");
+	if (ref($cmd) ne 'ARRAY' && ref($cmd) ne 'CODE') {
+		throw("popen3: First argument must be an array or code ref.");
 	}
 
 	throw('$stdout must be a scalar or glob ref') if defined($stdout) && (!ref($stdout) || (ref($stdout) ne 'SCALAR' && ref($stdout) ne 'GLOB'));
@@ -324,7 +349,19 @@ sub popen3
 		if (!defined(&DB::sub)) {
 			POSIX::close($_) for 3 .. 25;
 		}
-		exec(@$cmd);
+
+		if (ref($cmd) eq 'ARRAY') {
+			if (ref($cmd->[0]) eq 'ARRAY') {
+				pipeline_exec(@$cmd);
+			}
+			else {
+				exec(@$cmd);
+			}
+		}
+		elsif (ref($cmd) eq 'CODE') {
+			exit $cmd->();
+		}
+
 		exit 0;
 	}
 
@@ -532,6 +569,21 @@ Reads the file I<$conf> returns a hash of its contents. If the file does
 not exist or the contents is not valid JSON, read_json() will throw.
 
 
+=item my $fh = pipeline_exec(I<@cmds>);
+
+Takes an array of commands in the form of array refs and pipes the output
+of each command into the input of the subsequent command. Returns the
+file handle of the output of the last command run in the sequence. Note
+that this will exec(), replacing the running process, so fork() before
+you use it.
+
+Example:
+
+  pipeline_exec([ qw/ls -al/ ], [ qw/grep foo/ ]);
+
+The above will exec `ls -al` and pipe the output to `grep foo`.
+
+
 =item my $output = popen(I<@cmd>);
 
 Retrieve the output of a command and comma separated list of
@@ -554,6 +606,22 @@ provide process information.
 
 If I<$stdin> is undef or '', then STDIN is closed to the child.
 
+
+=item my $output = popen3([ [ I<@cmd1> ], ... ], I<$stdin>, I<\$stdout>, I<\$stderr>);
+
+Same as above, but if the first argument is an array of arrays, then it
+will run the commands as a pipeline using L<pipeline_exec()>.
+
+Example:
+
+  $output = popen3([ [ 'ls' ], [ 'grep', 'foo' ] ]);
+
+This is effectively the same as
+
+  $output = `ls |grep foo`;
+
+
+However, popen3 does not invoke the shell and has secure argument passing.
 
 =item my @pids = pid_find(I<$regex>);
 

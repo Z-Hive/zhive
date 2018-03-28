@@ -21,9 +21,9 @@ use parent 'ZHive::Device::Disk::DM';
 use strict;
 use warnings;
 
-use ZHive::Date;
 use ZHive::Config;
 use ZHive::Common;
+use ZHive::Exception;
 
 use File::Copy;
 
@@ -45,6 +45,106 @@ sub _class_vars
 ### Class Methods ##############################################################
 ################################################################################
 
+sub format
+{
+	require JSON;
+
+	my ($class, $ll_dev, %opts) = @_;
+
+	if (! ref($ll_dev) || ref($ll_dev) !~ m!^ZHive::Device::Disk!) {
+		throw("Missing required argument ZHive::Device::Disk object.");
+	}
+
+	my $ll_dev_name = $ll_dev->get_name();
+	my $ll_dev_path = $ll_dev->get_path();
+
+	if (! $opts{force}) {
+		my $dev_info = popen(qw/file --special-files --brief --dereference/, $ll_dev_path);
+		chomp($dev_info);
+
+		if ($dev_info ne "data") {
+			throw("Device $ll_dev_path has content! Refusing to format without specifying force.");
+		}
+	}
+
+	# Build path to key file and verify it doesn't exist unless force is specified
+	my $key_file = ZHive::Config->paths->gpg->key_dir() . "/$ll_dev_name.gpg";
+	if (! $opts{force} && -e $key_file) {
+		throw("Key file for $ll_dev_name already exists! Refusing to rewrite without specifying force.");
+	}
+	else {
+		unlink($key_file);
+	}
+
+	my $user = ZHive::Config->legacy_bash->GPG_USER();
+	if (! defined($user)) {
+		throw("Could not determine GPG Agent user.");
+	}
+
+	_setup_agent_env();
+
+	my ($out, $err);
+	popen3([ [ qw(dd if=/dev/urandom bs=1024 count=1) ], [ qw(base64 --wrap=0) ],
+			[ qw(gpg --quiet --encrypt --local-user), $user, '--recipient', $user, '--output', $key_file ] ],
+		undef, \$out, \$err);
+	my $rc = $?;
+
+	if (($rc >> 8) != 0) {
+		throw("Failed to generate key for $ll_dev_name: $err");
+	}
+
+	my $conf_opts = ZHive::Config->luks()->{config_hash};
+	# use_random is a flag, so delete it unless it is set to 1.
+	if (! $conf_opts->{'use_random'}) {
+		delete($conf_opts->{'use_random'});
+	}
+
+	my %format_opts;
+	my @format_opts;
+	foreach my $opt (keys(%$conf_opts)) {
+		# Let %opts override configured options.
+		$format_opts{$opt} = $opts{$opt};
+		$format_opts{$opt} //= $conf_opts->{$opt};
+
+		if (defined($format_opts{$opt})) {
+			my $o = $opt;
+			# It's easier to use hash keys that have
+			# underscores, but the options use dashes so
+			# convert underscores to dashes.
+			$o =~ s/_/-/g;
+
+			push(@format_opts, "--$o");
+
+			# If the option is 'use-random', it is just a
+			# flag and doesn't take an argument, so don't push
+			# the argument onto the options list.
+			if ($o ne 'use-random') {
+				push(@format_opts, $format_opts{$opt});
+			}
+		}
+	}
+
+	popen3([ [qw(gpg --quiet --batch --no-tty --decrypt), $key_file ],
+			[ qw(cryptsetup luksFormat --force-password), @format_opts, $ll_dev_path, '-' ] ],
+		undef, \$out, \$err);
+	$rc = $?;
+
+	if (($rc >> 8) != 0) {
+		throw("Failed to luksFormat $ll_dev_name: $err");
+	}
+
+	my $conf = ZHive::Config->paths->gpg->config_dir() . "$ll_dev_name.json";
+	if (open(my $fh, '>', $conf)) {
+		print $fh JSON::to_json({ ll_dev => $ll_dev_path }, { pretty => 1 });
+		close($fh);
+	}
+	else {
+		throw("Failed to write to configuration file $conf: $!");
+	}
+
+	return $class->detect(path => "/dev/mapper/$ll_dev_name-luks");
+}
+
 sub activate
 {
 	my $self = shift;
@@ -55,35 +155,7 @@ sub activate
 	}
 	$ll_dev->activate();
 
-	my $daemon_file = ZHive::Config->gpg->daemon_file();
-	my $key_dir = ZHive::Config->paths->gpg->key_dir();
-
-	if (! -e $daemon_file) {
-		$self->throw("No daemon file found. Is the GPG agent running?");
-	}
-
-	my $daemon_info;
-	if (open(my $fh, '<', $daemon_file)) {
-		$daemon_info = <$fh>;
-		close($fh);
-
-		if ($daemon_info =~ m!(GPG_AGENT_INFO)=([^;]+);!) {
-			$ENV{$1} = $2;
-		}
-		else {
-			$self->throw("Failed to get GPG_AGENT_INFO");
-		}
-	}
-
-	my $key_file = "$key_dir/" . $self->get_name() . ".gpg";
-
-	my ($key, $out, $err);
-	popen3([ qw/gpg --yes --no-tty -d/, $key_file ], undef, \$key, \$err);
-	my $rc = $?;
-
-	if (($rc >> 8) != 0) {
-		$self->throw("Failed decrypt key: $err");
-	}
+	_setup_agent_env();
 
 	my @options;
 	my $help_out;
@@ -95,10 +167,18 @@ sub activate
 		}
 	}
 
-	popen3([ qw!cryptsetup luksOpen!, @options, $ll_dev->get_path(), qw!lukstest-luks --key-file -! ],
-	$key, \$out, \$err);
-	$rc = $?;
+	my $name = $self->get_name();
+	my $key_file = ZHive::Config->paths->gpg->key_dir() . "$name.gpg";
 
+	my ($out, $err);
+	popen3([
+			[ qw/gpg --yes --no-tty --decrypt/, $key_file ],
+			[ qw/cryptsetup luksOpen/, @options, $ll_dev->get_path(), "$name-luks",
+				qw/--key-file -/ ]
+		],
+		undef, \$out, \$err);
+
+	my $rc = $?;
 	if (($rc >> 8) != 0) {
 		$self->throw("Failed to unlock volume: $err");
 	}
@@ -181,15 +261,14 @@ sub get_ll_dev
 {
 	my $self = shift;
 
+	# If there is no block device active and we have ll_dev populated, do nothing.
+	return $self->{_ll_dev} if $self->{_ll_dev};
+
 	# If there is a block device active, then we can get the ll_dev from dmsetup table.
 	if (-b $self->{path}) {
 		my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
-		$self->{ll_dev} = ZHive::Device::Disk->detect(major => $major, minor => $minor);
+		$self->{_ll_dev} = ZHive::Device::Disk->detect(major => $major, minor => $minor);
 	}
-	# If there is no block device active and we have ll_dev populated, do nothing.
-	elsif ($self->{ll_dev}) {
-	}
-	# Otherwise we check the configuration file.
 	else {
 		my $conf = ZHive::Config->paths->gpg->config_dir() . $self->get_name() . ".json";
 		if (! -e $conf) {
@@ -198,14 +277,36 @@ sub get_ll_dev
 		}
 
 		my $json = read_json($conf);
-		if (! defined($json->{ll_dev})) {
+		if (! defined($json->{l_l_dev})) {
 			$self->throw("Missing ll_dev from configuration file.");
 		}
 
-		$self->{ll_dev} = ZHive::Device::Disk->detect(path => $json->{ll_dev});
+		$self->{_ll_dev} = ZHive::Device::Disk->detect(path => $json->{_ll_dev});
 	}
 
-	return $self->{ll_dev};
+	return $self->{_ll_dev};
+}
+
+sub _setup_agent_env
+{
+	my $daemon_file = ZHive::Config->gpg->daemon_file();
+
+	if (! -e $daemon_file) {
+		throw("No daemon file found. Is the GPG agent running?");
+	}
+
+	my $daemon_info;
+	if (open(my $fh, '<', $daemon_file)) {
+		$daemon_info = <$fh>;
+		close($fh);
+
+		if (defined($daemon_file) && $daemon_info =~ m!(GPG_AGENT_INFO)=([^;]+);!) {
+			$ENV{$1} = $2;
+		}
+		else {
+			throw("Failed to get GPG_AGENT_INFO");
+		}
+	}
 }
 
 1;
@@ -272,7 +373,7 @@ Returns the name of $luks.
 
 =item my $ll_dev = $luks->get_ll_dev();
 
-Returns the lower level device of $luks and populates $luks->{ll_dev}.
+Returns the lower level device of $luks.
 
 
 =back
