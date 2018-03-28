@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
 # This file is part of ZHive.
@@ -17,1188 +17,650 @@
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 #
-# This OCF script is used to manage a virtual machine that is backed by a DRBD volume.
-# Since There is already a resource script for drbd and VirtualDomain, this resource
-# uses them for their functionality. No sense reinventing the wheel. The purpose of
-# this resource is to allow for live migration with a drbd-backed virtual machine
-# without requiring the backing drbd resource to be run in dual-primary mode all
-# of the time. We only want dual primary during migration to avoid split braining
-# our backing device.
-#
-# Please note: the bulk of this resource is ocf:heartbeat:VirtualDomain. I have added
-# support for an underlying DRBD volume, but most of the code is credited to the original
-# author. GPL License information below:
-#
-# Support:	  linux-ha@lists.linux-ha.org
-# License:	  GNU General Public License (GPL)
-#
-#   Resource Agent for domains managed by the libvirt API.
-#   Requires a running libvirt daemon (libvirtd).
-#
-#   (c) 2008-2010 Florian Haas, Dejan Muhamedagic,
-#				 and Linux-HA contributors
-#
-#		usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}
+#       usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}
 #
 #######################################################################
 
-ionice -c2 -n0 -p $$ &> /dev/null
+package OCF;
 
-#SUDO=sudo
-SUDO=""
-VIRSH="${SUDO}virsh"
-DRBDADM="${SUDO}drbdadm"
+use Switch;
 
-# Initialization:
-: ${OCF_FUNCTIONS_DIR=${OCF_ROOT}/lib/heartbeat}
-. ${OCF_FUNCTIONS_DIR}/ocf-shellfuncs
+use strict;
+use warnings;
 
-. /etc/zhive/functions
+# Constants for exit values
+use constant SUCCESS            => 0;
+use constant ERR_GENERIC        => 1;
+use constant ERR_ARGS           => 2;
+use constant ERR_UNIMPLEMENTED  => 3;
+use constant ERR_PERM           => 4;
+use constant ERR_INSTALLED      => 5;
+use constant ERR_CONFIGURED     => 6;
+use constant NOT_RUNNING        => 7;
+use constant RUNNING_MASTER     => 8;
+use constant FAILED_MASTER      => 9;
 
-LOCKFILE="${HA_RSCTMP}/vm-drbd_monitor.lock"
-LOCKFD=99
+# Constants for log type
+use constant INFO	=> 'INFO';
+use constant ERR	=> 'ERROR';
+use constant WARN	=> 'WARNING';
+use constant CRIT	=> 'CRIT';
+use constant DEBUG	=> 'DEBUG';
 
-# Include gpg agent for luks
-if [ -e $GPG_DAEMON_FILE ]; then
-	. $GPG_DAEMON_FILE
-fi
+# Resources temporary directory
+use constant HA_RSCTMP => '/var/run/resource-agents/';
 
-# Defaults
-# VM
-OCF_RESKEY_force_stop_default=0
-OCF_RESKEY_force_stop_on_timeout_default=0
-OCF_RESKEY_hypervisor_default="$($VIRSH --quiet uri)"
-OCF_RESKEY_autoset_utilization_cpu_default="true"
-OCF_RESKEY_autoset_utilization_hv_memory_default="true"
-OCF_RESKEY_migrateport_default=$(( 49152 + $(ocf_maybe_random) % 64 ))
-
-: ${OCF_RESKEY_force_stop=${OCF_RESKEY_force_stop_default}}
-: ${OCF_RESKEY_force_stop_on_timeout=${OCF_RESKEY_force_stop_on_timeout_default}}
-: ${OCF_RESKEY_hypervisor=${OCF_RESKEY_hypervisor_default}}
-: ${OCF_RESKEY_autoset_utilization_cpu=${OCF_RESKEY_autoset_utilization_cpu_default}}
-: ${OCF_RESKEY_autoset_utilization_hv_memory=${OCF_RESKEY_autoset_utilization_hv_memory_default}}
-: ${OCF_RESKEY_migrateport=${OCF_RESKEY_migrateport_default}}
-
-# Migratable regex
-OCF_RESKEY_san_regex_default='(/isos/|/dev/drbd/by-res/|/dev/mapper/.+-luks)'
-
-: ${OCF_RESKEY_san_regex=${OCF_RESKEY_san_regex_default}}
-
-# DRBD
-OCF_RESKEY_drbd_protocol_default="B"
-
-: ${OCF_RESKEY_drbd_protocol=${OCF_RESKEY_drbd_protocol_default}}
-
-#######################################################################
-
-## I'd very much suggest to make this RA use bash,
-## and then use magic $SECONDS.
-## But for now:
-NOW=$(date +%s)
-
-usage() {
-  echo "usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}"
-}
-
-meta_data() {
-		cat <<EOF
-<?xml version="1.0"?>
-<!DOCTYPE resource-agent SYSTEM "ra-api-1.dtd">
-<resource-agent name="vm-drbd">
-<version>1.1</version>
-
-<longdesc lang="en">
-Resource agent for a virtual domain (a.k.a. domU, virtual machine,
-virtual environment etc., depending on context) managed by libvirtd.
-</longdesc>
-<shortdesc lang="en">Manages virtual domains through the libvirt virtualization framework</shortdesc>
-
-<parameters>
-
-<parameter name="config" unique="1" required="1">
-<longdesc lang="en">
-Absolute path to the libvirt configuration file,
-for this virtual domain.
-</longdesc>
-<shortdesc lang="en">Virtual domain configuration file</shortdesc>
-<content type="string" default="" />
-</parameter>
-
-<parameter name="hypervisor" unique="0" required="0">
-<longdesc lang="en">
-Hypervisor URI to connect to. See the libvirt documentation for
-details on supported URI formats. The default is system dependent.
-</longdesc>
-<shortdesc lang="en">Hypervisor URI</shortdesc>
-<content type="string" default="${OCF_RESKEY_hypervisor_default}"/>
-</parameter>
-
-<parameter name="force_stop" unique="0" required="0">
-<longdesc lang="en">
-Always forcefully shut down ("destroy") the domain on stop.
-You should only set this to true if your virtual domain
-(or your virtualization backend) does not support graceful shutdown.
-</longdesc>
-<shortdesc lang="en">Always force shutdown on stop</shortdesc>
-<content type="boolean" default="${OCF_RESKEY_force_stop_default}" />
-</parameter>
-
-<parameter name="force_stop_on_timeout" unique="0" required="0">
-<longdesc lang="en">
-On shutdown timeout, forcefully shut down ("destroy") the domain on stop.
-The default behavior is to error on timeout.
-</longdesc>
-<shortdesc lang="en">Force shutdown on stop if graceful shutdown times out</shortdesc>
-<content type="boolean" default="${OCF_RESKEY_force_stop_default}" />
-</parameter>
-
-<parameter name="migration_transport" unique="0" required="0">
-<longdesc lang="en">
-Transport used to connect to the remote hypervisor while
-migrating. Please refer to the libvirt documentation for details on
-transports available. If this parameter is omitted, the resource will
-use libvirt's default transport to connect to the remote hypervisor.
-</longdesc>
-<shortdesc lang="en">Remote hypervisor transport</shortdesc>
-<content type="string" default="" />
-</parameter>
-
-<parameter name="migration_network_suffix" unique="0" required="0">
-<longdesc lang="en">
-Use a dedicated migration network. The migration URI is composed by
-adding this parameters value to the end of the node name. If the node
-name happens to be an FQDN (as opposed to an unqualified host name),
-insert the suffix immediately prior to the first period (.) in the FQDN.
-At the moment Qemu/KVM and Xen migration via a dedicated network is supported.
-
-Note: Be sure this composed host name is locally resolveable and the
-associated IP is reachable through the favored network.
-</longdesc>
-<shortdesc lang="en">Migration network host name suffix</shortdesc>
-<content type="string" default="" />
-</parameter>
-
-<parameter name="monitor_scripts" unique="0" required="0">
-<longdesc lang="en">
-To additionally monitor services within the virtual domain, add this
-parameter with a list of scripts to monitor.
-
-Note: when monitor scripts are used, the start and migrate_from operations
-will complete only when all monitor scripts have completed successfully.
-Be sure to set the timeout of these operations to accommodate this delay.
-</longdesc>
-<shortdesc lang="en">space-separated list of monitor scripts</shortdesc>
-<content type="string" default="" />
-</parameter>
-
-<parameter name="autoset_utilization_cpu" unique="0" required="0">
-<longdesc lang="en">
-If set true, the agent will detect the number of domainU's vCPUs from virsh, and put it
-into the CPU utilization of the resource when the monitor is executed.
-</longdesc>
-<shortdesc lang="en">Enable auto-setting the CPU utilization of the resource</shortdesc>
-<content type="boolean" default="true" />
-</parameter>
-
-<parameter name="autoset_utilization_hv_memory" unique="0" required="0">
-<longdesc lang="en">
-If set true, the agent will detect the number of *Max memory* from virsh, and put it
-into the hv_memory utilization of the resource when the monitor is executed.
-</longdesc>
-<shortdesc lang="en">Enable auto-setting the hv_memory utilization of the resource</shortdesc>
-<content type="boolean" default="true" />
-</parameter>
-
-<parameter name="migrateport" unique="0" required="0">
-<longdesc lang="en">
-This port will be used in the qemu migrateuri. If unset, the port will be a random highport.
-</longdesc>
-<shortdesc lang="en">Port for migrateuri</shortdesc>
-<content type="integer" />
-</parameter>
-
-<parameter name="snapshot">
-<longdesc lang="en">
-Path to the snapshot directory where the virtual machine image will be stored.  When this
-parameter is set, the virtual machine's RAM state will be saved to a file in the snapshot
-directory when stopped.  If on start a state file is present for the domain, the domain
-will be restored to the same state it was in right before it stopped last.  This option
-is incompatible with the 'force_stop' option.
-</longdesc>
-<shortdesc lang="en">
-Restore state on start/stop
-</shortdesc>
-<content type="string" default=""/>
-</parameter>
-
-<parameter name="san_regex" required="0">
-<longdesc lang="en">
-Regular expression of migratable disks. Defaults to '${OCF_RESKEY_san_regex_default}'
-</longdesc>
-<shortdesc lang="en">
-Regular expression of migratable disks
-</shortdesc>
-<content type="string" default="${OCF_RESKEY_san_regex_default}"/>
-</parameter>
-
-<parameter name="drbd_protocol" required="0">
-<longdesc lang="en">
-The protocol the drbd resource should be kept in normally.
-</longdesc>
-<shortdesc lang="en">drbd protocol</shortdesc>
-<content type="string" default="${OCF_RESKEY_drbd_protocol_default}"/>
-</parameter>
-
-</parameters>
-
-<actions>
-<action name="start" timeout="120" />
-<action name="stop" timeout="300" />
-<action name="status" depth="0" timeout="30" interval="10" />
-<action name="monitor" depth="0" timeout="300" interval="10" />
-<action name="migrate_from" timeout="600" />
-<action name="migrate_to" timeout="600" on-fail="block" />
-<action name="meta-data" timeout="5" />
-<action name="validate-all" timeout="5" />
-</actions>
-</resource-agent>
-EOF
-}
-
-#########################################################################################
-########### VirtualDomain Functions #####################################################
-#########################################################################################
-
-set_util_attr() {
-	local attr=$1 val=$2
-	local cval outp
-
-	cval=$(crm_resource -Q -r $OCF_RESOURCE_INSTANCE -z -g $attr 2>/dev/null)
-	if [ "$cval" != "$val" ]; then
-	   outp=`crm_resource -r $OCF_RESOURCE_INSTANCE -z -p $attr -v $val 2>&1` ||
-	   ocf_log warn "crm_resource failed to set utilization attribute $attr: $outp"
-	fi
-}
-
-update_utilization() {
-	local dom_cpu dom_mem
-
-	if ocf_is_true "$OCF_RESKEY_autoset_utilization_cpu"; then
-	   dom_cpu=$(LANG=C $VIRSH $VIRSH_OPTIONS dominfo ${DOMAIN_NAME} | awk '/CPU\(s\)/{print $2}')
-	   test -n "$dom_cpu" && set_util_attr cpu $dom_cpu
-	fi
-	if ocf_is_true "$OCF_RESKEY_autoset_utilization_hv_memory"; then
-	   dom_mem=$(LANG=C $VIRSH $VIRSH_OPTIONS dominfo ${DOMAIN_NAME} | awk '/Max memory/{printf("%d", $3/1024)}')
-	   test -n "$dom_mem" && set_util_attr hv_memory "$dom_mem"
-	fi
-}
-
-# Set options to be passed to virsh:
-VIRSH_OPTIONS="--connect=${OCF_RESKEY_hypervisor} --quiet"
-
-get_emulator()
+sub new
 {
-	local cmd="grep '[[:space:]]*<emulator>.*</emulator>[[:space:]]*$' | sed -e 's/[[:space:]]*<emulator>\(.*\)<\/emulator>[[:space:]]*$/\1/'"
-	local emulator
+	my ($class, %args) = @_;
 
-	if [ -z "$emulator" ]; then
-		emulator=$($VIRSH $VIRSH_OPTIONS dumpxml $DOMAIN_NAME 2>/dev/null | eval $cmd)
-	fi
-	if [ -z "$emulator" ]; then
-		emulator=$(cat ${OCF_RESKEY_config} | eval $cmd)
-	fi
-	if [ -z "$emulator" ] && [ -a "$EMULATOR_STATE" ]; then
-		emulator=$(cat $EMULATOR_STATE)
-	fi
-	if [ -n "$emulator" ]; then
-		basename $emulator
-	else
-		ocf_log error "Unable to determine emulator for $DOMAIN_NAME"
-	fi
+	return bless(\%args, $class);
 }
 
-update_emulator_cache()
+sub reskey
 {
-	local emulator
-
-	emulator=$(get_emulator)
-	if [ -n "$emulator" ]; then
-		echo $emulator > $EMULATOR_STATE
-	fi
+	my ($self, $var) = @_;
+	return $ENV{"OCF_RESKEY_$var"};
 }
 
-# attempt to check domain status outside of libvirt using the emulator process
-pid_status()
+sub meta
 {
-	local rc=$OCF_ERR_GENERIC
-	local emulator=$(get_emulator)
-
-	case "$emulator" in
-		qemu-kvm)
-			ps awx | grep "[q]emu-kvm.*-name $DOMAIN_NAME " > /dev/null 2>&1
-			if [ $? -eq 0 ]; then
-				# domain exists and is running
-				ocf_log debug "Virtual domain $DOMAIN_NAME is currently running."
-				rc=$OCF_SUCCESS
-			else
-				# domain pid does not exist on local machine
-				ocf_log debug "Virtual domain $DOMAIN_NAME is currently not running."
-				rc=$OCF_NOT_RUNNING
-			fi
-			;;
-		# This can be expanded to check for additional emulators
-		*)
-			;;
-	esac
-
-	return $rc
+	my ($self, $var) = @_;
+	return $ENV{"OCF_RESKEY_CRM_meta_$var"};
 }
 
-VirtualDomain_Status() {
-	_prepare_locking $LOCKFD $LOCKFILE
-
-	local try=0
-	rc=$OCF_ERR_GENERIC
-	status="no state"
-	while [ "$status" = "no state" ]; do
-		try=$(($try + 1 ))
-
-		# There seems to be a bug for parallel access that happens when multiple resources monitor at the
-		# same time, so serialize them.
-		exlock $LOCKFD
-		status=$($VIRSH $VIRSH_OPTIONS domstate $DOMAIN_NAME 2>&1|tr 'A-Z' 'a-z')
-		unlock $LOCKFD
-
-		case "$status" in
-			*"error:"*"domain not found"*|"shut off")
-				# shut off: domain is defined, but not started, will not happen if
-				#   domain is created but not defined
-				# Domain not found: domain is not defined and thus not started
-				ocf_log debug "Virtual domain $DOMAIN_NAME is currently $status."
-				rc=$OCF_NOT_RUNNING
-				;;
-			running|paused|idle|blocked|"in shutdown")
-				# running: domain is currently actively consuming cycles
-				# paused: domain is paused (suspended)
-				# idle: domain is running but idle
-				# blocked: synonym for idle used by legacy Xen versions
-				# in shutdown: the domain is in process of shutting down, but has not completely shutdown or crashed.
-				ocf_log debug "Virtual domain $DOMAIN_NAME is currently $status."
-				rc=$OCF_SUCCESS
-				;;
-			""|*"failed to "*"connect to the hypervisor"*|"no state")
-				# Empty string may be returned when $VIRSH does not
-				# receive a reply from libvirtd.
-				# "no state" may occur when the domain is currently
-				# being migrated (on the migration target only), or
-				# whenever $VIRSH can't reliably obtain the domain
-				# state.
-				status="no state"
-				if [ "$__OCF_ACTION" = "stop" ] && [ $try -ge 3 ]; then
-					# During the stop operation, we want to bail out
-					# quickly, so as to be able to force-stop (destroy)
-					# the domain if necessary.
-					ocf_log error "Virtual domain $DOMAIN_NAME has no state during stop operation, bailing out."
-					ocf_exit_reason "Virtual domain $DOMAIN_NAME has no state during stop operation, bailing out."
-					return $OCF_ERR_GENERIC;
-				elif [ "$__OCF_ACTION" = "monitor" ]; then
-					pid_status
-					rc=$?
-					if [ $rc -ne $OCF_ERR_GENERIC ]; then
-						# we've successfully determined the domains status outside of libvirt
-						return $rc
-					fi
-
-				else
-					# During all other actions, we just wait and try
-					# again, relying on the CRM/LRM to time us out if
-					# this takes too long.
-					ocf_log info "Virtual domain $DOMAIN_NAME currently has no state, retrying."
-				fi
-				sleep 1
-				;;
-			*)
-				# any other output is unexpected.
-				ocf_log error "Virtual domain $DOMAIN_NAME has unknown status \"$status\"!"
-				sleep 1
-				;;
-		esac
-	done
-
-	return $rc
-}
-
-VirtualDomain_Start() {
-	local snapshotimage
-
-	if VirtualDomain_Status; then
-		ocf_log info "Virtual domain $DOMAIN_NAME already running."
-		return $OCF_SUCCESS
-	fi
-
-	RESOURCES=$(echo $DRBD_RESOURCES |sed 's/,/ /g')
-	DISCONNECTED_RESOURCES=$(drbd-list --cstate WFConnection $RESOURCES)
-	if [ -n "$DISCONNECTED_RESOURCES" ]; then
-		ocf_log warn "Remote is not online for $DISCONNECTED_RESOURCES, disconnecting."
-		for DRBD in $DISCONNECTED_RESOURCES; do
-			drbdadm connect $DRBD
-		done
-	fi
-
-	vm_can_start
-	rc=$?
-	if [ $rc -ne $OCF_SUCCESS ]; then
-		return $rc
-	fi
-
-	/usr/libexec/vm-config-sync $DOMAIN_NAME
-
-	# vm-stop uses force_stop_once to flag a destroy, so clear it since we are starting.
-	pcs resource meta $DOMAIN_NAME force_stop_once=
-
-	drbd_change_role primary
-	rc=$?
-	if [ $rc -ne $OCF_SUCCESS ]; then
-		ocf_exit_reason "Failed to primary DRBD volume(s) for $DOMAIN_NAME"
-		return $OCF_ERR_GENERIC
-	fi
-
-	if ocf_is_true $LUKS; then
-		if ! luks_open localhost $LUKS_DRBDS; then
-			drbd_change_role secondary
-			ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running."
-			return $OCF_ERR_GENERIC
-		fi
-	fi
-
-	snapshotimage="$OCF_RESKEY_snapshot/${DOMAIN_NAME}.state"
-	snapshotblklist="$OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist"
-	if [ -n "$OCF_RESKEY_snapshot" -a -f "$snapshotimage" ]; then
-		$VIRSH restore $snapshotimage
-		if [ $? -eq 0 ]; then
-			rm -f $snapshotimage
-			rm -f $snapshotblklist
-			return $OCF_SUCCESS
-		fi
-		ocf_exit_reason "Failed to restore ${DOMAIN_NAME} from state file in ${OCF_RESKEY_snapshot} directory."
-		return $OCF_ERR_GENERIC
-	fi
-
-	OUTPUT=$($VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME} 2>&1 |grep -v "error: Failed to start")
-	rc=$?
-	OUTPUT=$(echo $OUTPUT |sed "s/error: //")
-	if ! [ $rc -ne 0 ]; then
-		ocf_log error "Failed to start virtual domain ${DOMAIN_NAME}: $OUTPUT"
-		ocf_exit_reason "$OUTPUT"
-		return $OCF_ERR_GENERIC
-	fi
-
-	while ! VirtualDomain_Monitor; do
-		sleep 1
-	done
-
-	for DRBD in $DISCONNECTED_RESOURCES; do
-		drbdadm connect $DRBD
-	done
-
-	return $OCF_SUCCESS
-}
-
-VirtualDomain_Stop() {
-	local i
-	local status
-	local shutdown_timeout
-	local out ex
-	local needshutdown=1
-
-	VirtualDomain_Status
-	status=$?
-
-	case $status in
-		$OCF_SUCCESS)
-			if ocf_is_true $OCF_RESKEY_force_stop; then
-				# if force stop, don't bother attempting graceful shutdown.
-				break;
-			fi
-
-			# We don't want the virtual machine to be shutdown unless it was issued by an administrator.
-			# For example if it fails to migrate, we do not want pacemaker to forcefully shut it down.
-			MANUAL_STOP=`crm_resource -q --resource $OCF_RESOURCE_INSTANCE |grep 'name="target-role" value="Stopped"'`
-			if [ -z "$MANUAL_STOP" ] && ! ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key allow_stop_once); then
-				ocf_exit_reason "Refused to shut down, but stop requested by Pacemaker."
-				return $OCF_ERR_GENERIC
-			fi
-
-			pcs resource meta $DOMAIN_NAME allow_stop_once=
-
-			ocf_log info "Issuing graceful shutdown request for domain ${DOMAIN_NAME}."
-
-			if [ -n "$OCF_RESKEY_snapshot" ]; then
-				$VIRSH domblklist $DOMAIN_NAME > "$OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist"
-				$VIRSH save $DOMAIN_NAME "$OCF_RESKEY_snapshot/${DOMAIN_NAME}.state"
-				if [ $? -eq 0 ]; then
-					needshutdown=0
-				else
-					ocf_log error "Failed to save snapshot state of ${DOMAIN_NAME} on stop"
-				fi
-			fi
-
-			# issue the shutdown if save state didn't shutdown for us
-			if [ $needshutdown -eq 1 ]; then
-				# Issue a graceful shutdown request
-				$VIRSH $VIRSH_OPTIONS shutdown ${DOMAIN_NAME}
-			fi
-
-			# The "shutdown_timeout" we use here is the operation
-			# timeout specified in the CIB, minus 5 seconds
-			meta_timeout=$(($OCF_RESKEY_CRM_meta_timeout / 1000))
-			shutdown_timeout=$(( $NOW + $meta_timeout -5 ))
-			# Loop on status until we reach $shutdown_timeout
-			while [ $NOW -lt $shutdown_timeout ]; do
-				if ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key force_stop_once); then
-					break;
-				fi
-
-				VirtualDomain_Status
-				status=$?
-				case $status in
-					$OCF_NOT_RUNNING)
-						# This was a graceful shutdown. Clean
-						# up and return.
-						if ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key power_cycle_once); then
-							pcs resource enable ${DOMAIN_NAME}
-							$VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME}
-							pcs resource meta $DOMAIN_NAME power_cycle_once=
-							lv_snapshot_vols "power-cycle"
-						else
-							if ocf_is_true $LUKS; then
-								luks_close $LUKSVOLS
-							fi
-							drbd_change_role secondary
-							lv_snapshot_vols "on-stop"
-						fi
-						return $OCF_SUCCESS
-						;;
-					$OCF_SUCCESS)
-						# Domain is still running, keep
-						# waiting (until shutdown_timeout
-						# expires)
-						if [ $needshutdown -eq 1 ]; then
-							$VIRSH $VIRSH_OPTIONS shutdown ${DOMAIN_NAME}
-						fi
-						sleep 1
-						;;
-					*)
-						# Something went wrong. Bail out and
-						# resort to forced stop (destroy).
-						break;
-				esac
-				NOW=$(date +%s)
-			done
-			;;
-		$OCF_NOT_RUNNING)
-			if ocf_is_true $LUKS; then
-				luks_close $LUKSVOLS
-			fi
-			drbd_change_role secondary
-			ocf_log info "Domain $DOMAIN_NAME already stopped."
-			return $OCF_SUCCESS
-	esac
-
-	# If we break from the loop and we aren't force stopping the VM, then error appropriately.
-	if ! $(vm-attr $DOMAIN_NAME --type meta --key force_stop_once) && \
-			! ocf_is_true $OCF_RESKEY_force_stop && \
-			! ocf_is_true $OCF_RESKEY_force_stop_on_timeout; then
-		ocf_log info "Graceful shutdown for domain ${DOMAIN_NAME} failed after $meta_timeout seconds."
-		ocf_exit_reason "Graceful shutdown for domain ${DOMAIN_NAME} failed after $meta_timeout seconds."
-		return $OCF_ERR_GENERIC
-	fi
-
-	if ocf_is_true $OCF_RESKEY_force_stop_on_timeout; then
-		ocf_log info "Timed out graceful shutdown, now issuing a force-stop."
-	fi
-
-	# If we got this far, make sure that force_stop_once gets cleared.
-	pcs resource meta $DOMAIN_NAME force_stop_once=
-
-	# OK. Now if the above graceful shutdown hasn't worked, kill
-	# off the domain with destroy. If that too does not work,
-	# have the LRM time us out.
-	ocf_log info "Issuing forced shutdown (destroy) request for domain ${DOMAIN_NAME}."
-	out=$($VIRSH $VIRSH_OPTIONS destroy ${DOMAIN_NAME} 2>&1)
-	ex=$?
-	echo >&2 "$out"
-
-	case $ex$out in
-		*"error:"*"domain is not running"*)
-			: ;; # unexpected path to the intended outcome, all is well
-		[!0]*)
-			return $OCF_ERR_GENERIC ;;
-		0*)
-			while [ $status != $OCF_NOT_RUNNING ]; do
-				VirtualDomain_Status
-				status=$?
-			done ;;
-	esac
-
-	if ocf_is_true $(vm-attr $DOMAIN_NAME --type meta --key power_cycle_once); then
-		pcs resource enable ${DOMAIN_NAME}
-		$VIRSH $VIRSH_OPTIONS start ${DOMAIN_NAME}
-		pcs resource meta $DOMAIN_NAME power_cycle_once=
-	else
-		if ocf_is_true $LUKS; then
-			luks_close $LUKSVOLS
-		fi
-		drbd_change_role secondary
-	fi
-	lv_snapshot_vols "on-destroy"
-
-	return $OCF_SUCCESS
-}
-
-VirtualDomain_Migrate_To() {
-	local target_node
-	local remoteuri
-	local transport_suffix
-	local migrateuri
-	local migrateport
-	local migrate_target
-	local hypervisor
-
-	target_node="$OCF_RESKEY_CRM_meta_migrate_target"
-
-	if VirtualDomain_Status; then
-		# Find out the remote hypervisor to connect to. That is, turn
-		# something like "qemu://foo:9999/system" into
-		# "qemu+tcp://bar:9999/system"
-		if [ -n "${OCF_RESKEY_migration_transport}" ]; then
-			transport_suffix="+${OCF_RESKEY_migration_transport}"
-		fi
-		# A typical migration URI via a special  migration network looks
-		# like "tcp://bar-mig:49152". The port would be randomly chosen
-		# by libvirt from the range 49152-49215 if omitted, at least since
-		# version 0.7.4 ...
-		if [ -n "${OCF_RESKEY_migration_network_suffix}" ]; then
-			hypervisor="${OCF_RESKEY_hypervisor%%[+:]*}"
-			# Hostname might be a FQDN
-			migrate_target=$(echo ${target_node} | sed -e "s,^\([^.]\+\),\1${OCF_RESKEY_migration_network_suffix},")
-			case $hypervisor in
-				qemu)
-					# For quiet ancient libvirt versions a migration port is needed
-					# and the URI must not contain the "//". Newer versions can handle
-					# the "bad" URI.
-					migrateuri="tcp:${migrate_target}:${OCF_RESKEY_migrateport}"
-					;;
-				xen)
-					migrateuri="xenmigr://${migrate_target}"
-					;;
-				*)
-					ocf_log warn "$DOMAIN_NAME: Migration via dedicated network currently not supported for ${hypervisor}."
-					;;
-			esac
-		fi
-		# Scared of that sed expression? So am I. :-)
-		remoteuri=$(echo ${OCF_RESKEY_hypervisor} | sed -e "s,\(.*\)://[^/:]*\(:\?[0-9]*\)/\(.*\),\1${transport_suffix}://${target_node}\2/\3,")
-		remoteuri="$remoteuri?command=/usr/libexec/zhive-api.virsh"
-
-		# OK, we know where to connect to. Now do the actual migration.
-		ocf_log info "$DOMAIN_NAME: Starting live migration to ${target_node} (using remote hypervisor URI ${remoteuri} ${migrateuri})."
-
-		# Make sure that all volumes attached to the VM are supported
-		WRONG_DISKS=`$VIRSH domblklist $DOMAIN_NAME |grep -vP "^(Target|-)" |awk '{print $2}' |grep -vP "^-$" |grep -vP "$OCF_RESKEY_san_regex"`
-		if ! [ -z "$WRONG_DISKS" ]; then
-			ocf_log error "Some disks attached to $DOMAIN_NAME do not match resource option san_regex='$OCF_RESKEY_san_regex': $WRONG_DISKS"
-			ocf_exit_reason "Disk(s) do not match san_regex: $WRONG_DISK"
-			return $OCF_ERR_GENERIC
-		fi
-
-		# Make sure that DRBD is in a state that allows for migration.
-		vm_can_migrate $target_node
-		rc=$?
-		if [ $rc -ne $OCF_SUCCESS ]; then
-			return $rc
-		fi
-
-		drbd_change_role primary $target_node
-		rc=$?
-		if [ $rc -ne $OCF_SUCCESS ]; then
-			return $rc
-		fi
-
-		for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
-			while [ "`$DRBDADM role $DRBD_VOL`" != "Primary/Primary" ]; do
-				sleep .1
-			done
-		done
-
-		if ocf_is_true $LUKS; then
-			if ! luks_open $target_node $LUKS_DRBDS; then
-				drbd_change_role secondary $target_node
-				ocf_exit_reason "Couldn't open LUKS! Check that the GPG agent is running on ${target_node}."
-				return $OCF_ERR_GENERIC
-			fi
-		fi
-
-		$VIRSH dumpxml "$DOMAIN_NAME" --inactive | zhive-api --host ${target_node} "$VIRSH define /proc/self/fd/0"
-
-		VIRSH_MIGRATE_OPTS=''
-		if ocf_is_true $LUKS; then
-			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --suspend"
-		fi
-
-		LIVE=$(perl -MZHive::Config -le 'print ZHive::Config->libvirt->migration->live()')
-		if ocf_is_true $LIVE; then
-			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --live"
-		fi
-
-		TRANSPORT=$(perl -MZHive::Config -le 'print ZHive::Config->libvirt->migration->transport()')
-		if [ "$TRANSPORT" = "ssh-tunnelled" ]; then
-			VIRSH_MIGRATE_OPTS="$VIRSH_MIGRATE_OPTS --p2p --tunnelled"
-		elif [ "$TRANSPORT" != "tcp-connect" ]; then
-			ocf_log error "Unknown migration transport '$TRANSPORT' in zhive.conf"
-			ocf_exit_reason "Unknown migration transport '$TRANSPORT' in zhive.conf"
-			return $OCF_ERR_GENERIC
-		fi
-
-		ocf_log debug "$VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS $DOMAIN_NAME ${remoteuri} ${migrateuri}"
-		ocf_log debug "Luks is $LUKS"
-		OUTPUT=$($VIRSH ${VIRSH_OPTIONS} migrate $VIRSH_MIGRATE_OPTS $DOMAIN_NAME ${remoteuri} ${migrateuri} 2>&1)
-		rc=$?
-
-		if [ $rc -ne 0 ]; then
-			if ocf_is_true $LUKS; then
-				luks_close $target_node $LUKS_DRBDS
-			fi
-			drbd_change_role secondary $target_node
-
-			ocf_log error "$DOMAIN_NAME: live migration to ${remoteuri} ${migrateuri} failed: $rc"
-			ocf_log error "Output: $OUTPUT"
-
-			# Modify the exit_reason to try to fit into 128 characters
-			if [[ "$OUTPUT" =~ 'unable to connect to server' ]]; then
-				OUTPUT=$(echo "$OUTPUT" |sed "s/error: unable to connect to server at/Can't connect to/" |sed 's/:[^:]*$//')
-				OUTPUT="$OUTPUT (Fix firewall or set libvirt.migration.transport=ssh-tunnelled in zhive.conf)"
-			fi
-
-			ocf_exit_reason "$OUTPUT"
-			return $OCF_ERR_GENERIC
-		else
-			while ! [ "`$VIRSH domstate $DOMAIN_NAME`" = "shut off" ]; do
-				sleep .1
-			done
-			ocf_log info "$DOMAIN_NAME: live migration to ${target_node} succeeded."
-			if ocf_is_true $LUKS; then
-				luks_close $LUKS_DRBDS
-			fi
-			drbd_change_role secondary
-
-			if ocf_is_true $LUKS; then
-				zhive-api --host $target_node virsh resume $DOMAIN_NAME
-			fi
-
-			return $OCF_SUCCESS
-		fi
-	else
-		ocf_exit_reason "$DOMAIN_NAME not active locally!"
-		return $OCF_ERR_GENERIC
-	fi
-}
-
-VirtualDomain_Migrate_From() {
-	while ! VirtualDomain_Monitor; do
-		sleep .1
-	done
-	ocf_log info "$DOMAIN_NAME: live migration from ${OCF_RESKEY_CRM_meta_migrate_source} succeeded."
-	return $OCF_SUCCESS
-}
-
-VirtualDomain_Monitor() {
-	# First, check the domain status. If that returns anything other
-	# than $OCF_SUCCESS, something is definitely wrong.
-	VirtualDomain_Status
-	rc=$?
-	if [ ${rc} -eq ${OCF_SUCCESS} ]; then
-		if [ -n "$DRBD_RESOURCES" ] && drbd-list --dstate ^UpToDate $DRBD_RESOURCES; then
-			ocf_log warn "Not all DRBDs are UpToDate locally, migrating VM."
-			vm-assign --reason 'drbd-error' --score -INFINITY --host $(hostname) $DOMAIN_NAME
-		fi
-		# OK, the generic status check turned out fine.  Now, if we
-		# have monitor scripts defined, run them one after another.
-		for script in ${OCF_RESKEY_monitor_scripts}; do
-			script_output="$($script 2>&1)"
-			script_rc=$?
-			if [ ${script_rc} -ne ${OCF_SUCCESS} ]; then
-				# A monitor script returned a non-success exit
-				# code. Stop iterating over the list of scripts, log a
-				# warning message, and propagate $OCF_ERR_GENERIC.
-				ocf_log warn "Monitor command \"${script}\" for domain ${DOMAIN_NAME} returned ${script_rc} with output: ${script_output}"
-				rc=$OCF_ERR_GENERIC
-				break
-			else
-				ocf_log debug "Monitor command \"${script}\" for domain ${DOMAIN_NAME} completed successfully with output: ${script_output}"
-			fi
-		done
-	fi
-
-	update_emulator_cache
-	update_utilization
-	return ${rc}
-}
-
-VirtualDomain_Validate_All() {
-	# Required binaries:
-	for binary in virsh sed; do
-		check_binary $binary
-	done
-
-	if [ -z $OCF_RESKEY_config ]; then
-		ocf_exit_reason "Missing configuration parameter \"config\"."
-		return $OCF_ERR_CONFIGURED
-	fi
-
-	if ocf_is_true $OCF_RESKEY_force_stop; then
-		if [ -n "$OCF_RESKEY_snapshot" ]; then
-			ocf_exit_reason "The 'force_stop' and 'snapshot' options can not be used together."
-			return $OCF_ERR_CONFIGURED
-		fi
-	fi
-
-	# check if we can read the config file (otherwise we're unable to
-	# deduce $DOMAIN_NAME from it, see below)
-	if [ ! -r $OCF_RESKEY_config ]; then
-		if ocf_is_probe; then
-			ocf_log info "Configuration file $OCF_RESKEY_config not readable during probe."
-		elif [ "$__OCF_ACTION" = "stop" ]; then
-			ocf_log info "Configuration file $OCF_RESKEY_config not readable, resource considered stopped."
-		else
-			ocf_exit_reason "Configuration file $OCF_RESKEY_config does not exist or is not readable."
-			return $OCF_ERR_INSTALLED
-		fi
-	fi
-}
-
-#########################################################################################
-########### DRBD Functions ##############################################################
-#########################################################################################
-
-vm_can_start()
+sub instance { return $ENV{OCF_RESOURCE_INSTANCE}; }
+sub provider { return $ENV{OCF_RESOURCE_PROVIDER}; }
+sub type     { return $ENV{OCF_RESOURCE_TYPE};     }
+
+sub log
 {
-	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
-		role=`$DRBDADM role $DRBD_VOL`
+	my ($self, $prio, @lines) = @_;
 
-		if [[ "$role" =~ Primary$ ]]; then
-			ocf_log error "The DRBD volume is $role! Will not start ${OCF_RESOURCE_INSTANCE}"
-			ocf_exit_reason "DRBD $DRBD_VOL is $role, but role must not be remotely primary."
-			return $OCF_ERR_GENERIC
-		fi
-	done
+	if ($prio eq DEBUG && defined($ENV{HA_debug}) && $ENV{HA_debug} == 0) {
+		return 1;
+	}
 
-	return $OCF_SUCCESS
+	my $loglevel;
+	switch ($prio) {
+		case INFO	{ $loglevel = 'info' }
+		case ERR	{ $loglevel = 'err' }
+		case WARN	{ $loglevel = 'warning' }
+		case CRIT	{ $loglevel = 'critical' }
+		case DEBUG	{ $loglevel = 'info' }
+		else		{ $self->log(ERR, "Unsupported priority level $prio.") }
+	}
+
+	my $tag = $self->{meta}->{agent} . "(" . $self->instance() . ")[$$]";
+	my $priority = "daemon.$loglevel";
+	foreach my $line (@lines) {
+		system('logger', '-t', "$tag", '-p', "$priority",
+			"$prio: $line");
+	}
+
+	return 1;
 }
 
-vm_can_migrate()
+sub exit_reason
 {
-	target_node=$1
+	my ($self, $msg) = @_;
 
-	if pcs node attribute $target_node |grep -q disable_migration=true; then
-		ocf_exit_reason "Migration is disabled by node attribute on ${target_node}."
-		return $OCF_ERR_GENERIC
-	fi
+	$ENV{OCF_EXIT_REASON_PREFIX} //= "ocf-exit-reason:";
 
-	RSS=$(virsh dommemstat $DOMAIN_NAME |grep ^rss |cut -d ' ' -f2)
-	RSS_INFLATE=$(((110 * $RSS) / 100))
-
-	MEMSTATS=$(zhive-api --host $target_node cat /proc/meminfo)
-	SWAP_FREE=$(echo "$MEMSTATS" |grep ^SwapFree |awk '{print $2}')
-	MEM_FREE=$(echo "$MEMSTATS" |grep ^MemAvailable |awk '{print $2}')
-	TOTAL_FREE=$(($SWAP_FREE / $FREE_SWAP_DIVISOR + $MEM_FREE))
-
-	if [ $RSS_INFLATE -ge $TOTAL_FREE ]; then
-		ocf_exit_reason "Insufficient memory on $target_node to migrate: $RSS_INFLATE vs $TOTAL_FREE"
-		return $OCF_ERR_GENERIC
-	fi
-
-	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
-		cstate=`$DRBDADM cstate $DRBD_VOL`
-		dstate=`$DRBDADM dstate $DRBD_VOL`
-		role=`$DRBDADM role $DRBD_VOL`
-
-		if [ "$cstate" != "Connected" ];then
-			ocf_exit_reason "DRBD $DRBD_VOL is not connected!"
-			return $OCF_ERR_GENERIC
-		fi
-		if ! [[ "$dstate" =~ UpToDate$ ]]; then
-			ocf_exit_reason "DRBD $DRBD_VOL is not UpToDate on the migration target!"
-			return $OCF_ERR_GENERIC
-		fi
-		if [[ "$role" =~ Primary$ ]]; then
-			zhive-api --host $target_node drbdadm secondary $DRBD_VOL
-			role=`$DRBDADM role $DRBD_VOL`
-
-			if [[ "$role" =~ Primary$ ]]; then
-				ocf_exit_reason "DRBD $DRBD_VOL is already primary on the far end! role: $role"
-
-				return $OCF_ERR_GENERIC
-			fi
-		fi
-	done
-
-	return $OCF_SUCCESS
+	$self->log(ERR, $msg);
+	print STDERR "$ENV{OCF_EXIT_REASON_PREFIX}$msg\n";
 }
 
-drbd_change_cstate()
+sub is_true
 {
-	NEW_CSTATE=$1
-	TARGET=$2
+	my ($self, $var) = @_;
 
-	if ! [ -z "$TARGET" ]; then
-		TARGET="zhive-api --host $TARGET"
-	else
-		TARGET=""
-	fi
+	my $ret;
+	switch ($var) {
+		case /^(yes|true|1|ja|on)$/i { $ret = 1 }
+		else { $ret = 0 }
+	}
 
-	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
-		$TARGET $DRBDADM $NEW_CSTATE $DRBD_VOL 2> /dev/null || true
-	done
+	return $ret;
 }
 
-drbd_change_role()
+sub meta_data
 {
-	NEW_ROLE=$1
-	TARGET=$2
+	my $self = shift;
+	my $meta = $self->{meta};
 
-	if ! [ -z "$TARGET" ]; then
-		TARGET="zhive-api --host $TARGET"
-	else
-		TARGET="zhive-api"
-	fi
+	my $ret;
+	$ret .= qq{<?xml version="1.0"?>};
+	$ret .= qq{<!DOCTYPE resource-agent SYSTEM "ra-api-1.dtd">};
+	$ret .= qq{<resource-agent name="$meta->{agent}">};
+	$ret .= qq{<version>$meta->{version}</version>};
+	$ret .= qq{<longdesc lang="en">$meta->{desc}</longdesc>};
+	$ret .= qq{<shortdesc lang="en">$meta->{desc}</shortdesc>};
+	$ret .= qq{<parameters>};
 
-	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
-		#ocf_log info "drbd_change_role: $DRBD_VOL"
-		ROLE=`$TARGET $DRBDADM role $DRBD_VOL |tr 'A-Z' 'a-z'`
-		COUNT=0
+	my $params = $meta->{parameters};
+	foreach my $pname (keys %{ $params }) {
+		my $p = $params->{$pname};
 
-		while ! [[ "$ROLE" =~ ^$NEW_ROLE ]]; do
-			#ocf_log info "new_role: $NEW_ROLE role: $ROLE"
-			COUNT=$(($COUNT+1))
-			# $NEW_ROLE is secondary
-			if [[ "$ROLE" =~ ^primary ]]; then
-				$TARGET while_file_in_use /dev/drbd/by-res/$DRBD_VOL
-				$TARGET	$DRBDADM secondary $DRBD_VOL 2> /dev/null
+		$p->{unique} //= 0;
+		$p->{required} //= 0;
+		$p->{type} //= 'string';
+		$p->{desc} =~ s/^\s+|\s+$//g;
+		$p->{desc} =~ s/\s+/ /sg;
 
-				drbd_allow_two_primaries $DRBD_VOL false
-			fi
-			# $NEW_ROLL is primary
-			if [[ "$ROLE" =~ ^secondary ]]; then
-				if [[ "$ROLE" =~ primary$ ]]; then
-					drbd_allow_two_primaries $DRBD_VOL true
-				fi
+		if (!$p->{required} && !defined($p->{default})) {
+			die "$pname is not required but has no default.";
+		}
+		else {
+			$p->{default} = '';
+		}
 
-				$TARGET $DRBDADM primary $DRBD_VOL 2> /dev/null
-			fi
-			if [ $COUNT -eq 5 ]; then
-				VirtualDomain_Status
-				rc=$?
-				if [ $rc -eq $OCF_NOT_RUNNING ]; then
-					$TARGET $DRBDADM secondary $DRBD_VOL 2> /dev/null
-				fi
-				drbd_allow_two_primaries $DRBD_VOL false
-				return $OCF_ERR_GENERIC
-			fi
-			ROLE=`$TARGET $DRBDADM role $DRBD_VOL |tr 'A-Z' 'a-z'`
-		done
-		if [ "$ROLE" != "primary/primary" ]; then
-			drbd_allow_two_primaries $DRBD_VOL false
-		fi
-	done
+		$ret .= qq{<parameter name="$pname" unique="$p->{unique}" required="$p->{required}">};
+		$ret .= qq{<longdesc lang="en">$p->{desc}</longdesc>};
+		$ret .= qq{<shortdesc lang="en">$p->{desc}</shortdesc>};
+		$ret .= qq{<content type="$p->{type}" default="$p->{default}"/>};
+		$ret .= qq{</parameter>};
+	}
+	$ret .= qq{</parameters><actions>};
 
-	udevadm settle
+	my $actions = $meta->{actions};
+	foreach my $aname (keys %{ $actions }) {
+		my $a = $actions->{$aname};
 
-	return $OCF_SUCCESS
+		$ret .= qq{<action name="$aname" };
+		$ret .= join(' ', map{ qq{$_="$a->{$_}"} } keys %{ $a });
+		$ret .= qq{/>};
+	}
+	$ret .= qq{</actions></resource-agent>};
+
+	return $ret;
 }
 
-drbd_allow_two_primaries()
+1;
+
+#################################################################################################
+
+package main;
+
+use strict;
+use warnings;
+
+use ZHive;
+use ZHive::Lock;
+use ZHive::Pacemaker;
+use ZHive::Exception;
+use ZHive::API::Request;
+
+use Switch;
+use Sys::Hostname;
+use Sys::Virt;
+
+# Useful constants
+use constant TRUE  => 1;
+use constant FALSE => 0;
+
+# OCF_RESKEY defaults
+use constant DRBD_PROTOCOL_DEFAULT			=> 'B';
+use constant SAN_REGEX_DEFAULT				=> '(/isos/|/dev/drbd/by-res/|/dev/mapper/.+-luks)';
+use constant FORCE_STOP_DEFAULT				=> 0;
+use constant FORCE_STOP_ON_TIMEOUT_DEFAULT	=> 0;
+use constant STOP_TIMEOUT_DEFAULT			=> 0;
+use constant ALLOW_STOP_ONCE_DEFAULT		=> 0;
+use constant FORCE_STOP_ONCE_DEFAULT		=> 0;
+use constant POWER_CYCLE_ONCE_DEFAULT		=> 0;
+
+$ENV{OCF_RESKEY_drbd_protocol}			//= DRBD_PROTOCOL_DEFAULT;
+$ENV{OCF_RESKEY_san_regex}				//= SAN_REGEX_DEFAULT;
+$ENV{OCF_RESKEY_force_stop}				//= FORCE_STOP_DEFAULT;
+$ENV{OCF_RESKEY_force_stop_on_timeout}	//= FORCE_STOP_ON_TIMEOUT_DEFAULT;
+$ENV{OCF_RESKEY_stop_timeout}			//= STOP_TIMEOUT_DEFAULT;
+$ENV{OCF_RESKEY_allow_stop_once}		//= ALLOW_STOP_ONCE_DEFAULT;
+$ENV{OCF_RESKEY_force_stop_once}		//= FORCE_STOP_ONCE_DEFAULT;
+$ENV{OCF_RESKEY_power_cycle_once}		//= POWER_CYCLE_ONCE_DEFAULT;
+
+my $ocf = OCF->new(meta => {
+	agent => 'vm-drbd',
+	version => 1.3,
+	desc => 'ZHive Virtual Machine resource',
+	parameters => {
+		drbd_protocol => {
+			desc => 'The protocol the drbd resource should be kept in normally.',
+			type => 'string',
+			default => DRBD_PROTOCOL_DEFAULT
+		},
+		san_regex => {
+			desc => 'Regular expression of migratable disks.',
+			type => 'string',
+			default => SAN_REGEX_DEFAULT
+		},
+		force_stop => {
+			desc => '
+				Always forcefully shut down ("destroy") the domain on stop.
+				You should only set this to true if your virtual domain
+				(or your virtualization backend) does not support graceful shutdown.
+			',
+			type => 'boolean',
+			default => FORCE_STOP_DEFAULT
+		},
+		force_stop_on_timeout => {
+			desc => '
+				On shutdown timeout, forcefully shut down ("destroy") the domain on stop.
+				The default behavior is to error on timeout.
+			',
+			type => 'boolean',
+			default => FORCE_STOP_ON_TIMEOUT_DEFAULT
+		},
+		stop_timeout => {
+			desc => "
+				If force_stop_on_timeout is enabled, your virtual domain will be given
+				stop_timeout seconds to shutdown gracefully before a destroy is issued.
+				The default value (0) means ignore the timeout, which is effectively
+				the same as setting force_stop. The value of this parameter should be
+				less than the stop operation's timeout.
+			",
+			type => 'integer',
+			default => STOP_TIMEOUT_DEFAULT
+		},
+		allow_stop_once => {
+			desc => '
+				Normally if Pacemaker issues a shutdown (rather than an administrator),
+				we ignore the request and return an error. allow_stop_once will allow
+				Pacemaker to issue the shutdown. Once it does, this attribute will be
+				reset to nothing.
+			',
+			type => 'boolean',
+			default => ALLOW_STOP_ONCE_DEFAULT
+		},
+		force_stop_once => {
+			desc => '
+				Acts like force_stop, but once the domain is stopped, this attribute
+				will be reset to nothing.
+			',
+			type => 'boolean',
+			default => FORCE_STOP_ONCE_DEFAULT
+		},
+		power_cycle_once => {
+			desc => '
+				On stop, power cycle the domain once. After it is power cycled, this
+				attribute will be reset to nothing.
+			',
+			type => 'boolean',
+			default => POWER_CYCLE_ONCE_DEFAULT
+		},
+	},
+	actions => {
+		start => {
+			timeout => 120
+		},
+		stop => {
+			timeout => 300
+		},
+		status => {
+			depth => 0,
+			timeout => 30,
+			interval => 10
+		},
+		monitor => {
+			depth => 0,
+			timeout => 300,
+			interval => 10
+		},
+		migrate_from => {
+			timeout => 600
+		},
+		migrate_to => {
+			timeout => 600,
+			'on-fail' => 'block'
+		},
+		'meta-data' => {
+			timeout => 5
+		},
+		'validate-all' => {
+			timeout => 5
+		}
+	}
+});
+
+my $action = $ARGV[0];
+if ($action eq 'meta-data') {
+	print $ocf->meta_data() . "\n";
+	exit OCF::SUCCESS;
+}
+
+my $r = ZHive->new();
+my ($vm) = $r->vm_list({ connect => 1 }, $ocf->instance());
+my @drbds = $vm->get_drbd_disks();
+
+my $exit;
+try {
+	switch ($action) {
+		case 'start'		{ $exit = start() }
+		case 'stop'			{ $exit = stop() }
+		case 'migrate_to'	{ $exit = migrate_to() }
+		case 'migrate_from'	{ $exit = migrate_from() }
+		case 'validate-all'	{ $exit = validate_all() }
+		case 'status'		{ $exit = status() }
+		case 'monitor'		{ $exit = monitor() }
+		else {
+			print "usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}\n";
+			$exit = OCF::ERR_ARGS;
+		}
+	}
+};
+catch {
+	$ocf->exit_reason($@->message());
+	$exit = OCF::ERR_GENERIC
+};
+
+exit $exit;
+
+###########################################
+
+sub start
 {
-	DRBD_VOL=$1
-	TRUE=$2
 
-	if $TRUE; then
-		OPT="yes"
-		PROTOCOL="C"
-		KO_COUNT=0
-	else
-		OPT="no"
-		PROTOCOL="$OCF_RESKEY_drbd_protocol"
+	if (status() == OCF::SUCCESS) {
+		$ocf->log(OCF::INFO, "Virtual domain already running.");
+		return OCF::SUCCESS;
+	}
 
-		# Because we have to go dual primary before migration, a disconnect could split brain,
-		# so we override ko-count and attempt to put it back when we are done. It would be
-		# really nice to have a drbdadm command to query the current value, but that doesn't
-		# appear to exist so we must parse the config:
-		KO_COUNT_DEFAULT=7		# See drbd/linux/drbd_limits.h:#define DRBD_KO_COUNT_DEF  7
+	if (! vm_can_start()) {
+		$ocf->exit_reason("One or more DRBD is primary on peer.");
+		$ocf->log(OCF::ERR, "Refusing to start virtual domain.");
+		return OCF::ERR_GENERIC;
+	}
 
-		KO_COUNT=$($DRBDADM dump $DRBD_VOL |grep ko-count |awk '{print $2}' |tr -cd 0-9)
-		if [ -z "$KO_COUNT" ]; then
-			KO_COUNT=$($DRBDADM dump |grep ko-count |awk '{print $2}' |head -n1 |tr -cd 0-9)
-		fi
-		if [ -z "$KO_COUNT" ]; then
-			KO_COUNT=$KO_COUNT_DEFAULT
-		fi
+	if (! $vm->activate_disks()) {
+		$ocf->exit_reason("Failed to activate disks.");
+		$vm->deactivate_disks();
+		return OCF::ERR_GENERIC;
+	}
 
-	fi
+	__start();
 
-	$DRBDADM net-options --ko-count=$KO_COUNT --allow-two-primaries=$OPT --protocol=$PROTOCOL $DRBD_VOL
+	return OCF::SUCCESS;
 }
 
-lv_snapshot_vols()
+sub __start
 {
-	TAG=$1
-
-	if [ -z "$TAG" ]; then
-		ocf_log err "lv_snapshot_vols: Tag not specified, setting to \"ocf\"."
-		TAG='ocf'
-	fi
-
-	for DRBD_VOL in `echo $DRBD_RESOURCES |sed 's/,/ /g'`; do
-		LV=$(drbdadm sh-ll-dev $DRBD_VOL)
-		lv-snapshot --setactivationskip --tag "$TAG" "$LV"
-	done
+	try {
+		$vm->libvirt_create();
+	};
+	catch {
+		$ocf->exit_reason("Failed to start virtual domain. Check logs for more information.");
+		$vm->deactivate_disks();
+		exit OCF::ERR_GENERIC;
+	};
 }
 
-#########################################################################################
-########### LUKS Functions ############################################################
-#########################################################################################
-
-luks_open()
+sub stop
 {
-	TARGET=$1
-	shift
-	LUKS_DRBDS=$@
+	if (status() == OCF::NOT_RUNNING) {
+		$ocf->log(OCF::INFO, "Virtual domain already stopped.");
+		return OCF::SUCCESS;
+	}
 
-	if [ "$TARGET" = 'localhost' ]; then
-		TARGET=""
-	else
-		TARGET="zhive-api --host $TARGET"
-	fi
+	# Make sure we can shut down. If a human didn't issue a shutdown, we
+	# want to abort.
+	if (! vm_can_stop()) {
+		$ocf->exit_reason("Refusing to issue Pacemaker requested shut down.");
+		return OCF::ERR_GENERIC;
+	}
 
-	$TARGET luks-gpg-open $LUKS_DRBDS
+	# Force stop if force_stop or force_stop_once is enabled
+	if ($ocf->is_true($ocf->reskey('force_stop')) ||
+			($ocf->is_true($ocf->reskey('force_stop_once')))) {
+		$ocf->log(OCF::INFO, "Issuing destroy request.");
 
-	return $?
+		if ($ocf->is_true($ocf->reskey('force_stop'))) {
+			$ocf->log(OCF::INFO, "To issue a graceful shutdown, set force_stop=0");
+		}
+		else {
+			ZHive::Pacemaker->pcs(qw/resource update/, $ocf->instance(), 'force_stop_once=')
+		}
+		$vm->libvirt_destroy();
+		$vm->deactivate_disks();
+
+		return OCF::SUCCESS;
+	}
+
+
+	# Issue a graceful shutdown
+	$ocf->log(OCF::INFO, "Issuing graceful shutdown request.");
+	$vm->libvirt_shutdown();
+
+	my $shutdown_timeout = time();
+	if ($ocf->is_true($ocf->reskey('force_stop_on_timeout'))) {
+		$shutdown_timeout += $ocf->reskey('stop_timeout');
+	}
+	else {
+		# if force_stop_on_timeout is not set, we want to loop "forever"
+		# (until the OCF timeout expires).
+		$shutdown_timeout = 9999999999;
+	}
+
+	# Wait for shutdown and continuously send a shutdown in case the
+	# VM is rebooting and not ready to receive a shutdown request so
+	# that it might eventually get it.
+	while (time() < $shutdown_timeout && status() == OCF::SUCCESS) {
+		$vm->libvirt_shutdown();
+		sleep 1;
+	}
+
+	# If we successfully shutdown the VM:
+	if (status() == OCF::NOT_RUNNING) {
+		if ($ocf->is_true($ocf->reskey('power_cycle_once'))) {
+			ZHive::Pacemaker->pcs(qw/resource enable/, $ocf->instance);
+			ZHive::Pacemaker->pcs(qw/resource update/, $ocf->instance, 'power_cycle_once=');
+			$vm->snapshot(tag => 'power-cycle');
+			__start();
+
+		}
+		else {
+			$vm->deactivate_disks();
+			$vm->snapshot(tag => 'on-stop');
+		}
+
+		return OCF::SUCCESS
+	}
+
+	# If we timed out and force_stop_on_timeout is enabled, destroy the VM
+	# and log that we timed out:
+	if ($ocf->is_true($ocf->reskey('force_stop_on_timeout'))) {
+		$ocf->log(OCF::INFO, "Timed out graceful shutdown, now issuing a force-stop.");
+		$vm->libvirt_destroy();
+		$vm->deactivate_disks();
+		$vm->snapshot(tag => 'on-destroy');
+		return OCF::SUCCESS;
+	}
+
+	# Otherwise report an error.
+	$ocf->exit_reason("Graceful shutdown failed after" .
+		$ocf->reskey('stop_timeout') . " seconds.");
+	return OCF::ERR_GENERIC;
 }
 
-luks_close()
+sub migrate_to
 {
-	LUKS_VOLS=$@
+	my $target_node = $ocf->meta("migrate_target");
 
-	luks-gpg-close $LUKSVOLS
+	$ocf->log(OCF::INFO, "Starting live migration to $target_node.");
+
+	drbd_allow_two_primaries(TRUE);
+
+	my $req = ZHive::API::Request->new(host => $target_node);
+	my $remote_vm = $req->add($vm);
+	$remote_vm->config_sync();
+
+	my $ret = $remote_vm->activate_disks();
+
+	my $failed = 0;
+	try {
+		async_send_requests($req);
+	};
+	catch {
+		$failed = 1;
+	};
+
+	if ($failed || ! $req->result($ret)) {
+		$ocf->exit_reason("Failed to activate disks on $target_node.");
+		$req->add($vm)->deactivate_disks();
+		async_send_requests($req);
+		drbd_allow_two_primaries(FALSE);
+		return OCF::ERR_GENERIC;
+	}
+
+	# If $vm has any LUKS disks, we want to migrate paused so that we
+	# can deactivate the disks on the source prior to resuming on the
+	# destination.
+	my $opts = 0;
+	my $has_luks = $vm->has_luks();
+	if ($has_luks) {
+		$opts = Sys::Virt::Domain::MIGRATE_PAUSED;
+	}
+
+	my $ddom;
+	if ($has_luks) {
+		my $virt = Sys::Virt->new(uri => "qemu+ssh://$target_node/system");
+		$ddom = $virt->get_domain_by_name($ocf->instance());
+	}
+
+	$vm->libvirt_migrate($target_node, $opts);
+
+	$vm->deactivate_disks();
+
+	if ($has_luks) {
+		$ddom->resume();
+	}
+
+	return OCF::SUCCESS;
 }
 
-#########################################################################################
-########### Helper Functions ############################################################
-#########################################################################################
-
-remote_online()
+sub migrate_from
 {
-	target_node=$1
-	if hv-list -q --host $target_node --online @all; then
-		return 0
-	fi
+	while (monitor() != OCF::SUCCESS) {
+		select(undef, undef, undef, .1);
+	}
 
-	return 1
+	$ocf->log(OCF::INFO, "Live migration from from " .
+		$ocf->meta("migrate_source") . " succeeded.");
+
+	return OCF::SUCCESS;
 }
 
-#######################################################################
+sub status
+{
+	my $ret;
 
-if [ $# -ne 1 ]; then
-	usage
-	exit $OCF_ERR_ARGS
-fi
+	my $lock = ZHive::Lock->new(file => '>' .
+		OCF::HA_RSCTMP . 'vm-drbd_monitor.lock');
 
-case $1 in
-	meta-data)	meta_data
-		exit $OCF_SUCCESS
-		;;
-	usage)	usage
-		exit $OCF_SUCCESS
-		;;
-esac
+	# There seems to be a bug for parallel access that happens when
+	# multiple resources monitor at the same time, so serialize them.
+	$lock->lock();
+	if ($vm->is_active()) {
+		$ret = OCF::SUCCESS;
+	}
+	else {
+		$ret = OCF::NOT_RUNNING;
+	}
+	$lock->unlock();
 
-# Everything except usage and meta-data must pass the validate test
-VirtualDomain_Validate_All || exit $?
+	return $ret;
+}
 
-# During a probe, it is permissible for the config file to not be
-# readable (it might be on shared storage not available during the
-# probe). In that case, unable to get the domain name. Thus, we 
-# also can't check whether the  domain is running. The only thing
-# we can do here is to assume that it is not running.
-if [ ! -r $OCF_RESKEY_config ]; then
-	ocf_is_probe && exit $OCF_NOT_RUNNING
-	[ "$__OCF_ACTION" = "stop" ] && exit $OCF_SUCCESS
-fi
+sub monitor
+{
+	my $ret = status();
+	if ($ret != OCF::SUCCESS) {
+		return $ret;
+	}
 
-# Retrieve the domain name from the xml file.
-DOMAIN_NAME=`egrep '[[:space:]]*<name>.*</name>[[:space:]]*$' ${OCF_RESKEY_config} | sed -e 's/[[:space:]]*<name>\(.*\)<\/name>[[:space:]]*$/\1/' 2>/dev/null`
-if [ -z $DOMAIN_NAME ]; then
-	ocf_exit_reason "This is unexpected. Cannot determine domain name."
-	exit $OCF_ERR_GENERIC
-fi
-EMULATOR_STATE="${HA_RSCTMP}/VirtualDomain-${DOMAIN_NAME}-emu.state"
+	foreach my $drbd (@drbds) {
+		if ($drbd->dstate() !~ m/^UpToDate/) {
+			$ocf->log(OCF::WARN,
+				"Not all DRBDs are UpToDate locally, migrating virtual domain.");
+			$vm->assign(reason => 'drbd-error', score => '-INFINITY', host => hostname());
+		}
+	}
 
-# Retrieve the drbd volumes attached to the $DOMAIN_NAME.
-if [ -n "$OCF_RESKEY_snapshot" ] && [ -e "$OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist" ]; then
-	DRBD_RESOURCES="`cat $OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5 |sort -u`"
-	LUKSVOLS=`cat $OCF_RESKEY_snapshot/${DOMAIN_NAME}.blklist |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`
-else
-	DRBD_RESOURCES="`virsh domblklist $DOMAIN_NAME |grep '/drbd/by-res/' |awk '{print $2}' |cut -d '/' -f5 |sort -u`"
-	LUKSVOLS=`virsh domblklist $DOMAIN_NAME |grep -P '/dev/mapper/.*-luks' |awk '{print $2}'`
-fi
+	return $ret;
+}
 
-LUKS=false
-# For each luks volume, determine its drbd volume.
-for i in $LUKSVOLS; do
-	if ! [ -e "$i" ]; then
-		RESOURCE=$(basename $i -luks)
-	else
-		MINOR=`dmsetup table $i |cut -d ' ' -f7 |cut -d ':' -f2`
-		RESOURCE=`drbdadm sh-resource minor-$MINOR`
-	fi
-	LUKS_DRBDS="/dev/drbd/by-res/$RESOURCE $LUKS_DRBDS"
-	DRBD_RESOURCES="$DRBD_RESOURCES $RESOURCE"
-	LUKS=true
-done
+sub validate_all
+{
+	return OCF::SUCCESS;
+}
 
-rc=''
-case $1 in
-	status)
-		VirtualDomain_Status
-		rc=$?
-		;;
-	monitor)
-		VirtualDomain_Monitor
-		rc=$?
-		;;
-	start)
-		VirtualDomain_Start
-		rc=$?
-		;;
-	stop)
-		VirtualDomain_Stop
-		rc=$?
-		;;
-	migrate_to)
-		sem_down $MIGRATION_SEMAPHORE
-		VirtualDomain_Migrate_To
-		rc=$?
-		sem_up $MIGRATION_SEMAPHORE
-		;;
-	migrate_from)
-		VirtualDomain_Migrate_From
-		rc=$?
-		;;
-	validate-all)
-		;;
-	*)
-		usage
-		exit $OCF_ERR_UNIMPLEMENTED
-		;;
-esac
-exit $rc
+##############################################################
+###### Helper Functions ######################################
+##############################################################
+
+sub vm_can_start
+{
+	foreach my $drbd (@drbds) {
+		my $status = $drbd->status();
+		if ($status->{peer} eq 'Primary') {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+sub vm_can_stop
+{
+	my $manual_stop = ZHive::Pacemaker->resource_attr(
+		resource => $ocf->instance(),
+		type => 'meta',
+		key => 'target-role');
+
+	$manual_stop = (defined($manual_stop) && $manual_stop eq 'Stopped') ? 1 : 0;
+
+	# allow_stop_once is for when we shut down an HV with VMs running on it,
+	# we want to allow Pacemaker to issue shutdowns. Normally we do not
+	# want this behavior.
+	my $allow_stop_once = $ocf->is_true($ocf->reskey('allow_stop_once'));
+
+	if (! $manual_stop && ! $allow_stop_once) {
+		return 0;
+	}
+
+	# If allow_stop_once is set, we want to unset it before proceeding
+	# to prevent future stops from taking place.
+	if ($allow_stop_once) {
+		ZHive::Pacemaker->pcs(qw/resource update/, $ocf->instance(), 'allow_stop_once=');
+	}
+
+	return 1;
+}
+
+sub drbd_allow_two_primaries
+{
+	my $true = shift;
+
+	my %opts;
+
+	# Because we have to go dual primary before migration, a
+	# disconnect could split brain, so we override ko-count
+	# and attempt to put it back when we are done.
+	if ($true) {
+		$opts{'allow-two-primaries'} = 'yes';
+		$opts{protocol} = 'C';
+		$opts{'ko-count'} = 0;
+	}
+	else {
+		$opts{'allow-two-primaries'} = 'no';
+		$opts{protocol} = $ocf->reskey('drbd_protocol');
+	}
+
+	foreach my $drbd (@drbds) {
+		if (! $true) {
+			$opts{'ko-count'} = $drbd->get_ko_count();
+		}
+
+		$drbd->net_options(%opts);
+	}
+}
+
+1;
