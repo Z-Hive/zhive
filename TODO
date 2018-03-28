@@ -28,6 +28,7 @@ Release:
 			* ZHive::Device::Disk::DM::LVM::LV::Thin
 			* ZHive::Device::Disk::DM::LVM::LV
 			* ZHive::Device::Disk::DM::LVM
+			* ZHive::Device::Disk::DM::LUKS
 			* ZHive::Device::Disk::DM
 			* ZHive::Device::Disk::Removable
 			* ZHive::Device::Disk
@@ -48,6 +49,18 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 			* ZHive
+
+	* vm-drbd
+		* if any disks are luks, migrate into paused state and then close and secondary on old node and then unpause
+
+	* vm-snapshot
+		* copy gpg key into snapshot dir if luks
+
+	* ZHive::LUKS
+		* format
+			* add --iter-time, default to 10, make configurable, add comment about (2 ^ 128) / 100 seconds is still a log time
+		* Added config files for storing ll_dev paths in json
+			* /var/lib/zhive/shared/luks/{keys,configs}/name.{gpg,json}
 
 	* drbd global conf
 		* c-min-rate - set to 0 and document
@@ -116,6 +129,35 @@ Release:
 		* Transaction check error:
 		    file /etc/zhive/groups from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
 		    file /etc/zhive/templates from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
+		* Redmirror -> ZHive rename:
+			* Files and directories to consider moving:
+				* redmirror
+					/etc/redmirror/redmirror.conf
+					/etc/redmirror/pre-start.d/
+					/etc/redmirror/post-start.d/
+					/etc/redmirror/pre-stop.d/
+					/etc/redmirror/post-stop.d/
+					/etc/redmirror/ssh
+					/var/lib/redmirror/shared/
+					/var/log/redmirror/
+
+				* redmirror-thintools
+					/etc/cron.d/redmirror-thintools
+
+			* Rename user 'redmirror' to 'zhive' BEFORE installing
+				* Make sure to update the haclient group to include 'zhive' instead of 'redmirror'
+
+			* yum install zhive zhive-thintools zhive-testing zhive-luks perl-ZHive
+
+			* cat /etc/redmirror/redmirror.conf > /etc/zhive/zhive.conf
+			* mv /etc/redmirror/ssh/id_* /etc/zhive/ssh/
+			* mv /var/lib/redmirror/.ssh /var/lib/zhive/.ssh
+			* Replace 'redmirror' with 'zhive' in:
+				* /root/.ssh/authorized_keys
+				* /var/lib/redmirror/.ssh/authorized_keys
+			* mv /var/lib/redmirror/shared/isos/* /var/lib/zhive/shared/isos/
+			* mv /var/lib/redmirror/shared/keys/luks/* /var/lib/zhive/shared/keys/luks/
+			* mv /var/lib/redmirror/shared/snapshots/* /var/lib/zhive/shared/snapshots/
 
 
 	* git grep fixes
