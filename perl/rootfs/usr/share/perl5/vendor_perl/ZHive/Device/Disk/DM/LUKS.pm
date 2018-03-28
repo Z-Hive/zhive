@@ -28,81 +28,22 @@ use ZHive::Common;
 use File::Copy;
 
 ################################################################################
-### Class Methods ##############################################################
+### ZHive Internal Methods #####################################################
 ################################################################################
 
-sub resize
-{
-	my ($self, $size) = @_;
-
-	my $ll_dev = $self->get_ll_dev();
-	$ll_dev->resize($size);
-
-	my $txt = '';
-	popen3([ qw/crytpsetup resize/, $self->get_path() ], undef, \$txt, \$txt);
-
-	if (($? >> 8) != 0) {
-		$self->throw($txt);
-	}
-}
-
-# To get the ll_dev we must assume that if it ends in -luks and it is
-# not open, that is must be a DRBD volume. This may not hold true forever,
-# but for ZHive today it is sufficient.
-sub get_ll_dev
+sub _class_vars
 {
 	my $self = shift;
 
-	my $ret;
-	if (-b $self->{path}) {
-		my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
-		$ret = ZHive::Device::Disk->detect(major => $major, minor => $minor);
-	}
-	else {
-		my $p = $self->{path};
-		$p =~ s!^.*/!!;
-		$p =~ s!-luks$!!;
-
-		$ret = ZHive::Device::Disk::DRBD->new(name => $p);
-	}
-
-	return $ret;
+	return {
+		%{ $self->SUPER::_class_vars() },
+		ll_dev => 'zhive_disk_t'
+	};
 }
 
-sub get_name
-{
-	my $self = shift;
-
-	return $self->{name} if $self->{name};
-
-	my $path = $self->get_path();
-	if (! defined($path)) {
-		$self->throw("get_name: Name and path are undefined.");
-	}
-
-	$path =~ s!^.*/!!; # basename
-	$path =~ s!-luks$!!;
-	$self->{name} = $path;
-
-	return $path;
-}
-
-sub snapshot
-{
-	my ($self, %opts) = @_;
-
-	if ($opts{clone}) {
-		my $path = ZHive::Config->paths->shared() . "keys/luks/";
-		my $src = "$path/" . $self->get_name() . ".gpg";
-		my $dst = "$path/$opts{name}.gpg";
-		if (! copy($src, $dst)) {
-			$self->throw("Failed to copy GPG key: $!", data => { source => "$src", dest => "$dst" });
-		}
-	}
-
-	my $ll_dev = $self->get_ll_dev();
-	return $ll_dev->snapshot(%opts);
-}
+################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub activate
 {
@@ -144,7 +85,17 @@ sub activate
 		$self->throw("Failed decrypt key: $err");
 	}
 
-	popen3([ qw!cryptsetup luksOpen!, $ll_dev->get_path(), qw!lukstest-luks --key-file -! ],
+	my @options;
+	my $help_out;
+	popen3([ qw/cryptsetup --help/ ], undef, \$help_out, undef);
+
+	foreach my $opt ('--allow-discards', '--perf-same_cpu_crypt', '--perf-submit_from_crypt_cpus') {
+		if (index($help_out, $opt) != -1) {
+			push(@options, $opt);
+		}
+	}
+
+	popen3([ qw!cryptsetup luksOpen!, @options, $ll_dev->get_path(), qw!lukstest-luks --key-file -! ],
 	$key, \$out, \$err);
 	$rc = $?;
 
@@ -176,6 +127,87 @@ sub deactivate
 	return 1;
 }
 
+sub resize
+{
+	my ($self, $size) = @_;
+
+	my $ll_dev = $self->get_ll_dev();
+	$ll_dev->resize($size);
+
+	my $txt = '';
+	popen3([ qw/crytpsetup resize/, $self->get_path() ], undef, \$txt, \$txt);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+}
+
+sub snapshot
+{
+	my ($self, %opts) = @_;
+
+	if ($opts{clone}) {
+		my $path = ZHive::Config->paths->gpg->key_dir();
+		my $src = "$path/" . $self->get_name() . ".gpg";
+		my $dst = "$path/$opts{name}.gpg";
+		if (! copy($src, $dst)) {
+			$self->throw("Failed to copy GPG key: $!", data => { source => "$src", dest => "$dst" });
+		}
+	}
+
+	my $ll_dev = $self->get_ll_dev();
+	return $ll_dev->snapshot(%opts);
+}
+
+sub get_name
+{
+	my $self = shift;
+
+	return $self->{name} if $self->{name};
+
+	my $path = $self->get_path();
+	if (! defined($path)) {
+		$self->throw("get_name: Name and path are undefined.");
+	}
+
+	$path =~ s!^.*/!!; # basename
+	$path =~ s!-luks$!!;
+	$self->{name} = $path;
+
+	return $path;
+}
+
+sub get_ll_dev
+{
+	my $self = shift;
+
+	# If there is a block device active, then we can get the ll_dev from dmsetup table.
+	if (-b $self->{path}) {
+		my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
+		$self->{ll_dev} = ZHive::Device::Disk->detect(major => $major, minor => $minor);
+	}
+	# If there is no block device active and we have ll_dev populated, do nothing.
+	elsif ($self->{ll_dev}) {
+	}
+	# Otherwise we check the configuration file.
+	else {
+		my $conf = ZHive::Config->paths->gpg->config_dir() . $self->get_name() . ".json";
+		if (! -e $conf) {
+			$self->throw("get_ll_dev: " . $self->get_name() .
+				" is not open and there is no config file! No way to determine ll_dev.");
+		}
+
+		my $json = read_json($conf);
+		if (! defined($json->{ll_dev})) {
+			$self->throw("Missing ll_dev from configuration file.");
+		}
+
+		$self->{ll_dev} = ZHive::Device::Disk->detect(path => $json->{ll_dev});
+	}
+
+	return $self->{ll_dev};
+}
+
 1;
 __END__
 
@@ -198,16 +230,6 @@ L<ZHive::Device::Disk::DM>
 
 =over 4
 
-=item $luks->resize($size);
-
-Resize lower level device and then $luks
-
-
-=item my $ll_dev = $luks->get_ll_dev();
-
-Returns the lower level device of $luks
-
-
 =item $luks->activate();
 
 Unlock $luks as /dev/mapper/$luks->{name}-luks. Activates lower level
@@ -217,6 +239,40 @@ devices prior to attempt to unlock the volume.
 =item $luks->deactivate();
 
 Lock $luks and then deactivate the lower level devices.
+
+
+=item $luks->resize($size);
+
+Resize the lower level device and then $luks.
+
+
+=item $luks->snapshot(%args);
+
+Snapshot the lower level device of $luks.
+
+Allowed arguments are:
+
+=over 4
+
+=item clone => 1
+
+If specified, the key file is copied in addition to snapshotting the
+lower level device.
+
+=back
+
+Other options will vary depending on what lower level device you are
+working with. See perldoc for ZHive::Device::Disk::*
+
+
+=item my $name = $luks->get_name();
+
+Returns the name of $luks.
+
+
+=item my $ll_dev = $luks->get_ll_dev();
+
+Returns the lower level device of $luks and populates $luks->{ll_dev}.
 
 
 =back

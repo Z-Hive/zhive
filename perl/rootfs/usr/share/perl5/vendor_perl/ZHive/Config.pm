@@ -21,6 +21,7 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
+use ZHive::Common qw(read_json);
 use ZHive::Exception;
 
 # Do not $self->throw() in this class. If it throws remotely, then
@@ -89,7 +90,8 @@ our $global_config = {
 	paths => {
 		etc						=> '/etc/zhive/',
 		gpg	=> {
-			key_dir				=> '/var/lib/zhive/shared/keys/luks/',
+			config_dir			=> '/var/lib/zhive/shared/luks/configs/',
+			key_dir				=> '/var/lib/zhive/shared/luks/keys/',
 		},
 		groups					=> '/etc/zhive/groups/',
 		templates				=> '/etc/zhive/templates/',
@@ -139,8 +141,6 @@ sub _class_vars
 
 sub new
 {
-	require JSON::Relaxed;
-
 	my ($class, %args) = @_;
 
 	# If a config_hash is being passed, use it verbatim.
@@ -156,24 +156,8 @@ sub new
 	$args{config_file} //= _DEFAULT_CONFIG_FILE;
 
 	my $conf = _clone_config($global_config);
-	if (-e $args{config_file}) {
-		my $json;
-		if (open(my $fh, '<', $args{config_file})) {
-			local $/;
-			$json = <$fh>;
-			close($fh);
-		}
-		else {
-			throw("Failed to open $args{config_file}: $!");
-		}
-		
-		my $file_conf = JSON::Relaxed::from_rjson($json);
-		if ($JSON::Relaxed::err_id) {
-			throw("$args{config_file}: $JSON::Relaxed::err_id: $JSON::Relaxed::err_msg");
-		}
-
-		_merge_config($file_conf, $conf);
-	}
+	my $file_conf = read_json($args{config_file});
+	_merge_config($file_conf, $conf);
 
 	return $class->SUPER::new(config_hash => $conf);
 }
@@ -329,6 +313,7 @@ sub AUTOLOAD {
 sub DESTROY { }
 
 1;
+
 __END__
 
 =head1 NAME
@@ -361,6 +346,8 @@ Currently the configuration tree, including default values, looks likes
 this as a Perl hash, but zhive.conf is respresented in JSON (Note
 that JSON requires escaping '\' as '\\'):
 
+=back
+
 =begin text
 {
 	lvm =>  {
@@ -370,10 +357,12 @@ that JSON requires escaping '\' as '\\'):
 		migration => {
 			transport			=> 'tcp-connect', # Supports 'tcp-connect' or 'ssh-tunnelled'
 			live				=> 1,
-#			bw_limit_mb			=> 0, # Not yet implemented
+#			bw_limit_mb			=> 0,
 		},
 	},
-	gpg => {},
+	gpg => {
+		daemon_file				=> '/dev/shm/gpg.sh',
+	},
 	drbd => {
 		al_stripes				=> 1,
 		al_stripe_size_kb		=> 64,
@@ -414,6 +403,10 @@ that JSON requires escaping '\' as '\\'):
 	},
 	paths => {
 		etc						=> '/etc/zhive/',
+		gpg	=> {
+			config_dir			=> '/var/lib/zhive/shared/luks/configs/',
+			key_dir				=> '/var/lib/zhive/shared/luks/keys/',
+		},
 		groups					=> '/etc/zhive/groups/',
 		templates				=> '/etc/zhive/templates/',
 		varrun					=> '/var/run/zhive/',
@@ -441,7 +434,5 @@ that JSON requires escaping '\' as '\\'):
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,
 	}
-};
+}
 =end text
-
-=back

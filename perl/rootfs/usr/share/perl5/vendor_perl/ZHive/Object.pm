@@ -60,7 +60,8 @@ sub _class_var_types
 			# ref types
 			HASH					=> qr(^HASH$),
 			ARRAY					=> qr(^ARRAY$),
-			zhive_t				=> qr(^ZHive:?[a-zA-Z:]*$),
+			zhive_t					=> qr(^ZHive:?[a-zA-Z:]*$),
+			zhive_disk_t			=> qr(^ZHive::Device::Disk:?[a-zA-Z:]*$),
 
 			# Direct class mappings need to be at the end for some strange reason. Don't
 			# put anything below this map.

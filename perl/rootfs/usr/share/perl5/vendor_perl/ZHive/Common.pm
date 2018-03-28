@@ -34,7 +34,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 popen popen3 pid_find Error);
+	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 read_json popen popen3 pid_find Error);
 	@EXPORT_OK = (@EXPORT);
 }
 
@@ -160,6 +160,30 @@ sub randbytes_base64
 	}
 
 	return encode_base64($s, $eol);
+}
+
+sub read_json
+{
+	require JSON::Relaxed;
+
+	my $json_file = shift;
+
+	my $raw_json;
+	if (open(my $fh, '<', $json_file)) {
+		local $/;
+		$raw_json = <$fh>;
+		close($fh);
+	}
+	else {
+		throw("Failed to open file $json_file: $!");
+	}
+
+	my $json = JSON::Relaxed::from_rjson($raw_json);
+	if ($JSON::Relaxed::err_id) {
+		throw("$json_file: $JSON::Relaxed::err_id: $JSON::Relaxed::err_msg");
+	}
+
+	return $json;
 }
 
 sub hashdive
@@ -500,6 +524,12 @@ example, the greatest common prefix of sda, C<sdb>, and C<sdc> is C<sd>.
 Returns base64-encoded random bytes given the number of bytes to retrieve
 and optionally an end of line character. See L<MIME::Base64> for the
 behavior of $eol.
+
+
+=item my $hash = read_json(I<$json_file>);
+
+Reads the file I<$conf> returns a hash of its contents. If the file does
+not exist or the contents is not valid JSON, read_json() will throw.
 
 
 =item my $output = popen(I<@cmd>);
