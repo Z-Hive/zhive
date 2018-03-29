@@ -1,3 +1,4 @@
+625a1c2 rpmbuild zhive-1.5-5.el7
 3311635 /usr/lib/ocf/resource.d/zhive/vm-drbd * Updated error message in migrate_to when activating disks to be   more verbose
 33f2433 Updated TODO
 2932cdb ZHive::Common * Added pipeline_exec and updated popen3 to use it if passed an array   of arrays as the first argument
