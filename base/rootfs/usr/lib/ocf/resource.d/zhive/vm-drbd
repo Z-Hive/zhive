@@ -495,15 +495,17 @@ sub migrate_to
 	my $ret = $remote_vm->activate_disks();
 
 	my $failed = 0;
+	my $e;
 	try {
 		async_send_requests($req);
 	};
 	catch {
+		$e = $@;
 		$failed = 1;
 	};
 
 	if ($failed || ! $req->result($ret)) {
-		$ocf->exit_reason("Failed to activate disks on $target_node.");
+		$ocf->exit_reason("Failed to activate disks on $target_node: " . $e->message());
 		$req->add($vm)->deactivate_disks();
 		async_send_requests($req);
 		drbd_allow_two_primaries(FALSE);

@@ -53,7 +53,7 @@ our $global_config = {
 		hash					=> undef,
 		cipher					=> undef,
 		key_size				=> undef,
-		iter_time				=> 10,
+		iter_time				=> 10, # (2^128) / 10 seconds is still a long time
 		use_random				=> 0,
 	},
 	drbd => {
@@ -100,14 +100,14 @@ our $global_config = {
 			config_dir			=> '/var/lib/zhive/shared/luks/configs/',
 			key_dir				=> '/var/lib/zhive/shared/luks/keys/',
 		},
-		groups					=> '/etc/zhive/groups/',
-		templates				=> '/etc/zhive/templates/',
-		varrun					=> '/var/run/zhive/',
+		cache					=> '/var/cache/zhive/',
 		varlib					=> '/var/lib/zhive/',
 		shared					=> '/var/lib/zhive/shared/',
+		groups					=> '/var/lib/zhive/shared/groups/',
+		templates				=> '/var/lib/zhive/shared/templates/',
 		snapshots				=> '/var/lib/zhive/shared/snapshots/',
-		cache					=> '/var/cache/zhive/',
 		logs					=> '/var/log/zhive/',
+		varrun					=> '/var/run/zhive/',
 		libvirt => { 
 			qemu				=> '/etc/libvirt/qemu/'
 		},
@@ -373,7 +373,7 @@ that JSON requires escaping '\' as '\\'):
 		hash					=> undef,
 		cipher					=> undef,
 		key_size				=> undef,
-		iter_time				=> 10,
+		iter_time				=> 10, # (2^128) / 10 seconds is still a long time
 		use_random				=> 0,
 	},
 	drbd => {
@@ -420,14 +420,14 @@ that JSON requires escaping '\' as '\\'):
 			config_dir			=> '/var/lib/zhive/shared/luks/configs/',
 			key_dir				=> '/var/lib/zhive/shared/luks/keys/',
 		},
-		groups					=> '/etc/zhive/groups/',
-		templates				=> '/etc/zhive/templates/',
-		varrun					=> '/var/run/zhive/',
+		cache					=> '/var/cache/zhive/',
 		varlib					=> '/var/lib/zhive/',
 		shared					=> '/var/lib/zhive/shared/',
+		groups					=> '/var/lib/zhive/shared/groups/',
+		templates				=> '/var/lib/zhive/shared/templates/',
 		snapshots				=> '/var/lib/zhive/shared/snapshots/',
-		cache					=> '/var/cache/zhive/',
 		logs					=> '/var/log/zhive/',
+		varrun					=> '/var/run/zhive/',
 		libvirt => { 
 			qemu				=> '/etc/libvirt/qemu/'
 		},

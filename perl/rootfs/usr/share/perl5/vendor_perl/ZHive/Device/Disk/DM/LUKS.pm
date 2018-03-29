@@ -37,7 +37,6 @@ sub _class_vars
 
 	return {
 		%{ $self->SUPER::_class_vars() },
-		ll_dev => 'zhive_disk_t'
 	};
 }
 
@@ -57,6 +56,10 @@ sub format
 
 	my $ll_dev_name = $ll_dev->get_name();
 	my $ll_dev_path = $ll_dev->get_path();
+
+	if (! -b $ll_dev_path) {
+		throw("$ll_dev_path does not exist, cannot format.");
+	}
 
 	if (! $opts{force}) {
 		my $dev_info = popen(qw/file --special-files --brief --dereference/, $ll_dev_path);
@@ -85,7 +88,7 @@ sub format
 
 	my ($out, $err);
 	popen3([ [ qw(dd if=/dev/urandom bs=1024 count=1) ], [ qw(base64 --wrap=0) ],
-			[ qw(gpg --quiet --encrypt --local-user), $user, '--recipient', $user, '--output', $key_file ] ],
+			[ qw(gpg --quiet --batch --encrypt --local-user), $user, '--recipient', $user, '--output', $key_file ] ],
 		undef, \$out, \$err);
 	my $rc = $?;
 
@@ -145,9 +148,49 @@ sub format
 	return $class->detect(path => "/dev/mapper/$ll_dev_name-luks");
 }
 
+sub add_password
+{
+	my ($self, $password) = @_;
+
+	my $name = $self->get_name();
+	my $key_file = ZHive::Config->paths->gpg->key_dir() . "$name.gpg";
+
+	pipe(my $r, my $w);
+	my $pid = fork();
+	if (! $pid) {
+		close($r);
+		print $w "$password\n";
+		close($w);
+		exit;
+	}
+	close ($w);
+
+	my ($out, $err);
+	popen3([ [ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $key_file ],
+			#[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), '/etc/passwd' ] ],
+			[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), '/proc/self/fd/' . fileno($r) ] ],
+		undef, \$out, \$err, $r);
+	my $rc = $?;
+
+	waitpid($pid, 0);
+	close($r);
+
+	if (($rc >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		$self->throw("Failed to add password: $out $err");
+	}
+
+	return 1;
+}
+
 sub activate
 {
 	my $self = shift;
+
+	if (-b $self->get_path()) {
+		return 1;
+	}
 
 	my $ll_dev = $self->get_ll_dev();
 	if (! $ll_dev) {
@@ -170,17 +213,19 @@ sub activate
 	my $name = $self->get_name();
 	my $key_file = ZHive::Config->paths->gpg->key_dir() . "$name.gpg";
 
+	my $ll_dev_path = $ll_dev->get_path();
+
 	my ($out, $err);
 	popen3([
-			[ qw/gpg --yes --no-tty --decrypt/, $key_file ],
-			[ qw/cryptsetup luksOpen/, @options, $ll_dev->get_path(), "$name-luks",
+			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $key_file ],
+			[ qw/cryptsetup luksOpen/, @options, $ll_dev_path, "$name-luks",
 				qw/--key-file -/ ]
 		],
 		undef, \$out, \$err);
 
 	my $rc = $?;
 	if (($rc >> 8) != 0) {
-		$self->throw("Failed to unlock volume: $err");
+		$self->throw("Failed to unlock $ll_dev_path: $err");
 	}
 
 	return 1;
@@ -190,12 +235,15 @@ sub deactivate
 {
 	my $self = shift;
 
-	my ($out, $err);
-	popen3([ qw!cryptsetup luksClose!, $self->get_path() ], undef, \$out, \$err);
-	my $rc = $?;
+	if (-b $self->get_path()) {
+		my ($out, $err, $rc);
 
-	if (($rc >> 8) != 0) {
-		$self->throw("Failed to close LUKS volume: $err");
+		popen3([ qw!cryptsetup luksClose!, $self->get_path() ], undef, \$out, \$err);
+		$rc = $?;
+
+		if (($rc >> 8) != 0) {
+			$self->throw("Failed to close LUKS volume: $err");
+		}
 	}
 
 	my $ll_dev = $self->get_ll_dev();
@@ -277,11 +325,11 @@ sub get_ll_dev
 		}
 
 		my $json = read_json($conf);
-		if (! defined($json->{l_l_dev})) {
+		if (! defined($json->{ll_dev})) {
 			$self->throw("Missing ll_dev from configuration file.");
 		}
 
-		$self->{_ll_dev} = ZHive::Device::Disk->detect(path => $json->{_ll_dev});
+		$self->{_ll_dev} = ZHive::Device::Disk->detect(path => $json->{ll_dev});
 	}
 
 	return $self->{_ll_dev};
@@ -331,10 +379,30 @@ L<ZHive::Device::Disk::DM>
 
 =over 4
 
+=item $luks = ZHive::Device::Disk::DM::LUKS->format(I<$ll_dev>, I<%opts>);
+
+Takes a ZHive::Device::Disk* object, luksFormats it. Returns a
+L<ZHive::Device::Disk::DM::LUKS> object on success, throws on failure.
+
+Available options are:
+
+=over 4
+
+=item force => 1
+
+Force luksFormat, even if data is detected on I<$ll_dev> or it has been
+luksFormatted previously. All data on I<$ll_dev> will be lost.
+
+=back
+
+See L<ZHive::Config> under "luks" for cryptsetup options. See
+L<cryptsetup> for option details.
+
+
 =item $luks->activate();
 
 Unlock $luks as /dev/mapper/$luks->{name}-luks. Activates lower level
-devices prior to attempt to unlock the volume.
+devices prior to unlocking the volume.
 
 
 =item $luks->deactivate();

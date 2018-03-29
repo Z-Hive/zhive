@@ -333,6 +333,10 @@ sub popen3
 	pipe(my $out_from_child, my $out_to_parent);
 	pipe(my $err_from_child, my $err_to_parent);
 
+	my @leak_fd = grep { ref($_) eq 'GLOB' } @$cmd;
+	my @cmd = map { ref($_) eq 'GLOB' ? "/proc/self/fd/" . fileno($_) : $_ } @$cmd;
+	#print join(" ", @cmd) . "\n";
+
 	my $pid = fork();
 	if (!$pid) {
 		close($err_from_child);
@@ -345,9 +349,13 @@ sub popen3
 
 		$out_to_parent->autoflush(1);
 		$err_to_parent->autoflush(1);
+
 		# NYTProf blows up closing file descriptors, so only do it if NYTProf is not loaded
 		if (!defined(&DB::sub)) {
-			POSIX::close($_) for 3 .. 25;
+			my %leak_fd = map { fileno($_) => 1 } @leak_fd;
+			foreach my $fileno (3 .. 25) {
+				POSIX::close($fileno) unless $leak_fd{$fileno};
+			}
 		}
 
 		if (ref($cmd) eq 'ARRAY') {
@@ -355,7 +363,7 @@ sub popen3
 				pipeline_exec(@$cmd);
 			}
 			else {
-				exec(@$cmd);
+				exec(@cmd);
 			}
 		}
 		elsif (ref($cmd) eq 'CODE') {
@@ -368,6 +376,7 @@ sub popen3
 	close($in_from_parent);
 	close($out_to_parent);
 	close($err_to_parent);
+	close($_) foreach @leak_fd;
 
 	$to_child->autoflush(1);
 
