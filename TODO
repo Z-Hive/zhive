@@ -50,17 +50,9 @@ Release:
 			* ZHive::HV
 			* ZHive
 
-	* vm-drbd
-		* if any disks are luks, migrate into paused state and then close and secondary on old node and then unpause
-
 	* vm-snapshot
 		* copy gpg key into snapshot dir if luks
-
-	* ZHive::LUKS
-		* format
-			* add --iter-time, default to 10, make configurable, add comment about (2 ^ 128) / 100 seconds is still a log time
-		* Added config files for storing ll_dev paths in json
-			* /var/lib/zhive/shared/luks/{keys,configs}/name.{gpg,json}
+		* save memory
 
 	* drbd global conf
 		* c-min-rate - set to 0 and document
@@ -90,9 +82,6 @@ Release:
 		* Refactor zhive --authorize-ssh-* to always take a file and call it --authorize-ssh
 
 	* Review drbd on-io-error setting and test ll_dev suspend behavior
-
-	* vm-snapshot
-		* save memory
 
 	* vm-revert
 		* Save memory state before destroy as a full snapshot
