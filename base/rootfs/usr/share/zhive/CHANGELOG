@@ -1,3 +1,12 @@
+3311635 /usr/lib/ocf/resource.d/zhive/vm-drbd * Updated error message in migrate_to when activating disks to be   more verbose
+33f2433 Updated TODO
+2932cdb ZHive::Common * Added pipeline_exec and updated popen3 to use it if passed an array   of arrays as the first argument
+a30d2de Rewrote vm-drbd in Perl
+21f8cb7 ZHive::Common * Added read_json() to read JSON config files
+d58acc6 Updated TODO
+8968c24 Fixed symbolic link base/rootfs/var/lib/zhive/shared/templates/emulators/kvm/default
+4a71065 Fixed symlinks
+85df219 rpmbuild zhive-zram-1.5-2.el7
 8abc1a9 rpmbuild zhive-optimizations-1.5-2
 023aaf2 rpmbuild zhive-perl-1.5-4
 2c89137 rpmbuild zhive-testing-1.5-2
