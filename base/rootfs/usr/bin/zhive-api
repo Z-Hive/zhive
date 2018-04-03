@@ -318,7 +318,8 @@ sub api_worker
 			print $api->_do_api_call($json) . "\n";
 		};
 		catch {
-			print STDERR "$@";
+			local $ZHive::Exception::DEBUG = 3;
+			print STDERR "$@\nJSON: $json";
 			# This exception is malformed, we know that. It is enough to trigger
 			# and error on the client with the message and show them that they should
 			# look deeper in the logs. The STDERR above should contain the stacktrace

@@ -67,13 +67,16 @@ sub new
 				throw("Cannot find name for DRBD: minor=$args{minor}, path=$args{path}");
 			};
 		}
-		elsif (defined($args{path}) && -b $args{path}) {
+		elsif (defined($args{path})) {
 			if ($args{path} =~ m!/dev/drbd/by-res/(.*)$!) {
 				$args{name} = $1;
 			}
+			else {
+				throw("Cannot determine DRBD name from path $args{path}");
+			}
 		}
 		else {
-			throw("Cannot find resource name; path, name, or minor is required.", data => \%args);
+			throw("Cannot find DRBD name; path, name, or minor is required.", data => \%args);
 		}
 	}
 
@@ -727,6 +730,7 @@ sub get_next_minor
 	my $next_minor = ZHive::Config->drbd->first_minor() - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $minor = _xml_get_minor($xml->{$drbd_name}, $hostname);
+		$minor //= -1;
 
 		$next_minor = $minor > $next_minor ? $minor : $next_minor;
 	}
@@ -743,6 +747,7 @@ sub get_next_port
 	my $next_port = ZHive::Config->drbd->first_port() - 1;
 	foreach my $drbd_name (keys %{ $xml }) {
 		my $port = _xml_get_port($xml->{$drbd_name}, $hostname);
+		$port //= -1;
 
 		$next_port = $port > $next_port ? $port : $next_port;
 	}

@@ -567,7 +567,7 @@ sub libvirt_migrate
 
 	my $dom = $self->_sysvirt_dom();
 	try {
-		$dom->migrate_to_uri("qemu+ssh://$dest/system", {},
+		$dom->migrate_to_uri("qemu+ssh://$dest/system?command=/usr/libexec/zhive-api.virsh", {},
 		    Sys::Virt::Domain::MIGRATE_LIVE |
 			Sys::Virt::Domain::MIGRATE_PEER2PEER |
 			Sys::Virt::Domain::MIGRATE_TUNNELLED |
@@ -1084,9 +1084,6 @@ sub import_xml
 	my $op_settings = ZHive::Config->ocf->op();
 	my $cib = ZHive::Pacemaker::CIB->new();
 	$cib->add(qw/resource create/, $name, 'ocf:zhive:vm-drbd',
-			'config=' . ZHive::Config->paths->libvirt->qemu() . "/$name.xml",
-			'hypervisor=qemu:///system',
-			'migration_transport=ssh',
 			qw/op monitor/,
 				'interval=' . $op_settings->monitor->interval(),
 				'timeout=' . $op_settings->monitor->timeout(),

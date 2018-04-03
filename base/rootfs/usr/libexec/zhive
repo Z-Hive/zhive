@@ -140,7 +140,7 @@ stop()
 	VMS=$(vm-list --started --host $(hostname) @all)
 	for VM in $VMS; do
 		DISK_HOSTS=$(vm-config --show-disk-hosts $VM)
-		ONLINE_DISK_HOSTS=$(hv-list --online --active $DISK_HOSTS)
+		[ -n "$DISK_HOSTS" ] && ONLINE_DISK_HOSTS=$(hv-list --online --active $DISK_HOSTS)
 
 		if [ 0$(echo $ONLINE_DISK_HOSTS |wc -w) -le 1 ]; then
 			if [ "$ONLINE_DISK_HOSTS" = "$(hostname)" ]; then
