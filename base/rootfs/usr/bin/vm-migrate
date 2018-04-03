@@ -37,8 +37,8 @@ if (!@vm_names) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
-$r->vm_migrate(\%opts, @vm_names);
+my $z = ZHive->new();
+$z->vm_migrate(\%opts, @vm_names);
 
 exit 0;
 

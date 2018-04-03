@@ -23,16 +23,16 @@ $randname =~ s!.+/!!g;
 $randname = 'a' . $randname;
 
 my ($drbd, $snap, $clone);
-my $r = ZHive->new();
+my $z = ZHive->new();
 my $revert_date = ZHive::Date->new();
 
 my %drbd_list_opts = (
 	role => 'Secondary'
 );
 
-ok($r->drbd_add({ size => '100m' }, $randname), "drbd_add");
+ok($z->drbd_add({ size => '100m' }, $randname), "drbd_add");
 ok($drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
-ok($r->drbd_list(\%drbd_list_opts, '@all'), "drbd_list");
+ok($z->drbd_list(\%drbd_list_opts, '@all'), "drbd_list");
 ok($drbd->get_name(), "get_name");
 ok($drbd->down(), "down");
 ok($drbd->up_noconnect(), "up_noconnect");
@@ -58,15 +58,15 @@ ok($drbd->get_remote_hosts(), "get_remote_hosts");
 ok($drbd->ll_dev_is_active(), "ll_dev_is_active");
 ok($drbd->ll_dev_exists(), "ll_dev_exists");
 ok($drbd->ll_dev_snapshot(date => $revert_date), "ll_dev_snapshot");
-ok($r->drbd_revert({ date => $revert_date, tag => 'manual' }, $drbd), "drbd_revert");
+ok($z->drbd_revert({ date => $revert_date, tag => 'manual' }, $drbd), "drbd_revert");
 ok($snap = $drbd->snapshot(), "snapshot");
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
-ok(($clone) = $r->drbd_clone($randname, "$randname-clone"), "drbd_clone");
+ok(($clone) = $z->drbd_clone($randname, "$randname-clone"), "drbd_clone");
 ok($drbd->disk_options(fencing => 'resource-only'), "disk_options (fencing => 'resource-only')");
 ok($drbd->net_options(protocol => 'C', 'allow-two-primaries' => 'yes'), "net_options (protocol => 'C', 'allow-two-primaries' => 'yes')");
 ok($drbd->adjust(), "adjust");
 ok($drbd->delete(local => 1), "delete (local)");
-ok($r->drbd_import({ remote => get_remote_name($r), connect => 1 }, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
+ok($z->drbd_import({ remote => get_remote_name($z), connect => 1 }, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
 $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname);
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
 # There is a race where a disk is freshly UpToDate on one side but its
@@ -88,9 +88,9 @@ exit 0;
 
 sub get_remote_name
 {
-	my $r = shift;
+	my $z = shift;
 	my $remote_name;
-	foreach my $hv ($r->hv_list('@all')) {
+	foreach my $hv ($z->hv_list('@all')) {
 		my $name = $hv->get_name();
 		if ($name ne hostname()) {
 			$remote_name = $name;

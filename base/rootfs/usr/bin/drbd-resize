@@ -50,10 +50,10 @@ if (!$drbd) {
 
 $drbd->resize($opts{size});
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
-my @vms = $r->drbd_get_vms($drbd);
-@vms = $r->vm_list({ started => 1 }, @vms);
+my @vms = $z->drbd_get_vms($drbd);
+@vms = $z->vm_list({ started => 1 }, @vms);
 
 my %reqs;
 foreach my $vm (@vms) {

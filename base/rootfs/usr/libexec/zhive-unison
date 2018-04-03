@@ -26,8 +26,8 @@ use ZHive::Config;
 use IO::Select;
 use Sys::Hostname;
 
-my $r = ZHive->new();
-my @hvs = $r->hv_list('@all');
+my $z = ZHive->new();
+my @hvs = $z->hv_list('@all');
 my @hv_names = grep { $_ ne hostname() } map { $_->get_name() } @hvs;
 
 my $shared_dir = ZHive::Config->paths->shared();

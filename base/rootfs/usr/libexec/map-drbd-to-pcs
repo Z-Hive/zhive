@@ -21,7 +21,7 @@ use warnings;
 
 use ZHive;
 
-my $r = ZHive->new();
-$r->_map_drbd_to_pcs();
+my $z = ZHive->new();
+$z->_map_drbd_to_pcs();
 
 exit 0;

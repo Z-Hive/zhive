@@ -40,9 +40,9 @@ if (!@ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
-my @drbds = $r->drbd_list(@ARGV);
-$r->drbd_revert(\%opts, @drbds);
+my $z = ZHive->new();
+my @drbds = $z->drbd_list(@ARGV);
+$z->drbd_revert(\%opts, @drbds);
 
 exit 0;
 

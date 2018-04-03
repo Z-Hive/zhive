@@ -21,8 +21,8 @@ $randname = 'a' . $randname;
 
 my ($tp, $lv, $snap);
 
-my $r = ZHive->new();
-my @pools = $r->get_pools();
+my $z = ZHive->new();
+my @pools = $z->get_pools();
 
 my $vg_name = $pools[0]->get_vg->get_name();
 my %thinpool_opts = (name => $pools[0]->get_name(), vg => $vg_name);

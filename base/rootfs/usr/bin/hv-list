@@ -53,9 +53,9 @@ if (!defined($ARGV[0])) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
-my @hvs = $r->hv_list(\%filter_opts, @ARGV);
+my @hvs = $z->hv_list(\%filter_opts, @ARGV);
 
 if (!@hvs) {
 	exit 1;

@@ -55,8 +55,8 @@ if ($opts{attach} && $opts{detach}) {
 	exit 1;
 }
 
-my $r = ZHive->new();
-my ($vm) = $r->vm_list($vm_name);
+my $z = ZHive->new();
+my ($vm) = $z->vm_list($vm_name);
 if (! $vm) {
 	print STDERR "Could not find VM $vm_name.\n";
 	exit 1;
@@ -66,13 +66,13 @@ if ($opts{list}) {
 	list($vm, $opts{type}, @ARGV);
 }
 elsif ($opts{attach}) {
-	attach($r, $vm_name, @ARGV);
+	attach($z, $vm_name, @ARGV);
 }
 elsif ($opts{detach}) {
-	$r->vm_device_detach($vm_name, $opts{type}, @ARGV);
+	$z->vm_device_detach($vm_name, $opts{type}, @ARGV);
 }
 else {
-	my $ret = $r->vm_device_update(\%opts, $vm_name, @ARGV);
+	my $ret = $z->vm_device_update(\%opts, $vm_name, @ARGV);
 	if ($opts{get_xml_only}) {
 		print "$ret\n";
 	}
@@ -104,7 +104,7 @@ sub list
 
 sub attach
 {
-	my ($r, $vm_name, @device_strings) = @_;
+	my ($z, $vm_name, @device_strings) = @_;
 
 	my @devices;
 	foreach my $device (@device_strings) {
@@ -112,7 +112,7 @@ sub attach
 		push(@devices, ZHive::Device->from_template(%$vars));
 	}
 
-	return $r->vm_device_attach($vm_name, @devices);
+	return $z->vm_device_attach($vm_name, @devices);
 }
 
 __END__

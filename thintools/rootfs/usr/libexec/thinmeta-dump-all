@@ -18,7 +18,7 @@
 
 . /etc/zhive/functions
 
-POOLS=$(perl -MZHive -le '$r = ZHive->new(); print $_->get_path() foreach ($r->get_pools())')
+POOLS=$(perl -MZHive -le '$z = ZHive->new(); print $_->get_path() foreach ($z->get_pools())')
 for POOL in $POOLS; do
 	VG=$(basename $(dirname $POOL))
 	THINPOOL=$(basename $POOL)

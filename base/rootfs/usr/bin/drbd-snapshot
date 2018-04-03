@@ -28,7 +28,7 @@ use Pod::Usage;
 
 my (%opts, %list_opts);
 GetOptions(
-	# $r->drbd_snapshot() options
+	# $z->drbd_snapshot() options
 	"disconnect"	=> \$opts{disconnect},
 	"no-reconnect"	=> \$opts{no_reconnect},
 
@@ -42,7 +42,7 @@ GetOptions(
 	"tag|t=s"				=> \$opts{tag},
 	"date|d=s"				=> sub { $opts{date} = ZHive::Date->new(date => $_[1]) },
 
-	# $r->drbd_list() options
+	# $z->drbd_list() options
 	"role=s"			=> \$list_opts{role},
 	"peer-role=s"		=> \$list_opts{peer},
 	"dstate=s"			=> \$list_opts{disk},
@@ -60,11 +60,11 @@ if (!@drbds) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
-@drbds = $r->drbd_list(\%list_opts, @drbds);
+@drbds = $z->drbd_list(\%list_opts, @drbds);
 
-$r->drbd_ll_dev_snapshot(\%opts, @drbds);
+$z->drbd_ll_dev_snapshot(\%opts, @drbds);
 
 exit 0;
 

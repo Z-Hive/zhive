@@ -26,9 +26,9 @@ if (! @ARGV) {
 	usage() && exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
-my @vms = $r->vm_list(@ARGV);
+my @vms = $z->vm_list(@ARGV);
 
 if (! @vms) {
 	print STDERR "None of the listed VMs were found to be managed by ZHive: " . join(' ', @ARGV) . "\n";

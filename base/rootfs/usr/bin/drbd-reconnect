@@ -47,12 +47,12 @@ if (! defined($ARGV[0])) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
 $drbds{outdated} = { map { $_->{name} => $_ }
-	$r->drbd_list({ cstate => '^Connected', disk => 'Outdated' }, @ARGV) };
+	$z->drbd_list({ cstate => '^Connected', disk => 'Outdated' }, @ARGV) };
 $drbds{other} = { map { $_->{name} => $_ }
-	$r->drbd_list({ cstate => '^Connected', disk => '^Outdated' }, @ARGV) };
+	$z->drbd_list({ cstate => '^Connected', disk => '^Outdated' }, @ARGV) };
 
 open(my $event, "drbdsetup events |");
 my $s = IO::Select->new();

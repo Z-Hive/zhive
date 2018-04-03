@@ -44,9 +44,9 @@ if (! $opts{destroy}) {
 	$prompt = "You are about to delete the following stopped VM(s): ";
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 if (! $opts{force}) {
-	my @vms = $r->vm_list(\%vmlist_opts, @vm_names);
+	my @vms = $z->vm_list(\%vmlist_opts, @vm_names);
 	if (! @vms) {
 		if (! $opts{destroy}) {
 			print STDERR "None of the VMs you passed were stopped (or do not exist).\n";
@@ -70,9 +70,9 @@ if (! $opts{force}) {
 }
 
 if ($opts{destroy}) {
-	$r->vm_stop({ destroy => 1 }, @vm_names);
+	$z->vm_stop({ destroy => 1 }, @vm_names);
 }
-$r->vm_delete(\%opts, @vm_names);
+$z->vm_delete(\%opts, @vm_names);
 
 exit 0;
 

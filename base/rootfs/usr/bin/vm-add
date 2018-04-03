@@ -63,8 +63,8 @@ foreach my $iso (@{ $opts{isos} }) {
 	$index++;
 }
 
-my $r = ZHive->new();
-if ($r->vm_list($vm_opts{template}->{name})) {
+my $z = ZHive->new();
+if ($z->vm_list($vm_opts{template}->{name})) {
 	print STDERR "$vm_opts{template}->{name} already exists. Aborting.\n";
 	exit 1;
 }
@@ -154,14 +154,14 @@ if ($opts{from_snapshot}) {
 		print STDERR "as a device by specifying disk:vol=/path/to/device\n";
 		exit 1;
 	}
-	$vm = $r->vm_add_from_snapshot($opts{from_snapshot}, $vm_opts{template}->{name});
-	$r->vm_config($vm_opts{template}, $vm_opts{template}->{name}, @devices);
+	$vm = $z->vm_add_from_snapshot($opts{from_snapshot}, $vm_opts{template}->{name});
+	$z->vm_config($vm_opts{template}, $vm_opts{template}->{name}, @devices);
 	if (@{ $opts{isos} }) {
 		my @isos = @{ $opts{isos} };
 		my @drives = $vm->find_devices('disk', 'disk.device=cdrom');
 		if (@isos <= @drives) {
 			foreach my $iso (@isos) {
-				$r->vm_device_media({ insert => $iso }, $vm_opts{template}->{name});
+				$z->vm_device_media({ insert => $iso }, $vm_opts{template}->{name});
 			}
 		}
 		else {
@@ -170,7 +170,7 @@ if ($opts{from_snapshot}) {
 	}
 }
 else {
-	$vm = $r->vm_add(%vm_opts, drbd_disks => \@drbds, devices => \@devices);
+	$vm = $z->vm_add(%vm_opts, drbd_disks => \@drbds, devices => \@devices);
 }
 
 if ($opts{start}) {

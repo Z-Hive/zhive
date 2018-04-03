@@ -560,8 +560,8 @@ sub libvirt_migrate
 		$self->throw("Missing required argument destination.");
 	}
 
-	my $r = ZHive->new();
-	if (! $r->hv_list($dest)) {
+	my $z = ZHive->new();
+	if (! $z->hv_list($dest)) {
 		$self->throw("The host $dest is not managed by ZHive.");
 	}
 
@@ -1569,8 +1569,8 @@ sub config_sync
 		}
 	}
 
-	my $r = ZHive->new();
-	if ($location ne hostname() && $r->hv_list({ online => 'true' }, $location)) {
+	my $z = ZHive->new();
+	if ($location ne hostname() && $z->hv_list({ online => 'true' }, $location)) {
 			my $req = ZHive::API::Request->new(host => $location);
 			my $r_vm = $req->add($self);
 			my $xml = $r_vm->libvirt_get_xml();

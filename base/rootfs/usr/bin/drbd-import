@@ -39,8 +39,8 @@ if (!@ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
-$r->drbd_import(\%opts, @ARGV);
+my $z = ZHive->new();
+$z->drbd_import(\%opts, @ARGV);
 
 exit 0;
 

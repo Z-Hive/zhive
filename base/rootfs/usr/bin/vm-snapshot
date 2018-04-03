@@ -75,18 +75,18 @@ else {
 	@snapshots = ZHive::VM::Snapshot->list(%list_opts, %opts);
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 if ($list) {
 	print join ("\n", @snapshots) . "\n";
 }
 elsif ($delete) {
-	if (!$r->vm_snapshot_delete(@snapshots)) {
+	if (!$z->vm_snapshot_delete(@snapshots)) {
 		$exit = 1;
 	}
 }
 else {
 	my @vm_names = @ARGV;
-	my @list = $r->vm_snapshot(\%opts, @vm_names);
+	my @list = $z->vm_snapshot(\%opts, @vm_names);
 
 	if (!$quiet) {
 		if (@list) {

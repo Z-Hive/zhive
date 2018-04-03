@@ -60,11 +60,11 @@ print " done.\n" if ($opts{verbose});
 
 my $snap_name = $snap->snapshot_name();
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
 foreach my $clone_name (@ARGV) {
 	print "Cloning $vm_name as $clone_name..." if ($opts{verbose});
-	$r->vm_add_from_snapshot($snap_name, $clone_name);
+	$z->vm_add_from_snapshot($snap_name, $clone_name);
 	print " done.\n" if ($opts{verbose});
 }
 

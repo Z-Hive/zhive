@@ -42,8 +42,8 @@ if ($opts{enable} && $opts{disable}) {
 	exit 1;
 }
 
-my $r = ZHive->new();
-$r->vm_cleanup(\%opts, @vm_names);
+my $z = ZHive->new();
+$z->vm_cleanup(\%opts, @vm_names);
 
 exit 0;
 

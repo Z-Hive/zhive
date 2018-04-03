@@ -52,7 +52,7 @@ if ($opts{destroy} && ($opts{reset} || $opts{reboot})) {
 	exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 if ($opts{force} && !$opts{destroy}) {
 	print STDERR "--force is meaningless without --destroy.\n";
 	exit 1;
@@ -62,7 +62,7 @@ elsif ($opts{destroy} || $opts{reset}) {
 	$action = 'destroy' if $opts{destroy};
 	$action = 'reset' if $opts{reset};
 
-	my @vms = $r->vm_list({ started => 1 }, @vm_names);
+	my @vms = $z->vm_list({ started => 1 }, @vm_names);
 	if (!@vms) {
 		print STDERR "None of the VMs you passed are started.\n";
 		exit 1;
@@ -82,7 +82,7 @@ elsif ($opts{destroy} || $opts{reset}) {
 	}
 }
 
-$r->vm_stop(\%opts, @vm_names);
+$z->vm_stop(\%opts, @vm_names);
 
 exit 0;
 

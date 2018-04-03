@@ -2277,10 +2277,10 @@ ZHive - Used to query and manage ZHive
 
     use ZHive;
 
-    my $r = ZHive->new();
+    my $z = ZHive->new();
 
     # get a list of DRBDs
-    my @drbds = $r->drbd_list();
+    my @drbds = $z->drbd_list();
 
 
 =head2 Parent
@@ -2292,7 +2292,7 @@ L<ZHive::Object>
 
 =over 4
 
-=item my @pools = $r->get_pools(I<$pool_name>);
+=item my @pools = $z->get_pools(I<$pool_name>);
 
 Returns an array of L<ZHive::Device::Disk::DM::LVM::LV::Thinpool>
 objects.
@@ -2302,7 +2302,7 @@ I<$pool_name> is optional and can be either the pool name, or
 vg_name/pool_name. Either way, it must define a unique pool.
 
 
-=item my $pool = $r->get_pool(I<$pool_name>);
+=item my $pool = $z->get_pool(I<$pool_name>);
 
 Returns a L<ZHive::Device::Disk::DM::LVM::LV::Thinpool> object. Throws
 if more than one pool is found. You may define a default pool in
@@ -2311,7 +2311,7 @@ if more than one pool is found. You may define a default pool in
 I<$pool_name> is optional and can be either the pool name, or
 vg_name/pool_name. Either way, it must define a unique pool.
 
-=item my $libvirt_connection = $r->libvirt(I<$reset>);
+=item my $libvirt_connection = $z->libvirt(I<$reset>);
 
 Returns a L<Sys::Virt> object with a local connection. The connection
 is cached so that subsequent calls does not create a new connection. if
@@ -2325,7 +2325,7 @@ established.
 
 =over 4
 
-=item my @drbds = $r->drbd_add(I<\%opts>, I<@drbd_names>);
+=item my @drbds = $z->drbd_add(I<\%opts>, I<@drbd_names>);
 
 Creates a new DRBD for each DRBD name passed. Returns an array of
 L<ZHive::Device::Disk::DRBD> objects wrapped by L<ZHive::API::Client>
@@ -2351,7 +2351,7 @@ Only added the DRBD(s) locally.
 =back
 
 
-=item $r->drbd_import(I<\%opts>, I<@drbd_names>);
+=item $z->drbd_import(I<\%opts>, I<@drbd_names>);
 
 Import DRBD(s) from the specified remote host, updating host information
 on remote host as well.
@@ -2376,7 +2376,7 @@ Do not connect DRBD(s) on the peer after import.
 =back
 
 
-=item $r->drbd_ll_dev_snapshot(I<\%opts>, I<@drbd_names>);
+=item $z->drbd_ll_dev_snapshot(I<\%opts>, I<@drbd_names>);
 
 Snapshots the lower level of device for all DRBDs passed.
 
@@ -2424,7 +2424,7 @@ Set the tag of the snapshot(s) to I<tag>.
 =back
 
 
-=item my @drbds = $r->drbd_clone(I<\%opts>, I<@drbd_names>);
+=item my @drbds = $z->drbd_clone(I<\%opts>, I<@drbd_names>);
 
 Clones the first DRBD in I<@drbd_names> as each subsequently passed
 DRBD.
@@ -2452,7 +2452,7 @@ Set the tag of the clone(s) to I<tag>.
 =back
 
 
-=item $r->drbd_revert(I<\%opts>, I<@drbd_names>);
+=item $z->drbd_revert(I<\%opts>, I<@drbd_names>);
 
 Revert the DRBD(s) to the snapshots of the specified date and tag, if
 they exist. You can also specify the snapshots themselves, instead of
@@ -2482,7 +2482,7 @@ Tag of the snapshot(s) to revert from.
 =back
 
 
-=item $r->drbd_delete(I<\%opts>, I<@drbd_names>)
+=item $z->drbd_delete(I<\%opts>, I<@drbd_names>)
 
 Delete the specified DRBD(s). The lower level devices for deleted DRBDs
 are renamed to I<date>_deleted_<name>. Allowed options are:
@@ -2496,13 +2496,13 @@ Only delete the DRBD(s) locally.
 =back
 
 
-=item my $vm = $r->drbd_get_vms(I<$drbd>);
+=item my $vm = $z->drbd_get_vms(I<$drbd>);
 
 Returns a VM object if $drbd is attached to said VM. $drbd is a
 L<ZHive::Device::Disk::DRBD> object.
 
 
-=item my @drbds = $r->drbd_list(I<\%opts>, I<@drbd_names>);
+=item my @drbds = $z->drbd_list(I<\%opts>, I<@drbd_names>);
 
 Return a list of L<ZHive::Device::Disk::DRBD> objects given filter
 options and a list of names or groups (e.g. @all) of DRBDs.
@@ -2556,7 +2556,7 @@ SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
 
 =over 4
 
-=item my @hvs = $r->hv_list(I<\%opts>, I<@hv_names>);
+=item my @hvs = $z->hv_list(I<\%opts>, I<@hv_names>);
 
 Returns a list of L<ZHive::HV> objects given filter options and a
 list of names or groups (e.g. @all) of HVs.
@@ -2592,7 +2592,7 @@ Returns an HV object with the id I<id>
 
 =over 4
 
-=item $r->vm_start([I<\%opts>, ]I<@vm_names>);
+=item $z->vm_start([I<\%opts>, ]I<@vm_names>);
 
 Start each VM in I<@vm_names>.
 
@@ -2607,7 +2607,7 @@ If specified, do not wait for each VM to start prior to returning.
 =back
 
 
-=item $r->vm_stop([I<\%opts>, ]I<$vm_names>);
+=item $z->vm_stop([I<\%opts>, ]I<$vm_names>);
 
 Stop each VM in I<@vm_names>.
 
@@ -2640,7 +2640,7 @@ If specified, do not wait for each VM to start prior to returning.
 =back
 
 
-=item $r->vm_migrate([I<\%opts>, ]I<@vm_names>);
+=item $z->vm_migrate([I<\%opts>, ]I<@vm_names>);
 
 Migrate each VM in I<@vm_names> to the specified host. If no host is
 specified, migrates each VM to its other host.
@@ -2660,7 +2660,7 @@ If specified, do not wait for each VM to migrate prior to returning.
 =back
 
 
-=item $r->vm_assign([I<\%opts>, ]I<@vm_names>);
+=item $z->vm_assign([I<\%opts>, ]I<@vm_names>);
 
 Assign each VM in I<@vm_names> to the specified I<$host> for
 I<$reason>. I<host> is mutually exclusive with I<clear> and I<clear-all>
@@ -2695,7 +2695,7 @@ bans.
 =back
 
 
-=item $r->vm_snapshot([I<\%opts>, ]I<@vm_names>);
+=item $z->vm_snapshot([I<\%opts>, ]I<@vm_names>);
 
 Snapshot each VM in I<@vm_names>. Snapshotting a VM will save its
 XML as well as issuing a snapshot to each of the attached disks. This
@@ -2719,7 +2719,7 @@ Specify the tag for the snapshots. Default is C<manual>.
 =back
 
 
-=item $r->vm_revert(I<\%opts>, I<@vm_names>);
+=item $z->vm_revert(I<\%opts>, I<@vm_names>);
 
 Revert each VM in I<@vm_names> from a snapshot of the given I<tag>
 and I<date>.
@@ -2755,7 +2755,7 @@ reverting. Defaults to C<reverted>.
 =back
 
 
-=item my $vm = $r->vm_add_from_snapshot(I<$snapshot>[, I<$new_name>[, I<@devices>]]);
+=item my $vm = $z->vm_add_from_snapshot(I<$snapshot>[, I<$new_name>[, I<@devices>]]);
 
 Add a VM from a snapshot. If I<$new_name> is not specified, it will use
 the name of the VM from the snapshot. This is useful if you are adding
@@ -2767,7 +2767,7 @@ will be attached to the new VM after it is created.
 I<$snapshot> is the exact name of a VM snapshot in the format C<YYYY-mm-dd_HH-MM-SS_tag_vm-name>.
 
 
-=item my $vm = $r->vm_add(I<%opts>);
+=item my $vm = $z->vm_add(I<%opts>);
 
 Add a new VM from a template using the provided parameters. The format of
 I<%opts> is as follows: { type => I<type>, template => I<\%template_opts>,
@@ -2775,23 +2775,23 @@ drbd_disks => [ I<\%drbd_opts>, ... ], devices => [ <I\%dev_opts>,
 ... ] }.
 
 
-=item $r->vm_delete(I<@vm_names>);
+=item $z->vm_delete(I<@vm_names>);
 
 Delete each VM in I<@vm_names>. When a VM is deleted, its
 disks and XML are snapshotted using a date of the current date
 and a tag of C<deleted>. If a VM in I<@vm_names> is running,
 it will be skipped. To recover a deleted VM, you can run
-$r->vm_add_from_snapshot(I<date>_deleted_I<vm_name>
+$z->vm_add_from_snapshot(I<date>_deleted_I<vm_name>
 
 
-=item $r->vm_device_attach(I<$vm_name>, I<@devices>);
+=item $z->vm_device_attach(I<$vm_name>, I<@devices>);
 
 Attach each device in I<@devices> to the VM named I<$vm_name>. Each device
 is a hash whose keys depend on the template being used. The template is
 specified by the key I<type>.
 
 
-=item $r->vm_device_detach(I<$vm_name>, I<$devtype>, I<@match_list>);
+=item $z->vm_device_detach(I<$vm_name>, I<$devtype>, I<@match_list>);
 
 Given I<$devtype> and I<@match_list>, detach a device from I<$vm_name>. If
 more than one device is matched, the method will throw. Note that
@@ -2800,7 +2800,7 @@ I<$devtype> can be undef. I<@match_list> is in the format
 L<ZHive::Object::XML> for more information on the dot hash format.
 
 
-=item $r->vm_device_media(I<$opts>, I<$vm_name>, [I<@match_list>]);
+=item $z->vm_device_media(I<$opts>, I<$vm_name>, [I<@match_list>]);
 
 Insert or eject media from I<$vm_name>. Which device to insert into or
 eject from is determined by I<@match_list>. I<@match_list> takes the
@@ -2823,7 +2823,7 @@ I<@match_list> is not required.
 =back
 
 
-=item $r->vm_device_update(I<$opts>, I<$vm_name>, I<@match_filter>);
+=item $z->vm_device_update(I<$opts>, I<$vm_name>, I<@match_filter>);
 
 Update the device (selected by I<@match_filter>) attached to I<$vm_name>
 using the information provided by I<$opts>.
@@ -2858,7 +2858,7 @@ and startup config.
 =back
 
 
-=item $r->vm_config(I<$opts>, I<$vm_name>);
+=item $z->vm_config(I<$opts>, I<$vm_name>);
 
 Updated I<$vm_name>'s configuration.
 
@@ -2896,23 +2896,23 @@ and startup config.
 =back
 
 
-=item $r->vm_manage(I<@vm_names>);
+=item $z->vm_manage(I<@vm_names>);
 
 For each unmanaged VM in I<@vm_names>, set it to be managed by ZHive.
 
 
-=item $r->vm_unmanage(I<@vm_names>);
+=item $z->vm_unmanage(I<@vm_names>);
 
 For each managed VM in I<@vm_names>, set it to not be managed by
 ZHive.
 
 
-=item $r->vm_cleanup(I<@vm_names>);
+=item $z->vm_cleanup(I<@vm_names>);
 
 For each VM in I<@vm_names>, clean up any failed states it may have.
 
 
-=item my @vms = $r->vm_list([I<$opts>, ]I<@vm_names>);
+=item my @vms = $z->vm_list([I<$opts>, ]I<@vm_names>);
 
 Returns a list of L<ZHive::VM> objects filtered by the options and
 list of VMs passed.

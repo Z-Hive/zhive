@@ -39,9 +39,9 @@ if (!@ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
-$r->vm_assign(\%opts, @ARGV);
+$z->vm_assign(\%opts, @ARGV);
 
 exit 0;
 

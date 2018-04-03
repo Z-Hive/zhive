@@ -51,9 +51,9 @@ if (! $vm_name) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 if ($opts{list}) {
-	my ($vm) = $r->vm_list($vm_name);
+	my ($vm) = $z->vm_list($vm_name);
 
 	my @devices = $vm->find_devices('disk', "disk.device=$opts{type}", @ARGV);
 	my @hashes;
@@ -72,7 +72,7 @@ if ($opts{list}) {
 	}
 }
 elsif ($opts{insert} || $opts{eject}) {
-	$r->vm_device_media(\%opts, $vm_name, @ARGV);
+	$z->vm_device_media(\%opts, $vm_name, @ARGV);
 }
 
 exit 0;

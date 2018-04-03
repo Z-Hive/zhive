@@ -59,8 +59,8 @@ $SIG{USR2} = sub {
 		print STDERR "Reloading...\n";
 	};
 
-my $r = ZHive->new();
-my @hvs = $r->hv_list('@all');
+my $z = ZHive->new();
+my @hvs = $z->hv_list('@all');
 my $s = IO::Select->new();
 
 my $api_dir = ZHive::Config->paths->varrun() . '/api/';

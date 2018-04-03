@@ -44,9 +44,9 @@ if (! @ARGV) {
 
 my $exit = 0;
 
-my $r = ZHive->new();
-my @hvs = $r->hv_list('@all');
-my @vms = $r->vm_list(@ARGV);
+my $z = ZHive->new();
+my @hvs = $z->hv_list('@all');
+my @vms = $z->vm_list(@ARGV);
 
 if (! @vms) {
 	Error("No VMs found.");

@@ -45,8 +45,8 @@ if (!@drbds) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
-$r->drbd_add(\%opts, @drbds);
+my $z = ZHive->new();
+$z->drbd_add(\%opts, @drbds);
 
 exit 0;
 

@@ -50,10 +50,10 @@ if (! $vm_name) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 # If any of the show options are set, then show. Otherwise call vm_config.
 if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
-	my ($vm) = $r->vm_list($vm_name);
+	my ($vm) = $z->vm_list($vm_name);
 	if ($opts{show}) {
 		show($vm);
 	}
@@ -65,7 +65,7 @@ if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
 	}
 }
 else {
-	$r->vm_config(\%opts, $vm_name);
+	$z->vm_config(\%opts, $vm_name);
 }
 
 exit 0;

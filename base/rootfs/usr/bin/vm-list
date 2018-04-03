@@ -58,9 +58,9 @@ if (defined($filter_opts{stopped}) && defined($filter_opts{host})) {
 	exit 1;
 }
 
-my $r = ZHive->new();
+my $z = ZHive->new();
 
-my @vms = $r->vm_list(\%filter_opts, @ARGV);
+my @vms = $z->vm_list(\%filter_opts, @ARGV);
 
 if ($opts{json}) {
 	print to_json([ @vms ], { pretty => 1,  convert_blessed => 1 });
