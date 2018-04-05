@@ -1,3 +1,8 @@
+d1fedc7 /usr/bin/zhive * Restart the unison service when adding a node
+9107900 /usr/lib/ocf/resource.d/zhive/vm-drbd * Removed all ZHive-specific code from OCF
+840f049 Fixed variable names ( -> )
+24fd1af /usr/bin/zhive-api * Set debug level to 3 and added $json to output of throw when catching   exceptions in api_worker.
+f72d091 rpmbuild zhive-perl-1.5-5.el7
 625a1c2 rpmbuild zhive-1.5-5.el7
 3311635 /usr/lib/ocf/resource.d/zhive/vm-drbd * Updated error message in migrate_to when activating disks to be   more verbose
 33f2433 Updated TODO
