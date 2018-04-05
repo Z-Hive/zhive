@@ -133,9 +133,10 @@ sub _init_tmpfile
 	my ($fh, $filename) = tempfile();
 	my $err;
 	popen3([ qw/cibadmin --local --query/ ], undef, $fh, \$err);
+	my $rc = $?;
 	close($fh);
 
-	if (($? >> 8) != 0) {
+	if (($rc >> 8) != 0) {
 		$self->throw("Unable to query local cib: $err");
 	}
 

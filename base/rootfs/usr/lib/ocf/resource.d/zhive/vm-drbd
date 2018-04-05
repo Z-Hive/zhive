@@ -66,18 +66,7 @@ sub reskey
 
 sub meta
 {
-	require ZHive::Pacemaker::CIB;
-
 	my ($self, $var) = @_;
-
-	$self->{_cib} //= ZHive::Pacemaker::CIB->new();
-
-	if (! defined($ENV{"OCF_RESKEY_CRM_meta_$var"})) {
-		$ENV{"OCF_RESKEY_CRM_meta_$var"} = $self->{_cib}->resource_attr(
-			type => 'meta',
-			key => $var,
-			resource => $self->instance());
-	}
 
 	return $ENV{"OCF_RESKEY_CRM_meta_$var"};
 }
@@ -308,7 +297,7 @@ if ($action eq 'meta-data') {
 	exit OCF::SUCCESS;
 }
 
-my $debug = $ocf->meta("debug");
+my $debug = meta("debug");
 if ($debug =~ m!^\d+$! && $debug >= 0) {
 	$ZHive::Exception::DEBUG = $debug;
 }
@@ -347,7 +336,6 @@ exit $exit;
 
 sub start
 {
-
 	if (status() == OCF::SUCCESS) {
 		$ocf->log(OCF::INFO, "Virtual domain already running.");
 		return OCF::SUCCESS;
@@ -398,7 +386,7 @@ sub stop
 
 	# Force stop if force_stop or force_stop_once is enabled
 	if ($ocf->is_true($ocf->reskey('force_stop')) ||
-			($ocf->is_true($ocf->meta('force_stop_once')))) {
+			($ocf->is_true(meta('force_stop_once')))) {
 		$ocf->log(OCF::INFO, "Issuing destroy request.");
 
 		if ($ocf->is_true($ocf->reskey('force_stop'))) {
@@ -439,7 +427,7 @@ sub stop
 
 	# If we successfully shutdown the VM:
 	if (status() == OCF::NOT_RUNNING) {
-		if ($ocf->is_true($ocf->meta('power_cycle_once'))) {
+		if ($ocf->is_true(meta('power_cycle_once'))) {
 			ZHive::Pacemaker->pcs(qw/resource enable/, $ocf->instance);
 			ZHive::Pacemaker->pcs(qw/resource meta/, $ocf->instance, 'power_cycle_once=');
 			$vm->snapshot(tag => 'power-cycle');
@@ -472,7 +460,7 @@ sub stop
 
 sub migrate_to
 {
-	my $target_node = $ocf->meta("migrate_target");
+	my $target_node = meta("migrate_target");
 
 	$ocf->log(OCF::INFO, "Starting live migration to $target_node.");
 
@@ -551,7 +539,7 @@ sub migrate_from
 	}
 
 	$ocf->log(OCF::INFO, "Live migration from from " .
-		$ocf->meta("migrate_source") . " succeeded.");
+		meta("migrate_source") . " succeeded.");
 
 	return OCF::SUCCESS;
 }
@@ -628,7 +616,7 @@ sub vm_can_stop
 	# allow_stop_once is for when we shut down an HV with VMs running on it,
 	# we want to allow Pacemaker to issue shutdowns. Normally we do not
 	# want this behavior.
-	my $allow_stop_once = $ocf->is_true($ocf->meta('allow_stop_once'));
+	my $allow_stop_once = $ocf->is_true(meta('allow_stop_once'));
 
 	if (! $manual_stop && ! $allow_stop_once) {
 		return 0;
@@ -669,6 +657,26 @@ sub drbd_allow_two_primaries
 
 		$drbd->net_options(%opts);
 	}
+}
+
+our $cib;
+sub meta
+{
+	require ZHive::Pacemaker::CIB;
+
+	my $var = shift;
+
+	$cib //= ZHive::Pacemaker::CIB->new();
+
+	my $meta = $ocf->meta($var);
+	if (! defined($meta)) {
+		$meta = $cib->resource_attr(
+			type => 'meta',
+			key => $var,
+			resource => $ocf->instance());
+	}
+
+	return $meta;
 }
 
 1;
