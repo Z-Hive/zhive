@@ -1,3 +1,4 @@
+b8892df rpmbuild zhive-perl-1.5-6.el7
 d1fedc7 /usr/bin/zhive * Restart the unison service when adding a node
 9107900 /usr/lib/ocf/resource.d/zhive/vm-drbd * Removed all ZHive-specific code from OCF
 840f049 Fixed variable names ( -> )
