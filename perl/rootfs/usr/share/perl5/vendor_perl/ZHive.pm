@@ -345,14 +345,14 @@ sub drbd_import
 		$self->throw("Could not find specified DRBDs on $remote_host.");
 	}
 
+	my (@drbd_reqs, $drbd);
 	foreach my $name (keys %drbds_remote) {
-		if (-e "/etc/drbd.d/$name.res") {
-			$self->throw("$name: Resource file /etc/drbd.d/$name.res already exists.");
+		my $pivot = 0;
+		$drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($name);
+		if ($drbd && $drbd->get_ll_dev()) {
+			$pivot = 1;
 		}
-	}
 
-	my @drbd_reqs;
-	foreach my $name (keys %drbds_remote) {
 		# Down the old host's DRBD since we are the new peer of $remote_host.
 		# This would need to be refactored to add ourself as a host for DRBD 9.
 		my %req_old_hosts;
@@ -366,6 +366,10 @@ sub drbd_import
 
 			my $old_drbd = $req_old->add('ZHive::Device::Disk::DRBD')->get_drbd_by_name($name);
 			$old_drbd->down();
+
+			if ($pivot) {
+				$old_drbd->snapshot(snap_local => 1, tag => 'pivot-away');
+			}
 		}
 
 		try {
@@ -383,10 +387,23 @@ sub drbd_import
 		my $size = $ll_dev_remote->getsize64();
 
 		async_send_requests($req_remote);
+		$size = $req_remote->result($size);
 
-		my $ll_dev_local = $pool_local->lvcreate(name => $name, size => $req_remote->result($size) . 'B');
+		my $ll_dev_local;
+		if ($pivot) {
+			$ll_dev_local = $drbd->get_ll_dev();
 
-		my $drbd = ZHive::Device::Disk::DRBD->add_res(
+			my $ll_dev_size = $ll_dev_local->getsize64();
+			if ($ll_dev_size != $size) {
+				$ll_dev_local->resize("${size}B");
+			}
+		}
+		else {
+			$ll_dev_local = $pool_local->lvcreate(name => $name,
+								size => "${size}B");
+		}
+
+		$drbd = ZHive::Device::Disk::DRBD->add_res(
 			overwrite	=> 1,
 			name		=> $name,
 			hosts		=> {

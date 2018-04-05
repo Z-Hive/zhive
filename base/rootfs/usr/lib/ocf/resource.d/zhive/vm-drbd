@@ -40,7 +40,7 @@ use constant NOT_RUNNING        => 7;
 use constant RUNNING_MASTER     => 8;
 use constant FAILED_MASTER      => 9;
 
-# Constants for log type
+# Constants for log levels
 use constant INFO	=> 'INFO';
 use constant ERR	=> 'ERROR';
 use constant WARN	=> 'WARNING';
@@ -546,6 +546,11 @@ sub migrate_from
 
 sub status
 {
+	# if $vm is not defined, assume it needs its configuration synced.
+	if (! $vm->is_defined()) {
+		$vm->config_sync();
+	}
+
 	my $ret;
 
 	my $lock = ZHive::Lock->new(file => '>' .

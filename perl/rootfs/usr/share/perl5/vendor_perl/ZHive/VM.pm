@@ -397,6 +397,25 @@ sub locate
 	return ZHive::Pacemaker->locate($self->{vm_name});
 }
 
+sub is_defined
+{
+	my $self = shift;
+
+	my $ret = 1;
+
+	# This makes the assumption that if _sysvirt_dom() fails to return
+	# a domain object that it was not defined. Perhaps this could be
+	# handled better.
+	try {
+		$self->_sysvirt_dom();
+	};
+	catch {
+		$ret = 0;
+	};
+
+	return $ret;
+}
+
 sub is_active
 {
 	my $self = shift;
@@ -1798,11 +1817,18 @@ Disable the VM when cleaning its state.
 Returns the running location of $vm. If $vm is not running, returns undef.
 
 
+=item $vm->is_defined();
+
+Returns 1 if $vm has a defined libvirt XML, otherwise returns 0.
+
+
 =item $vm->is_active();
 
-Query the machine's running state on the local hypervisor. Returns 1 if it is running, 0 if not.
+Query the machine's running state on the local hypervisor. Returns 1 if
+it is running, 0 if not.
 
-In this sense, running means that it is loaded in libvirt sufficient to manipulate devices.
+In this sense, running means that it is loaded in libvirt sufficient to
+manipulate devices.
 
 
 =item my $state = $vm->state($text);
@@ -1813,8 +1839,8 @@ description.
 
 =item my $state_reason = $vm->state_reason($text);
 
-Returns the textual enum reason for the state of $vm. If $text is set to 1, returns
-a detailed textual description.
+Returns the textual enum reason for the state of $vm. If $text is set
+to 1, returns a detailed textual description.
 
 
 =item $vm->delete(I<%opts>);
@@ -1830,8 +1856,8 @@ Options include:
 
 =item cib => I<$cib>
 
-I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to enable
-$vm as part of a transaction.
+I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to
+enable $vm as part of a transaction.
 
 =back
 

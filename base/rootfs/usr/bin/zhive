@@ -275,6 +275,8 @@ if (defined($opts{add})) {
 	}
 
 	system(qw/systemctl restart zhive-apid.service/);
+	system(qw/pcs resource disable unison/);
+	system(qw/pcs resource enable unison/);
 }
 
 system(qw/pcs status/);
