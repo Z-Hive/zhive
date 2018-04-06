@@ -298,11 +298,13 @@ if ($action eq 'meta-data') {
 }
 
 my $debug = meta("debug");
-if ($debug =~ m!^\d+$! && $debug >= 0) {
-	$ZHive::Exception::DEBUG = $debug;
-}
-else {
-	$ocf->log(OCF::WARN, "The debug meta must be a positive integer if used (value: $debug)");
+if (defined($debug)) {
+	if ($debug =~ m!^\d+$! && $debug >= 0) {
+		$ZHive::Exception::DEBUG = $debug;
+	}
+	else {
+		$ocf->log(OCF::WARN, "The debug meta must be a positive integer if used (value: $debug)");
+	}
 }
 
 my $z = ZHive->new();

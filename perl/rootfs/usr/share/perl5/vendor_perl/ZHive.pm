@@ -311,6 +311,10 @@ sub drbd_import
 	my $local_host = hostname();
 	my $remote_host = $opts->{remote_host};
 
+	if ($remote_host eq $local_host) {
+		$self->throw("The remote host that you specified is the same as localhost. Choose a different remote host.");
+	}
+
 	# Detect remote host if not specified.
 	if (!defined($remote_host)) {
 		my @hvs = grep { $_->get_name() ne $local_host } $self->hv_list('@all');
@@ -319,7 +323,7 @@ sub drbd_import
 			$remote_host = $hvs[0]->get_name();
 		}
 		elsif (@hvs > 1) {
-			$self->throw("Missing argument remote.");
+			$self->throw("Missing argument remote_host.");
 		}
 		else {
 			$self->throw("No remote hypervisor detected!");
@@ -345,12 +349,21 @@ sub drbd_import
 		$self->throw("Could not find specified DRBDs on $remote_host.");
 	}
 
-	my (@drbd_reqs, $drbd);
+	my @drbd_reqs;
 	foreach my $name (keys %drbds_remote) {
-		my $pivot = 0;
-		$drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($name);
-		if ($drbd && $drbd->get_ll_dev()) {
-			$pivot = 1;
+		# if $drbd exists, it is connected and it has $remote_host
+		# as the peer node, then skip the import. This may not be
+		# correct for DRBD 9 since connection states are per host.
+		my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($name);
+		if (defined($drbd) && $drbd->is_connected() && grep { $remote_host } $drbd->get_hosts()) {
+			next;
+		}
+
+		my $ll_dev_local = ZHive::Device::Disk::DM::LVM->lv_list(lv_name => $name);
+
+		my $ll_dev_exists;
+		if ($ll_dev_local) {
+			$ll_dev_exists = 1;
 		}
 
 		# Down the old host's DRBD since we are the new peer of $remote_host.
@@ -367,7 +380,7 @@ sub drbd_import
 			my $old_drbd = $req_old->add('ZHive::Device::Disk::DRBD')->get_drbd_by_name($name);
 			$old_drbd->down();
 
-			if ($pivot) {
+			if ($ll_dev_exists) {
 				$old_drbd->snapshot(snap_local => 1, tag => 'pivot-away');
 			}
 		}
@@ -389,16 +402,7 @@ sub drbd_import
 		async_send_requests($req_remote);
 		$size = $req_remote->result($size);
 
-		my $ll_dev_local;
-		if ($pivot) {
-			$ll_dev_local = $drbd->get_ll_dev();
-
-			my $ll_dev_size = $ll_dev_local->getsize64();
-			if ($ll_dev_size != $size) {
-				$ll_dev_local->resize("${size}B");
-			}
-		}
-		else {
+		if (! $ll_dev_exists) {
 			$ll_dev_local = $pool_local->lvcreate(name => $name,
 								size => "${size}B");
 		}
@@ -411,6 +415,16 @@ sub drbd_import
 				$remote_host	=> $req_remote->result($ll_dev_remote)
 			}
 		);
+
+		if ($ll_dev_exists) {
+			$drbd->down();
+			$ll_dev_local->snapshot(tag => 'pivot-to');
+
+			my $ll_dev_size = $ll_dev_local->getsize64();
+			if ($ll_dev_size != $size) {
+				$ll_dev_local->resize("${size}B");
+			}
+		}
 
 		my $drbd_req_local = ZHive::API::Request->new(host => $local_host);
 		my $drbd_req_remote = ZHive::API::Request->new(host => $remote_host);

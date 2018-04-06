@@ -330,6 +330,22 @@ sub dstate
 	return $dstate;
 }
 
+sub is_connected
+{
+	my $self = shift;
+
+	my $cstate = $self->cstate();
+	if (defined($cstate) &&
+			($cstate eq 'Connected' ||
+			$cstate eq 'SyncSource' || $cstate eq 'SyncTarget' ||
+			$cstate eq 'PausedSyncS' || $cstate eq 'PausedSyncT' ||
+			$cstate eq 'VerifyS' || $cstate eq 'VerifyT')) {
+		return 1;
+	}
+
+	return 0;
+}
+
 sub up_noconnect
 {
 	my $self = shift;
@@ -393,7 +409,10 @@ sub disconnect
 {
 	my $self = shift;
 
-	_drbdadm('disconnect', $self->{name});
+	if ($self->cstate() ne 'StandAlone') {
+		_drbdadm('disconnect', $self->{name});
+	}
+
 	return 1;
 }
 
@@ -1267,6 +1286,12 @@ Returns the cstate of $drbd
 
 Returns the dstate of $drbd
 
+
+=item $drbd->is_connected();
+
+Returns 1 if $drbd is connected, otherwise 0. The following states are
+considered connected: Connected, SyncSource, SyncTarget, PausedSyncS,
+PausedSyncT, VerifyS, VerifyT
 
 =item $drbd->up_noconnect();
 
