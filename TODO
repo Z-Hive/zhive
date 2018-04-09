@@ -50,18 +50,40 @@ Release:
 			* ZHive::HV
 			* ZHive
 
+	* What does pcsd actually do when adding a node?
+		* Remove node from cluster
+		* cluster destroy on removed node to make sure it is clean
+		* find /var/lib into a file before/after and diff (preserve-mtime)
+		* Put /etc in git and diff before/after
+		* Diff cib
+
+	* vm-migrate
+		* Poll if any VM is not a party to localhost (src or dst)
+
+	* Delete /etc/zhive/functions and therefor /usr/libexec/zhive-legacy-bash (and ZHive::Config legacy_bash)
+
+	* Move the OCF package into its own package (at the top of vm-drbd)
+
+	* ZHive::Device::Disk::DM::LUKS
+		* Fix add_password (fix popen FD inline passing)
+
+	* /usr/libexec/zhive-apid
+		* Create perldoc pod and document USR1 and USR2 signals
+
 	* vm-snapshot
 		* copy gpg key into snapshot dir if luks
 		* save memory
-
-	* drbd global conf
-		* c-min-rate - set to 0 and document
 
 	* Look at libvirt-guests.sh:
 		* How does it spam the screen on shutdown?
 
 	* zhive-apid
 		* spins when remote host is up but key changed
+
+	* Added nodes to cluster >2
+		* 'pcs cluster auth' requiers that pcsd be running on all nodes
+		* /root/.ssh/authorized_keys
+		* /var/lib/zhive/.ssh/authorized_keys
 
 	* Snapshots
 		* Date limits to prevent stale snapshots
@@ -244,6 +266,8 @@ ocf:
 
 
 ===== Future =====
+	* Write GPG a pinentry that can take the password from an alternate source and proxy it to the agent for things like entering a password through a web UI.
+		* exec socat -v STDIO exec:/usr/bin/pinentry-curses.bin 2> /tmp/trace.log
 	* On migrate, balloon the machines evenly if they are above a memory over-commit threshold
 	* On shutdown options:
 		* Destroy after timeout
