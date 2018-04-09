@@ -47,7 +47,8 @@ our $global_config = {
 		},
 	},
 	gpg => {
-		daemon_file				=> '/dev/shm/gpg.sh',
+		default_user			=> '',
+		daemon_file				=> '/var/run/zhive/gpg.sh',
 	},
 	luks => {
 		hash					=> undef,
@@ -120,7 +121,7 @@ our $global_config = {
 	legacy_bash => {
 		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/zhive-migration-limit.sem',
 		GPG_USER				=> '',
-		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
+		GPG_DAEMON_FILE			=> '/var/run/zhive/gpg.sh',
 		GPG_KEY_DIR				=> '/var/lib/zhive/shared/keys/luks',
 		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
 		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',

@@ -79,9 +79,10 @@ sub format
 		unlink($key_file);
 	}
 
-	my $user = ZHive::Config->legacy_bash->GPG_USER();
+	my $user = $opts{gpg_user};
+	$user //= ZHive::Config->gpg->default_user();
 	if (! defined($user)) {
-		throw("Could not determine GPG Agent user.");
+		throw("Could not determine GPG Agent user. Pass gpg_user or define gpg->default_user in zhive.conf.");
 	}
 
 	_setup_agent_env();
