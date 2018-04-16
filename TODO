@@ -50,6 +50,13 @@ Release:
 			* ZHive::HV
 			* ZHive
 
+	* rename /etc/modprobe.d/{,zhive-}kvm.conf
+
+	* Stop services on package removal
+
+	* unison
+		* sleep 1 second if there are no nodes
+
 	* What does pcsd actually do when adding a node?
 		* Remove node from cluster
 		* cluster destroy on removed node to make sure it is clean
@@ -151,15 +158,11 @@ Release:
 					/etc/redmirror/ssh
 					/var/lib/redmirror/shared/
 					/var/log/redmirror/
-
 				* redmirror-thintools
 					/etc/cron.d/redmirror-thintools
-
 			* Rename user 'redmirror' to 'zhive' BEFORE installing
 				* Make sure to update the haclient group to include 'zhive' instead of 'redmirror'
-
 			* yum install zhive zhive-thintools zhive-testing zhive-luks perl-ZHive
-
 			* cat /etc/redmirror/redmirror.conf > /etc/zhive/zhive.conf
 			* mv /etc/redmirror/ssh/id_* /etc/zhive/ssh/
 			* mv /var/lib/redmirror/.ssh /var/lib/zhive/.ssh
