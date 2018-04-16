@@ -519,7 +519,7 @@ sub migrate_to
 
 	my $ddom;
 	if ($has_luks) {
-		my $virt = Sys::Virt->new(uri => "qemu+ssh://$target_node/system");
+		my $virt = Sys::Virt->new(uri => "qemu+ssh://$target_node/system?command=/usr/libexec/zhive-api.virsh");
 		$ddom = $virt->get_domain_by_name($ocf->instance());
 	}
 
