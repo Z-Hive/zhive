@@ -1,3 +1,4 @@
+e2562a5 rpmbuild zhive-1.5-8.el7
 86916a7 Fixed file name in mkspec
 3e0471c rpmbuild zhive-1.5-7.el7
 0bd276e Renamed /etc/modprobe.d/kvm.conf to /etc/modprobe.d/zhive-kvm.conf in order to prevent package collision
