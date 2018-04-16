@@ -97,7 +97,7 @@ echo '/etc/drbd.d/handlers/on-primary.d/10-ioprio'
 echo '/etc/drbd.d/handlers/on-secondary.d/10-ioprio'
 echo '/etc/drbd.d/handlers/on-up.d/10-ioprio'
 echo '/etc/logrotate.d/zhive'
-echo '/etc/modprobe.d/kvm.conf'
+echo '/etc/modprobe.d/zhive-kvm.conf'
 echo '/etc/modules-load.d/zhive-drbd.conf'
 echo '/etc/zhive'
 echo "%attr(-, zhive, zhive) /etc/zhive/groups"
