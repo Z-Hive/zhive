@@ -1,3 +1,5 @@
+86916a7 Fixed file name in mkspec
+3e0471c rpmbuild zhive-1.5-7.el7
 0bd276e Renamed /etc/modprobe.d/kvm.conf to /etc/modprobe.d/zhive-kvm.conf in order to prevent package collision
 b8e2a10 Fixed Sys::Virt URI
 8648d42 Updated TODO
