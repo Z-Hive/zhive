@@ -50,8 +50,6 @@ Release:
 			* ZHive::HV
 			* ZHive
 
-	* rename /etc/modprobe.d/{,zhive-}kvm.conf
-
 	* Stop services on package removal
 
 	* unison
