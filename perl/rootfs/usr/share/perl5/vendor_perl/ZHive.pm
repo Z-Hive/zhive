@@ -110,11 +110,21 @@ sub libvirt
 	my $reset = shift;
 
 	my $uri = "qemu:///system";
-	if ($reset) {
-		return $libvirt_connection = Sys::Virt->new(uri => $uri);
+	if (! defined($libvirt_connection)
+			|| ! eval { $libvirt_connection->get_library_version() }
+			|| $reset) {
+		# This is necessary if we want to check $@ from a
+		# Sys::Virt->new() failure since the eval above may have
+		# set it.
+		undef $@;
+
+		$libvirt_connection = eval { Sys::Virt->new(uri => $uri) };
+		if ($@) {
+			throw("libvirt: Failed to get Sys::Virt object", data => $@);
+		}
 	}
 
-	return $libvirt_connection //= Sys::Virt->new(uri => $uri);
+	return $libvirt_connection;
 }
 
 

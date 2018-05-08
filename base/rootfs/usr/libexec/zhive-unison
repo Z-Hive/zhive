@@ -27,8 +27,6 @@ use IO::Select;
 use Sys::Hostname;
 
 my $z = ZHive->new();
-my @hvs = $z->hv_list('@all');
-my @hv_names = grep { $_ ne hostname() } map { $_->get_name() } @hvs;
 
 my $shared_dir = ZHive::Config->paths->shared();
 
@@ -37,6 +35,15 @@ my $s = IO::Select->new();
 my %unison;
 my %sockets;
 while (1) {
+	my (@hvs, @hv_names);
+
+	do {
+		@hvs = $z->hv_list('@all');
+		@hv_names = grep { $_ ne hostname() } map { $_->get_name() } @hvs;
+
+		sleep 60 if ! @hv_names;
+	} while (! @hv_names);
+
 	foreach my $host (@hv_names) {
 		if (!defined($unison{$host})) {
 			my $fd = launch_unison($host);
