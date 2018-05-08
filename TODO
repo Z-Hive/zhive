@@ -52,15 +52,25 @@ Release:
 
 	* Stop services on package removal
 
-	* unison
-		* sleep 1 second if there are no nodes
+	* Change snapshot user to user
 
-	* What does pcsd actually do when adding a node?
-		* Remove node from cluster
-		* cluster destroy on removed node to make sure it is clean
-		* find /var/lib into a file before/after and diff (preserve-mtime)
-		* Put /etc in git and diff before/after
-		* Diff cib
+	* Call update_authkeys() on ZHive startup if $self has the attribute update_authkeys=1
+
+	* Adding and remove nodes without PCS:
+		* To remove a node from cluster:
+			* On node to remove (if online):
+				systemctl stop corosync
+				rm -f /etc/corosync/corosync.conf /etc/corosync/authkey
+			* On other nodes:
+				Update corosync.conf
+			* On one member node:
+				crm_node -R NODENAME --force
+		* Turn quorum back on if N >= 3
+
+		* To add a node to cluster:
+			1. Update corosync.conf on all nodes
+			2. Copy corosync.conf and /etc/corosync/authkey to new node
+			3. Start ZHive on new node
 
 	* vm-migrate
 		* Poll if any VM is not a party to localhost (src or dst)
