@@ -29,7 +29,7 @@ sub new
 	my ($class, %args) = @_;
 
 	if (!defined($args{host})) {
-		throw("host must be defined.");
+		throw(__PACKAGE__ . ": Missing required argument host.");
 	}
 
 	my $api = ZHive::API::Client::Socket->new(host => $args{host});

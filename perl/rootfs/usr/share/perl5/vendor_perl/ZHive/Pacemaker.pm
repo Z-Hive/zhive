@@ -186,7 +186,7 @@ __END__
 
 =head1 NAME
 
-ZHive::Pacemaker::CIB - Stage bulk pcs actions to be commited together
+ZHive::Pacemaker - Execute pcs actions such as 'status'.
 
 
 =head1 SYNOPSIS

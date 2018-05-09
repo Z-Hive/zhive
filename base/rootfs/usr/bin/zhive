@@ -21,7 +21,9 @@ use warnings;
 
 use ZHive::Config;
 use ZHive::Common;
+use ZHive::Corosync;
 use ZHive::Pacemaker::CIB;
+use ZHive::API::Request;
 
 use Sys::Hostname;
 use Getopt::Long qw(:config bundling);
@@ -31,45 +33,30 @@ my %opts;
 GetOptions(
 	"check|c"	=> \$opts{check},
 	"init:s"	=> \$opts{init},
-	"add"		=> \$opts{add},
+	"add:s"		=> \$opts{add},
 	"name=s"	=> \$opts{name},
-	"authorize-ssh-apikey=s"	=> sub {
-										authorize_ssh_apikey($ARGV[0], $_[1], 'zhive-api $SSH_ORIGINAL_COMMAND');
-										exit 0;
-									}, # function will exit() on call
-	"authorize-ssh-zhive=s"	=> sub {
-										authorize_ssh_apikey($ARGV[0], $_[1], '/usr/bin/unison -server');
-										chmod(0640, $ARGV[0]);
-										my $gid = getgrnam('zhive');
-										chown(0, $gid, $ARGV[0]);
-										exit 0;
-									}, # function will exit() on call
+	"authorize-ssh-key"		=> sub {
+									authorize_ssh_key(@ARGV);
+									exit 0;
+								}, # function will exit() on call
+	"set-corosync-conf=s"	=> sub {
+									set_corosync_conf($_[1]);
+									exit 0;
+								}, # function will exit() on call
+	
+	 "debug|D"           	=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if ($opts{check}) {
 	exit (!check());
 }
 
-if ($opts{add} && !defined($ARGV[0])) {
-	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
-}
-
-if (!defined($opts{init}) && !$opts{add}) {
+if (!defined($opts{init}) && !defined($opts{add})) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my ($pubkey, $pubkey_zhive, $password);
 if (defined($opts{init}) || defined($opts{add})) {
-	$password = randbytes_base64(16);
-	if (open(PWD, "|chpasswd")) {
-		print PWD "hacluster:$password";
-		close(PWD);
-	}
-	else {
-		print STDERR "Failed changed password for hacluster.\n";
-		exit 1;
-	}
-
 	$pubkey = zhive_api('get_pubkey');
 	chomp($pubkey);
 
@@ -99,13 +86,6 @@ if (defined($opts{init})) {
 
 	if (!$opts{name}) {
 		$opts{name} = 'zhive';
-	}
-
-	zhive_api({ nofail => 1 }, qw/systemctl is-active pcsd/);
-	my $pcsd_started = !($? >> 8);
-
-	if (!$pcsd_started) {
-		zhive_api(qw/systemctl start pcsd/);
 	}
 
 	zhive_api({ nofail => 1 }, qw/systemctl is-active firewalld/);
@@ -151,130 +131,110 @@ if (defined($opts{init})) {
 		print STDERR "Unable to authenticate $host.\n";
 		exit 1;
 	}
-
-	if (!$pcsd_started) {
-		zhive_api(qw/systemctl stop pcsd/);
-	}
 }
 
 if (defined($opts{add})) {
-	zhive_api({ nofail => 1 }, qw/systemctl is-active pcsd/);
-	my $pcsd_started = !($? >> 8);
+	my @rings = split(/,/, $opts{add});
+	my $host = $rings[0];
 
-	if (!$pcsd_started) {
-		zhive_api(qw/systemctl start pcsd/);
+	my $node;
+	my $n = 0;
+	foreach my $r (@rings) {
+		$node->{"ring${n}_addr"} = $r;
+		$n++;
 	}
+
+	ZHive::Corosync::add_node($node);
 
 	my $ssh_dir = ZHive::Config->paths->varlib() . '/.ssh/';
+	my $coroconf = ZHive::Config->corosync->config();
+	my $authfile = ZHive::Config->corosync->authkey();
 
-	foreach my $hoststring (@ARGV) {
-		my @rings = split(/,/, $hoststring);
-		my $host = shift(@rings);
-
-		my @configured_nodes = get_configured_nodes();
-		if (grep { $host eq $_ } @configured_nodes) {
-			print STDERR "The host $host is already a member of ZHive.\n";
-			next;
-		}
-
-		print "\n============= Adding host $host =============\n";
-
-		if (open(PWD,'|-', 'ssh', $host, "umask 077;
-				read pass; chpasswd <<< \"\$pass\";
-				cat > /etc/corosync/authkey;
-				zhive --authorize-ssh-apikey '$pubkey';
-				zhive --authorize-ssh-zhive '$pubkey_zhive' $ssh_dir/authorized_keys")) {
-
-			print PWD "hacluster:$password\n";
-			if (open(my $authkey, '<', '/etc/corosync/authkey')) {
-				local($/);
-				print PWD <$authkey>;
-				close($authkey);
-			}
-			else {
-				print STDERR "Failed to open /etc/corosync/authkey: $!\n";
-				exit 1;
-			}
-			close(PWD);
-			if (($? >> 8) != 0) {
-				print STDERR "Failed to SSH to $host: $!\n";
-				exit 1;
-			}
-		}
-		else {
-			print STDERR "Failed changed password for hacluster on $host.\n";
-			if (!$pcsd_started) {
-				zhive_api(qw/systemctl stop pcsd/);
-			}
-			exit 1;
-		}
-
-		authorize_ssh_apikey('/root/.ssh/authorized_keys',
-				zhive_api('--host', $host, 'get_pubkey'),
-				'zhive-api $SSH_ORIGINAL_COMMAND'
-			) || exit 1;
-		authorize_ssh_apikey("$ssh_dir/authorized_keys",
-				zhive_api('--host', $host, 'get_pubkey_zhive'),
-				'/usr/bin/unison -server'
-			) || exit 1;
-		chmod(0640, "$ssh_dir/authorized_keys");
-		my $gid = getgrnam(ZHive::Config->perms->snapshot_user());
-		chown(0, $gid, "$ssh_dir/authorized_keys");
-
-		$host = zhive_api('--host', $host, 'hostname');
-		chomp($host);
-
-		zhive_api({ nofail => 1 }, '--host', $host, qw/systemctl is-active pcsd/);
-		my $pcsd_started = !($? >> 8);
-
-		if (!$pcsd_started) {
-			zhive_api('--host', $host, qw/systemctl start pcsd/);
-		}
-
-		zhive_api({ nofail => 1 }, '--host', $host, qw/systemctl is-active firewalld/);
-		my $firewalld_started = !($? >> 8);
-
-		if ($firewalld_started) {
-			zhive_api('--host', $host, qw/firewalld enable_ha/);
-			zhive_api('--host', $host, qw/firewalld enable_drbd/);
-		}
-
-		zhive_api('--host', $host, 'disable_os_prober');
-
-		my ($out, $err);
-		popen3([ qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password ], undef, \$out, \$err);
-		if (($? >> 8) != 0) {
-			$out //= '';
-			$err //= '';
-			print STDERR "Failed to 'pcs cluster auth $host':\n$out $err";
-			exit 1;
-		}
-
-		popen3([ qw/pcs cluster node add/, join(',', $host, @rings) ], undef, \$out, \$err);
-		if (($? >> 8) != 0) {
-			$out //= '';
-			$err //= '';
-			print STDERR "Failed to add $host to Pacemaker:\n$out $err";
-			exit 1;
-		}
-
-		zhive_api('--host', $host, qw/corosync_enable_secauth/);
-		# This is already logged to /var/log/messages via
-		# to_syslog, so let's not duplicate IOs hitting disk.
-		zhive_api('--host', $host, qw/corosync_disable_logfile/);
-		zhive_api('--host', $host, qw/systemctl enable zhive/);
-		zhive_api('--host', $host, qw/systemctl start zhive/);
-
-		if (!$pcsd_started) {
-			zhive_api('--host', $host, qw/systemctl stop pcsd/);
-		}
+	my $corosync;
+	if (open(my $fh, '<', $coroconf)) {
+		local($/);
+		$corosync = <$fh>;
+		close($fh);
+	}
+	else {
+		print STDERR "Failed to open $coroconf: $!\n";
+		exit 1;
 	}
 
-	if (!$pcsd_started) {
-		zhive_api(qw/systemctl stop pcsd/);
+	my $authkey;
+	if (open(my $fh, '<', $authfile)) {
+		local($/);
+		$authkey = <$fh>;
+		close($fh);
+	}
+	else {
+		print STDERR "Failed to open $authfile: $!\n";
+		exit 1;
 	}
 
-	system(qw/systemctl restart zhive-apid.service/);
+	print "\n============= Adding host $host =============\n";
+
+	if (open(PWD,'|-', 'ssh', $host, "
+			cat > /etc/corosync/authkey;
+			zhive --set-corosync-conf '$corosync';
+			zhive --authorize-ssh-key root '$pubkey' 'zhive-api \$SSH_ORIGINAL_COMMAND';
+			zhive --authorize-ssh-key zhive '$pubkey_zhive' '/usr/bin/unison -server'")) {
+
+		print PWD $authkey;
+		close(PWD);
+
+		if (($? >> 8) != 0) {
+			print STDERR "Failed to SSH to $host: $!\n";
+			ZHive::Corosync::remove_node($host);
+			exit 1;
+		}
+	}
+	else {
+		print STDERR "Failed setup ZHive on $host: $!\n";
+		ZHive::Corosync::remove_node($host);
+		exit 1;
+	}
+
+	my $host_api_pubkey = zhive_api('--host', $host, 'get_pubkey');
+	chomp($host_api_pubkey);
+
+	authorize_ssh_key('root',
+			$host_api_pubkey,
+			'zhive-api $SSH_ORIGINAL_COMMAND'
+		) || exit 1;
+
+	my $user = ZHive::Config->perms->user();
+	my $host_zhive_pubkey = zhive_api('--host', $host, 'get_pubkey_zhive');
+	chomp($host_zhive_pubkey);
+
+	authorize_ssh_key($user,
+			$host_zhive_pubkey,
+			'/usr/bin/unison -server'
+		) || exit 1;
+
+	zhive_api({ nofail => 1 }, '--host', $host, qw/systemctl is-active firewalld/);
+	my $firewalld_started = !($? >> 8);
+
+	if ($firewalld_started) {
+		zhive_api('--host', $host, qw/firewalld enable_ha/);
+		zhive_api('--host', $host, qw/firewalld enable_drbd/);
+	}
+
+	zhive_api('--host', $host, 'disable_os_prober');
+
+	zhive_api('--host', $host, qw/systemctl enable zhive/);
+	zhive_api('--host', $host, qw/systemctl start zhive/);
+
+	system(qw/systemctl restart zhive-apid/);
+
+	my $cib = ZHive::Pacemaker::CIB->new();
+	$cib->pcs(qw/property set --node/, $host, "api_pubkey=$host_api_pubkey");
+	$cib->pcs(qw/property set --node/, $host, "zhive_pubkey=$host_zhive_pubkey");
+	$cib->commit();
+
+	my $z = ZHive->new();
+	$z->update_authkeys_all();
+
 	system(qw/pcs resource disable unison/);
 	system(qw/pcs resource enable unison/);
 }
@@ -307,13 +267,13 @@ sub zhive_api
 	return $out;
 }
 
-sub authorize_ssh_apikey
+sub authorize_ssh_key
 {
-	my ($authorized_keys, $pubkey, $cmd) = @_;
+	my ($user, $pubkey, $cmd) = @_;
+
 	umask(077);
 
-	$authorized_keys //= '/root/.ssh/authorized_keys';
-
+	my $authorized_keys = (getpwnam($user))[7] . '/.ssh/authorized_keys';
 	if (open(my $fh, '<', $authorized_keys)) {
 		my ($type, $key, $comment) = split(/\s+/, $pubkey);
 		if (!$type || !$key) {
@@ -342,6 +302,28 @@ sub authorize_ssh_apikey
 		print STDERR "Unable to open $authorized_keys to append ZHive public key.\n";
 		return 0;
 	}
+
+	my $gid = getgrnam($user);
+	chmod(0640, $authorized_keys);
+	chown(0, $gid, $authorized_keys);
+
+	return 1;
+}
+
+sub set_corosync_conf
+{
+	my $content = shift;
+
+	if (open(my $fh, '>',  ZHive::Config->corosync->config())) {
+		print $fh $content;
+		close($fh);
+	}
+	else {
+		print STDERR "Failed to open corosync.conf for writing: $!";
+		return 0;
+	}
+
+	return 1;
 }
 
 sub check
@@ -436,7 +418,7 @@ sub get_configured_nodes
 
 sub usage
 {
-	print STDERR "Usage: zhive [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip] [...]] [--authorize-ssh-apikey pubkey]\n";
+	print STDERR "Usage: zhive [--name cluster-name] [--init [hostname[,alt-ip]]] [--add hostname[,alt-ip]] [--authorize-ssh user pubkey command]\n";
 }
 
 __END__

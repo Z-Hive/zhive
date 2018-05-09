@@ -927,8 +927,130 @@ sub _hv_list_attr_match
 
 	foreach my $attr (@$opt) {
 		my ($key, $value) = split('=', $attr);
+		if (!defined($value)) {
+			throw("Missing value when parsing '$attr', which should take the form of 'attribute=value'.");
+		}
+
 		return 0 unless defined($h->{$key});
 		return 0 if ($h->{$key} ne $value);
+	}
+
+	return 1;
+}
+
+sub update_authkeys_all
+{
+	my $self = shift;
+
+	my @hvs = $self->hv_list('@all');
+	my %requests;
+
+	foreach my $hv (@hvs) {
+		my $hostname = $hv->{hv_name};
+
+		# If the host is not online, update authkeys the next time it comes online.
+		if (! $hv->{hv_online}) {
+			ZHive::Pacemaker->pcs(qw/property set --node/, $hostname, 'update_authkeys=1');
+			next;
+		}
+		
+		# Don't make an API call if we don't have to.
+		if ($hostname eq hostname()) {
+			next;
+		}
+
+		$requests{$hostname} = ZHive::API::Request->new(host => $hostname);
+		$requests{$hostname}->add($self)->update_authkeys();
+	}
+
+	async_send_requests(values(%requests));
+
+	# Update locally since we skipped it above
+	$self->update_authkeys();
+
+	return 1;
+}
+
+sub update_authkeys
+{
+	my $self = shift;
+
+	my @api_pubkeys;
+	my @zhive_pubkeys;
+
+	my @hvs = $self->hv_list('@all');
+	foreach my $hv (@hvs) {
+		my $api_pubkey = $hv->{hv_attributes}->{api_pubkey};
+		if (defined($api_pubkey)) {
+			push(@api_pubkeys, $api_pubkey);
+		}
+
+		my $zhive_pubkey = $hv->{hv_attributes}->{zhive_pubkey};
+		if (defined($zhive_pubkey)) {
+			push(@zhive_pubkeys, $zhive_pubkey);
+		}
+	}
+
+	$self->_update_authkeys(
+		'/root/.ssh/authorized_keys',
+		'^command="zhive-api',
+		map { 'command="zhive-api $SSH_ORIGINAL_COMMAND" ' . $_ } @api_pubkeys);
+
+	$self->_update_authkeys(
+		ZHive::Config->paths->varlib() . '/.ssh/authorized_keys',
+		'^command="/usr/bin/unison',
+		map { 'command="/usr/bin/unison -server" ' . $_ } @zhive_pubkeys);
+
+	system(qw/systemctl reload zhive-apid.service/);
+
+	return 1;
+}
+
+sub _update_authkeys
+{
+	my ($self, $authorized_keys, $key_regex, @key_entries) = @_;
+
+	my @lines;
+	if (open(my $fh, '<', $authorized_keys)) {
+		my $skip_until_next = 0;
+		foreach my $line (<$fh>) {
+			chomp($line);
+
+			if ($skip_until_next) {
+				if ($line =~ m!$key_regex! || $line =~ m!^\s*$!) {
+					next;
+				}
+				else {
+					$skip_until_next = 0;
+				}
+			}
+
+			if ($line =~ m!^# ZHive API Public Key$!) {
+				$skip_until_next = 1;
+			}
+			else {
+				push(@lines, $line);
+			}
+		}
+
+		close($fh);
+	}
+	else {
+		$self->throw("Failed to open $authorized_keys: $!");
+	}
+
+	foreach my $key_entry (@key_entries) {
+		push(@lines, "# ZHive API Public Key");
+		push(@lines, $key_entry);
+		push(@lines, "");
+	}
+
+	if (open(my $fh, '>', $authorized_keys)) {
+		print $fh join("\n", @lines);
+		close($fh);
+	}
+	else {
+		$self->throw("Failed to open $authorized_keys: $!");
 	}
 
 	return 1;
