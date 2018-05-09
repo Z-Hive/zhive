@@ -1,3 +1,11 @@
+9eb2b44 Updated TODO
+aacce9e /usr/bin/zhive * Cleaned up add to function with more than 2 nodes
+94c180d ZHive::Config * Renamed perms->snapshot_* to be perms->* * Updated daemon_file * Added default_user in gpg * Added corosync section
+5ff75ac Updated TODO
+90e1bde /usr/libexec/zhive-unison * Updated to gracefully handle 0 peers to sync with
+216eddb Updated TODO
+f20cd25 Updated TODO
+3ca46a5 rpmbuild zhive-perl-1.5-7.el7
 e2562a5 rpmbuild zhive-1.5-8.el7
 86916a7 Fixed file name in mkspec
 3e0471c rpmbuild zhive-1.5-7.el7
