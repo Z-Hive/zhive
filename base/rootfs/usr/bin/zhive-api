@@ -53,8 +53,6 @@ my $cmds = {
 	'api-worker' => \&api_worker,
 
 	hostname	=> sub { exec('hostname') },
-	corosync_enable_secauth	=> sub { exec(qw(perl -p -i -e), 's/secauth:\s*off/secauth: on/', '/etc/corosync/corosync.conf') },
-	corosync_disable_logfile	=> sub { exec(qw(perl -p -i -e), 's/to_logfile:\s*yes/to_logfile: no/', '/etc/corosync/corosync.conf') },
 
 	firewalld	=> {
 		enable_ha	=> sub {
@@ -148,9 +146,9 @@ my $cmds = {
 				}
 				exit;
 			},
-		get_pubkey				=> \&get_pubkey,
+		get_pubkey			=> \&get_pubkey,
 		get_pubkey_zhive	=> \&get_pubkey_zhive,
-		disable_os_prober		=> \&disable_os_prober,
+		disable_os_prober	=> \&disable_os_prober,
 	},
 };
 
@@ -215,8 +213,8 @@ sub get_pubkey
 
 sub get_pubkey_zhive
 {
-	my $uid = getpwnam(ZHive::Config->perms->snapshot_user());
-	my $gid = getgrnam(ZHive::Config->perms->snapshot_group());
+	my $uid = getpwnam(ZHive::Config->perms->user());
+	my $gid = getgrnam(ZHive::Config->perms->group());
 
 	my $key_dir = ZHive::Config->paths->varlib() . '/.ssh/';
 

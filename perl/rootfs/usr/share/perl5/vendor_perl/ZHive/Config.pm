@@ -57,6 +57,10 @@ our $global_config = {
 		iter_time				=> 10, # (2^128) / 10 seconds is still a long time
 		use_random				=> 0,
 	},
+	corosync => {
+		authkey					=> '/etc/corosync/authkey',
+		config					=> '/etc/corosync/corosync.conf',
+	},
 	drbd => {
 		al_stripes				=> 1,
 		al_stripe_size_kb		=> 64,
@@ -114,9 +118,9 @@ our $global_config = {
 		},
 	},
 	perms => {
-		snapshot_user			=> 'zhive',
-		snapshot_group			=> 'zhive',
-		snapshot_umask			=> 007,
+		user					=> 'zhive',
+		group					=> 'zhive',
+		umask					=> 007,
 	},
 	legacy_bash => {
 		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/zhive-migration-limit.sem',
@@ -368,7 +372,8 @@ that JSON requires escaping '\' as '\\'):
 		},
 	},
 	gpg => {
-		daemon_file				=> '/dev/shm/gpg.sh',
+		default_user			=> '',
+		daemon_file				=> '/var/run/zhive/gpg.sh',
 	},
 	luks => {
 		hash					=> undef,
@@ -376,6 +381,10 @@ that JSON requires escaping '\' as '\\'):
 		key_size				=> undef,
 		iter_time				=> 10, # (2^128) / 10 seconds is still a long time
 		use_random				=> 0,
+	},
+	corosync => {
+		authfile				=> '/etc/corosync/authkey',
+		config					=> '/etc/corosync/corosync.conf',
 	},
 	drbd => {
 		al_stripes				=> 1,
@@ -434,21 +443,22 @@ that JSON requires escaping '\' as '\\'):
 		},
 	},
 	perms => {
-		snapshot_user			=> 'zhive',
-		snapshot_group			=> 'zhive',
-		snapshot_umask			=> 007,
+		user					=> 'zhive',
+		group					=> 'zhive',
+		umask					=> 007,
 	},
 	legacy_bash => {
 		MIGRATION_SEMAPHORE		=> '/var/run/resource-agents/zhive-migration-limit.sem',
 		GPG_USER				=> '',
-		GPG_DAEMON_FILE			=> '/dev/shm/gpg.sh',
+		GPG_DAEMON_FILE			=> '/var/run/zhive/gpg.sh',
 		GPG_KEY_DIR				=> '/var/lib/zhive/shared/keys/luks',
 		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
 		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,
 	}
-}
+};
+
 
 =end text
 

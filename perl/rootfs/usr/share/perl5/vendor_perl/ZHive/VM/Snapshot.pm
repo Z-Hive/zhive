@@ -312,14 +312,14 @@ sub _save
 
 	my $dir = ZHive::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/";
 
-	my $prev_umask = umask(ZHive::Config->perms->snapshot_umask());
+	my $prev_umask = umask(ZHive::Config->perms->umask());
 
 	mkdir($dir);
 
 	umask($prev_umask);
 
-	_chown(ZHive::Config->perms->snapshot_user(),
-		ZHive::Config->perms->snapshot_group(),
+	_chown(ZHive::Config->perms->user(),
+		ZHive::Config->perms->group(),
 		$dir);
 
 	return $self->_save_file("$dir/libvirt.xml", $data{xml}) &&
@@ -330,15 +330,15 @@ sub _save_file
 {
 	my ($self, $file, $data) = @_;
 
-	my $prev_umask = umask(ZHive::Config->perms->snapshot_umask());
+	my $prev_umask = umask(ZHive::Config->perms->umask());
 
 	open(my $out, '>', $file) ||
 		$self->throw("Cannot save VM XML to $file: $!");
 
 	print $out $data;
 
-	_chown(ZHive::Config->perms->snapshot_user(),
-		ZHive::Config->perms->snapshot_group(),
+	_chown(ZHive::Config->perms->user(),
+		ZHive::Config->perms->group(),
 		$file);
 
 	close($out);
