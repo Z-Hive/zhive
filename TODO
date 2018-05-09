@@ -56,8 +56,6 @@ Release:
 
 	* Stop services on package removal
 
-	* Change snapshot user to user
-
 	* Call update_authkeys() on ZHive startup if $self has the attribute update_authkeys=1
 	* Increase regex strength when parsing authorized_keys
 	* Make sure all nodes are online before adding a node
