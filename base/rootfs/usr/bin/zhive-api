@@ -19,13 +19,14 @@
 use strict;
 use warnings;
 
-use Sys::Hostname;
-use Sys::Syslog qw(:standard :macros);
 use ZHive;
 use ZHive::Config;
 use ZHive::Common;
 use ZHive::Exception;
 use ZHive::API::Server;
+
+use Sys::Hostname;
+use Sys::Syslog qw(:standard :macros);
 use JSON;
 
 $ZHive::Exception::DEBUG = 9;
@@ -40,21 +41,21 @@ openlog("zhive-api", 'pid', LOG_USER);
 my $ARGS;
 
 if ($ARGV[0] eq '--host') {
-	shift @ARGV;
+	shift(@ARGV);
 	if ($ARGV[0] ne hostname()) {
 		exec('ssh', '-F', ZHive::Config->paths->etc() . '/ssh/ssh_config', @ARGV);
 	}
 	else {
-		shift @ARGV;
+		shift(@ARGV);
 	}
 }
 
 my $cmds = {
 	'api-worker' => \&api_worker,
 
-	hostname	=> sub { exec('hostname') },
+	hostname => sub { exec('hostname') },
 
-	firewalld	=> {
+	firewalld => {
 		enable_ha	=> sub {
 							system(qw/firewall-cmd --permanent --add-service=high-availability/);
 							exec(qw/firewall-cmd --add-service=high-availability/);
@@ -68,54 +69,51 @@ my $cmds = {
 						},
 	},
 
-	systemctl	=> {
+	systemctl => {
 		start	=> {
-			zhive	=> sub { exec(@{ $_[0] }) },
-			pcsd		=> sub { exec(@{ $_[0] }) },
+			zhive		=> sub { exec(@{ $_[0] }) },
 		},
 		stop	=> {
-			zhive	=> sub { exec(@{ $_[0] }) },
-			pcsd		=> sub { exec(@{ $_[0] }) },
+			zhive		=> sub { exec(@{ $_[0] }) },
+			corosync	=> sub { exec(@{ $_[0] }) },
 		},
 		'is-active' => {
 			firewalld	=> sub { exec(@{ $_[0] }, '--quiet') },
-			zhive	=> sub { exec(@{ $_[0] }, '--quiet') },
-			pcsd		=> sub { exec(@{ $_[0] }, '--quiet') },
+			zhive		=> sub { exec(@{ $_[0] }, '--quiet') },
 		},
 		status	=> {
-			zhive	=> sub { exec(@{ $_[0] }, '-l') },
-			pcsd		=> sub { exec(@{ $_[0] }, '-l') },
+			zhive		=> sub { exec(@{ $_[0] }, '-l') },
 		},
 		enable	=> {
-			zhive	=> sub { exec(@{ $_[0] }) },
+			zhive		=> sub { exec(@{ $_[0] }) },
 		},
 		disable => {
-			zhive	=> sub { exec(@{ $_[0] }) },
+			zhive		=> sub { exec(@{ $_[0] }) },
 		},
 	},
 
-	true => sub { exit 0 },
-	'drbd-list' => sub { exec(@ARGV) },
+	true				=> sub { exit 0 },
+	'drbd-list'			=> sub { exec(@ARGV) },
 	cat => {
-		'/proc/meminfo' => sub { exec(@{ $_[0] }) }, # Only execute the traversal order
-		'/proc/drbd' => sub { exec(@{ $_[0] }) },
+		'/proc/meminfo'	=> sub { exec(@{ $_[0] }) }, # Only execute the traversal order
+		'/proc/drbd'	=> sub { exec(@{ $_[0] }) },
 	},
 	virsh => {
 		'attach-device'	=> sub { exec(@ARGV) },
 		'detach-disk'	=> sub { exec(@ARGV) },
-		list		=> sub { exec(@ARGV) },
-		domstate	=> sub { exec(@ARGV) },
-		domblklist	=> sub { exec(@ARGV) },
-		define		=> sub { exec(@ARGV) },
-		blockresize	=> sub { exec(@ARGV) },
-		dumpxml		=> sub { exec(@ARGV) },
-		suspend		=> sub { exec(@ARGV) },
-		resume		=> sub { exec(@ARGV) },
+		list			=> sub { exec(@ARGV) },
+		domstate		=> sub { exec(@ARGV) },
+		domblklist		=> sub { exec(@ARGV) },
+		define			=> sub { exec(@ARGV) },
+		blockresize		=> sub { exec(@ARGV) },
+		dumpxml			=> sub { exec(@ARGV) },
+		suspend			=> sub { exec(@ARGV) },
+		resume			=> sub { exec(@ARGV) },
 		# validate that these are safe
-		start		=> sub { exec(@ARGV) },
-		shutdown	=> sub { exec(@ARGV) },
+		start			=> sub { exec(@ARGV) },
+		shutdown		=> sub { exec(@ARGV) },
 	},
-	lvs				=> sub { exec(@ARGV) },
+	lvs					=> sub { exec(@ARGV) },
 	drbdadm => {
 		role			=> sub { exec(@ARGV) },
 		secondary		=> sub { exec(@ARGV) },
@@ -149,6 +147,7 @@ my $cmds = {
 		get_pubkey			=> \&get_pubkey,
 		get_pubkey_zhive	=> \&get_pubkey_zhive,
 		disable_os_prober	=> \&disable_os_prober,
+		remove_corosync		=> \&remove_corosync,
 	},
 };
 
@@ -290,6 +289,25 @@ sub disable_os_prober
 		else {
 			print STDERR "Unable to open $default_grub_file: $!\n";
 		}
+	}
+
+	exit 0;
+}
+
+sub remove_corosync
+{
+	system(qw/systemctl stop corosync/);
+	system(qw/systemctl disable zhive/);
+
+	my $conf = ZHive::Config->corosync->config();
+	my $auth = ZHive::Config->corosync->authkey();
+
+	system('rm', $conf);
+	system('rm', $auth);
+
+	while (my $file = glob('/var/lib/pacemaker/pengine/* /var/lib/pacemaker/cib/*')) {
+		next if -d $file;
+		unlink($file);
 	}
 
 	exit 0;

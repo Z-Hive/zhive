@@ -34,6 +34,7 @@ GetOptions(
 	"check|c"	=> \$opts{check},
 	"init:s"	=> \$opts{init},
 	"add:s"		=> \$opts{add},
+	"remove:s"	=> \$opts{remove},
 	"name=s"	=> \$opts{name},
 	"authorize-ssh-key"		=> sub {
 									authorize_ssh_key(@ARGV);
@@ -51,7 +52,7 @@ if ($opts{check}) {
 	exit (!check());
 }
 
-if (!defined($opts{init}) && !defined($opts{add})) {
+if (!defined($opts{init}) && !defined($opts{add}) && !defined($opts{remove})) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
@@ -71,22 +72,16 @@ if (defined($opts{init})) {
 		exit 1;
 	}
 
-	my @rings;
-	my $host;
-	if ($opts{init}) {
-		@rings = split(/,/, $opts{init});
-	}
-
-	# Make sure the host defined matches our hostname.
-	$rings[0] = hostname();
-	chomp($rings[0]);
-	$host = $rings[0];
-
-	print "\n============= Adding host $host =============\n";
-
 	if (!$opts{name}) {
 		$opts{name} = 'zhive';
 	}
+
+	my $node = build_node_hash($opts{init});
+	my $host = $node->{ring0_addr};
+
+	print "\n============= Adding host $host =============\n";
+
+	ZHive::Corosync::init(cluster_name => $opts{name}, node => $node);
 
 	zhive_api({ nofail => 1 }, qw/systemctl is-active firewalld/);
 	my $firewalld_started = !($? >> 8);
@@ -96,53 +91,31 @@ if (defined($opts{init})) {
 		zhive_api(qw/firewalld enable_drbd/);
 	}
 
-	my @cmd = (qw/pcs cluster auth/, $host, qw/-u hacluster -p/, $password);
-	system(@cmd);
-	if (($? >> 8) == 0) {
-		system(qw/pcs cluster setup --token 5000 --name/, $opts{name}, join(',', @rings));
-		if (($? >> 8) != 0) {
-			print STDERR "Unable to setup zhive on $host.\n";
-			exit 1;
-		}
+	zhive_api('disable_os_prober');
 
-		zhive_api('disable_os_prober');
+	print "Starting ZHive, please wait.\n";
 
-		# Turn on secure authentication for Corosync
-		if (! -e '/etc/corosync/authkey') {
-			system(qw(corosync-keygen --less-secure --key-file=/etc/corosync/authkey));
-		}
-		zhive_api('corosync_enable_secauth');
-		# This is already logged to /var/log/messages via
-		# to_syslog, so let's not duplicate IOs hitting disk.
-		zhive_api('corosync_disable_logfile');
+	zhive_api(qw/systemctl enable zhive/);
+	zhive_api(qw/systemctl start zhive/);
 
-		print "Starting ZHive, please wait.\n";
-
-		zhive_api(qw/systemctl enable zhive/);
-		zhive_api(qw/systemctl start zhive/);
-		my $cib = ZHive::Pacemaker::CIB->new();
-		$cib->add(qw/property set stonith-enabled=false/);
-		$cib->add(qw/property set no-quorum-policy=ignore/);
-		$cib->add(qw!alert create id=zhive-pcs-events path=/usr/libexec/zhive-pcs-alert!);
-		$cib->add(qw/resource create unison systemd:zhive-unison.service/);
-		$cib->commit();
-	}
-	else {
-		print STDERR "Unable to authenticate $host.\n";
-		exit 1;
-	}
+	my $cib = ZHive::Pacemaker::CIB->new();
+	$cib->add(qw/property set stonith-enabled=false/);
+	$cib->add(qw/property set no-quorum-policy=ignore/);
+	$cib->add(qw!alert create id=zhive-pcs-events path=/usr/libexec/zhive-pcs-alert!);
+	$cib->add(qw/resource create unison systemd:zhive-unison.service/);
+	$cib->commit();
 }
 
 if (defined($opts{add})) {
-	my @rings = split(/,/, $opts{add});
-	my $host = $rings[0];
-
-	my $node;
-	my $n = 0;
-	foreach my $r (@rings) {
-		$node->{"ring${n}_addr"} = $r;
-		$n++;
+	my $z = ZHive->new();
+	if ($z->hv_list({ online => 'false' }, '@all')) {
+		print STDERR "A node can only be added to ZHive if all current nodes are online.\n";
+		print STDERR "If you are replacing a defunct node, please remove it first.\n";
+		exit 1;
 	}
+
+	my $node = build_node_hash($opts{add});
+	my $host = $node->{ring0_addr};
 
 	ZHive::Corosync::add_node($node);
 
@@ -225,26 +198,85 @@ if (defined($opts{add})) {
 	zhive_api('--host', $host, qw/systemctl enable zhive/);
 	zhive_api('--host', $host, qw/systemctl start zhive/);
 
-	system(qw/systemctl restart zhive-apid/);
+	system(qw/systemctl reload zhive-apid/);
 
 	my $cib = ZHive::Pacemaker::CIB->new();
 	$cib->pcs(qw/property set --node/, $host, "api_pubkey=$host_api_pubkey");
 	$cib->pcs(qw/property set --node/, $host, "zhive_pubkey=$host_zhive_pubkey");
 	$cib->commit();
 
-	my $z = ZHive->new();
-	$z->update_authkeys_all();
+	my $coro_hash = ZHive::Corosync->get_config_hash();
+	$z->update_corosync_all($coro_hash);
 
 	system(qw/pcs resource disable unison/);
 	system(qw/pcs resource enable unison/);
 }
 
-system(qw/pcs status/);
-print "\nPlease see \`man zhive\` for documentation.\nThank you for installing ZHive!\n";
+if (defined($opts{remove})) {
+	remove_node($opts{remove});
+}
+else {
+	system(qw/pcs status/);
+	print "\nPlease see \`man zhive\` for documentation.\nThank you for installing ZHive!\n";
+}
 
 exit 0;
 
 ####################
+
+sub remove_node
+{
+	my $node = shift;
+
+	my $z = ZHive->new();
+
+	my @offline_nodes = $z->hv_list({ online => 'false' }, '@all');
+	if ($node eq hostname() && @offline_nodes != 1) {
+		print STDERR "You cannot remove a node from ZHive from that node unless it is the only node left.\n";
+		exit 1;
+	}
+
+	my $node_offline = grep { $node } map { $_->{hv_name} } @offline_nodes;
+	if (@offline_nodes && ! $node_offline) {
+		print STDERR "A node can only be removed from ZHive if all other nodes are online.\n";
+		exit 1;
+	}
+
+	if (! $z->hv_list($node)) {
+		print STDERR "$node does not exist in ZHive.\n";
+		exit 1;
+	}
+
+	if (! $node_offline) {
+		zhive_api('--host', $node, qw/remove_corosync/);
+	}
+
+	if ($node ne hostname()) {
+		ZHive::Corosync::remove_node($node);
+
+		my $coro_hash = ZHive::Corosync->get_config_hash();
+		$z->update_corosync_all($coro_hash);
+
+		system('crm_node', "--remove=$node", '--force');
+	}
+}
+
+sub build_node_hash
+{
+	my $raw_node = shift;
+
+	my @rings = split(/,/, $raw_node);
+	my $host = $rings[0];
+
+	my $node;
+	my $n = 0;
+	foreach my $r (@rings) {
+		$node->{"ring${n}_addr"} = $r;
+		$n++;
+	}
+
+	return $node;
+}
 
 sub zhive_api
 {
@@ -260,7 +292,7 @@ sub zhive_api
 	if (!$opts->{nofail} && ($? >> 8) != 0) {
 		$out //= '';
 		$err //= '';
-		print STDERR "Call to zhive-api" . join(' ', @args) . ":\n$out $err\n";
+		print STDERR "Call to zhive-api " . join(' ', @args) . ":\n$out $err\n";
 		exit 1;
 	}
 

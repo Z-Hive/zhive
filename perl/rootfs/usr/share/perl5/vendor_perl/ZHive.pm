@@ -24,6 +24,7 @@ use warnings;
 use ZHive::Exception;
 use ZHive::Common;
 use ZHive::Config;
+use ZHive::Corosync;
 use ZHive::API::Request;
 use ZHive::API::Client;
 use ZHive::Date;
@@ -938,9 +939,9 @@ sub _hv_list_attr_match
 	return 1;
 }
 
-sub update_authkeys_all
+sub update_corosync_all
 {
-	my $self = shift;
+	my ($self, $hash) = @_;
 
 	my @hvs = $self->hv_list('@all');
 	my %requests;
@@ -953,27 +954,26 @@ sub update_authkeys_all
 			ZHive::Pacemaker->pcs(qw/property set --node/, $hostname, 'update_authkeys=1');
 			next;
 		}
-		
-		# Don't make an API call if we don't have to.
+
 		if ($hostname eq hostname()) {
 			next;
 		}
 
 		$requests{$hostname} = ZHive::API::Request->new(host => $hostname);
-		$requests{$hostname}->add($self)->update_authkeys();
+		$requests{$hostname}->add($self)->update_corosync($hash);
 	}
 
 	async_send_requests(values(%requests));
 
 	# Update locally since we skipped it above
-	$self->update_authkeys();
+	$self->update_corosync($hash);
 
 	return 1;
 }
 
-sub update_authkeys
+sub update_corosync
 {
-	my $self = shift;
+	my ($self, $hash) = @_;
 
 	my @api_pubkeys;
 	my @zhive_pubkeys;
@@ -1002,6 +1002,8 @@ sub update_authkeys
 		map { 'command="/usr/bin/unison -server" ' . $_ } @zhive_pubkeys);
 
 	system(qw/systemctl reload zhive-apid.service/);
+
+	ZHive::Corosync::write_conf($hash);
 
 	return 1;
 }

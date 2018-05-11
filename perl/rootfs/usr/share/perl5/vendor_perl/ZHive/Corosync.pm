@@ -30,7 +30,7 @@ use ZHive::Exception;
 
 sub init
 {
-	my ($class, %opts) = @_;
+	my %opts = @_;
 
 	if (! defined($opts{cluster_name})) {
 		throw("Missing required argument 'cluster_name'.");
@@ -45,21 +45,22 @@ sub init
 	}
 
 	my $hash = {
-		logging => {
-			to_syslog		=> 'yes',
-			to_logfile		=> 'no',
-		},
 		totem => {
 			cluster_name	=> $opts{cluster_name},
 			transport		=> 'udpu',
 			secauth			=> 'on',
 			version			=> 2,
-			token			=> 5000
+			token			=> 5000,
+			config_version	=> 0
 		},
-		qurom => {
+		nodelist => { },
+		quorum => {
 			provider		=> 'corosync_votequorum'
 		},
-		nodelist => { }
+		logging => {
+			to_syslog		=> 'yes',
+			to_logfile		=> 'no',
+		}
 	};
 
 	foreach my $node (@{ $opts{node} }) {
@@ -89,6 +90,7 @@ sub add_node
 	my $node = shift;
 
 	my $hash = get_config_hash();
+	$hash->{totem}->{config_version}++;
 	$hash = _add_node_to_hash($hash, $node);
 
 	write_conf($hash);
@@ -101,6 +103,7 @@ sub remove_node
 	my $host = shift;
 
 	my $hash = get_config_hash();
+	$hash->{totem}->{config_version}++;
 
 	my @nodes;
 	foreach my $node (@{ $hash->{nodelist}->{node} }) {
@@ -124,7 +127,8 @@ sub remove_node
 	return 1;
 }
 
-sub get_config_hash {
+sub get_config_hash
+{
 	my $config = ZHive::Config->corosync->config();
 
 	my $hash;
@@ -140,7 +144,8 @@ sub get_config_hash {
 	return $hash;
 }
 
-sub hash_to_conf {
+sub hash_to_conf
+{
 	my ($hash, $tab_count) = @_;
 	$tab_count //= 0;
 
