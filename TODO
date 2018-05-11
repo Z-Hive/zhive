@@ -7,8 +7,8 @@ Release:
 			* Methods intended to be overloaded in base classes should be in their own section of the package
 		* Perldoc todo:
 			* ZHive
-				* update_authkeys_all
-				* update_authkeys
+				* update_corosync_all
+				* update_corosync
 			* ZHive::Corosync
 			* ZHive::API
 			* ZHive::API::Client
@@ -63,16 +63,6 @@ Release:
 	* Adding and remove nodes without PCS:
 		* To add a node to cluster:
 			4. Turn quorum back on if N >= 3
-
-		* To remove a node from cluster:
-			* On node to remove (if online):
-				systemctl stop corosync
-				rm -f /etc/corosync/corosync.conf /etc/corosync/authkey
-				Remove authorized_keys entries
-			* On other nodes:
-				Update corosync.conf
-			* On one member node:
-				crm_node -R NODENAME --force
 
 	* vm-migrate
 		* Poll if any VM is not a party to localhost (src or dst)
