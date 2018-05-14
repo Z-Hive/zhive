@@ -309,6 +309,12 @@ if (defined($debug)) {
 
 my $z = ZHive->new();
 my ($vm) = $z->vm_list({ connect => 1 }, $ocf->instance());
+
+# if $vm is not defined, assume it needs its configuration synced.
+if (! $vm->is_defined()) {
+	$vm->config_sync();
+}
+
 my @drbds = $vm->get_drbd_disks();
 
 my $exit;
@@ -548,11 +554,6 @@ sub migrate_from
 
 sub status
 {
-	# if $vm is not defined, assume it needs its configuration synced.
-	if (! $vm->is_defined()) {
-		$vm->config_sync();
-	}
-
 	my $ret;
 
 	my $lock = ZHive::Lock->new(file => '>' .

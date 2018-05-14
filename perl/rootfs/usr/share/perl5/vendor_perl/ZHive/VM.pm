@@ -961,7 +961,11 @@ sub attach_devices
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
-	return $self->_attach_devices(@devices);
+	$self->_attach_devices(@devices);
+
+	$self->_update_config_date();
+
+	return 1;
 }
 
 sub _attach_devices
