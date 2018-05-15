@@ -1,3 +1,9 @@
+5f0c9fa /usr/libexec/zhive * Updated start to use hv-unstandby instead of pcs directly
+d51e669 Updated TODO
+506f1c4 /usr/lib/ocf/resource.d/zhive/vm-drbd * Moved logic to sync libvirt configuration file when not defined before   getting DRBDs, since you cannot get DRBDs of an undefined VM.
+46555b5 /usr/bin/zhive * Added support for remove and updated init to no longer use pcs
+03bc514 Updated TODO
+32ddd73 rpmbuild zhive-perl-1.5-8.el7
 2024c75 rpmbuild zhive-1.5-9.el7
 9eb2b44 Updated TODO
 aacce9e /usr/bin/zhive * Cleaned up add to function with more than 2 nodes
