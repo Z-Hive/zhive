@@ -1,3 +1,6 @@
+cbd93d4 Fixed zhive dependencies
+b244c4b Added helper script bump-version
+fbfbe7a rpmbuild zhive-zram-1.6-1.el7
 94628cd rpmbuild zhive-optimizations-1.6-1
 5488413 rpmbuild zhive-perl-1.6-1
 07259d6 rpmbuild zhive-testing-1.6-1
