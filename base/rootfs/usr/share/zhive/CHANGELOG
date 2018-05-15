@@ -1,3 +1,4 @@
+742e668 rpmbuild zhive-1.5-10.el7
 052e435 rpmbuild zhive-perl-1.5-9.el7
 5f0c9fa /usr/libexec/zhive * Updated start to use hv-unstandby instead of pcs directly
 d51e669 Updated TODO
