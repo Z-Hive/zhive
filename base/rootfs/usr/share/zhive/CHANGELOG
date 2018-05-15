@@ -1,3 +1,4 @@
+31fccd3 rpmbuild zhive-thintools-1.6-2.el7
 f68c340 rpmbuild zhive-luks-1.6-2.el7
 3fd3494 rpmbuild zhive-1.6-2.el7
 cbd93d4 Fixed zhive dependencies
