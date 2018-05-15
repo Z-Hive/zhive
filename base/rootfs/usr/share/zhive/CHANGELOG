@@ -1,3 +1,4 @@
+83eda37 rpmbuild zhive-1.6-3.el7
 b47a3c4 Updated requires
 ac6a6d3 rpmbuild zhive-zram-1.6-2.el7
 9d7910b rpmbuild zhive-optimizations-1.6-2
