@@ -968,9 +968,17 @@ sub update_corosync_all
 	# Update locally since we skipped it above
 	$self->update_corosync($hash);
 
+	# Reload might move into ZHive::Corosync
+	system(qw/systemctl --quiet is-active corosync.service/);
+	if (($? >> 8) == 0) {
+		system(qw/corosync-cfgtool -R/);
+	}
+
 	return 1;
 }
 
+# Note that update_corosync() does not reload Corosync, that should be
+# done after all nodes have been updated. See update_corosync_all()
 sub update_corosync
 {
 	my ($self, $hash) = @_;
@@ -1001,9 +1009,12 @@ sub update_corosync
 		'^command="/usr/bin/unison -server"',
 		map { 'command="/usr/bin/unison -server" ' . $_ } @zhive_pubkeys);
 
-	system(qw/systemctl reload zhive-apid.service/);
-
 	ZHive::Corosync::write_conf($hash);
+
+	system(qw/systemctl --quiet is-active zhive-apid.service/);
+	if (($? >> 8) == 0) {
+		system(qw/systemctl reload zhive-apid.service/);
+	}
 
 	return 1;
 }
@@ -1077,7 +1088,7 @@ sub vm_start
 	my @vms = $self->vm_list({ stopped => 1, managed => 1 }, @vm_names);
 
 	if (!@vms) {
-		$self->throw("No stopped VMs found for the given names. Perhaps they are already running?");
+		$self->throw("No stopped or managed VMs found for the given names. Make sure they are running and managed.");
 	}
 
 	my $cib = ZHive::Pacemaker::CIB->new();
