@@ -249,3 +249,63 @@ while (1) {
 		}
 	}
 }
+
+__END__
+
+=head1 NAME
+
+/usr/libexec/zhive-apid
+
+
+=head1 SYNOPSIS
+
+/usr/libexec/zhive-apid &
+
+or (preferrably)
+
+systemctl start zhive-apid.service
+
+
+=head1 DESCRIPTION
+
+zhive-apid is the application that processes API calls from one ZHive
+member to another. See L<ZHive::API> for more information about API calls.
+
+
+=head1 ARGUMENTS
+
+/usr/libexec/zhive-apid does not take any arguments, but has the following
+functionality when sending it SIGUSR1 and SIGUSR2:
+
+  SIGUSR1: Dump the state of the connections, sockets and servers that
+  have connections.
+
+  SIGUSR2: Close all current connections and re-exec /usr/libexec/zhive-apid
+
+
+=head1 SEE ALSO
+
+L<ZHive::API(3)>, L<ZHive::API::Client(3)>,
+L<ZHive::API::Client::Socket(3)>, L<ZHive::API::Request(3)>,
+L<ZHive::API::Request::Part(3)>, L<ZHive::API::Server(3)>,
+L<ZHive::API::Server::HTTPD(3)>
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of ZHive.
+
+ZHive is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+ZHive is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with ZHive. If not, see <http://www.gnu.org/licenses/>.

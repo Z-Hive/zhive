@@ -102,8 +102,7 @@ start()
 	done
 
 	if hv-list --quiet --attribute reason_standby=shutdown $(hostname); then
-		pcs cluster unstandby $(hostname)
-		pcs node attribute $(hostname) reason_standby=
+		hv-unstandby $(hostname)
 	fi
 
 	echo 'Pacemaker is ready.'

@@ -968,6 +968,8 @@ sub attach_devices
 	return 1;
 }
 
+# Can work on a virsh object but does not depend on its existence as a
+# Pacemaker resource.
 sub _attach_devices
 {
 	my ($self, @devices) = @_;

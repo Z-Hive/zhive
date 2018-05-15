@@ -993,12 +993,12 @@ sub update_corosync
 
 	$self->_update_authkeys(
 		'/root/.ssh/authorized_keys',
-		'^command="zhive-api',
+		'^command="zhive-api $SSH_ORIGINAL_COMMAND"',
 		map { 'command="zhive-api $SSH_ORIGINAL_COMMAND" ' . $_ } @api_pubkeys);
 
 	$self->_update_authkeys(
 		ZHive::Config->paths->varlib() . '/.ssh/authorized_keys',
-		'^command="/usr/bin/unison',
+		'^command="/usr/bin/unison -server"',
 		map { 'command="/usr/bin/unison -server" ' . $_ } @zhive_pubkeys);
 
 	system(qw/systemctl reload zhive-apid.service/);
