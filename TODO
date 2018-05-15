@@ -56,9 +56,8 @@ Release:
 
 	* Stop services on package removal
 
-	* Call update_authkeys() on ZHive startup if $self has the attribute update_authkeys=1
+	* Call update_corosync() on ZHive startup if $self has the attribute update_authkeys=1
 	* Increase regex strength when parsing authorized_keys
-	* Make sure all nodes are online before adding a node
 
 	* Adding and remove nodes without PCS:
 		* To add a node to cluster:
@@ -74,9 +73,6 @@ Release:
 	* ZHive::Device::Disk::DM::LUKS
 		* Fix add_password (fix popen FD inline passing)
 
-	* /usr/libexec/zhive-apid
-		* Create perldoc pod and document USR1 and USR2 signals
-
 	* vm-snapshot
 		* copy gpg key into snapshot dir if luks
 		* save memory
@@ -86,11 +82,6 @@ Release:
 
 	* zhive-apid
 		* spins when remote host is up but key changed
-
-	* Added nodes to cluster >2
-		* 'pcs cluster auth' requiers that pcsd be running on all nodes
-		* /root/.ssh/authorized_keys
-		* /var/lib/zhive/.ssh/authorized_keys
 
 	* Snapshots
 		* Date limits to prevent stale snapshots
@@ -106,9 +97,6 @@ Release:
 			* If a disk has a number, use the same number for clone
 			* If a disk does not have a number, give it an unused number
 
-
-	* zhive --init
-		* Refactor zhive --authorize-ssh-* to always take a file and call it --authorize-ssh
 
 	* Review drbd on-io-error setting and test ll_dev suspend behavior
 
