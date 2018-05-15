@@ -1,3 +1,4 @@
+f68c340 rpmbuild zhive-luks-1.6-2.el7
 3fd3494 rpmbuild zhive-1.6-2.el7
 cbd93d4 Fixed zhive dependencies
 b244c4b Added helper script bump-version
