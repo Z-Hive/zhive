@@ -1,0 +1,36 @@
+#!/bin/bash
+
+if [ -z "$1" ]; then
+	echo "Usage: $(basename $0) version"
+	exit 1
+fi
+
+if [ -n "$(git status --porcelain)" ]; then
+	echo "Git is not clean."
+	exit 1
+fi
+
+if ! [ -e .version ]; then
+	echo "Cannot find .version, wrong directory?"
+	exit 1
+fi
+
+echo "Setting version to $1, hit enter twice to continue."
+read
+read
+
+truncate -s 0 */.release
+echo $1 > .version
+
+git commit -am "ZHive v$1"
+
+./create-rpm zhive el7
+./create-rpm zhive-luks el7
+./create-rpm zhive-thintools el7
+./create-rpm zhive-testing
+./create-rpm zhive-perl
+./create-rpm zhive-optimizations
+./create-rpm zhive-zram el7
+
+git checkout -b v$1-stable
+git checkout master
