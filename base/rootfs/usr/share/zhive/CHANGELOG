@@ -1,3 +1,4 @@
+939cd6a rpmbuild zhive-1.6-1.el7
 1de66ff Bumped version to 1.6
 c99fd0f ZHive * Added corosync config reload in update_corosync_all() * Added comment above update_corosync() to indicate that it does not reload   the corosync conf. * Made the throw error in vm_start() more clear when a VM(s) is found   to be started or unmanaged.
 658d855 rpmbuild zhive-testing-1.5-3.el7
