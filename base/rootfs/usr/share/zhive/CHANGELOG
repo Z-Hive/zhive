@@ -1,3 +1,4 @@
+052e435 rpmbuild zhive-perl-1.5-9.el7
 5f0c9fa /usr/libexec/zhive * Updated start to use hv-unstandby instead of pcs directly
 d51e669 Updated TODO
 506f1c4 /usr/lib/ocf/resource.d/zhive/vm-drbd * Moved logic to sync libvirt configuration file when not defined before   getting DRBDs, since you cannot get DRBDs of an undefined VM.
