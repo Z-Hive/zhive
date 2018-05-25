@@ -39,6 +39,9 @@ our $global_config = {
 	lvm =>  {
 		pool_default			=> undef,
 	},
+	dm => {
+		sqlite					=> '/var/lib/zhive/dm-thin.sqlite',
+	},
 	libvirt => {
 		migration => {
 			transport			=> 'tcp-connect', # Supports 'tcp-connect' or 'ssh-tunnelled'

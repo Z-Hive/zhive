@@ -26,6 +26,7 @@ use IO::Handle;
 use IO::Select;
 use MIME::Base64;
 use POSIX;
+use Switch;
 
 BEGIN {
 	use Exporter ();
@@ -34,7 +35,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 read_json pipeline_exec popen popen3 pid_find Error);
+	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 read_json pipeline_exec popen popen3 pid_find convert_to_bytes Error);
 	@EXPORT_OK = (@EXPORT);
 }
 
@@ -45,6 +46,35 @@ BEGIN {
 sub Error
 {
 	print STDERR "Error: " . join(' ', @_) . "\n";
+}
+
+sub convert_to_bytes
+{
+	my ($size, $unit) = @_;
+
+	if (! defined($size)) {
+		throw("ZHive::Common::convert_to_bytes: Missing size.");
+	}
+
+	if (! defined($unit)) {
+		throw("ZHive::Common::convert_to_bytes: Missing unit.");
+	}
+
+	my $multiplier = 1;
+
+	switch (lc($unit)) {
+		case 'b' { $multiplier = 1 }
+		case 's' { $multiplier = 512 }
+		case 'k' { $multiplier = 1024 }
+		case 'm' { $multiplier = 1024 * 1024 }
+		case 'g' { $multiplier = 1024 * 1024 * 1024 }
+		case 't' { $multiplier = 1024 * 1024 * 1024 * 1024 }
+		case 'p' { $multiplier = 1024 * 1024 * 1024 * 1024 * 1024 }
+		case 'e' { $multiplier = 1024 * 1024 * 1024 * 1024 * 1024 * 1024 }
+		else { throw("ZHive::Common::convert_to_bytes: Unsupported unit $unit.") }
+	};
+
+	return $size * $multiplier;
 }
 
 sub itoa26

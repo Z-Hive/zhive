@@ -28,28 +28,47 @@ use ZHive::Exception;
 ### Class Methods ##############################################################
 ################################################################################
 
+sub get_path
+{
+	my $self = shift;
+
+	return $self->{path} //= "/dev/mapper/$self->{name}";
+}
+
 sub dm_create
 {
 	my ($class, $name, $offset, $length, $table) = @_;
 
-	my ($out, $err);
-	popen3([ qw/dmsetup create/, $name, '--table', "$offset $length $table" ],
-		undef, \$out, \$err);
-
-	if (($? >> 8) != 0) {
-		$out //= '';
-		$err //= '';
-		throw("Failed to create table for $name: $out $err");
-	}
-
-	return 1;
+	return _dmsetup('create', $name, '--table', "$offset $length $table");
 }
 
-sub dm_remove
+sub dm_reload
 {
-	my $self = shift;
+	my ($self, $offset, $length, $table) = @_;
 
-	return _dmsetup('remove', $self->{name});
+	if (! $self->is_active()) {
+		$self->throw("Cannot reload an inactive table. Perhaps you meant to call dm_create?");
+	}
+
+	my $info = $self->dm_info();
+
+	my $is_suspended = ($info->{State} eq 'SUSPENDED');
+
+	if (! $is_suspended) {
+		$self->dm_suspend();
+	}
+
+	try {
+		_dmsetup('reload', $self->{name}, '--table', "$offset $length $table");
+	};
+
+	if (! $is_suspended) {
+		$self->dm_resume();
+	}
+
+	catch {
+		$self->throw("Failed to reload table for $self->{name}: " . $@->message());
+	};
 }
 
 sub dm_message
@@ -57,6 +76,13 @@ sub dm_message
 	my ($self, $sector, $message) = @_;
 
 	return _dmsetup('message', $self->{name}, $sector, $message);
+}
+
+sub dm_remove
+{
+	my $self = shift;
+
+	return _dmsetup('remove', $self->{name});
 }
 
 sub dm_resume
@@ -73,21 +99,30 @@ sub dm_suspend
 	return _dmsetup('suspend', $self->{name});
 }
 
-sub dm_reload
-{
-	my ($self, $offset, $length, $table) = @_;
-
-	return _dmsetup('reload', $self->{name}, '--table', "$offset $length $table");
-}
-
 sub dm_table
 {
 	my $self = shift;
 
-	my $table = _dmsetup('table', $self->{path});
+	my $table = _dmsetup('table', $self->get_path());
 	chomp($table);
 
 	return split(/\s+/, $table);
+}
+
+sub dm_info
+{
+	my $self = shift;
+
+	my $raw_info = _dmsetup('info', $self->get_path());
+
+	my $info;
+	foreach my $line (split("\n", $raw_info)) {
+		if ($line =~ m!^([^:]+):\s*(.+)$!) {
+			$info->{$1} = $2;
+		}
+	}
+
+	return $info;
 }
 
 sub _dmsetup

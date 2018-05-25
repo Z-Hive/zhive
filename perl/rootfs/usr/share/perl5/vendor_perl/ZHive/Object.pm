@@ -72,6 +72,7 @@ sub _class_var_types
 				'ZHive::Exception',
 				'ZHive::API::Request',
 				'ZHive::API::Request::Part',
+				'ZHive::Device::Disk::DM::ThinPool',
 				'ZHive::Device::Disk::DM::LVM::VG',
 				'XML::Twig::Elt'
 			),

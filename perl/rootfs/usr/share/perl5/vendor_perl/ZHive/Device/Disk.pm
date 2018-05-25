@@ -27,6 +27,7 @@ use ZHive::Date;
 use ZHive::Device::Disk::Removable;
 use ZHive::Device::Disk::DRBD;
 use ZHive::Device::Disk::DM::LUKS;
+use ZHive::Device::Disk::DM::Thin qw(_get_record);
 use ZHive::Device::Disk::DM::LVM::LV;
 use ZHive::Device::Disk::DM::LVM::LV::Thin;
 
@@ -239,8 +240,29 @@ sub _detect_class
 		}
 
 		if (defined($table[2])) {
-			return 'ZHive::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
-			return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool' if ($table[2] eq 'thin-pool');
+			if ($table[2] eq 'thin') {
+				if (eval { _get_record('volumes', 'tx_id', $table[4]) }) {
+					return 'ZHive::Device::Disk::DM::Thin';
+				}
+				else {
+					return 'ZHive::Device::Disk::DM::LVM::LV::Thin';
+				}
+			}
+			elsif ($table[2] eq 'thin-pool') {
+				my $info = popen('dmsetup', 'info', $args{path});
+				if ($info =~ m!Name:\s+(\w+)!) {
+					my $name = $1;
+					if (eval { _get_record('pools', 'name', $name) }) {
+						return 'ZHive::Device::Disk::DM::ThinPool';
+					}
+					else {
+						return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool';
+					}
+				}
+
+				return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool'
+			}
+
 			return 'ZHive::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
 			return 'ZHive::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 		}
@@ -422,6 +444,13 @@ sub clone
 	my ($self, @args) = @_;
 
 	return $self->snapshot(@args, clone => 1);
+}
+
+sub is_active
+{
+	my $self = shift;
+
+	return (-b $self->get_path());
 }
 
 sub activate
