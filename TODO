@@ -54,14 +54,32 @@ Release:
 			* ZHive::HV
 			* ZHive
 
+	* test migrate on shutdown
+	* backoff unison/api retries
+	* VMs not cleaned up on reconnect?
+
 	* Stop services on package removal
 
-	* Call update_corosync() on ZHive startup if $self has the attribute update_authkeys=1
-	* Increase regex strength when parsing authorized_keys
+	* Package sysctl.d/zhive.conf
+		* fs.inotify.max... = bigger
+
+	* remove the attribute update_authkeys
 
 	* Adding and remove nodes without PCS:
 		* To add a node to cluster:
 			4. Turn quorum back on if N >= 3
+		* if in maintenance mode, error - cannot add/remove node
+			while in maintenance mode because the unison resource
+			must be restarted
+		* put in maintenance mode
+		* loop while there exists resources which are in a transient state
+			warn every 5 seconds about any resources not warned about yet
+			trap SIGINT and un-maintenance mode (press ctrl+c to cancel)
+		* add/remove node, turn off maintenance-mode, restart unison
+
+	* Fix test suite to support 3+ nodes
+	* Check if in maintenance mode and gracefully fail if trying
+		to do an action on a resource
 
 	* vm-migrate
 		* Poll if any VM is not a party to localhost (src or dst)
@@ -136,6 +154,7 @@ Release:
 		    file /etc/zhive/groups from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
 		    file /etc/zhive/templates from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
 		* Redmirror -> ZHive rename:
+			* Set cluster to maintenance mode
 			* Files and directories to consider moving:
 				* redmirror
 					/etc/redmirror/redmirror.conf
@@ -151,6 +170,10 @@ Release:
 			* Rename user 'redmirror' to 'zhive' BEFORE installing
 				* Make sure to update the haclient group to include 'zhive' instead of 'redmirror'
 			* yum install zhive zhive-thintools zhive-testing zhive-luks perl-ZHive
+			* Update CIB
+				* use ocf::redmirror:vm-drbd -> ocf::zhive:vm-drbd
+				* Updated zhive-pcs-events -> path=/usr/libexec/zhive-pcs-alert
+				* Updated resource attributes for ocf::zhive:vm-drbd resources (likely none will be used)
 			* cat /etc/redmirror/redmirror.conf > /etc/zhive/zhive.conf
 			* mv /etc/redmirror/ssh/id_* /etc/zhive/ssh/
 			* mv /var/lib/redmirror/.ssh /var/lib/zhive/.ssh
@@ -158,8 +181,9 @@ Release:
 				* /root/.ssh/authorized_keys
 				* /var/lib/redmirror/.ssh/authorized_keys
 			* mv /var/lib/redmirror/shared/isos/* /var/lib/zhive/shared/isos/
-			* mv /var/lib/redmirror/shared/keys/luks/* /var/lib/zhive/shared/keys/luks/
+			* mv /var/lib/redmirror/shared/keys/luks/* /var/lib/zhive/shared/luks/keys/
 			* mv /var/lib/redmirror/shared/snapshots/* /var/lib/zhive/shared/snapshots/
+			* Added shared/luks/config/*.json for each luks volume
 
 
 	* git grep fixes
