@@ -45,7 +45,7 @@ ok(! eval { $lv->rename(name => "b$randname", tag => 'test') }, "Rename with tag
 ok($lv->rename(tag => 'test'), "Tagged rename");
 ok($lv->resize("+1g"), "resize");
 ok($lv->get_vg(), "get_vg");
-ok($lv->get_table(), "get_table");
+ok($lv->dm_table(), "dm_table");
 ok($lv->_lvchange(activate => 0, skipactive => 1), "lvchange");
 ok($snap = $lv->snapshot(), "LV snapshot");
 ok($snap->delete(), "Snapshot deletion");

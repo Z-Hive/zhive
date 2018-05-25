@@ -28,20 +28,26 @@ MAILTO=root
 # |  |  |  |  |
 # *  *  *  *  * user-name  command to be executed
 
+###
+### NOTICE: This file is local to this server only, so modifications should
+###         be distributed to other hypervisors. Notably, `vm-snapshot --delete`
+###         is important to be the same on both sides because the host configured
+###         to delete the most snapshots will do so.
+
 # Thinmeta dumps
 30  3  *  *  * root /usr/libexec/thinmeta-dump-all; thinmeta-stats > /var/log/zhive/thinmeta/`date +\%F`-stats
 
 # Clean up old thin meta
 30  0  *  *  6 root /usr/libexec/thinmeta-cleanup
 
-# Snapshot running VMs
+# Snapshot VMs running on this host
  0  *  *  *  * root vm-snapshot --quiet --tag hourly  $(vm-list --started --host $(hostname) @snapshot_hourly)
 10 23  *  *  * root vm-snapshot --quiet --tag daily   $(vm-list --started --host $(hostname) @snapshot_daily)
 30 23  *  *  6 root vm-snapshot --quiet --tag weekly  $(vm-list --started --host $(hostname) @snapshot_weekly)
 45 23  1  *  * root vm-snapshot --quiet --tag monthly $(vm-list --started --host $(hostname) @snapshot_monthly)
 59 23 31 12  * root vm-snapshot --quiet --tag yearly  $(vm-list --started --host $(hostname) @snapshot_yearly)
 
-# DRBD cleanup snapshots
+# Cleanup VM snapshots of VMs running on this host
  5  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest 36 --tag hourly  $(vm-list --host $(hostname) @snapshot_hourly)
 10  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest  8 --tag daily   $(vm-list --host $(hostname) @snapshot_daily)
 20  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest  5 --tag weekly  $(vm-list --host $(hostname) @snapshot_weekly)

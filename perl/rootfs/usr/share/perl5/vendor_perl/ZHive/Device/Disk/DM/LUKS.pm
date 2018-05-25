@@ -315,7 +315,7 @@ sub get_ll_dev
 
 	# If there is a block device active, then we can get the ll_dev from dmsetup table.
 	if (-b $self->{path}) {
-		my ($major, $minor) = split(/:/, [ $self->get_table() ]->[6]);
+		my ($major, $minor) = split(/:/, [ $self->dm_table() ]->[6]);
 		$self->{_ll_dev} = ZHive::Device::Disk->detect(major => $major, minor => $minor);
 	}
 	else {

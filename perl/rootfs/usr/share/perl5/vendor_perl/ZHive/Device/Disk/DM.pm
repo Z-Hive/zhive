@@ -21,21 +21,95 @@ use parent 'ZHive::Device::Disk';
 use strict;
 use warnings;
 
-use ZHive::Common qw/popen/;
+use ZHive::Common qw/popen popen3/;
+use ZHive::Exception;
 
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
 
-sub get_table
+sub dm_create
+{
+	my ($class, $name, $offset, $length, $table) = @_;
+
+	my ($out, $err);
+	popen3([ qw/dmsetup create/, $name, '--table', "$offset $length $table" ],
+		undef, \$out, \$err);
+
+	if (($? >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		throw("Failed to create table for $name: $out $err");
+	}
+
+	return 1;
+}
+
+sub dm_remove
 {
 	my $self = shift;
 
-	my $table = popen(qw/dmsetup table/, $self->{path});
+	return _dmsetup('remove', $self->{name});
+}
+
+sub dm_message
+{
+	my ($self, $sector, $message) = @_;
+
+	return _dmsetup('message', $self->{name}, $sector, $message);
+}
+
+sub dm_resume
+{
+	my $self = shift;
+
+	return _dmsetup('resume', $self->{name});
+}
+
+sub dm_suspend
+{
+	my $self = shift;
+
+	return _dmsetup('suspend', $self->{name});
+}
+
+sub dm_reload
+{
+	my ($self, $offset, $length, $table) = @_;
+
+	return _dmsetup('reload', $self->{name}, '--table', "$offset $length $table");
+}
+
+sub dm_table
+{
+	my $self = shift;
+
+	my $table = _dmsetup('table', $self->{path});
 	chomp($table);
 
 	return split(/\s+/, $table);
 }
+
+sub _dmsetup
+{
+	my @args = @_;
+
+	my ($out, $err);
+	popen3([ 'dmsetup', @args ], undef, \$out, \$err);
+	if (($? >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		throw("ZHive::Device::Disk::DM::_dmsetup: Failed to call `dmsetup "
+			. join(' ', @args) . "`: $out $err");
+	}
+
+	if (defined($out)) {
+		return $out;
+	}
+
+	return 1;
+}
+
 
 1;
 __END__
@@ -50,7 +124,7 @@ ZHive::Device::Disk::DM - Manage device mapper objects.
     use ZHive::Device::Disk;
 
     $disk = ZHive::Device::Disk->detect($path);
-    $table = $disk->get_table();
+    @table = $disk->dm_table();
 
 
 =head2 Parent
@@ -62,7 +136,7 @@ L<ZHive::Device::Disk>
 
 =over 4
 
-=item my $table = $disk->get_table();
+=item my @table = $disk->dm_table();
 
 Returns the dmsetup table of $disk.
 

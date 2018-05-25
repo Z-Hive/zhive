@@ -79,9 +79,29 @@ sub getsize64
 		$self->throw("$path is not a block device or does not exist.");
 	}
 
-	my $err = '';
+	my $err;
 	my $size;
 	popen3([ qw/blockdev --getsize64/, $self->get_path() ], undef, \$size, \$err);
+	if (($? >> 8) != 0) {
+		$self->throw($err);
+	}
+
+	chomp($size);
+	return $size;
+}
+
+sub getsz
+{
+	my $self = shift;
+
+	my $path = $self->get_path();
+	if (! -b $path) {
+		$self->throw("$path is not a block device or does not exist.");
+	}
+
+	my $err;
+	my $size;
+	popen3([ qw/blockdev --getsz/, $self->get_path() ], undef, \$size, \$err);
 	if (($? >> 8) != 0) {
 		$self->throw($err);
 	}

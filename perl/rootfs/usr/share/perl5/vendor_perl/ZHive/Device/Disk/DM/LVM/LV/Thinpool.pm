@@ -76,7 +76,7 @@ sub get_chunk_size
 {
 	my $self = shift;
 
-	my @table = $self->get_table();
+	my @table = $self->dm_table();
 
 	return $table[5] * 512;
 }
