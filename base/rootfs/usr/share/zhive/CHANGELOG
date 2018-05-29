@@ -1,3 +1,4 @@
+9b45bd9 rpmbuild zhive-1.6-4.el7
 8cda762 added dmthin-notes
 39b8266 ZHive::Common * Added convert_to_bytes()
 021f5a0 ZHive::Device::Disk * Added getsz()
