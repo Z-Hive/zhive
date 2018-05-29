@@ -1,3 +1,8 @@
+8cda762 added dmthin-notes
+39b8266 ZHive::Common * Added convert_to_bytes()
+021f5a0 ZHive::Device::Disk * Added getsz()
+d6c1879 Updated TODO
+7c6f676 rpmbuild zhive-zram-1.6-3.el7
 5296581 rpmbuild zhive-optimizations-1.6-3
 e1154d0 rpmbuild zhive-perl-1.6-3
 0fa0094 rpmbuild zhive-testing-1.6-3
