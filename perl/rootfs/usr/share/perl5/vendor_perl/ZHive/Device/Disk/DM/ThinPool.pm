@@ -27,11 +27,21 @@ use ZHive::Config;
 use ZHive::Common;
 use ZHive::Exception;
 
-use ZHive::Device::Disk::DM::Thin qw(get_next_tx_id _dbi _get_record _remove_record);
+use ZHive::Device::Disk::DM::Thin qw(get_next_tx_id _dbi _get_record _get_record_throw _get_records _remove_record);
 
 ################################################################################
 ### ZHive Internal Methods #####################################################
 ################################################################################
+
+sub _class_vars_serializable
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars_serializable() },
+		name		=> 'name_t',
+	};
+}
 
 sub _class_vars
 {
@@ -39,7 +49,6 @@ sub _class_vars
 
 	return {
 		%{ $self->SUPER::_class_vars() },
-		name		=> 'name_t',
 		tdata_path	=> 'path_t',
 		tmeta_path	=> 'path_t',
 		chunk_size	=> 'int_t'
@@ -75,6 +84,9 @@ sub new
 	}
 
 	my $record = _get_record('pools', $key, $val);
+	if (! $record) {
+		throw("Cannot find pool where $key=$val");
+	}
 
 	$args{name} //= $record->{name};
 	$args{tdata_path} = $record->{tdata_path};
@@ -123,6 +135,10 @@ sub create
 sub lvcreate
 {
 	my ($self, %args) = @_;
+
+	if (_get_record('volumes', 'name', $args{name})) {
+		$self->throw("A volume with the name '$args{name}' already exists.");
+	}
 
 	if (! defined($args{size})) {
 		$self->throw("Missing required argument 'size'.");
@@ -196,6 +212,35 @@ sub resize_meta
 	return 1;
 }
 
+sub get_pools
+{
+	my ($class, $name) = @_;
+
+	my @results;
+	if (defined($name)) {
+		@results = _get_records('pools', 'name', $name);
+	}
+	else {
+		@results = _get_records('pools');
+	}
+
+	my @pools;
+	foreach my $p (@results) {
+		push(@pools, $class->new(name => $p->{name}));
+	}
+
+	return @pools;
+}
+
+sub get_chunk_size
+{
+	my $self = shift;
+
+	my @table = $self->dm_table();
+
+	return $table[5] * 512;
+}
+
 sub get_tdata
 {
 	my $self = shift;
@@ -253,7 +298,7 @@ sub get_id
 	return $self->{id} if $self->{id};
 
 	my $dbh = _dbi();
-	my $record = _get_record('pools', 'name', $self->get_name());
+	my $record = _get_record_throw('pools', 'name', $self->get_name());
 
 	return $self->{id} = $record->{id};
 }

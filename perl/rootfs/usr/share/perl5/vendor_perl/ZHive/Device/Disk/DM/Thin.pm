@@ -35,19 +35,29 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT_OK = qw(get_next_tx_id _dbi _get_record _remove_record);
+	@EXPORT_OK = qw(get_next_tx_id _dbi _get_record _get_record_throw _get_records _remove_record);
 }
 
 ################################################################################
 ### ZHive Internal Methods #####################################################
 ################################################################################
 
+sub _class_vars_serializable
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars_serializable() },
+		name	=> 'name_t',
+	};
+}
+
 sub _class_vars
 {
 	my $self = shift;
 
 	return {
-	%{ $self->SUPER::_class_vars() },
+		%{ $self->SUPER::_class_vars() },
 		name	=> 'name_t',
 		size	=> 'int_t',
 		pool	=> 'ZHive::Device::Disk::DM::ThinPool'
@@ -83,6 +93,10 @@ sub new
 	}
 
 	my $record = _get_record('volumes', $key, $val);
+	if (! $record) {
+		throw("Cannot find volume where $key=$val");
+	}
+
 	$args{name} //= $record->{name};
 	$args{size} = $record->{size};
 
@@ -289,7 +303,7 @@ sub get_size
 
 	return $self->{size} if $self->{size};
 
-	my $record = _get_record('volumes', 'name', $self->{name});
+	my $record = _get_record_throw('volumes', 'name', $self->{name});
 
 	return $self->{size} = $record->{size};
 }
@@ -300,7 +314,7 @@ sub get_id
 
 	return $self->{id} if $self->{id};
 
-	my $record = _get_record('volumes', 'name', $self->{name});
+	my $record = _get_record_throw('volumes', 'name', $self->{name});
 
 	return $self->{id} = $record->{id};
 }
@@ -311,7 +325,7 @@ sub get_tx_id
 
 	return $self->{tx_id} if $self->{tx_id};
 
-	my $record = _get_record('volumes', 'name', $self->{name});
+	my $record = _get_record_throw('volumes', 'name', $self->{name});
 
 	return $self->{tx_id} = $record->{tx_id};
 }
@@ -339,43 +353,71 @@ sub get_pool
 
 	return $self->{pool} if $self->{pool};
 
-	my $record = _get_record('volumes', 'name', $self->{name});
+	my $record = _get_record_throw('volumes', 'name', $self->{name});
 
 	return ZHive::Device::Disk::DM::ThinPool->new(id => $record->{pool_id});
 }
 
 
-sub _get_record
+sub _get_records
 {
 	my ($table, $key, $val) = @_;
-	my $dbh = _dbi();
 
-	my $sth = $dbh->prepare("SELECT * FROM $table WHERE $key = ?");
-	$sth->execute($val)
-		or throw("Failed to execute query: $DBI::errstr");
-	
-	my $processed = 0;
-	my $result;
-	while (my $row = $sth->fetchrow_hashref()) {
-		if ($processed) {
-			throw("More than one record returned for query 'SELECT * FROM $table WHERE $key = $val'!");
+	my $dbh = _dbi();
+	my $sth;
+
+	my $query;
+	if (defined($key)) {
+		if (! defined($val)) {
+			throw("Key ($key) provided but no value was specified.");
 		}
-		$processed = 1;
-		$result = $row;
+		$query = "SELECT * FROM $table WHERE $key = ?";
+		$sth = $dbh->prepare($query);
+		$sth->execute($val);
+	}
+	else {
+		$query = "SELECT * FROM $table";
+		$sth = $dbh->prepare($query);
+		$sth->execute();
+	}
+
+	my @results;
+	while (my $row = $sth->fetchrow_hashref()) {
+		push(@results, $row);
 	}
 
 	$sth->finish();
 
-	if (! defined($result)) {
-		if (defined($DBI::errstr)) {
-			throw("Could not retrieve record for $key=$val in $table: $DBI::errstr");
-		}
-		else {
-			throw("No such record for for $key=$val in $table");
-		}
+	if (defined($DBI::errstr)) {
+		throw("Could not retrieve record for query \"$query\": $DBI::errstr");
 	}
 
-	return $result;
+	return @results;
+}
+
+sub _get_record
+{
+	my ($table, $key, $val) = @_;
+
+	my @results = _get_records($table, $key, $val);
+
+	if (@results > 1) {
+		throw("More than one record returned for query 'SELECT * FROM $table WHERE $key = $val'!");
+	}
+
+	return $results[0];
+}
+
+sub _get_record_throw
+{
+	my ($table, $key, $val) = @_;
+
+	my $record = _get_record($table, $key, $val);
+	if (! $record) {
+		throw("Could not find record for $table where $key=$val! This should never happen.");
+	}
+
+	return $record;
 }
 
 sub _remove_record

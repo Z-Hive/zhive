@@ -75,6 +75,10 @@ sub dm_message
 {
 	my ($self, $sector, $message) = @_;
 
+	if (! $self->is_active()) {
+		$self->throw("$self->{path} is inactive, cannot send message '$message'");
+	}
+
 	return _dmsetup('message', $self->{name}, $sector, $message);
 }
 

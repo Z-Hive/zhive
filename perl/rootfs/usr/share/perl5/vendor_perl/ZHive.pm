@@ -32,6 +32,8 @@ use ZHive::Device::Disk;
 use ZHive::Device::Disk::DRBD;
 use ZHive::Device::Disk::DM::LVM;
 use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::Device::Disk::DM::Thin;
+use ZHive::Device::Disk::DM::ThinPool;
 use ZHive::HV;
 use ZHive::Lock;
 use ZHive::Pacemaker;
@@ -73,15 +75,20 @@ sub get_pools
 	if (defined($pool_name)) {
 		if ($pool_name =~ m!/!) {
 			$args{lv_full_name} = $pool_name;
+			$pool_name =~ s!^[^/]+/!!;
 		}
 		else {
 			$args{lv_name} = $pool_name;
 		}
 	}
 
-	my @pools = ZHive::Device::Disk::DM::LVM->lv_list(%args);
-	if (!@pools) {
-		$self->throw("Failed to get LVM thinpool.");
+	my @pools = (
+		ZHive::Device::Disk::DM::LVM->lv_list(%args),
+		ZHive::Device::Disk::DM::ThinPool->get_pools($pool_name)
+	);
+
+	if (! @pools) {
+		$self->throw("Failed to find any thinpool.");
 	}
 
 	return @pools;
