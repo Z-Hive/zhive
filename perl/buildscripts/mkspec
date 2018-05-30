@@ -12,6 +12,7 @@ echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
 echo 'Obsoletes: perl-Redmirror'
 echo "Requires: zhive >= $VERSION"
 echo 'Requires: perl'
+echo 'Requires: perl(DBD::SQLite)'
 echo 'Requires: perl(JSON)'
 echo 'Requires: perl(Sys::Virt)'
 echo 'Requires: perl(XML::Twig)'
