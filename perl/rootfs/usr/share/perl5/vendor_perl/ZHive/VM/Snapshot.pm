@@ -162,23 +162,14 @@ sub list
 	my $dir = ZHive::Config->paths->snapshots();
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
-	my @snapshots = map { [ ZHive::Device::Disk::_snapshot_name_parse($_) ] }
-		grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z][a-zA-Z0-9.-]*$/ } readdir($dh);
+	my @snapshot_hashes = ZHive::Device::Disk::_snapshot_name_match_hashref(\%args, readdir($dh));
+
 	closedir($dh);
 
 	my %snapshots;
-	foreach my $snapshot (@snapshots) {
-		my ($date, $tag, $name) = @$snapshot;
-		my $matched = 1;
-
-		$matched = 0 if (defined($args{date}) && !$date->begins_with($args{date}));
-		$matched = 0 if (defined($args{tag}) && $args{tag} ne $tag);
-		$matched = 0 if (defined($args{name}) && $args{name} ne $name);
-		$matched = 0 if (defined($args{date_min}) && $date le $args{date_min});
-		$matched = 0 if (defined($args{date_max}) && $date ge $args{date_max});
-
-		push(@{ $snapshots{$name} },
-			ZHive::VM::Snapshot->new(date => $date, tag => $tag, vm_name => $name)) if $matched;
+	foreach my $h (@snapshot_hashes) {
+		push(@{ $snapshots{$h->{name}} },
+			ZHive::VM::Snapshot->new(date => $h->{date}, tag => $h->{tag}, vm_name => $h->{name}));
 	}
 
 	my @ret;

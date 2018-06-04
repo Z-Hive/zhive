@@ -21,7 +21,7 @@ use parent 'ZHive::Device';
 use strict;
 use warnings;
 
-use ZHive::Common qw/popen popen3/;
+use ZHive::Common qw(popen popen3);
 use ZHive::Exception;
 use ZHive::Date;
 use ZHive::Device::Disk::Removable;
@@ -302,19 +302,69 @@ sub _snapshot_name_parse
 {
 	my $snap_name = shift;
 
+	if (! _snapshot_name_valid($snap_name)) {
+		throw("Cannot parse invalid snapshot name $snap_name.");
+	}
+
 	my ($date, $time, $tag, @name) = split ('_', $snap_name);
 	my $name = join('_', @name);
 	
 	$date = ZHive::Date->new(date => "${date}_$time");
 
-	if (!defined($name) || !length($name)) {
-		throw("Invalid snapshot name: $snap_name");
+	return ($date, $tag, $name);
+}
+
+sub _snapshot_name_match
+{
+	my @matches = map { _snapshot_name(%$_) } _snapshot_name_match_hashref(@_);
+
+	if (wantarray) {
+		return @matches;
 	}
-	if (!defined($tag) || !length($tag)) {
-		throw("Invalid snapshot tag: $snap_name");
+	elsif (@matches > 1) {
+		throw("_snapshot_name_match: More than one match found but caller expected single result.");
 	}
 
-	return ($date, $tag, $name);
+	return $matches[0];
+}
+
+sub _snapshot_name_match_hashref
+{
+	my ($opts, @strings) = @_;
+
+	my @matches;
+	foreach my $s (@strings) {
+		my ($date, $tag, $name);
+
+		try {
+			($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($s);
+		};
+
+		next if $@;
+
+		my $match = 1;
+
+		$match = 0 if (defined($opts->{date}) && ! $date->begins_with($opts->{date}));
+		$match = 0 if (defined($opts->{tag}) && $opts->{tag} ne $tag);
+		$match = 0 if (defined($opts->{name}) && $opts->{name} ne $name);
+
+		$match = 0 if (defined($opts->{date_min}) && $date lt $opts->{date_min});
+		$match = 0 if (defined($opts->{date_max}) && $date gt $opts->{date_max});
+
+		if ($match) {
+			push(@matches, { date => $date, tag => $tag, name => $name });
+		}
+	}
+
+	if (wantarray) {
+		return @matches;
+	}
+	elsif (@matches > 1) {
+		throw("_snapshot_name_match: More than one match found but caller expected single result.");
+	}
+
+	return $matches[0] if @matches;
+	return ();
 }
 
 ################################################################################

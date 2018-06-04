@@ -107,6 +107,10 @@ sub dm_table
 {
 	my $self = shift;
 
+	if (! $self->is_active()) {
+		$self->throw("Cannot get table of inactive pool " . $self-get_name());
+	}
+
 	my $table = _dmsetup('table', $self->get_path());
 	chomp($table);
 

@@ -151,6 +151,10 @@ sub drbd_add
 
 	return () if !@drbds;
 
+	if ($opts->{local_only} && $opts->{remote_host}) {
+		$self->throw("You cannot specify remote_host with local_only.");
+	}
+
 	if (! $opts->{from_snapshot} && ! $opts->{size}) {
 		$self->throw("Missing required argument size (or specify from_snapshot).");
 	}

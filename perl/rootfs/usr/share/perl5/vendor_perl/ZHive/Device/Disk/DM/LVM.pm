@@ -105,17 +105,19 @@ sub lv_list
 			}
 		}
 
-		if (ZHive::Device::Disk::_snapshot_name_valid($lv->{lv_name})) {
-			my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($lv->{lv_name});
-			$matched = 0 if (defined($snap_date) && !$date->begins_with($snap_date));
-			$matched = 0 if (defined($snap_tag) && $snap_tag ne $tag);
-			$matched = 0 if (defined($snap_name) && $snap_name ne $name);
-
-			$matched = 0 if (defined($snap_date_min) && $date lt $snap_date_min);
-			$matched = 0 if (defined($snap_date_max) && $date gt $snap_date_max);
-		}
-		elsif ($snap_date // $snap_date_min // $snap_date_max // $snap_tag // $snap_name) {
-			$matched = 0;
+		if ($matched && (defined($snap_date)
+				|| defined($snap_date_min)
+				|| defined($snap_date_max)
+				|| defined($snap_tag)
+				|| defined($snap_name))) {
+			$matched = ZHive::Device::Disk::_snapshot_name_match({
+					date => $snap_date,
+					tag => $snap_tag,
+					name => $snap_name,
+					date_min => $snap_date_min,
+					date_max => $snap_date_max
+				},
+				$lv->{lv_name});
 		}
 
 		if ($matched) {

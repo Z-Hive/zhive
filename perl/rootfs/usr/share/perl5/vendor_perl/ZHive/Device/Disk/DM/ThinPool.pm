@@ -29,6 +29,17 @@ use ZHive::Exception;
 
 use ZHive::Device::Disk::DM::Thin qw(get_next_tx_id _dbi _get_record _get_record_throw _get_records _remove_record);
 
+BEGIN {
+	use Exporter ();
+
+	our ($VERSION, @EXPORT_OK, @ISA);
+
+	$VERSION = 1.00;
+	@ISA = ( @ISA, qw(Exporter) );
+	@EXPORT_OK = qw(get_chunk_size get_tmeta get_tdata);
+}
+
+
 ################################################################################
 ### ZHive Internal Methods #####################################################
 ################################################################################
@@ -245,14 +256,38 @@ sub get_tdata
 {
 	my $self = shift;
 
-	return ZHive::Device::Disk->detect(path => $self->{tdata_path});
+	my $tdata_path = $self->{tdata_path};
+
+	my %args;
+
+	if (defined($tdata_path)) {
+		$args{path} = $tdata_path;
+	}
+	else {
+		my @table = $self->dm_table();
+		($args{major}, $args{minor}) = split(':', $table[5]);
+	}
+
+	return ZHive::Device::Disk->detect(%args);
 }
 
 sub get_tmeta
 {
 	my $self = shift;
 
-	return ZHive::Device::Disk->detect(path => $self->{tmeta_path});
+	my $tmeta_path = $self->{tmeta_path};
+
+	my %args;
+
+	if (defined($tmeta_path)) {
+		$args{path} = $tmeta_path;
+	}
+	else {
+		my @table = $self->dm_table();
+		($args{major}, $args{minor}) = split(':', $table[4]);
+	}
+
+	return ZHive::Device::Disk->detect(%args);
 }
 
 sub delete

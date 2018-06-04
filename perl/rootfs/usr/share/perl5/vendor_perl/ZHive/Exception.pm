@@ -98,7 +98,7 @@ sub message
 }
 
 sub try(&) {
-	eval {
+	return eval {
 		shift->();
 	};
 }
@@ -108,13 +108,19 @@ sub try(&) {
 # variable.
 sub catch(&) {
 	my $exception = $@;
+	my $ret;
+
 	if ($exception) {
 		if (ref($exception) ne __PACKAGE__) {
 			$exception = __PACKAGE__->new(message => $exception);
 		}
 		$@ = $exception;
-		shift->();
+		$ret = shift->();
 	}
+
+	undef($@);
+
+	return $ret;
 }
 
 # 1. If called as a ZHive::Exception object, just throw.
