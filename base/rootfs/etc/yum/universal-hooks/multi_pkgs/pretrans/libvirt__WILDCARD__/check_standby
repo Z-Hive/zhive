@@ -1,0 +1,15 @@
+#!/bin/bash
+
+HOST=$(hostname)
+
+if [ -z "$(hv-list --standby $HOST)" ]; then
+	echo >&2 "==================== ZHive Notice ==========================================="
+	echo >&2 "$HOST is not set to standby, refusing to update qemu/libvirt"
+	echo >&2 "Updating libvirt or qemu while virtual machines are running could crash a VM."
+	echo >&2 "Use \`hv-standby $HOST\` before updating libvirt or qemu."
+	echo >&2 "============================================================================="
+	kill $PPID
+	exit 1
+fi
+
+exit 0
