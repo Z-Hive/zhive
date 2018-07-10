@@ -64,6 +64,7 @@ Release:
 	* Add to zhive
 		* ConditionKernelCommandLine=!zhive=0
 		* Documentation=man:ZHive
+* Add ZHive dependency tree to documentation
 
 DM
 	build_options
