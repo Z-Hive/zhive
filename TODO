@@ -27,6 +27,8 @@ Release:
 						* Add/boot first VM
 					* startup/shutdown
 						* dependency ordering & overrides
+			* ZHive --- Not up to date!  Read the top section, examples are missing...
+			* what is qcow-import(8) referenced in zhive?
 		* Perldoc up to date:
 			* ZHive::Device::Disk::DM::LVM::LV::Thinpool
 			* ZHive::Device::Disk::DM::LVM::LV::Thin
@@ -52,7 +54,48 @@ Release:
 			* ZHive::Object
 			* ZHive::Lock
 			* ZHive::HV
-			* ZHive
+
+DM
+	build_options
+	deactivate
+	dm_create(name, offset, size, type, @table, [options]);
+		$num_options = scalar(@{$options});
+		join(' ', @table, $num_options, @$options);
+	get_options
+	detect_class
+		return DM if target NYI
+
+
+DM::thin
+	create
+	get_pool
+	dm_option_index
+	delete
+	
+
+DM::thin_pool
+	create_thin
+	create_snap
+	delete
+	reserve_metadata_snap
+	release_metadata_snap
+
+
+ZHive::DBI
+	use parent DBI
+
+ZHive::ZVM
+	dbi (cache and check connection)
+	detect_class
+
+ZHive::ZVM::Thin
+	parent: DM::thin
+	dbi = ZHive::ZVM::dbi()
+
+ZHive::Device::Disk
+	update detect_class to call ZHive::ZVM::detect_class before LVM
+		fallback to DM::detect_class
+
 
 	* test migrate on shutdown
 	* backoff unison/api retries
