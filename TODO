@@ -63,6 +63,7 @@ Release:
 		* zhive-apid
 	* Add to zhive
 		* ConditionKernelCommandLine=!zhive=0
+		* Documentation=man:ZHive
 
 DM
 	build_options
