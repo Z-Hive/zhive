@@ -55,6 +55,15 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* systemd
+	* add RefuseManualStop=yes:
+		* zhive-pre-pacemaker
+		* zhive-confid
+		* zhive-pcs-alertd
+		* zhive-apid
+	* Add to zhive
+		* ConditionKernelCommandLine=!zhive=0
+
 DM
 	build_options
 	deactivate
