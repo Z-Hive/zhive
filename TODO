@@ -66,6 +66,9 @@ Release:
 		* Documentation=man:ZHive
 * Add ZHive dependency tree to documentation
 
+* OCF script
+	* Use semaphore
+
 DM
 	build_options
 	deactivate
