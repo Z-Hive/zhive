@@ -593,7 +593,7 @@ sub libvirt_migrate
 			$opts);
 	};
 	catch {
-		$self->throw("Failed to start $self->{vm_name}.");
+		$self->throw("Failed to migrate $self->{vm_name}.");
 	};
 
 	return 1;
