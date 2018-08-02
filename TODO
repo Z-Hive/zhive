@@ -63,6 +63,9 @@ Release:
 
 * put random sleep in vm-drbd monitor
 
+* Added ZHive::Lock::Semaphore and pass it semaphore names that upcall
+  ZHive::Lock->new() with sem_path from ZHive::Config
+
 * decide on global locking for parallel `pcs cluster edit` collisions
   which show up when monitor bans VMs from a node with failed disks
 
