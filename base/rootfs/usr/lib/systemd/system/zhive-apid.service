@@ -18,6 +18,10 @@
 [Unit]
 Description=ZHive API Daemon
 
+After=pacemaker.service
+
+Requires=pacemaker.service
+
 [Install]
 WantedBy=multi-user.target
 

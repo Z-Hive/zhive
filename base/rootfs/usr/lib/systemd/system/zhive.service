@@ -18,16 +18,16 @@
 [Unit]
 Description=ZHive Virtual Environment
 
-Wants=zhive-apid.service
-Before=zhive-apid.service
 Wants=zhive-pcs-alertd.service
 Wants=zhive-configd.service
 
 After=pacemaker.service
+After=zhive-apid.service
 After=libvirt-guests.service
 After=sshd.service
 
 Requires=pacemaker.service
+Requires=zhive-apid.service
 Requires=libvirt-guests.service
 
 [Install]

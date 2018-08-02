@@ -60,7 +60,12 @@ $SIG{USR2} = sub {
 	};
 
 my $z = ZHive->new();
-my @hvs = $z->hv_list('@all');
+my @hvs;
+
+do {
+	@hvs = $z->hv_list('@all');
+} while (! @hvs && sleep 1);
+
 my $s = IO::Select->new();
 
 my $api_dir = ZHive::Config->paths->varrun() . '/api/';

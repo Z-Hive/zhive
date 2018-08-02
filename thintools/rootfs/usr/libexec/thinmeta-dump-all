@@ -20,8 +20,8 @@
 
 POOLS=$(perl -MZHive -le '$z = ZHive->new(); print $_->get_path() foreach ($z->get_pools())')
 for POOL in $POOLS; do
-	VG=$(basename $(dirname $POOL))
-	THINPOOL=$(basename $POOL)
+	VG=$(lvs -o vg_name --noheading $POOL)
+	THINPOOL=$(lvs -o lv_name --noheading $POOL)
 
 	thinmeta-dump --regex "$THINDUMP_REGEX" --metadir "$LOCAL_THINMETA_DIR" --volgroup "$VG" --thinpool "$THINPOOL"
 done

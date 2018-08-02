@@ -973,7 +973,7 @@ sub _write_res
 		throw("Resource name is required to add a resource.");
 	}
 
-	if ($opts{name} !~ m/^[a-zA-Z0-9_-]+$/) {
+	if ($opts{name} !~ m/^[a-zA-Z0-9\._-]+$/) {
 		throw("Resource name contains illegal characters.");
 	}
 

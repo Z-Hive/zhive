@@ -2342,7 +2342,9 @@ sub _crm_mon
 	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
 		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
 
-		if (defined($xml->{node_attributes}) && defined($xml->{node_attributes}->{node})) {
+		if (defined($xml->{node_attributes})
+				&& ref($xml->{node_attributes}) eq 'HASH'
+				&& defined($xml->{node_attributes}->{node})) {
 			foreach my $node (keys(%{ $xml->{node_attributes}->{node} })) {
 				next unless defined($xml->{node_attributes}->{node}->{$node});
 				next unless ref($xml->{node_attributes}->{node}->{$node});

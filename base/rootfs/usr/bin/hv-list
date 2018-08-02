@@ -119,7 +119,7 @@ managed by ZHive. You can list as many groups and HVs as you wish.
   --offline       List offline hypervisors
   --active        List active hypervisors
   --standby       List standby hypervisors
-  --is_dc         List the domain controller
+  --is-dc         Show the current domain controller
   --attribute     List hypervisors with the specified attributes in the
                   form var=val. This option can be specified as many
                   times as you want.

@@ -39,7 +39,7 @@ $cib->add(qw/cluster unstandby/, $hv);
 $cib->add(qw/node attribute/, $hv, 'reason_standby=');
 $cib->commit();
 
-print "Successfully issued standby to $hv.\n";
+print "Successfully issued unstandby to $hv.\n";
 
 exit 0;
 
