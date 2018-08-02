@@ -28,6 +28,17 @@ use ZHive::Exception;
 ### Class Methods ##############################################################
 ################################################################################
 
+sub deactivate
+{
+	my $self = shift;
+
+	if (! $self->is_active()) {
+		return 1;
+	}
+
+	return $self->dm_remove();
+}
+
 sub get_path
 {
 	my $self = shift;
@@ -35,11 +46,34 @@ sub get_path
 	return $self->{path} //= "/dev/mapper/$self->{name}";
 }
 
+sub get_options
+{
+	my $self = shift;
+
+	my $index = $self->get_option_index();
+
+	my @table = $self->get_table();
+	while ($index != 0) {
+		shift(@table);
+	}
+	shift(@table);
+
+	return @table;
+}
+
 sub dm_create
 {
-	my ($class, $name, $offset, $length, $table) = @_;
+	my ($name, $offset, $length, $type, @table) = @_;
 
-	return _dmsetup('create', $name, '--table', "$offset $length $table");
+	my $options;
+	if (ref($table[-1]) eq 'ARRAY') {
+		$options = pop(@table);
+	}
+
+	$options = _build_options(@$options);
+
+	return _dmsetup('create', $name, '--table',
+		join(' ', $offset, $length, $type, @table, ($options ? $options : ())));
 }
 
 sub dm_reload
@@ -131,6 +165,17 @@ sub dm_info
 	}
 
 	return $info;
+}
+
+sub _build_options
+{
+	my @options = @_;
+
+	if (! @options) {
+		return undef;
+	}
+
+	return join(' ', scalar(@options), @options);
 }
 
 sub _dmsetup

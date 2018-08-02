@@ -244,9 +244,9 @@ sub activate
 
 	my $pool = $self->get_pool();
 
-	return ZHive::Device::Disk::DM->dm_create($self->get_name(),
-		0, $self->get_size() / 512,
-		join(' ', 'thin', $pool->get_path(), $self->get_tx_id()));
+	return ZHive::Device::Disk::DM::dm_create($self->get_name(),
+		0, $self->get_size() / 512, 'thin',
+		$pool->get_path(), $self->get_tx_id());
 }
 
 sub deactivate

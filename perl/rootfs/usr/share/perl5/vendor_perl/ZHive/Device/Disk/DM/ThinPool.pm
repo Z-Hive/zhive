@@ -310,9 +310,9 @@ sub activate
 
 	my $tdata = $self->get_tdata();
 
-	return ZHive::Device::Disk::DM->dm_create($self->get_name(),
-		0, $tdata->getsz(),
-		"thin-pool $self->{tmeta_path} $self->{tdata_path} $self->{chunk_size} 0");
+	return ZHive::Device::Disk::DM::dm_create($self->get_name(),
+		0, $tdata->getsz(),"thin-pool",
+		$self->{tmeta_path}, $self->{tdata_path}, $self->{chunk_size}, 0);
 }
 
 sub deactivate
