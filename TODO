@@ -55,6 +55,21 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Implement $vm->clone(), see $disk->clone(), $vm->snapshot(), and $vm->add_from_snapshot() for reference.
+
+* snapshot utilities
+	* find snapshots without LVs
+	* find LVs without snapshots
+
+* put random sleep in vm-drbd monitor
+
+* decide on global locking for parallel `pcs cluster edit` collisions
+  which show up when monitor bans VMs from a node with failed disks
+
+* Troubleshot vm-snapshot when a node is offline and come up with a
+  solution to restores when snapshot is missing from a host that was
+  offline at the time
+
 * systemd
 	* add RefuseManualStop=yes:
 		* zhive-pre-pacemaker
