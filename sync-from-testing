@@ -4,6 +4,13 @@ SSH_HOST="hvtest2"
 PACKAGES="zhive:base zhive-thintools:thintools zhive-luks:luks zhive-testing:testing perl-ZHive:perl"
 BASEDIR="/usr/src/zhive-git/"
 
+cd $BASEDIR
+MASTER_BRANCH=$(git branch --list master)
+if ! [[ "$MASTER_BRANCH" =~ ^\* ]]; then
+	echo "You are not on the master branch! Refusing to sync from testing."
+	exit 1
+fi
+
 for p in $PACKAGES; do
 	RPMPKG=$(echo $p |cut -d : -f1)
 	DIR="$BASEDIR/$(echo $p |cut -d: -f2)/rootfs/"
@@ -16,3 +23,5 @@ for p in $PACKAGES; do
 	cd $DIR
 	echo "$BASE64" | base64 -d | tar -xzv
 done
+
+exit 0
