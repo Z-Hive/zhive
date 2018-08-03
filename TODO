@@ -55,6 +55,9 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* bash sync script
+	* check branch and refuse if not master
+
 * Implement $vm->clone(), see $disk->clone(), $vm->snapshot(), and $vm->add_from_snapshot() for reference.
 
 * snapshot utilities
@@ -62,6 +65,9 @@ Release:
 	* find LVs without snapshots
 
 * put random sleep in vm-drbd monitor
+
+* Create ZHive::semaphore_init
+	* instantiate Sem objects for each Sem and call ZHive::Lock::Semapahore->init(n)
 
 * Added ZHive::Lock::Semaphore and pass it semaphore names that upcall
   ZHive::Lock->new() with sem_path from ZHive::Config
