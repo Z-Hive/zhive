@@ -55,9 +55,6 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
-* bash sync script
-	* check branch and refuse if not master
-
 * Implement $vm->clone(), see $disk->clone(), $vm->snapshot(), and $vm->add_from_snapshot() for reference.
 
 * snapshot utilities
@@ -66,12 +63,6 @@ Release:
 
 * put random sleep in vm-drbd monitor
 
-* Create ZHive::semaphore_init
-	* instantiate Sem objects for each Sem and call ZHive::Lock::Semapahore->init(n)
-
-* Added ZHive::Lock::Semaphore and pass it semaphore names that upcall
-  ZHive::Lock->new() with sem_path from ZHive::Config
-
 * decide on global locking for parallel `pcs cluster edit` collisions
   which show up when monitor bans VMs from a node with failed disks
 
@@ -79,19 +70,7 @@ Release:
   solution to restores when snapshot is missing from a host that was
   offline at the time
 
-* systemd
-	* add RefuseManualStop=yes:
-		* zhive-pre-pacemaker
-		* zhive-confid
-		* zhive-pcs-alertd
-		* zhive-apid
-	* Add to zhive
-		* ConditionKernelCommandLine=!zhive=0
-		* Documentation=man:ZHive
 * Add ZHive dependency tree to documentation
-
-* OCF script
-	* Use semaphore
 
 DM
 	build_options
