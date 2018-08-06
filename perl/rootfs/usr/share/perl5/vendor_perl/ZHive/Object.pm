@@ -43,7 +43,8 @@ sub _class_var_types
 			float_t					=> qr(^\d*\.?\d+$),
 			path_relative_t			=> qr(^(/?[a-zA-Z0-9._-]+)+/?$),
 			path_t					=> qr(^(/[a-zA-Z0-9._-]+)+/?$),
-			open_path_t				=> qr(^[<>]{0,2}(/[a-zA-Z0-9._-]+)+/?$),
+			# Do not add pipes in file_mode_t, we don't want someone to allow execution
+			file_mode_t				=> qr(^\+?[<>]{1,2}$),
 			# url_t from https://mathiasbynens.be/demo/url-regex using @gruber v1
 			url_t					=> qr(^\b(([\w-]+://?|www[.])[^\s()<>]+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))$)i,
 			name_t					=> qr(^[a-zA-Z0-9_.-]+$),

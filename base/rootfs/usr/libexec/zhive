@@ -92,8 +92,8 @@ start()
 {
 	. /etc/zhive/functions
 
-	mkdir -p "$(dirname $MIGRATION_SEMAPHORE)"
-	sem_init $MIGRATION_SEMAPHORE $CONCURRENT_MIGRATIONS
+
+	perl -MZhive -e 'ZHive::semaphore_init()'
 
 	zhive --check
 

@@ -322,7 +322,27 @@ try {
 	switch ($action) {
 		case 'start'		{ $exit = start() }
 		case 'stop'			{ $exit = stop() }
-		case 'migrate_to'	{ $exit = migrate_to() }
+		case 'migrate_to'	{
+			my $target_node = meta("migrate_target");
+			my $s = ZHive::Lock::Semaphore->new(name => 'concurrent_migrations');
+			my $rs = ZHive::API::Client->new(host => $target_node)->api_set_obj($s);
+
+			# We down the remote first in case it throws to prevent incorrect
+			# local semaphore value. Reverse order below.
+			$rs->down();
+			$s->down();
+
+			try {
+				$exit = migrate_to($target_node);
+			};
+			catch {
+				$ocf->exit_reason($@);
+				$exit = OCF::ERR_GENERIC;
+			};
+
+			$s->up();
+			$rs->up();
+		}
 		case 'migrate_from'	{ $exit = migrate_from() }
 		case 'validate-all'	{ $exit = validate_all() }
 		case 'status'		{ $exit = status() }
@@ -468,7 +488,7 @@ sub stop
 
 sub migrate_to
 {
-	my $target_node = meta("migrate_target");
+	my $target_node = shift;
 
 	$ocf->log(OCF::INFO, "Starting live migration to $target_node.");
 
@@ -529,7 +549,20 @@ sub migrate_to
 		$ddom = $virt->get_domain_by_name($ocf->instance());
 	}
 
-	$vm->libvirt_migrate($target_node, $opts);
+	try {
+		$vm->libvirt_migrate($target_node, $opts);
+	};
+	catch {
+		$e = $@;
+		$failed = 1;
+	};
+
+	if ($failed) {
+		$ocf->exit_reason("Failed to migrate to $target_node");
+		$req->add($vm)->deactivate_disks();
+		try { async_send_requests($req); };
+		return OCF::ERR_GENERIC;
+	}
 
 	$vm->deactivate_disks();
 
@@ -556,8 +589,8 @@ sub status
 {
 	my $ret;
 
-	my $lock = ZHive::Lock->new(file => '>' .
-		OCF::HA_RSCTMP . 'vm-drbd_monitor.lock');
+	my $lock = ZHive::Lock->new(mode => '>',
+		file => OCF::HA_RSCTMP . 'vm-drbd_monitor.lock');
 
 	# There seems to be a bug for parallel access that happens when
 	# multiple resources monitor at the same time, so serialize them.

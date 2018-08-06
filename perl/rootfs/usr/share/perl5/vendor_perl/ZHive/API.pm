@@ -52,6 +52,7 @@ sub _can_deserialize
 		qr/^ZHive::Exception$/,
 		qr/^ZHive::VM(::Snapshot)?$/,
 		qr/^ZHive::Date(::Partial)?$/,
+		qr/^ZHive::Lock::Semaphore$/,
 		qr/^ZHive$/
 	];
 
@@ -78,7 +79,7 @@ sub api_set_obj
 	my $self = shift;
 	$self->{_obj} = shift;
 
-	return 1;
+	return $self;
 }
 
 sub api_obj

@@ -36,6 +36,7 @@ use ZHive::Device::Disk::DM::Thin;
 use ZHive::Device::Disk::DM::ThinPool;
 use ZHive::HV;
 use ZHive::Lock;
+use ZHive::Lock::Semaphore;
 use ZHive::Pacemaker;
 use ZHive::Pacemaker::CIB;
 use ZHive::Pacemaker::Events;
@@ -60,6 +61,22 @@ sub new
 	my $self = bless(\%args, $class);
 
 	return $self;
+}
+
+
+################################################################################
+### Init Methods ###############################################################
+################################################################################
+
+sub semaphore_init
+{
+	my $semaphores = ZHive::Config->semaphores();
+	$semaphores = $semaphores->{config_hash};
+
+	foreach my $key (keys(%$semaphores)) {
+		my $sem = ZHive::Lock::Semaphore->new(name => $key);
+		$sem->init($semaphores->{$key});
+	}
 }
 
 
@@ -691,7 +708,7 @@ sub drbd_get_vms
 
 	return @vms if @vms;
 
-	my $lock = ZHive::Lock->new(file => '>/var/lock/zhive_drbd_get_vms.lock');
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_drbd_get_vms.lock');
 	$lock->lock();
 
 	if (! -e drbd_pcs_cache) {
