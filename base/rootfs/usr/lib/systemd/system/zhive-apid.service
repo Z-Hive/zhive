@@ -17,6 +17,7 @@
 
 [Unit]
 Description=ZHive API Daemon
+RefuseManualStop=yes
 
 After=pacemaker.service
 
@@ -28,7 +29,8 @@ WantedBy=multi-user.target
 [Service]
 StandardOutput=journal
 StandardError=journal
-Restart=on-failure
+Restart=always
+RestartSec=1
 #User=zhive
 #Group=haclient
 

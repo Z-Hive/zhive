@@ -17,6 +17,9 @@
 
 [Unit]
 Description=ZHive Virtual Environment
+Documentation=man:ZHive
+
+ConditionKernelCommandLine=!zhive=0
 
 Wants=zhive-pcs-alertd.service
 Wants=zhive-configd.service

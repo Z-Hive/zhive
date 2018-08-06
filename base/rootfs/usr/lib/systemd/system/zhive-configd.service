@@ -17,6 +17,7 @@
 
 [Unit]
 Description=ZHive Libvirt XML Update Announcement Service
+RefuseManualStop=yes
 
 Before=pacemaker.service
 After=zhive-pre-pacemaker.service

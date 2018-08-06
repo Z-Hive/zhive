@@ -17,6 +17,7 @@
 
 [Unit]
 Description=ZHive Virtual Environment Pre-Start
+RefuseManualStop=yes
 
 After=lvm2-monitor.service
 After=corosync.service

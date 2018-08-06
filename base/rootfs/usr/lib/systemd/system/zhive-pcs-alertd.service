@@ -17,6 +17,7 @@
 
 [Unit]
 Description=ZHive Broadcast Service for Pacemaker Alerts
+RefuseManualStop=yes
 
 Before=pacemaker.service
 After=zhive-pre-pacemaker.service
