@@ -55,6 +55,15 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* turn all JSON into requires
+
+* locking: 
+	* Per-host locks
+		* drbd->get_next_minor/port
+		* lock on functions/scripts that call the above
+	* Per-VM locks
+		* start/stop
+
 * Implement $vm->clone(), see $disk->clone(), $vm->snapshot(), and $vm->add_from_snapshot() for reference.
 
 * snapshot utilities
@@ -62,9 +71,6 @@ Release:
 	* find LVs without snapshots
 
 * put random sleep in vm-drbd monitor
-
-* decide on global locking for parallel `pcs cluster edit` collisions
-  which show up when monitor bans VMs from a node with failed disks
 
 * Troubleshot vm-snapshot when a node is offline and come up with a
   solution to restores when snapshot is missing from a host that was
@@ -357,12 +363,6 @@ ocf:
 		* support date and tag completion
 	* Lsyncd:
 		* Disable delete option for the keys directory
-	* locking: 
-		* Per-host locks
-			* drbd->get_next_minor/port
-		* Per-VM locks
-			* vm-assign
-			* start/stop/migrate
 	* verify that the method being called exists in the class method list
 	* Config:
 		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
