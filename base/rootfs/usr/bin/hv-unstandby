@@ -19,6 +19,7 @@
 use strict;
 use warnings;
 
+use ZHive;
 use ZHive::Pacemaker::CIB;
 
 use Getopt::Long qw(:config bundling);
@@ -29,17 +30,35 @@ GetOptions(
 	"debug|D"	=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-my $hv = $ARGV[0];
-if (!defined($hv)) {
+my $hv_name = $ARGV[0];
+if (!defined($hv_name)) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $cib = ZHive::Pacemaker::CIB->new();
-$cib->add(qw/cluster unstandby/, $hv);
-$cib->add(qw/node attribute/, $hv, 'reason_standby=');
-$cib->commit();
+my $z = ZHive->new();
+my ($hv) = $z->hv_list($hv_name);
+if (!defined($hv)) {
+	print STDERR "Could not find HV '$hv_name'.\n";
+	exit 1;
+}
 
-print "Successfully issued unstandby to $hv.\n";
+my $commit = 0;
+
+my $cib = ZHive::Pacemaker::CIB->new();
+if (defined($hv->get_attribute('reason_standby'))) {
+	$cib->add(qw/node attribute/, $hv_name, 'reason_standby=');
+	$commit = 1;
+}
+
+if (! $hv->{hv_standby}) {
+	print STDERR "$hv_name is not in standby.\n";
+}
+else {
+	$cib->add(qw/cluster unstandby/, $hv_name);
+	$commit = 1;
+}
+
+$cib->commit() if $commit;
 
 exit 0;
 

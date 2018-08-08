@@ -69,6 +69,17 @@ sub get_name
 	return $self->{hv_name};
 }
 
+sub get_attribute
+{
+	my ($self, $attribute) = @_;
+
+	if (! $self->{hv_attributes}) {
+		$self->throw("Attributes are not defined for this object, use hv_list");
+	}
+
+	return $self->{hv_attributes}->{$attribute};
+}
+
 1;
 __END__
 
