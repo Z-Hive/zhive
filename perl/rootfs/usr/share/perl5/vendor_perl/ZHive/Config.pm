@@ -92,7 +92,8 @@ our $global_config = {
 		},
 	},
 	semaphores => {
-		concurrent_starts		=> 4,
+#		concurrent_starts		=> 4, # Concurrent starts need guest integration to know
+#										when a VM is booted.
 		concurrent_shutdowns	=> 4,
 		concurrent_migrations	=> 4,
 	},
@@ -422,7 +423,6 @@ that JSON requires escaping '\' as '\\'):
 		},
 	},
 	semaphores => {
-		concurrent_starts		=> 4,
 		concurrent_shutdowns	=> 4,
 		concurrent_migrations	=> 4,
 	},

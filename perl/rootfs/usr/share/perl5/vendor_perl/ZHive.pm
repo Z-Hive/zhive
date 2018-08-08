@@ -65,17 +65,27 @@ sub new
 
 
 ################################################################################
-### Init Methods ###############################################################
+### Locking Methods ############################################################
 ################################################################################
 
 sub semaphore_init
 {
+	my %static_semaphores = (
+		cluster_edit => 1,
+	);
+
+	foreach my $name (keys(%static_semaphores)) {
+		my $sem = ZHive::Lock::Semaphore->new(name => $name);
+		$sem->init($static_semaphores{$name});
+	}
+
+	# Initialize configurable semaphores
 	my $semaphores = ZHive::Config->semaphores();
 	$semaphores = $semaphores->{config_hash};
 
-	foreach my $key (keys(%$semaphores)) {
-		my $sem = ZHive::Lock::Semaphore->new(name => $key);
-		$sem->init($semaphores->{$key});
+	foreach my $name (keys(%$semaphores)) {
+		my $sem = ZHive::Lock::Semaphore->new(name => $name);
+		$sem->init($semaphores->{$name});
 	}
 }
 

@@ -23,6 +23,8 @@ use warnings;
 use ZHive::Common;
 use ZHive::Exception;
 
+use Sys::Hostname;
+
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
@@ -31,12 +33,29 @@ sub pcs
 {
 	my ($class, @action) = @_;
 
+	my $opts = {};
+	if (ref($action[0]) eq 'HASH') {
+		$opts = shift(@action);
+	}
+
+	$opts->{lock} //= 1;
+
 	if ($action[0] eq 'pcs') {
 		shift(@action);
 	}
 
+	my $s;
+	if ($opts->{lock}) {
+		$s = _get_dc_semaphore();
+		$s->down();
+	}
+
 	my ($out, $err);
 	popen3([ 'pcs', @action ], undef, \$out, \$err);
+
+	if ($opts->{lock}) {
+		$s->up();
+	}
 
 	if (($? >> 8) != 0) {
 		$out //= '';
@@ -179,6 +198,23 @@ sub _rsc_location_to_vm_host
 	}
 
 	return \%ret;
+}
+
+sub _get_dc_semaphore
+{
+	require ZHive;
+	require ZHive::Lock::Semaphore;
+
+	my $z = ZHive->new();
+	my ($dc) = $z->hv_list({ is_dc => 'true' }, '@all');
+	my $dc_name = $dc->get_name();
+
+	my $s = ZHive::Lock::Semaphore->new(name => 'cluster_edit');
+	if ($dc_name ne hostname()) {
+		$s = ZHive::API::Client->new(host => $dc_name)->api_set_obj($s);
+	}
+
+	return $s;
 }
 
 1;

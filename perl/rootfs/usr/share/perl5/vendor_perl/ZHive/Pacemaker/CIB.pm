@@ -21,26 +21,11 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
-use ZHive;
 use ZHive::Pacemaker;
 use ZHive::Common;
 use ZHive::Exception;
 
 use File::Temp qw/tempfile/;
-
-################################################################################
-### ZHive Internal Methods #################################################
-################################################################################
-
-sub _class_api_methods
-{
-	return [
-		qw(
-			add
-			commit
-		)
-	];
-}
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -84,6 +69,8 @@ sub commit
 	unlink($self->{_tmpfile});
 	delete($self->{_tmpfile});
 
+	$self->_sem_up();
+
 	if ($ret != 0) {
 		$self->throw("Failed to commit cib file: $err");
 	}
@@ -95,6 +82,10 @@ sub DESTROY
 {
 	my $self = shift;
 
+	if ($self->{_semaphore}) {
+		$self->_sem_up();
+	}
+
 	return unless (defined($self->{_tmpfile}) && -e $self->{_tmpfile});
 
 	unlink($self->{_tmpfile});
@@ -104,6 +95,15 @@ sub DESTROY
 ################################################################################
 ### Class Internal Methods #####################################################
 ################################################################################
+
+sub _sem_up
+{
+	my $self = shift;
+
+	# Every up must delete the semaphore or destroy will up again
+	$self->{_semaphore}->up();
+	delete($self->{_semaphore});
+}
 
 sub _parse_xml
 {
@@ -127,6 +127,9 @@ sub _init_tmpfile
 	if (defined($self->{_tmpfile}) && -e $self->{_tmpfile}) {
 		return $self->{_tmpfile};
 	}
+
+	$self->{_semaphore} //= ZHive::Pacemaker::_get_dc_semaphore();
+	$self->{_semaphore}->down();
 
 	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
 	# cibadmin is faster. If this diverges, replace cibadmin with `pcs cluster cib`:

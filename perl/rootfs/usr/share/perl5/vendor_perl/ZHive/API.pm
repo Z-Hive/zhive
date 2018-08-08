@@ -25,9 +25,6 @@ use warnings;
 use ZHive::Exception;
 
 use JSON;
-use Data::Dumper;
-
-# These are necessary for any class that needs to be serialized by the API service:
 
 our $AUTOLOAD;
 
@@ -47,6 +44,10 @@ sub _can_deserialize
 	my $self = shift;
 	my $class = shift;
 
+	# ZHive::Pacemaker::CIB must not be serializable because
+	# serialization calls dclone which would clone a semaphore,
+	# both of which would be up()'ed on destroy. In general,
+	# any serialized object must support dclone.
 	my $ok = [
 		qr/^ZHive::Device::[a-zA-Z:]*$/,
 		qr/^ZHive::Exception$/,
