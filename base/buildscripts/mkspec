@@ -18,7 +18,7 @@ echo "Requires: zhive-thintools >= $VERSION"
 echo 'Requires: corosync'
 echo 'Requires: device-mapper'
 echo 'Requires: bash-completion' # Needed for drbd-bash-completion
-echo 'Requires: (drbd-utils or drbd84-utils or drbd90-utils)'
+#echo 'Requires: (drbd-utils or drbd84-utils or drbd90-utils)'
 echo 'Requires: drbd-udev'
 echo 'Requires: drbd-bash-completion'
 echo 'Requires: libcgroup-tools'
