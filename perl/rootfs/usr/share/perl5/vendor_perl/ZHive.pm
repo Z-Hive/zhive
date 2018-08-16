@@ -3164,3 +3164,14 @@ Only return L<ZHive::VM> objects if th VMs are not managed.
 =back
 
 =back
+
+
+=head2 Locking Methods
+
+=over 4
+
+=item $z->semaphore_init();
+
+Initialize all semaphores managed by ZHive
+
+=back

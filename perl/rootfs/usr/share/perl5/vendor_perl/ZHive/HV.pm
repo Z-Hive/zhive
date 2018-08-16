@@ -108,4 +108,10 @@ L<ZHive::Object>
 
 Returns the name of $hv
 
+=item my $attr = $hv->get_attribute($attribute);
+
+Returns the value of $hv's attribute. This requires that hv_attributes is
+already populated in the ZHive::HV object, which currently only happens
+if $hv is instantiated with hv_list(). See `perldoc ZHive` for details.
+
 =back
