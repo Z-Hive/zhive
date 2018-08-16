@@ -56,6 +56,10 @@ Release:
 			* ZHive::HV
 
 * turn all JSON into requires
+* resign perl-JSON-Relaxed
+
+* drbd-udev
+	* Move our udev pieces to our own udev file, probably needs imports
 
 * locking: 
 	* Per-host locks
