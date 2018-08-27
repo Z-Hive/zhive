@@ -55,8 +55,17 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Delete old .config_sync files in /etc/libvirt/qemu/ ?
+
+* I can `lv-snapshot -t foo.bar` but `lv-list -t foo.bar` is empty.  I'm guessing this is a regex problem.  
+	* it is ok for tags to have dots, I think.  This was for NUC before zhive is up, so I called it `-t cron.daily`
+
 * turn all JSON into requires
 * resign perl-JSON-Relaxed
+* troubleshoot:
+	1. vm-attach vmname net:brMissing
+	2. It will error, but the config XML gets updated with brMissing.
+	3. Need to fix so it reverts the libvirt startup config if the attach fails.
 
 * drbd-udev
 	* Move our udev pieces to our own udev file, probably needs imports
