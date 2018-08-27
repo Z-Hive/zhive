@@ -51,7 +51,8 @@ sub init
 			secauth			=> 'on',
 			version			=> 2,
 			token			=> 5000,
-			config_version	=> 0
+			config_version	=> 0,
+			rrp_mode		=> 'passive'
 		},
 		nodelist => { },
 		quorum => {
@@ -85,7 +86,7 @@ sub init
 	return 1;
 }
 
-sub add_node
+sub config_add_node
 {
 	my $node = shift;
 
@@ -98,7 +99,7 @@ sub add_node
 	return 1;
 }
 
-sub remove_node
+sub config_remove_node
 {
 	my $host = shift;
 
@@ -206,6 +207,17 @@ sub write_conf
 	}
 
 	return 1;
+}
+
+sub reload
+{
+	my ($out, $err);
+	popen3([ qw/corosync-cfgtool -R/ ], undef, \$out, \$err);
+	if (($? >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		throw("Failed to reload corosync: $out $err");
+	}
 }
 
 

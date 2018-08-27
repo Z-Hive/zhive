@@ -117,7 +117,8 @@ if (defined($opts{add})) {
 	my $node = build_node_hash($opts{add});
 	my $host = $node->{ring0_addr};
 
-	ZHive::Corosync::add_node($node);
+	ZHive::Corosync::config_add_node($node);
+	ZHive::Corosync::reload();
 
 	my $ssh_dir = ZHive::Config->paths->varlib() . '/.ssh/';
 	my $coroconf = ZHive::Config->corosync->config();
@@ -158,13 +159,13 @@ if (defined($opts{add})) {
 
 		if (($? >> 8) != 0) {
 			print STDERR "Failed to SSH to $host: $!\n";
-			ZHive::Corosync::remove_node($host);
+			ZHive::Corosync::config_remove_node($host);
 			exit 1;
 		}
 	}
 	else {
 		print STDERR "Failed setup ZHive on $host: $!\n";
-		ZHive::Corosync::remove_node($host);
+		ZHive::Corosync::config_remove_node($host);
 		exit 1;
 	}
 
@@ -252,7 +253,7 @@ sub remove_node
 	}
 
 	if ($node ne hostname()) {
-		ZHive::Corosync::remove_node($node);
+		ZHive::Corosync::config_remove_node($node);
 
 		my $coro_hash = ZHive::Corosync->get_config_hash();
 		$z->update_corosync_all($coro_hash);

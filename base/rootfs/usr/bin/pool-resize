@@ -54,6 +54,7 @@ foreach my $pool (@pools) {
 	if (convert_units($new_size, 't') >= 15.81 && $chunk_size >= '65536') {
 		print STDERR "Warning: " . $pool->get_path() .
 			" is as large as it can be for its chunksize ($chunk_size).\n";
+	}
 
 	my $tmeta = $pool->get_tmeta();
 	my $meta_size_g = convert_units($tmeta->getsize64() . 'b', 'g');
