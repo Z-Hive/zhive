@@ -1,0 +1,55 @@
+#!/bin/bash
+# Note that the following are hard coded, this should be re-written in Perl:
+# --thinpool pool0
+# /root/bin/last_dump
+# Also, we should delete the intermediate snapshots and let this take
+# a number of iterations to do
+
+set -e
+
+HASHSYNC="hashsync-md4"
+
+SRC=$1
+DEST=$2
+
+DEST_HOST=$(echo $DEST |cut -d : -f1)
+DEST_VOL=$(echo $DEST |cut -d : -f2)
+
+if [ -z "$DEST_VOL" ]; then
+	echo "Usage: $0 srcvol host:destvol"
+	exit 1
+fi
+
+if ! [ -b "$SRC" ]; then
+	echo "$SRC not found."
+	exit 1
+fi
+
+SNAPVOL=$(lv-snapshot -t hsync $SRC)
+SNAPNAME=$(basename $SNAPVOL)
+TMPDIR=$(mktemp -d)
+
+if ! [ -e /root/bin/last_dump ]; then
+	echo /dev/null > /root/bin/last_dump
+fi
+
+LAST_DUMP=$(cat /root/bin/last_dump)
+
+thinmeta-dump \
+	--regex $SNAPNAME \
+	--metadir $TMPDIR \
+	--volgroup $(lvs --noheading -o vg_name $SNAPVOL) \
+	--thinpool pool0
+
+if ! [ -e "$TMPDIR/${SNAPNAME}.gz" ]; then
+	echo "$TMPDIR/${SNAPNAME}.gz not found."
+	exit 1
+fi
+
+
+thinmeta-diff "$LAST_DUMP" "$TMPDIR/${SNAPNAME}.gz" | \
+	ssh $DEST_HOST "$HASHSYNC --sig-offsets /proc/self/fd/0 --sig $DEST_VOL" | \
+	$HASHSYNC --check $SNAPVOL | \
+	ssh $DEST_HOST "$HASHSYNC --write $DEST_VOL ; sync"
+
+echo "$TMPDIR/${SNAPNAME}.gz" > /root/bin/last_dump
