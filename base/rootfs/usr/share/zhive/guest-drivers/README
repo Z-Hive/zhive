@@ -1,0 +1,7 @@
+# Inject viostor virtio-blk driver into a Windows XP VM. This will allow
+# it to boot, even if the driver was not installed before the disk
+# transfer. The viostor.sys file comes from Fedora's virtio driver ISO.
+yum install libguestfs-tools.noarch
+virt-win-reg vmname --merge /usr/share/zhive/guest-drivers/viostor.xp.reg
+cd Drivers/viostor/xp/
+virt-copy-in -d vmname viostor.sys /WINDOWS/system32/drivers/
