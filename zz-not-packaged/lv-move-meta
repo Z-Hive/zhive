@@ -1,0 +1,198 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use POSIX;
+use File::Temp qw/tempfile/;
+
+use Data::Dumper;
+
+my $device = shift;
+my $part = shift;
+
+if (! defined($device) || ! defined($part)) {
+	print STDERR "Usage: $0 device_path partion_number\n";
+	exit 1;
+}
+
+if (! -b "$device$part") {
+	print STDERR "$device$part is not a block device! Make sure you are referencing the correct block device and partition number.\n";
+	exit 1;
+}
+
+my $vg = popen('pvs', "$device$part", qw/-o vg_name --noheading/);
+if (($? >> 8) != 0) {
+	print STDERR "$vg";
+	exit 1;
+}
+
+chomp($vg);
+$vg =~ s/ //g;
+
+if (! defined($vg)) {
+	print STDERR "No volume group found on $device$part.\n";
+	exit 1;
+}
+
+system(qw/lvchange -K -an/, $vg);
+if (($? >> 8) != 0) {
+	print STDERR "Failed to deactivate $vg: $!\n";
+	exit 1;
+}
+
+my $o = '';
+my $line;
+my ($fh, $file) = tempfile();
+close($fh);
+
+system("vgcfgbackup $vg --quiet --file $file");
+
+open($fh, '<', $file)
+	or die "Couldn't open $file: $!";
+
+while (defined($line = <$fh>)) {
+	chomp($line);
+	next if not $line;
+	$line =~ s/\s*#.*$//;
+	$line =~ s/([^{\[])$/$1,/;
+	$line =~ s/=/=>/;
+	$line =~ s/(\S+) {/"$1" => {/;
+
+	$o .= $line;
+}
+
+close($fh);
+unlink($file);
+
+my $vol_meta = eval("{$o}") or die $@;
+
+my $part_start = get_partition_start($device, $part);
+if ($part_start == 0) {
+	print STDERR "Failed get get the start of partition $part on device $device.\n";
+	exit 1;
+}
+
+$vol_meta->{$vg}->{physical_volumes}->{pv0}->{pe_start} += $part_start;
+
+($fh, $file) = tempfile();
+
+my $output = hash_to_lv_meta($vol_meta);
+print $fh $output;
+
+close($fh);
+
+print "You are about to wipe the partition table on $device and move the physical volume on $device$part to $device.\n";
+print "If you are sure this is what you want to do, type 'YES': ";
+my $input = <STDIN>;
+chomp($input);
+if ($input ne 'YES') {
+	print "Script aborted.\n";
+	unlink($file);
+	exit 1;
+}
+
+my $sector_size = popen(qw!blockdev --getpbsz!, $device);
+chomp($sector_size);
+
+system("dd if=/dev/zero of=$device bs=512 count=1 conv=notrunc");
+system("blockdev --rereadpt $device");
+system("pvscan --cache");
+
+system(qw!blkdiscard -l!, $sector_size * $part_start, $device);
+
+system("pvcreate --uuid $vol_meta->{$vg}->{physical_volumes}->{pv0}->{id} --restorefile $file $device --force --force");
+system("vgcfgrestore --file $file $vg");
+
+unlink($file);
+
+exit 0;
+
+############################################
+
+sub hash_to_lv_meta
+{
+	my $h = shift;
+	our $tabs;
+	$tabs //= '';
+
+	my $ret = '';
+
+	if (!ref($h)) {
+		if ($h =~ m!^\d+$!) {
+			$ret .= "$h\n";
+		}
+		else {
+			$ret .= "\"$h\"\n";
+		}
+	}
+	elsif (ref($h) eq 'HASH') {
+		foreach my $key (keys(%$h)) {
+			if (ref($h->{$key}) eq 'HASH') {
+				$ret .= "$tabs$key {\n";
+			}
+			else {
+				$ret .= "$tabs$key = ";
+			}
+			$tabs = "$tabs\t";
+			$ret .= hash_to_lv_meta($h->{$key});
+			if (ref($h->{$key}) eq 'HASH') {
+				$ret .= "$tabs}\n";
+			}
+		}
+	}
+	elsif (ref($h) eq 'ARRAY') {
+		$ret .= '[' . join(',', map { if ($_ =~ m!^\d+$!) { $_ } else { "\"$_\"" } } @$h) . "]\n";
+	}
+	else {
+		print STDERR "Unsupported: " . ref($h) . "\n";
+		exit 1;
+	}
+
+	$tabs =~ s/\t//;
+
+	return $ret;
+}
+
+sub get_partition_start
+{
+	my ($dev, $part) = @_;
+
+	my $table = popen(qw/sfdisk -d/, $dev);
+	chomp($table);
+
+	foreach my $line (split("\n", $table)) {
+		if ($line =~ m!^$dev$part : start=\s*(\d+)!) {
+			return $1;
+		}
+	}
+
+	return 0;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
