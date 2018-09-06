@@ -56,6 +56,8 @@ sub get_options
 	while ($index != 0) {
 		shift(@table);
 	}
+
+	# Shift off the number of options
 	shift(@table);
 
 	return @table;
