@@ -143,7 +143,7 @@ our $global_config = {
 our $AUTOLOAD;
 
 ################################################################################
-### ZHive Internal Methods #################################################
+### ZHive Internal Methods #####################################################
 ################################################################################
 
 sub _class_vars
@@ -174,8 +174,11 @@ sub new
 	$args{config_file} //= _DEFAULT_CONFIG_FILE;
 
 	my $conf = _clone_config($global_config);
-	my $file_conf = read_json($args{config_file});
-	_merge_config($file_conf, $conf);
+
+	if (-e $args{config_file}) {
+		my $file_conf = read_json($args{config_file});
+		_merge_config($file_conf, $conf);
+	}
 
 	return $class->SUPER::new(config_hash => $conf);
 }

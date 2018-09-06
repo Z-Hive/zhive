@@ -60,8 +60,6 @@ Release:
 
 * Delete old .config_sync files in /etc/libvirt/qemu/ ?
 
-* Fix issue where if /etc/zhive/zhive.conf does not exist ZHive.pm blows up
-
 * zhive --init
 	* Fix unison SSH key not populating correctly across HVs
 	* Use this opportunity to populate zhive --init documentation examples

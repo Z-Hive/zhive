@@ -208,6 +208,8 @@ sub read_json
 		throw("Failed to open file $json_file: $!");
 	}
 
+	$raw_json //= '{}';
+
 	my $json = JSON::Relaxed::from_rjson($raw_json);
 	if ($JSON::Relaxed::err_id) {
 		throw("$json_file: $JSON::Relaxed::err_id: $JSON::Relaxed::err_msg");
