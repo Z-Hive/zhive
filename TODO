@@ -1,0 +1,495 @@
+Release:
+	* Documentation:
+		* Add missing documentation:
+			* # for i in  `find /usr/share/perl5/vendor_perl/ZHive* -type f  | cut -f6- -d/ | grep pm$| sed 's\//::/g' | sed s/.pm$// `; do perldoc $i ; done
+		* Organize functions
+			* Add section in each perl package for overloaded functions for organizational purposes
+			* Methods intended to be overloaded in base classes should be in their own section of the package
+		* Perldoc todo:
+			* ZHive
+				* update_corosync_all
+				* update_corosync
+			* ZHive::Corosync
+			* ZHive::API
+			* ZHive::API::Client
+			* ZHive::API::Client::Socket
+			* ZHive::API::Request
+			* ZHive::API::Request::Part
+			* ZHive::API::Server
+			* ZHive::API::Server::HTTPD
+			* ZHive::Exception
+			* zhive (fix up usage)
+				* Pod sections
+					* INSTALLATION
+						* Fix link
+					* GETTING STARTED
+						* Fill out with steps from fresh deployment
+						* Add/boot first VM
+					* startup/shutdown
+						* dependency ordering & overrides
+			* ZHive --- Not up to date!  Read the top section, examples are missing...
+			* what is qcow-import(8) referenced in zhive?
+		* Perldoc up to date:
+			* ZHive::Device::Disk::DM::LVM::LV::Thinpool
+			* ZHive::Device::Disk::DM::LVM::LV::Thin
+			* ZHive::Device::Disk::DM::LVM::LV
+			* ZHive::Device::Disk::DM::LVM
+			* ZHive::Device::Disk::DM::LUKS
+			* ZHive::Device::Disk::DM
+			* ZHive::Device::Disk::Removable
+			* ZHive::Device::Disk
+			* ZHive::Device::Interface
+			* ZHive::Device
+			* ZHive::Date::Partial
+			* ZHive::Date
+			* ZHive::VM::Snapshot
+			* ZHive::VM
+			* ZHive::Pacemaker::Events
+			* ZHive::Pacemaker::CIB
+			* ZHive::Pacemaker
+			* ZHive::Template
+			* ZHive::Common
+			* ZHive::Config
+			* ZHive::Object::XML
+			* ZHive::Object
+			* ZHive::Lock
+			* ZHive::HV
+
+* /usr/share/perl5/vendor_perl/ZHive/Device/Disk/DM/LUKS.pm
+	* Return new() instead of detect() on format()
+
+* Delete old .config_sync files in /etc/libvirt/qemu/ ?
+
+* zhive --init
+	* Fix unison SSH key not populating correctly across HVs
+	* Use this opportunity to populate zhive --init documentation examples
+
+* I can `lv-snapshot -t foo.bar` but `lv-list -t foo.bar` is empty.  I'm guessing this is a regex problem.  
+	* it is ok for tags to have dots, I think.  This was for NUC before zhive is up, so I called it `-t cron.daily`
+
+* turn all JSON into requires
+* resign perl-JSON-Relaxed
+* troubleshoot:
+	1. vm-attach vmname net:brMissing
+	2. It will error, but the config XML gets updated with brMissing.
+	3. Need to fix so it reverts the libvirt startup config if the attach fails.
+
+* drbd-udev
+	* Move our udev pieces to our own udev file, probably needs imports
+
+* locking: 
+	* Per-host locks
+		* drbd->get_next_minor/port
+		* lock on functions/scripts that call the above
+	* Per-VM locks
+		* start/stop
+
+* ZVM refactor
+	* Pull out _get_record from ::Disk. Instead call ZVM->detect
+	* Move DM::LVM to Disk::LVM and rename
+	* Write ->detect functions for each disk class and return an instantiated object
+		* use major if available to short circuit
+		* if 253, call dmsetup table and pass table as array ref
+		* Write DM->detect if all else fails and it's a mapper
+
+* Implement $vm->clone(), see $disk->clone(), $vm->snapshot(), and $vm->add_from_snapshot() for reference.
+
+* snapshot utilities
+	* find snapshots without LVs
+	* find LVs without snapshots
+
+* put random sleep in vm-drbd monitor
+
+* Troubleshot vm-snapshot when a node is offline and come up with a
+  solution to restores when snapshot is missing from a host that was
+  offline at the time
+
+* Add ZHive dependency tree to documentation
+
+DM
+	build_options
+	deactivate
+	dm_create(name, offset, size, type, @table, [options]);
+		$num_options = scalar(@{$options});
+		join(' ', @table, $num_options, @$options);
+	get_options
+	detect_class
+		return DM if target NYI
+
+
+DM::thin
+	create
+	get_pool
+	dm_option_index
+	delete
+	
+
+DM::thin_pool
+	create_thin
+	create_snap
+	delete
+	reserve_metadata_snap
+	release_metadata_snap
+
+
+ZHive::DBI
+	use parent DBI
+
+ZHive::ZVM
+	dbi (cache and check connection)
+	detect_class
+
+ZHive::ZVM::Thin
+	parent: DM::thin
+	dbi = ZHive::ZVM::dbi()
+
+ZHive::Device::Disk
+	update detect_class to call ZHive::ZVM::detect_class before LVM
+		fallback to DM::detect_class
+
+
+	* test migrate on shutdown
+	* backoff unison/api retries
+	* VMs not cleaned up on reconnect?
+
+	* Stop services on package removal
+
+	* Package sysctl.d/zhive.conf
+		* fs.inotify.max... = bigger
+
+	* remove the attribute update_authkeys
+
+	* Adding and remove nodes without PCS:
+		* To add a node to cluster:
+			4. Turn quorum back on if N >= 3
+		* if in maintenance mode, error - cannot add/remove node
+			while in maintenance mode because the unison resource
+			must be restarted
+		* put in maintenance mode
+		* loop while there exists resources which are in a transient state
+			warn every 5 seconds about any resources not warned about yet
+			trap SIGINT and un-maintenance mode (press ctrl+c to cancel)
+		* add/remove node, turn off maintenance-mode, restart unison
+
+	* Fix test suite to support 3+ nodes
+	* Check if in maintenance mode and gracefully fail if trying
+		to do an action on a resource
+
+	* vm-migrate
+		* Poll if any VM is not a party to localhost (src or dst)
+
+	* Delete /etc/zhive/functions and therefor /usr/libexec/zhive-legacy-bash (and ZHive::Config legacy_bash)
+
+	* Move the OCF package into its own package (at the top of vm-drbd)
+
+	* ZHive::Device::Disk::DM::LUKS
+		* Fix add_password (fix popen FD inline passing)
+
+	* vm-snapshot
+		* copy gpg key into snapshot dir if luks
+		* save memory
+
+	* Look at libvirt-guests.sh:
+		* How does it spam the screen on shutdown?
+
+	* zhive-apid
+		* spins when remote host is up but key changed
+
+	* Snapshots
+		* Date limits to prevent stale snapshots
+
+	* drbd create-md bug
+		* When a volume is an LV and PV attached to a VM, create-md will fail unless that PV is unfiltered in global_filter.
+
+	* vm-clone broken with luks disks (Disk is cloned, but attached as drbd. Not sure if luks key is copied)
+
+	* ZHive::VM::Snapshot
+		* Keep numbered DRBD volumes the same on vm_add_from_snapshot
+			* Retain disk letter order (i.e. sda before sdb)
+			* If a disk has a number, use the same number for clone
+			* If a disk does not have a number, give it an unused number
+
+
+	* Review drbd on-io-error setting and test ll_dev suspend behavior
+
+	* vm-revert
+		* Save memory state before destroy as a full snapshot
+
+	* vm-clone
+		* hot clone into destination VMs with new disk snapshots/networks
+		* clone VM and shutdown clone for clean filesystem snapshots
+		* VM save to disk
+		* VM revert including memory snapshot
+
+	* vm-rename
+		* implement as clone and delete
+		* (args) old new
+
+	* bcache detection in udev: create /etc/bcache.conf to limit devices
+
+	* Review zhive-api
+
+	* failed VMs on a node that is shutting down will prevent shutdown or timeout
+
+	* drbd-add
+		* Add --luks support (using popen for now)
+
+	* backward incompatibilities:
+		* Check resource timeouts
+		* Update authorized_keys forced commands for unison
+		* Assignment reasons are now delimited by '_' instead of '-'
+			* reassign all VMs to where they are currently running
+		* Remove -drbd from LVs
+		* zhive.conf is now JSON. Convert legacy_bash if any.
+		* /etc/zhive/vm-luks-keys/ is now in
+		  /var/lib/zhive/shared/keys/luks/ and per-drbd volume instead
+		  of per-vm.
+		* Transaction check error:
+		    file /etc/zhive/groups from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
+		    file /etc/zhive/templates from install of zhive-1.4-18.noarch conflicts with file from package zhive-1.4-17.noarch
+		* Redmirror -> ZHive rename:
+			* Set cluster to maintenance mode
+			* Files and directories to consider moving:
+				* redmirror
+					/etc/redmirror/redmirror.conf
+					/etc/redmirror/pre-start.d/
+					/etc/redmirror/post-start.d/
+					/etc/redmirror/pre-stop.d/
+					/etc/redmirror/post-stop.d/
+					/etc/redmirror/ssh
+					/var/lib/redmirror/shared/
+					/var/log/redmirror/
+				* redmirror-thintools
+					/etc/cron.d/redmirror-thintools
+			* Rename user 'redmirror' to 'zhive' BEFORE installing
+				* Make sure to update the haclient group to include 'zhive' instead of 'redmirror'
+			* yum install zhive zhive-thintools zhive-testing zhive-luks perl-ZHive
+			* Update CIB
+				* use ocf::redmirror:vm-drbd -> ocf::zhive:vm-drbd
+				* Updated zhive-pcs-events -> path=/usr/libexec/zhive-pcs-alert
+				* Updated resource attributes for ocf::zhive:vm-drbd resources (likely none will be used)
+			* cat /etc/redmirror/redmirror.conf > /etc/zhive/zhive.conf
+			* mv /etc/redmirror/ssh/id_* /etc/zhive/ssh/
+			* mv /var/lib/redmirror/.ssh /var/lib/zhive/.ssh
+			* Replace 'redmirror' with 'zhive' in:
+				* /root/.ssh/authorized_keys
+				* /var/lib/redmirror/.ssh/authorized_keys
+			* mv /var/lib/redmirror/shared/isos/* /var/lib/zhive/shared/isos/
+			* mv /var/lib/redmirror/shared/keys/luks/* /var/lib/zhive/shared/luks/keys/
+			* mv /var/lib/redmirror/shared/snapshots/* /var/lib/zhive/shared/snapshots/
+			* Added shared/luks/config/*.json for each luks volume
+
+
+	* git grep fixes
+		* git grep _map_drbd_to_pcs
+			* eval or try where we don't care if it fails
+		* $@->message inside of catch is unecessary with chaining (maybe ->message())
+		* zhive-api
+		* API::Client
+		* TODO:
+		* Error: convert to STDERR
+		* popen
+			* Catch STDERR for throw
+		* get_disks (need to support get_drbds)
+		* virsh
+		* \\-\>.*\\-\>
+			# Fix up deep deferences that could null dereference
+		* eval
+		* function/method (should be consistent)
+
+==========================================================
+
+LUKS:
+	* gpg2 --gen-key
+	* Write luks-gpg --init to create a new GPG user (key) in /root/.gnupg or somewhere better
+	* drbd-clone
+		* when cloning a drbd, clone the luks key (symlink)
+	* luks-gpg-genkey
+		* add zhive-api luks-gpg getkey VM_NAME
+		* Update to use /var/lib/zhive/shared/keys/luks
+
+	* luks-gpg-open
+		* use the host of config_last_updated to fetch the key if you don't have one
+		* Update to use /var/lib/zhive/shared/keys/luks
+
+	* mv /root/.gnupg to /etc/zhive/gpg/ (gpg --homedir)
+
+organize packages for open source vs commercial
+hot clone: qemu monitor: `migrate "exec: clone-helper vmname"; send header, xml, stdin to virsh restore
+
+pcs-watch
+	* detect failures and display them
+
+vm-start:
+	-add options for hibernate and resume-on-hv-boot
+
+hv-standby:
+	* get total local used and total remote free
+	* fail to standby if all of local used cannot fit in remote free
+	* require --force for vm-list --failed @all
+	* require --force for DRBDs in unusual state
+
+create a zhive-mgmt git (zhive-desktop based?)
+	-icewm
+	-virt-manager (with patch)
+	-lightdm
+	-tigervnc
+
+monitoring checks:
+	* lv sizes differ between DRBD peers
+	* split brain
+	* vm running on more than 1 peer
+	* pcs shows an error
+	* DRBD shows unusual state
+	* hypervisor in standby
+	* cluster in maintenance-mode
+	* complain if automatic updates are disabled
+	* warn if updates are available
+
+ocf:
+	* periodic VM revert from none good master state
+	* attempt to secondary peer if primary on migration
+		* might need to try to close luks
+
+/etc/zhive/functions
+	* replacing all locking to dynamically set LOCKFD
+		(check semaphore code)
+
+===== Testing ====
+	* Automated Testing
+		* auto-migrate on disk detach
+		* test vm-delete with the following scenarios:
+			* An attached disk was already deleted
+			* The libvirt definition doesn't exist
+
+	* install microsoft hyper-v, xen and virtualbox in VM and test viability
+	* 3 or more HVs deep?
+	* run all commands with zhive stopped. Everything should fail gracefully
+	* test kernel command line = zhive=0
+	* Test VMs with: 
+		* No cluster resource
+		* No libvirt resource on 1 HV or the other or both
+		* No DRBD disk, but referenced by libvirt on 1 HV or the other or both
+	* for all commandline tools that use API, find out how they behave when the peer is unavailable.
+	* hypervisors with differing PV extent sizes
+
+
+===== Future =====
+	* Write GPG a pinentry that can take the password from an alternate source and proxy it to the agent for things like entering a password through a web UI.
+		* exec socat -v STDIO exec:/usr/bin/pinentry-curses.bin 2> /tmp/trace.log
+	* On migrate, balloon the machines evenly if they are above a memory over-commit threshold
+	* On shutdown options:
+		* Destroy after timeout
+		* Suspend to disk
+		* Wait forever
+	* bash auto completion:
+		* Maybe include _zhive_ in the function name
+		* try to get everything in bin to work with bash completion
+			complete -F _comp_vm_start vm-start
+			_comp_vm_start(){ COMPREPLY=( $(compgen -W "$(vm-list --stopped @all)" -- "${COMP_WORDS[COMP_CWORD]}")  ); }
+		* fix vm-assign/migrate completion
+		* support date and tag completion
+	* Lsyncd:
+		* Disable delete option for the keys directory
+	* verify that the method being called exists in the class method list
+	* Config:
+		* Could not set SCHED_RR at priority 99: Operation not permitted (1)
+			# Make it so I can assign ionice granularities per process:
+			* kernel.sched_rt_runtime_us=-1
+	* ZHive::Device::Disk
+		* Review snapshot functions and move them to an appropriate location
+	* Maybe do these during things like drbd_clone, maybe an option to *-snapshot, too:
+		* pvchange --uuid /physical/volume/path
+		* vgchange --uuid /volume/group/name
+		* Need to test collision behavior of changing UUID on PV only (since vg is harder to change from the HV).
+	* ZHive::Object::XML
+		* Remove deep dereference to prevent null pointer dereference in get_twig_path
+	* convert to perl
+		* drbd-watch
+	* vm-disk
+		* --add
+		* --delete
+		* --resize
+		* --list
+		* @dev_filters
+	* /usr/libexec/drbd-trigger-snapshot
+		* Convert to perl and benchmark
+	* parallelization
+		* drbd->{delete,ll_dev_snapshot}
+		* vm_stop
+			* parallelize reboot/reset
+	* reduce DRBD console verbosity
+	* prevent kmod-drbd from removing older versions when installing for new kernel
+		(should be able to boot previous kernels without issue)
+	* qemu-kvm lxc wrapper
+	* drbd-vol-transfer:
+		user origin order and snapshot new volumes from origin volumes before syncing them (after syncing origin)
+	* man pages
+	* drbd-reconnect
+		* prioritize outdated volumes to connect first since they are running on the peer
+	* busy wait sleep backoff (.1, .5, 1, ...)
+	* split brain fencing
+	* live CD
+	* snapshot mounting in mgmt
+	* UPS refactor
+		* dbus (Google for CentOS 7 UPS power events) geekdesk has a UPS
+	* Consider removing ZHive::Common
+		* Unused functions:
+			lcm
+			gcd
+			atoi26
+		* Used functions (only once):
+			itoa26				vm-add
+			randbytes_base64	DRBD.pm
+			pid_find			VM.pm
+		* Used in multiple places:
+			popen
+			popen3
+	* Consider refactoring everything related to snapshot dates into a central location.
+		* Disk.pm contains _snapshot_date*
+		* LVM->lv_list contains partial date matching code
+
+drbd-delete:
+	* volumes are renamed instead of snapshotted, so they aren't being deactivated.
+
+drbd-rename:
+	* implement as drbd-clone, drbd-delete
+
+vm-bisect?
+
+iso torrent list
+
+	* Pool refactor:
+		* detect all pools in thin_metadump and reserver meta snapshot for each (and release)
+		* refactor thin_metadump to check that segment1 -> type
+			is thin (instead of dev_id being defined) and get the segment1 -> thin_pool for pool name
+
+===== Known Bugs =====
+* Tools using hash_dedupe (vm-device, vm-config, vm-media) will deduplicate common XML paths which may exclude important information. For example, if all CDROMs have the same ISOs attached, it will exclude disk.source.file .
+
+
+===== Hypothetical list refactor ======
+lv-list
+vm-list
+vm-snapshot -l
+hv-list
+drbd-list
+
+
+$date = shift;
+@list = list(
+	{
+		tag => [ 'manual' ],
+		filter => sub {
+			my $o = shift;
+			return 0 if (defined($o->{date}) && $date_max le $o->{date});
+		}
+	},
+	@list
+);
+
+* vm-list
+	* Added --enabled even if stopped
+		* Resources are disabled if the 'target-role' is 'Stopped' and enabled if there is no target role.
+		'cib.configuration.resources.primitive.10.meta_attributes.nvpair.3.name' => 'target-role',
+		'cib.configuration.resources.primitive.10.meta_attributes.nvpair.3.value' => 'Stopped',
