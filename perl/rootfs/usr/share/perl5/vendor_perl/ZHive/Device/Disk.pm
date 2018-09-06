@@ -297,7 +297,7 @@ sub _snapshot_name
 sub _snapshot_name_valid
 {
 	my $snap_name = shift;
-	return $snap_name =~ m/^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9-]+_[a-zA-Z0-9_.-]+$/;
+	return $snap_name =~ m/^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9.-]+_[a-zA-Z0-9_.-]+$/;
 }
 
 sub _snapshot_name_parse

@@ -64,9 +64,6 @@ Release:
 	* Fix unison SSH key not populating correctly across HVs
 	* Use this opportunity to populate zhive --init documentation examples
 
-* I can `lv-snapshot -t foo.bar` but `lv-list -t foo.bar` is empty.  I'm guessing this is a regex problem.  
-	* it is ok for tags to have dots, I think.  This was for NUC before zhive is up, so I called it `-t cron.daily`
-
 * turn all JSON into requires
 * resign perl-JSON-Relaxed
 * troubleshoot:
