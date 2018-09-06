@@ -55,6 +55,9 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* /usr/share/perl5/vendor_perl/ZHive/Device/Disk/DM/LUKS.pm
+	* Return new() instead of detect() on format()
+
 * Delete old .config_sync files in /etc/libvirt/qemu/ ?
 
 * Fix issue where if /etc/zhive/zhive.conf does not exist ZHive.pm blows up
@@ -82,6 +85,15 @@ Release:
 		* lock on functions/scripts that call the above
 	* Per-VM locks
 		* start/stop
+
+* ZVM refactor
+	* Rename DM::Thin* to ZVM::Thin*
+	* Pull out _get_record from ::Disk. Instead call ZVM->detect
+	* Move DM::LVM to Disk::LVM and rename
+	* Write ->detect functions for each disk class and return an instantiated object
+		* use major if available to short circuit
+		* if 253, call dmsetup table and pass table as array ref
+		* Write DM->detect if all else fails and it's a mapper
 
 * Implement $vm->clone(), see $disk->clone(), $vm->snapshot(), and $vm->add_from_snapshot() for reference.
 
