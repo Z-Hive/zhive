@@ -32,8 +32,8 @@ use ZHive::Device::Disk;
 use ZHive::Device::Disk::DRBD;
 use ZHive::Device::Disk::DM::LVM;
 use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
-use ZHive::Device::Disk::DM::Thin;
-use ZHive::Device::Disk::DM::ThinPool;
+use ZHive::Device::Disk::ZVM::Thin;
+use ZHive::Device::Disk::ZVM::ThinPool;
 use ZHive::HV;
 use ZHive::Lock;
 use ZHive::Lock::Semaphore;
@@ -111,7 +111,7 @@ sub get_pools
 
 	my @pools = (
 		ZHive::Device::Disk::DM::LVM->lv_list(%args),
-		ZHive::Device::Disk::DM::ThinPool->get_pools($pool_name)
+		ZHive::Device::Disk::ZVM::ThinPool->get_pools($pool_name)
 	);
 
 	if (! @pools) {

@@ -27,7 +27,7 @@ use ZHive::Date;
 use ZHive::Device::Disk::Removable;
 use ZHive::Device::Disk::DRBD;
 use ZHive::Device::Disk::DM::LUKS;
-use ZHive::Device::Disk::DM::Thin qw(_get_record);
+use ZHive::Device::Disk::ZVM::Thin qw(_get_record);
 use ZHive::Device::Disk::DM::LVM::LV;
 use ZHive::Device::Disk::DM::LVM::LV::Thin;
 
@@ -204,9 +204,9 @@ sub _detect_class
 {
 	my %args = @_;
 
-	$args{disk_type} //= 'disk';
+	$args{_disk_type} //= 'disk';
 
-	return 'ZHive::Device::Disk::Removable' if ($args{disk_type} eq 'cdrom' || $args{disk_type} eq 'floppy');
+	return 'ZHive::Device::Disk::Removable' if ($args{_disk_type} eq 'cdrom' || $args{_disk_type} eq 'floppy');
 	return 'ZHive::Device::Disk::DRBD' if (defined($args{major}) && $args{major} == 147);
 
 	# If major is undefined, then guess to see if this is LVM.
@@ -238,11 +238,11 @@ sub _detect_class
 		if (($? >> 8) == 0) {
 			@table = split(/ /, $table);
 		}
-
 		if (defined($table[2])) {
+=pod
 			if ($table[2] eq 'thin') {
 				if (eval { _get_record('volumes', 'tx_id', $table[4]) }) {
-					return 'ZHive::Device::Disk::DM::Thin';
+					return 'ZHive::Device::Disk::ZVM::Thin';
 				}
 				else {
 					return 'ZHive::Device::Disk::DM::LVM::LV::Thin';
@@ -253,7 +253,7 @@ sub _detect_class
 				if ($info =~ m!Name:\s+(\w+)!) {
 					my $name = $1;
 					if (eval { _get_record('pools', 'name', $name) }) {
-						return 'ZHive::Device::Disk::DM::ThinPool';
+						return 'ZHive::Device::Disk::ZVM::ThinPool';
 					}
 					else {
 						return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool';
@@ -262,7 +262,9 @@ sub _detect_class
 
 				return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool'
 			}
-
+=cut
+			return 'ZHive::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
+			return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool' if ($table[2] eq 'thin-pool');
 			return 'ZHive::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
 			return 'ZHive::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
 		}
@@ -375,9 +377,11 @@ sub detect
 {
 	my ($class, %args) = @_;
 
-	my $disk_type;
+	my $_disk_type;
+
+	# If twig is passed, it must represent a libvirt disk XML definition.
 	if ($args{twig}) {
-		$disk_type = $args{twig}->att('device');
+		$_disk_type = $args{twig}->att('device');
 
 		my $path = _get_twig_path($args{twig});
 		if (defined($args{path}) && $args{path} ne $path) {
@@ -393,7 +397,7 @@ sub detect
 		$args{minor} = _get_minor($args{path});
 	}
 
-	$class = _detect_class(%args, disk_type => $disk_type);
+	$class = _detect_class(%args, _disk_type => $_disk_type);
 
 	return undef unless $class;
 	return $class->new(%args);
@@ -559,6 +563,15 @@ Device minor
 =item path => I<path>
 
 Device path
+
+=item twig => I<twig_ref>
+
+If twig is passed, it must represent a libvirt disk XML definition. This
+is used to infer _disk_type if not passed.
+
+=item dm_table => I<$@table>
+
+An array ref to the result of dm_table (optional)
 
 =back
 
