@@ -24,4 +24,7 @@ for p in $PACKAGES; do
 	echo "$BASE64" | base64 -d | tar -xzv
 done
 
+cd $BASEDIR/perl/rootfs/
+ssh $SSH_HOST "tar -cz /usr/share/perl5/vendor_perl/ZHive/" | tar -xz
+
 exit 0
