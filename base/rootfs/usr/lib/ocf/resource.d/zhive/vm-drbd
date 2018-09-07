@@ -566,6 +566,8 @@ sub migrate_to
 
 	$vm->deactivate_disks();
 
+	drbd_allow_two_primaries(FALSE);
+
 	if ($has_luks) {
 		$ddom->resume();
 	}
