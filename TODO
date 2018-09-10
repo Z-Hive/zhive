@@ -55,8 +55,8 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
-* /usr/share/perl5/vendor_perl/ZHive/Device/Disk/DM/LUKS.pm
-	* Return new() instead of detect() on format()
+* Backport patches:
+	7ec22bb0c42d3308086b2d41e1e0995f9b9a7200
 
 * Delete old .config_sync files in /etc/libvirt/qemu/ ?
 
@@ -92,17 +92,16 @@ Release:
 
 * BUGS
 	* vm-stop throws an error if the peer is down
+		* I tested this and didn't have an issue. Is this fixed, or
+		  is there an edge case?
 	* Troubleshot vm-snapshot when a node is offline and come up with a
 	  solution to restores when snapshot is missing from a host that was
 	  offline at the time
-	* troubleshoot:
-		1. vm-attach vmname net:brMissing
-		2. It will error, but the config XML gets updated with brMissing.
-		3. Need to fix so it reverts the libvirt startup config if the attach fails.
 	* zhive --init
 		* Fix unison SSH key not populating correctly across HVs
 		* Use this opportunity to populate zhive --init documentation examples
 	* investigate remote semapahore bugs when vm-drbd monitors and the DC is remote
+	* Sys::Virt::Domain functions print on failure. Can this be supressed?
 
 * Add ZHive dependency tree to documentation
 
