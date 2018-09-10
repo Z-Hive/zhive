@@ -981,6 +981,17 @@ sub _attach_devices
 		$device->pre_attach($self);
 		my $xml = $device->get_xml();
 
+		if ($is_active) {
+			try {
+				$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_LIVE);
+			};
+			catch {
+				my $e = $@;
+				$device->post_detach($self);
+				$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
+			};
+		}
+
 		try {
 			$dom->attach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 		};
@@ -989,17 +1000,6 @@ sub _attach_devices
 			$self->throw("Failed to attach device to $self->{vm_name}.");
 		};
 
-		if ($is_active) {
-			try {
-				$dom->attach_device($xml);
-			};
-			catch {
-				my $e = $@;
-				eval { $dom->detach_device($xml, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG); };
-				$device->post_detach($self);
-				$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
-			};
-		}
 		# Add the device to the end of the XML device list that is memory resident
 		# in the twig of $self to remain consistent with XML maintained by libvirt.
 		# This prevents us from having to reload the XML from libvirt. If there is
