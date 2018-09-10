@@ -24,8 +24,6 @@ use warnings;
 # You must use any package that is instantiated by the API.
 use ZHive::Exception;
 
-use JSON;
-
 our $AUTOLOAD;
 
 sub _class_vars
@@ -92,6 +90,8 @@ sub api_obj
 
 sub _deserialize
 {
+	require JSON;
+
 	my $self = shift;
 	my $json = shift;
 
@@ -99,7 +99,7 @@ sub _deserialize
 	undef $@;
 
 	try {
-		$h = from_json($json);
+		$h = JSON::from_json($json);
 	};
 	catch {
 		$self->throw("API client-side exception deserializing JSON: $json");
@@ -188,6 +188,8 @@ sub _instantiate_from_deserialized_hash
 }
 
 sub AUTOLOAD {
+	require JSON;
+
 	our $depth;	BEGIN { $depth = 0; }
 
 	$depth++;
@@ -215,7 +217,7 @@ sub AUTOLOAD {
 		return $object->$function(@_);
 	}
 
-	my $json = to_json(
+	my $json = JSON::to_json(
 		{
 			object		=> $object,
 			function	=> $function,

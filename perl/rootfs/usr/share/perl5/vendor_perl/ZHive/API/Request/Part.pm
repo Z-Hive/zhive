@@ -21,8 +21,6 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
-use JSON;
-
 our $AUTOLOAD;
 
 sub _class_vars

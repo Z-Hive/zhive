@@ -21,17 +21,18 @@ use parent 'ZHive::API';
 use warnings;
 use strict;
 
-use JSON;
 use Data::Dumper;
 use Sys::Hostname;
 
 sub _do_api_call
 {
+	require JSON;
+
 	my $self = shift;
 	my $json = shift;
 
 	my $single_request = 0;
-	my $request = from_json($json);
+	my $request = JSON::from_json($json);
 
 	my $object_list;
 	my $request_options;
@@ -140,11 +141,11 @@ sub _do_api_call
 	}
 
 	if ($single_request) {
-		return to_json($resp[0], { convert_blessed => 1 });
+		return JSON::to_json($resp[0], { convert_blessed => 1 });
 	}
 	else {
 		# This could be a single request in the multi-request format.
-		return to_json(\@resp, { convert_blessed => 1 });
+		return JSON::to_json(\@resp, { convert_blessed => 1 });
 	}
 }
 

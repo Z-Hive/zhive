@@ -26,7 +26,6 @@ use ZHive::Exception;
 
 use IO::Socket::UNIX;
 use IO::Select;
-use JSON;
 
 ################################################################################
 ### Overloaded Methods #########################################################
@@ -61,6 +60,8 @@ sub DESTROY
 # This will return an event if alert_rsc matches either of demo1 or test1
 sub waitfor
 {
+	require JSON;
+
 	my ($self, @args) = @_;
 
 	my $opts = {};
@@ -82,7 +83,7 @@ sub waitfor
 
 		if ($s->can_read(0)) {
 			my $event = <$fd>;
-			$event = from_json($event);
+			$event = JSON::from_json($event);
 
 			my $to_match = scalar(keys(%filter));
 			foreach my $k (keys(%filter)) {

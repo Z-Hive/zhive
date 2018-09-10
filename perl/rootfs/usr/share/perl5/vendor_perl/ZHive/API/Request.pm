@@ -25,7 +25,6 @@ use ZHive::Exception;
 use Scalar::Util 'refaddr';
 use Data::Dumper;
 use IO::Select;
-use JSON;
 
 use strict;
 use warnings;
@@ -313,9 +312,11 @@ sub has_result
 # Traverse the results and update the request references with those results.
 sub _process_json
 {
+	require JSON;
+
 	my ($self, $client, $json) = @_;
 
-	my $results = eval { from_json($json) } || [];
+	my $results = eval { JSON::from_json($json) } || [];
 
 	my $e;
 	my $i = 0;
@@ -347,9 +348,11 @@ sub _process_json
 
 sub _build_json
 {
+	require JSON;
+
 	my ($self, @args) = @_;
 
-	return to_json($self->_build_request(@args), { allow_blessed => 1, convert_blessed => 1 });
+	return JSON::to_json($self->_build_request(@args), { allow_blessed => 1, convert_blessed => 1 });
 }
 
 sub _build_request

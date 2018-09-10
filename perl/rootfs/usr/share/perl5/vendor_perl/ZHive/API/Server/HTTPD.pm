@@ -29,7 +29,6 @@ use ZHive::Exception;
 
 use HTTP::Daemon;
 use HTTP::Response;
-use JSON;
 
 sub _class_var_types
 {
