@@ -146,7 +146,7 @@ sub format
 		throw("Failed to write to configuration file $conf: $!");
 	}
 
-	return $class->detect(path => "/dev/mapper/$ll_dev_name-luks");
+	return $class->new(path => "/dev/mapper/$ll_dev_name-luks");
 }
 
 sub add_password
