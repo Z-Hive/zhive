@@ -57,6 +57,7 @@ Release:
 
 * Backport patches:
 	7ec22bb0c42d3308086b2d41e1e0995f9b9a7200
+	28d372a6eb6180b7fd199f4b773856bebcebbce1
 
 * Delete old .config_sync files in /etc/libvirt/qemu/ ?
 
