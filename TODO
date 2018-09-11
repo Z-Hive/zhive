@@ -95,7 +95,7 @@ Release:
 	* vm-stop throws an error if the peer is down
 		* I tested this and didn't have an issue. Is this fixed, or
 		  is there an edge case?
-	* Troubleshot vm-snapshot when a node is offline and come up with a
+	* Troubleshoot vm-snapshot when a node is offline and come up with a
 	  solution to restores when snapshot is missing from a host that was
 	  offline at the time
 	* zhive --init
