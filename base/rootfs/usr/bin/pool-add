@@ -156,7 +156,7 @@ sub get_meta_size
 		$meta_size = '16g';
 	}
 	else {
-		$meta_size = "${pool_size}g";
+		$meta_size = (${pool_size} * 1.1) . "g";
 	}
 
 	return $meta_size;

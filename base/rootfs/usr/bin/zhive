@@ -72,9 +72,7 @@ if (defined($opts{init})) {
 		exit 1;
 	}
 
-	if (!$opts{name}) {
-		$opts{name} = 'zhive';
-	}
+	$opts{name} //= 'zhive';
 
 	my $node = build_node_hash($opts{init});
 	my $host = $node->{ring0_addr};
@@ -120,7 +118,6 @@ if (defined($opts{add})) {
 	ZHive::Corosync::config_add_node($node);
 	ZHive::Corosync::reload();
 
-	my $ssh_dir = ZHive::Config->paths->varlib() . '/.ssh/';
 	my $coroconf = ZHive::Config->corosync->config();
 	my $authfile = ZHive::Config->corosync->authkey();
 

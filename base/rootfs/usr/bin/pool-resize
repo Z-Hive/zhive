@@ -63,27 +63,29 @@ foreach my $pool (@pools) {
 		next;
 	}
 
-	my $new_meta_size = $opts{meta_size};
-	if (!$new_meta_size) {
-		$new_meta_size = get_meta_size($new_size);
+	my $new_meta_size_g;
 
-		if (convert_units($new_meta_size, 'g') < $meta_size_g) {
-			next;
+	if ($opts{meta_size}) {
+		my $add = ($opts{meta_size} =~ s/^\+//);
+		$new_meta_size_g = convert_units($opts{meta_size}, 'g');
+
+		if ($add) {
+			$new_meta_size_g += $meta_size_g;
 		}
 	}
 	else {
-		my $new_meta_size_g = convert_units($new_meta_size, 'g');
-		if ($new_meta_size =~ s/^\+//) {
-			$new_meta_size = $meta_size_g + $new_meta_size_g;
-			$new_meta_size .= 'g';
-		}
-
-		if ($new_meta_size_g > 16) {
-			$new_meta_size = '16g';
-		}
+		$new_meta_size_g = convert_units(get_meta_size($new_size), 'g');
 	}
 
-	$tmeta->resize($new_meta_size);
+	if ($new_meta_size_g < $meta_size_g) {
+		next;
+	}
+
+	if ($new_meta_size_g > 16) {
+		$new_meta_size_g = 16;
+	}
+
+	$tmeta->resize($new_meta_size_g . 'g');
 }
 
 exit 0;
@@ -99,7 +101,11 @@ sub get_meta_size
 		$meta_size = '16g';
 	}
 	else {
-		$meta_size = "${pool_size}g";
+		# Pool size in terabytes * 1.1 is a good estimation for meta size in gigabytes.
+		# This comes from the 64k max allocation of 16g / 15.81t =~ 1.02 (g/t).
+		# We over-estimate 1.02 as 1.1.
+		# TODO: Scale this for chunk size
+		$meta_size = (${pool_size} * 1.1) . "g";
 	}
 
 	return $meta_size;
@@ -116,7 +122,7 @@ sub convert_units
 
 	my $c_unit = $size;
 	$c_unit =~ s/[0-9\.]+//g;
-	$size =~ s/[a-zA-z]//g;
+	$size =~ tr/0-9//cd;
 
 	# Assume bytes if missing
 	if ($unit eq '' || !defined($unit)) {
