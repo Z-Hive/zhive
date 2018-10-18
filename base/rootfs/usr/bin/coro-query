@@ -19,6 +19,8 @@
 use strict;
 use warnings;
 
+use ZHive::Corosync;
+
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
@@ -35,52 +37,24 @@ GetOptions(
 	"joined-node-count"	=> \$opts{joined_node_count},
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!open(IN, "corosync-cmapctl|")) {
-	print STDERR "Unable to run corosync-cmapctl: $!.\n";
-	exit 1;
-}
+my $tree = ZHive::Corosync::query();
 
-my $line;
-my %tree;
-while (defined($line = <IN>)) {
-	chomp($line);
-
-	my ($key, $type, $value) = ($line =~ m/^(\S+) (\S+) = (.+)$/);
-
-	my @tree = split(/\./, $key);
-
-	my $t = \%tree;
-
-	while (@tree) {
-		my $k = shift @tree;
-
-		if (@tree == 0) {
-			$t->{$k} = $value;
-		}
-		else {
-			$t->{$k} = {} unless defined($t->{$k});
-			$t = $t->{$k};
-		}
-	}
-}
-close(IN);
-
-if (! defined($tree{nodelist}{node})) {
+if (! defined($tree->{nodelist}{node})) {
 	print STDERR "Cannot find node list. Is Corosync running?\n";
 	exit 1;
 }
 
 my $node_id;
 if ($opts{cfg_node_count}) {
-	print scalar(keys %{ $tree{nodelist}{node} }) . "\n";
+	print scalar(keys %{ $tree->{nodelist}{node} }) . "\n";
 }
 elsif ($opts{joined_node_count}) {
-	my $members = $tree{runtime}{totem}{pg}{mrp}{srp}{members};
+	my $members = $tree->{runtime}{totem}{pg}{mrp}{srp}{members};
 	my $count = scalar(grep { $_->{status} eq 'joined' } values %$members);
 	print "$count\n";
 }
 elsif ($opts{host}) {
-	my $nodes = $tree{nodelist}{node};
+	my $nodes = $tree->{nodelist}{node};
 	foreach my $k (keys %{ $nodes }) {
 		if (defined($nodes->{$k}->{ring0_addr}) && $nodes->{$k}->{ring0_addr} eq $opts{host}) {
 			$node_id = $nodes->{$k}->{nodeid};
@@ -94,8 +68,8 @@ elsif ($opts{host}) {
 	}
 
 	if (defined($opts{status})) {
-		if (defined($tree{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status})) {
-			print $tree{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status} . "\n";
+		if (defined($tree->{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status})) {
+			print $tree->{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status} . "\n";
 		}
 		else {
 			print STDERR "$opts{host}: Status unknown.\n";
@@ -108,7 +82,7 @@ elsif ($opts{host}) {
 	}
 }
 elsif ($opts{list_hosts}) {
-	my $nodes = $tree{nodelist}{node};
+	my $nodes = $tree->{nodelist}{node};
 	foreach my $k (keys %{ $nodes }) {
 		print "$nodes->{$k}->{ring0_addr}\n" if defined($nodes->{$k}->{ring0_addr});
 	}

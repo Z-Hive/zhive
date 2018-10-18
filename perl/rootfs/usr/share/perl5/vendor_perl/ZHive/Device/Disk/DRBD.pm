@@ -22,6 +22,7 @@ use strict;
 use warnings;
 
 use ZHive::Common qw/popen popen3 randbytes_base64/;
+use ZHive::Corosync;
 use ZHive::Exception;
 use ZHive::Config;
 use ZHive::API::Request;
@@ -902,6 +903,7 @@ sub ll_dev_snapshot
 	foreach my $host ($self->get_hosts()) {
 		next if $snap_local && $host ne $localhost;
 		next if $snap_remote && $host eq $localhost;
+		next if ! ZHive::Corosync::node_online($host);
 
 		$reqs{$host} //= ZHive::API::Request->new(host => $host);
 

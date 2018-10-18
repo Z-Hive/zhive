@@ -220,6 +220,70 @@ sub reload
 	}
 }
 
+sub node_online
+{
+	my $node = shift;
+
+	my $node_id;
+
+	my $cmap = query();
+
+	my $nodes = $cmap->{nodelist}{node};
+	foreach my $i (keys %{ $nodes }) {
+		if (defined($nodes->{$i}->{ring0_addr}) && $nodes->{$i}->{ring0_addr} eq $node) {
+			$node_id = $nodes->{$i}->{nodeid};
+			last;
+		}
+	}
+
+	if (! defined($node_id)) {
+		throw("Unable to determine node ID for $node. Is it a member of Corosync?");
+	}
+
+	my $status = $cmap->{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status};
+
+	if (defined($status) && $status eq 'joined') {
+		return 1;
+	}
+	else {
+		return 0;
+	}
+}
+
+sub query
+{
+	if (! open(IN, "corosync-cmapctl|")) {
+		throw("Unable to run corosync-cmapctl: $!");
+	}
+
+	my $line;
+	my %cmap;
+	while (defined($line = <IN>)) {
+		chomp($line);
+
+		my ($key, $type, $value) = ($line =~ m/^(\S+) (\S+) = (.+)$/);
+
+		my @cmap = split(/\./, $key);
+
+		my $t = \%cmap;
+
+		while (@cmap) {
+			my $k = shift @cmap;
+
+			if (@cmap == 0) {
+				$t->{$k} = $value;
+			}
+			else {
+				$t->{$k} = {} unless defined($t->{$k});
+				$t = $t->{$k};
+			}
+		}
+	}
+	close(IN);
+
+	return \%cmap;
+}
+
 
 ################################################################################
 ### Class Internal Methods #####################################################

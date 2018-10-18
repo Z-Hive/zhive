@@ -93,7 +93,7 @@ start()
 	. /etc/zhive/functions
 
 
-	perl -MZhive -e 'ZHive::semaphore_init()'
+	perl -MZHive -e 'ZHive::semaphore_init()'
 
 	zhive --check
 
