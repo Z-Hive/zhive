@@ -628,7 +628,7 @@ sub drbd_revert
 			$self->throw("Cannot revert $name because it is primary.");
 		}
 
-		# Somehow assert that $lv_local is defined before issuing the rename.
+		# TODO: Somehow assert that $lv_local is defined before issuing the rename.
 		my $lv_local = $req_local->add('ZHive::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
 
 		my $drbd_local = $req_local->add($drbd);
