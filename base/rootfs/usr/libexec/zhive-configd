@@ -42,7 +42,7 @@ while (1) {
 			die "Unexpected exit of inotifywait";
 		}
 
-		if ($event =~ m!$qemu_dir MOVED_TO ([^\.]+)\.xml!) {
+		if ($event =~ m!$qemu_dir MOVED_TO ([a-zA-Z][a-zA-Z0-9.-]*)\.xml!) {
 			$vms_to_update{$1}++ unless skip_vm_update($1, $qemu_dir);
 		}
 	}
@@ -75,6 +75,8 @@ sub skip_vm_update
 {
 	my ($vm_name, $qemu_dir) = @_;
 
+	# To prevent recursive syncing, vm-config-sync will write a config_sync
+	# file to signal us that we should not update the timestamp on the VM.
 	my $filename = "$qemu_dir/$vm_name.xml.config_sync";
 	if (-e $filename) {
 		unlink($filename);
