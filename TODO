@@ -99,14 +99,8 @@ Release:
 
 
 * BUGS
-	* Troubleshoot vm-snapshot when a node is offline and come up with a
-	  solution to restores when snapshot is missing from a host that was
-	  offline at the time
-		* vm-stop throws an error if the peer is down
-	  	* Implement ZHive::Corosync::query from coro-query
-		* Updated DRBD::ll_dev_snapshot to bypass offline hosts
-		* Update vm-revert to support reverting vm-snapshot with only 1 snapshot
-		* Implemenet local-only for vm-revert
+	* Update vm-revert to support reverting vm-snapshot with only 1 snapshot
+	* Implemenet local-only for vm-revert
 	* investigate remote semapahore bugs when vm-drbd monitors and the DC is remote
 	* zhive --init
 		* Fix unison SSH key not populating correctly across HVs
