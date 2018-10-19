@@ -55,12 +55,13 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Verify single node poweroff shuts down gracefully
+	* Check depedency order in systemd to keep ssh open until they are down
+
 * Backport patches:
 	7ec22bb0c42d3308086b2d41e1e0995f9b9a7200
-	28d372a6eb6180b7fd199f4b773856bebcebbce1
-	a53490ced8a982f3dca6e19cd1694ccdd5467e09
 
-* Get vm-clone patch from whm1.websurgenow.com
+* Get vm-clone patch from hv1-ws.websurgenow.com
 
 * Review pool-add and pool-resize
 	* Move convert_units to common
@@ -99,13 +100,14 @@ Release:
 
 
 * BUGS
+	* investigate remote semapahore bugs when vm-drbd monitors and the DC is remote
+		* Verify that when the semaphore is fixed, HVs booted at the same time don't race to unstandby
 	* Update vm-revert to support reverting vm-snapshot with only 1 snapshot
 	* Implemenet local-only for vm-revert
-	* investigate remote semapahore bugs when vm-drbd monitors and the DC is remote
 	* zhive --init
 		* Fix unison SSH key not populating correctly across HVs
 		* Use this opportunity to populate zhive --init documentation examples
-	* drbdresize -L16g: validate input
+	* drbd resize -L16g: validate input
 		Use of uninitialized value $stdout in string ne at /usr/bin/redmirror-api line 396.
 		Failed to resize logical volume locally for DRBD resource backup2.ewheeler.net_59.
 
