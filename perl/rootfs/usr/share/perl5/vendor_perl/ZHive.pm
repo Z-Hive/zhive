@@ -301,7 +301,7 @@ sub drbd_add
 
 		my $drbd_local = $drbd_req_local->add($drbd);
 
-		$drbd_local->init();
+		$drbd_local->init() unless $opts->{from_snapshot};
 		$drbd_local->up_noconnect();
 		$drbd_local->disk_options('disk-flushes' => 'no', 'md-flushes' => 'no');
 
@@ -310,7 +310,7 @@ sub drbd_add
 
 			my $drbd_remote = $drbd_req_remote->add('ZHive::Device::Disk::DRBD')->get_drbd_by_name($name);
 
-			$drbd_remote->init();
+			$drbd_remote->init() unless $opts->{from_snapshot};
 			$drbd_remote->up_noconnect();
 			$drbd_remote->disk_options('disk-flushes' => 'no', 'md-flushes' => 'no');
 
@@ -318,10 +318,15 @@ sub drbd_add
 			$drbd_local->connect('ping-timeout' => 1);
 			$drbd_remote->connect('ping-timeout' => 1);
 
-			$drbd_local->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
-			$drbd_remote->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
-
-			$drbd_local->new_current_uuid();
+			if ($opts->{from_snapshot}) {
+				$drbd_local->waitfor(pdsk => 'UpToDate', disk => 'UpToDate', cstate => 'Connected');
+				$drbd_remote->waitfor(pdsk => 'UpToDate', disk => 'UpToDate', cstate => 'Connected');
+			}
+			else {
+				$drbd_local->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
+				$drbd_remote->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
+				$drbd_local->new_current_uuid();
+			}
 
 			# Revert any settings to those specified by the config.
 			$drbd_remote->adjust();
@@ -622,7 +627,7 @@ sub drbd_revert
 			$self->throw("Cannot revert $name because it is primary.");
 		}
 
-		# TODO: Somehow assert that $lv_local is defined before issuing the rename.
+		# Somehow assert that $lv_local is defined before issuing the rename.
 		my $lv_local = $req_local->add('ZHive::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
 
 		my $drbd_local = $req_local->add($drbd);
