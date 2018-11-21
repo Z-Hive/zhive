@@ -55,6 +55,15 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+
+* vm-migrate
+	* should throw if destination is standby.
+	* should poll if the destination is not local
+	* Add support for tcp-tunnel config option. (don't use Sys::Virt::Domain::MIGRATE_PEER2PEER or Sys::Virt::Domain::MIGRATE_TUNNELLED)
+
+* Test virsh shutdown several times and see what breaks and then try to shutdown hypervisor when it is the last one up
+* Lock on lvcreate, lvresize and lvremove
+
 * Verify single node poweroff shuts down gracefully
 	* Check depedency order in systemd to keep ssh open until they are down
 
