@@ -58,7 +58,7 @@ sub _class_api_methods
 sub _class_vars_serializable
 {
 	return {
-		vm_name				=> 'hostname_t',
+		vm_name				=> 'name_t',
 		vm_assignment		=> 'hostname_t',
 		vm_location			=> 'hostname_t',
 		vm_running			=> 'int_t',
