@@ -48,6 +48,7 @@ sub _class_var_types
 			# url_t from https://mathiasbynens.be/demo/url-regex using @gruber v1
 			url_t					=> qr(^\b(([\w-]+://?|www[.])[^\s()<>]+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))$)i,
 			name_t					=> qr(^[a-zA-Z0-9_.-]+$),
+			vm_name_t				=> qr(^[a-zA-Z][a-zA-Z0-9_.-]+$),
 			size_t					=> qr(^[1-9][0-9.]*[bBsSkKmMgGtTpPeE]$),
 			hostname_t				=> qr(^[a-zA-Z][a-zA-Z0-9.-]*$),
 			ip4_t					=> qr(^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$),
