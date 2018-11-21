@@ -464,7 +464,12 @@ sub stop
 		}
 		else {
 			$vm->deactivate_disks();
-			$vm->snapshot(tag => 'on-stop');
+			try {
+				$vm->snapshot(tag => 'on-stop');
+			};
+			catch {
+				$ocf->log(OCF::WARN, STDERR $@->{message});
+			};
 		}
 
 		return OCF::SUCCESS
