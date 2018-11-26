@@ -468,7 +468,7 @@ sub stop
 				$vm->snapshot(tag => 'on-stop');
 			};
 			catch {
-				$ocf->log(OCF::WARN, STDERR $@->{message});
+				$ocf->log(OCF::WARN, $@->{message});
 			};
 		}
 
