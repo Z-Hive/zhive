@@ -159,6 +159,10 @@ sub list
 		throw("tag is required when using exclude_newest");
 	}
 
+	if ($args{name} =~ m!^\@!) {
+		throw("Groups are not supported: $args{name}");
+	}
+
 	my $dir = ZHive::Config->paths->snapshots();
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 

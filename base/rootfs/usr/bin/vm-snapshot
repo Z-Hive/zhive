@@ -25,7 +25,7 @@ use ZHive::Date::Partial;
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
-my (%opts, %list_opts, $delete, $list, $quiet);
+my (%opts, %list_opts, $delete, $list, $quiet, $force);
 GetOptions(
 	"date|d=s"				=> sub { $opts{date} = ZHive::Date->new(date => $_[1]) },
 	"tag|t=s"				=> \$opts{tag},
@@ -42,13 +42,14 @@ GetOptions(
 	"list|l"				=> \$list,
 	"quiet|q"				=> \$quiet,
 	"delete"				=> \$delete,
+	"force"					=> \$force,
 
 	"help|h"				=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 
 	"debug|D"	=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (! @ARGV && ! $list) {
+if (! @ARGV && ! $list && ! $delete) {
 	pod2usage(-verbose => 1, -output => \*STDERR) unless $quiet;
 	exit 1;
 }
@@ -60,8 +61,8 @@ if (@ARGV && $list_opts{name} && ($list || $delete)) {
 
 my $exit = 0;
 
-if ($delete && !$opts{tag}) {
-	print STDERR "You must specify --tag when using --delete.\n" unless $quiet;
+if ($delete && !$opts{tag} && !$force) {
+	print STDERR "You must specify --force if you want to use delete without --tag.\n" unless $quiet;
 	exit 1;
 }
 
@@ -134,6 +135,8 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
   --deadline                 Number of minutes to spread out snapshots.
   --list|-l                  List snapshots rather than creating them.
   --delete                   Delete snapshots rather than create them.
+  --force                    Used in conjunction with --delete to force
+                             deletion to continue without --tag.
   --name|n            <name> Name of the VM for which to list/delete
                              snapshots.
   --date-min|-m       <date> Early snapshot date to list/delete.
