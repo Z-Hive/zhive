@@ -55,6 +55,7 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* reload zhive-apid when zhive.conf changes
 
 * vm-migrate
 	* should throw if destination is standby.
