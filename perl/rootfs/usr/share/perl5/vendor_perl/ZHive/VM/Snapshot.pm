@@ -159,7 +159,7 @@ sub list
 		throw("tag is required when using exclude_newest");
 	}
 
-	if ($args{name} =~ m!^\@!) {
+	if (defined($args{name}) && $args{name} =~ m!^\@!) {
 		throw("Groups are not supported: $args{name}");
 	}
 

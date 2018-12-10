@@ -385,6 +385,7 @@ sub drbd_import
 	}
 
 	my $pool_local = $self->get_pool($opts->{local_pool});
+	my $vg_local = $pool_local->get_vg();
 	my $req_remote = ZHive::API::Request->new(host => $remote_host);
 	my $drbd_list = $req_remote->add($self)->drbd_list(@drbd_names);
 
@@ -413,7 +414,7 @@ sub drbd_import
 			next;
 		}
 
-		my $ll_dev_local = ZHive::Device::Disk::DM::LVM->lv_list(lv_name => $name);
+		my $ll_dev_local = ZHive::Device::Disk::DM::LVM->lv_list(lv_name => $name, vg_name => $vg_local->get_name());
 
 		my $ll_dev_exists;
 		if ($ll_dev_local) {
