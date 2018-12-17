@@ -1,0 +1,66 @@
+#!/usr/bin/perl
+
+package My::Pod;
+
+use strict;
+use warnings;
+ 
+use base 'Pod::Simple::XHTML';
+
+sub resolve_man_page_link {
+	my ($self, $link) = @_;
+
+	my ($page, $section) = $link =~ m!^([^(]+)\((\d+)\)!;
+	return "file:///tmp/t/$page.html";
+}
+
+# $self
+# 'default_title' => 'ZHive',
+# 'source_filename' => '/usr/src/zhive-git/perl/rootfs/usr/share/perl5/vendor_perl/ZHive.pm',
+sub resolve_pod_page_link {
+	my ($self, $class, $anchor) = @_;
+
+	$class //= '';
+
+	if ($anchor) {
+		$anchor = "#$anchor";
+	}
+	else {
+		$anchor = '';
+	}
+
+	# default_title contains the class, so we create the same number of ../'s as there are ::'s
+	# It might be better to use source_filename and decent until the directory matches default_title.
+	my $n = 0;
+	while ($self->{default_title} =~ /::/g) {
+		$n++;
+	}
+
+	if ($class =~ /^ZHive/) {
+		$class =~ s{::}{/}g;
+		return ("../"x$n) . "$class.html";
+	}
+
+	return $self->SUPER::resolve_pod_page_link($class, $anchor);
+}
+ 
+1;
+
+package main;
+
+use strict;
+use warnings;
+
+use Pod::Simple::HTMLBatch;    
+use Pod::Simple::XHTML;
+
+my $convert = Pod::Simple::HTMLBatch->new;
+$convert->html_render_class('My::Pod');
+$convert->add_css('https://metacpan.org/_assets/24fdf32c61a50bb7ac9aa589d956d3a1a6c41a2e.css');
+$convert->css_flurry(0);
+$convert->javascript_flurry(0);
+$convert->index(1);
+$convert->contents_file(0);    
+$convert->batch_convert('./perl/rootfs/usr/share/perl5/vendor_perl', './html');
+
+1;
