@@ -43,3 +43,65 @@ echo
 echo === Unconfigured ===
 drbd-overview | grep 'Unconfigured'
 "
+
+exit 0
+
+cat <<EOT
+=head1 NAME
+
+drbd-watch
+
+
+=head1 SYNOPSIS
+
+drbd-watch N
+
+Example: drbd-watch 2
+
+The above will run drbd-watch, refreshing every 2 seconds
+
+
+=head1 DESCRIPTION
+
+Watch the status of in-process DRBD operations such as syncing and
+verifying. Also display DRBDs that are in an unusual state such as
+disconnected or diskless.
+
+
+=head1 ARGUMENTS
+
+N - The frequence in seconds to refresh the output
+
+=head1 SEE ALSO
+
+L<zhive(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
+L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>,
+L<drbd-reconnect(8)>, L<drbd-resize(8)>, L<drbd-revert(8)>,
+L<drbd-snapshot(8)>, L<ZHive(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of ZHive.
+
+ZHive is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+ZHive is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with ZHive. If not, see <http://www.gnu.org/licenses/>.
+EOT
