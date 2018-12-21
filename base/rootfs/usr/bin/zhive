@@ -538,6 +538,13 @@ you have a network bridge on both hypervisors named C<br0>.
 
 =head3 Add virtual machine
 
+You can use vm-add to add a virtual machine. Here is a simple example:
+
+C<vm-add --name virt1 --memory 2048 --add-disk 20g interface:bridge=br0>
+
+For more options, see L<vm-add(8)>.
+
+
 =head3 Add virtual machine with multiple disk
 
 =head3 Add disk to existing virtual machine
@@ -720,7 +727,7 @@ L<drbd-reconnect(8)>, L<drbd-resize(8)>, L<drbd-revert(8)>,
 L<drbd-snapshot(8)>, L<drbd-watch(8)>, L<fsync(8)>, L<hv-list(8)>,
 L<hv-manage(8)>, L<hv-standby(8)>, L<hv-start(8)>, L<hv-stop(8)>,
 L<hv-unstandby(8)>, L<lv-list(8)>, L<lv-snapshot(8)>, L<pcs-watch(8)>,
-L<pv-init(8)>, L<qcow-import(8)>, L<zhive-api(8)>, L<vlan-add(8)>,
+L<pv-init(8)>, L<zhive-api(8)>, L<vlan-add(8)>,
 L<vm-add(8)>, L<vm-assign(8)>, L<vm-attach(8)>, L<vm-attr(8)>,
 L<vm-cdrom(8)>, L<vm-cleanup(8)>, L<vm-clone(8)>, L<vm-config(8)>,
 L<vm-delete(8)>, L<vm-detach(8)>, L<vm-device(8)>, L<vm-floppy(8)>,
