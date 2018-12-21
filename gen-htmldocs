@@ -7,11 +7,41 @@ use warnings;
  
 use base 'Pod::Simple::XHTML';
 
+use File::Glob ':bsd_glob';
+
 sub resolve_man_page_link {
-	my ($self, $link) = @_;
+	my ($self, $link, $file) = @_;
 
 	my ($page, $section) = $link =~ m!^([^(]+)\((\d+)\)!;
-	return "file:///tmp/t/$page.html";
+
+	my $prefix;
+	my $depth = 0;
+	if ($self->{default_title} =~ /^ZHive/) {
+		while ($self->{default_title} =~ /::/g) {
+			$depth++;
+		}
+		$prefix = "../"x$depth . "../man/man$section";
+	}
+	else {
+		$depth = 2;
+		$prefix = "../man$section";
+	}
+
+	my $page_link = '';
+	if (bsd_glob("*/*/usr/bin/$page") || bsd_glob("*/*/usr/libexec/$page")) {
+		$page_link = "$prefix/$page.html";
+	}
+	else {
+		if ($page =~ m!^ZHive!) {
+			$page_link = "../"x$depth . "perl/$page.html";
+			$page_link =~ s!::!/!g;
+		}
+		else {
+			$page_link = "https://linux.die.net/man/$section/$page";
+		}
+	}
+
+	return $page_link;
 }
 
 # $self
@@ -51,8 +81,8 @@ package main;
 use strict;
 use warnings;
 
-use Pod::Simple::HTMLBatch;    
-use Pod::Simple::XHTML;
+use Pod::Simple::HTMLBatch;
+use File::Glob ':bsd_glob';
 
 my $convert = Pod::Simple::HTMLBatch->new;
 $convert->html_render_class('My::Pod');
@@ -61,6 +91,59 @@ $convert->css_flurry(0);
 $convert->javascript_flurry(0);
 $convert->index(1);
 $convert->contents_file(0);    
-$convert->batch_convert('./perl/rootfs/usr/share/perl5/vendor_perl', './html');
+$convert->batch_convert('./perl/rootfs/usr/share/perl5/vendor_perl', './html/perl');
+
+my @files;
+# We have to glob in this order, because there is a /usr/libexec/zhive that does not have documentation.
+# This should be renamed at some point
+push(@files, bsd_glob("*/*/usr/libexec/*"), bsd_glob("*/*/usr/bin/*"));
+
+mkdir("html/man");
+mkdir("html/man/man8");
+foreach my $file (@files) {
+	my $filename = $file;
+	$filename =~ s!^.*/!!;
+	my $html;
+	my $pod = My::Pod->new();
+
+	$pod->index(1);
+	$pod->anchor_items(1);
+	$pod->output_string(\$html);
+	$pod->default_title($file);
+	$pod->html_header_tags('<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" /><link rel="stylesheet" title="24fdf32c61a50bb7ac9aa589d956d3a1a6c41a2e" type="text/css" href="https://metacpan.org/_assets/24fdf32c61a50bb7ac9aa589d956d3a1a6c41a2e.css" media="all" >');
+	$pod->parse_file($file);
+	open(my $fh, '>', "html/man/man8/$filename.html")
+		or die "html/man/man8/$filename.html: $!";
+	print $fh "$html\n";
+	close($fh);
+}
+
+my $fh;
+open($fh, '>', "html/index.html");
+print $fh "<html>
+<frameset cols=\"20%,80%\">
+<frame src=\"nav.html\"/>
+<frame src=\"man/man8/zhive.html\" name=\"main\"/>
+</frameset>
+</html>\n";
+close($fh);
+
+open($fh, '>', "html/nav.html");
+print $fh "<html>\n";
+
+my @pages = `find html -type f |grep -v nav.html |grep -v index.html |sort`;
+chomp(@pages);
+
+for my $p (@pages) {
+	$p =~ s!^html/!!;
+	my $title = $p;
+	$title =~ s!\.html$!!;
+	$title =~ s!^(man/man\w*|perl)/!!;
+	$title =~ s!/!::!g;
+
+	print $fh "<a href=\"$p\" target=\"main\">$title</a><br/>\n";
+}
+
+close($fh);
 
 1;
