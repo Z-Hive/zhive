@@ -540,16 +540,32 @@ you have a network bridge on both hypervisors named C<br0>.
 
 You can use vm-add to add a virtual machine. Here is a simple example:
 
-C<vm-add --name virt1 --memory 2048 --add-disk 20g interface:bridge=br0>
+  vm-add --name virt1 --memory 2048 --add-disk 20g
 
 For more options, see L<vm-add(8)>.
 
 
 =head3 Add virtual machine with multiple disk
 
+To add a virtual machine with multiple disks, specify --add-disk for as
+many disks as you wish to add:
+
+  vm-add --name virt1 --memory 2048 --add-disk 12g --add-disk 20g
+
+
 =head3 Add disk to existing virtual machine
 
+  vm-attach virt1 disk:/path/to/disk
+
+Note that you will need to create a disk before attaching it. See
+L<drbd-add> for more details.
+
+
 =head3 Add network to existing virtual machine
+
+  vm-attach virt1 interface:bridge=br0
+
+Note that the bridge must already exist.
 
 
 =head1 HYPERVISOR SETTINGS
@@ -561,7 +577,7 @@ GRUB boot menu with the operating systems that are bootable. This
 is useful for systems that dual boot different operating systems,
 but unfortunately it can corrupt guest virtual machines since it will
 attempt to mount their volumes while they are running. Thus, when you call
-`zhive --init` or `zhive --add`, it will disable the OS prober on
+C<zhive --init> or C<zhive --add>, it will disable the OS prober on
 the appropriate host. In addition, a warning is generated if OS prober
 is found to be enabled when ZHive starts.
 
@@ -672,14 +688,14 @@ the vm-config-sync cron job (ZHive::VM::config_sync) will create
 can ignore that particular Libvirt XML update caused by Libvirt define.
 
 Because we are using inotify to propagate the configuration,
-configurations remain in sync whether a user uses `virsh edit` or any
+configurations remain in sync whether a user uses C<virsh edit> or any
 of the built-in ZHive tools.
 
 
-=head2 Pacemaker node names must exactly match `hostname` on each host
+=head2 Pacemaker node names must exactly match C<hostname> on each host
 
 We use Sys::Hostname to check the identify of the host running code. If
-the node name differs from `hostname`, then places in the code that make
+the node name differs from C<hostname>, then places in the code that make
 this assumption will fail.
 
 
@@ -715,11 +731,11 @@ restricted only to run /usr/bin/zhive-api.
 
 =head2 Booting a single hypervisor when its peer is unavailable
 
-Force the hypervisor to start by running `hv-start --force` on the
+Force the hypervisor to start by running C<hv-start --force> on the
 local node.
 
 
-=head1 SEE ALSO
+=head1 SEE  ALSO
 
 L<coro-query(8)>, L<drbd-add(8)>, L<drbd-clone(8)>, L<drbd-delete(8)>,
 L<drbd-get-vm(8)>, L<drbd-import(8)>, L<drbd-list(8)>,
