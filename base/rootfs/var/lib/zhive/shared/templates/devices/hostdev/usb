@@ -1,6 +1,6 @@
 <hostdev mode='subsystem' type='usb' managed='yes'>
 	<source>
-		<vendor id='0x${vendor|arg0}'/>
-		<product id='0x${product|arg1}'/>
+	?{vendor}	<vendor id='0x${vendor|arg0}'/>	<product id='0x${product|arg1}'/>
+	?{bus}	    <address bus='${bus}' device='${device}'/>
 	</source>
 </hostdev>
