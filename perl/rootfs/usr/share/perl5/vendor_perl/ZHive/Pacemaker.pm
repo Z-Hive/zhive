@@ -116,22 +116,8 @@ sub resource_attr
 	my $type = $opts{type};
 	my $key = $opts{key};
 
-	my $xml;
-	if (defined($opts{_attr_hash})) {
-		$xml = $opts{_attr_hash};
-	}
-	else {
-		my $err;
-		popen3([ qw/crm_resource --query-xml -r/, $res ], undef, \$xml, \$err);
-		if (($? >> 8) != 0) {
-			$xml //= '';
-			$err //= '';
-			throw("$err: $xml");
-		}
-
-		$xml =~ s/^\s*[^<]+//s;
-		$xml = XML::LibXML::Simple::XMLin($xml, ForceArray => [ 'nvpair', 'op' ]);
-	}
+	my $xml = _parse_xml();
+	$xml = $xml->{configuration}->{resources}->{primitive}->{$res};
 
 	if ($type eq 'meta') {
 		$xml = $xml->{meta_attributes}->{nvpair};
@@ -215,6 +201,35 @@ sub _get_dc_semaphore
 	}
 
 	return $s;
+}
+
+sub _parse_xml
+{
+	require XML::LibXML::Simple;
+
+	return XML::LibXML::Simple::XMLin(
+			_get_cib_xml(),
+			ForceArray => [
+				'rsc_location', 'nvpair', 'op', 'primitive'
+			]
+		);
+}
+
+sub _get_cib_xml
+{
+	my $dest = shift;
+
+	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
+	# cibadmin is faster. If this diverges, replace cibadmin with `pcs cluster cib`:
+	my $err;
+	my $result = popen3([ qw/cibadmin --local --query/ ], undef, $dest, \$err);
+	my $rc = $?;
+
+	if (($rc >> 8) != 0) {
+		throw("Unable to query local cib: $err");
+	}
+
+	return $result;
 }
 
 1;

@@ -82,7 +82,16 @@ sub DESTROY
 {
 	my $self = shift;
 
-	if ($self->{_semaphore}) {
+	# Here be dragons: This line must exist!
+	# There is some type of destroy race where if we do not attempt to modify the
+	# _semaphore hashref within this DESTROY function, the referenced _semaphore
+	# is destroyed before $self is destroyed, thus preventing us from calling _sem_up().
+	# This link may shed some light on the issue, though I do not believe it addresses
+	# it directly:
+	# https://www.perlmonks.org/?node_id=891177
+	$self->{_semaphore} //= undef;
+
+	if (defined($self->{_semaphore})) {
 		$self->_sem_up();
 	}
 
@@ -100,24 +109,13 @@ sub _sem_up
 {
 	my $self = shift;
 
+	if (! defined($self->{_semaphore})) {
+		$self->throw("_semaphore is not defined");
+	}
+
 	# Every up must delete the semaphore or destroy will up again
 	$self->{_semaphore}->up();
 	delete($self->{_semaphore});
-}
-
-sub _parse_xml
-{
-	require XML::LibXML::Simple;
-
-	my $self = shift;
-
-	$self->_init_tmpfile();
-	return XML::LibXML::Simple::XMLin(
-			$self->{_tmpfile},
-			ForceArray => [
-				'rsc_location', 'nvpair', 'op', 'primitive'
-			]
-		);
 }
 
 sub _init_tmpfile
@@ -131,17 +129,9 @@ sub _init_tmpfile
 	$self->{_semaphore} //= ZHive::Pacemaker::_get_dc_semaphore();
 	$self->{_semaphore}->down();
 
-	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
-	# cibadmin is faster. If this diverges, replace cibadmin with `pcs cluster cib`:
 	my ($fh, $filename) = tempfile();
-	my $err;
-	popen3([ qw/cibadmin --local --query/ ], undef, $fh, \$err);
-	my $rc = $?;
+	ZHive::Pacemaker::_get_cib_xml($fh);
 	close($fh);
-
-	if (($rc >> 8) != 0) {
-		$self->throw("Unable to query local cib: $err");
-	}
 
 	return $self->{_tmpfile} = $filename;
 }
@@ -157,31 +147,20 @@ sub pcs
 	return $self->add(@action);
 }
 
+sub resource_attr
+{
+	my $self = shift;
+	return ZHive::Pacemaker->resource_attr(@_);
+}
+
 sub location_info
 {
 	my $self = shift;
 
-	my $xml = $self->_parse_xml();
+	my $xml = ZHive::Pacemaker::_parse_xml();
 	my $rsc_locations = $xml->{configuration}->{constraints}->{rsc_location};
 
 	return ZHive::Pacemaker::_rsc_location_to_vm_host($rsc_locations);
-}
-
-sub resource_attr
-{
-	my ($self, %opts) = @_;
-
-	my $res = $opts{resource};
-
-	if (!defined($res)) {
-		$self->throw("Missing required argument 'resource'.");
-	}
-
-	my $xml = $self->_parse_xml();
-
-	my $attrs = $xml->{configuration}->{resources}->{primitive}->{$res};
-
-	return ZHive::Pacemaker->resource_attr(%opts, _attr_hash => $attrs);
 }
 
 1;
