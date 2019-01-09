@@ -1,21 +1,7 @@
 git clone https://github.com/novnc/noVNC.git /var/www/html/
 ln -s /var/www/html/ /usr/src/
 
-diff --git a/app/ui.js b/app/ui.js
-index 3c99beb..efb5cb5 100644
---- a/app/ui.js
-+++ b/app/ui.js
-@@ -155,7 +155,7 @@ const UI = {
-         UI.initSetting('port', port);
-         UI.initSetting('encrypt', (window.location.protocol === "https:"));
-         UI.initSetting('view_clip', false);
--        UI.initSetting('resize', 'off');
-+        UI.initSetting('resize', 'remote');
-         UI.initSetting('shared', true);
-         UI.initSetting('view_only', false);
-         UI.initSetting('show_dot', false);
-
-
+See `git status` on libertynaturals' mgmt VM and grab the Duet logos.
 
 yum install vim wget virt-manager tigervnc-server lightdm icewm novnc python-websockify numpy openvpn -y
 cp /lib/systemd/system/vncserver@.service /etc/systemd/system/vncserver@.service
