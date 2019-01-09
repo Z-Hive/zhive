@@ -55,6 +55,19 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* From LN install:
+	`zhive --name zhive --init` hung because crm_node -n was returning an error. starting pacemaker resolved this... dependency ordering issue?
+
+	When trying to add a VM before drbd-utils is installed:
+
+	~]# vm-add -n mgmt.libertynatural.com  -m 2048 -d 12g
+	Error: I/O error : Is a directory
+	./:1: parser error : Document is empty
+	^
+	New version of drbd84-utils is out, which removes drbd-overview and changes symlinks to /dev/drbd/by-res/vmname/0
+
+
+
 * reload zhive-apid when zhive.conf changes
 * ssh keys on new ZHive instance (check node attributes)
 * check destination pool size on pivot (require 10% free after pivot)
