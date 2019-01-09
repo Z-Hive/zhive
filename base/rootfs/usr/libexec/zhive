@@ -23,11 +23,11 @@ pre_start()
 		exit 1
 	fi
 
-	echo 'Waiting for Corosync membership.'
-	while ! crm_node -n &> /dev/null; do
+	echo 'Waiting for Corosync...'
+	while ! corosync-cfgtool -s &> /dev/null; do
 		sleep .1
 	done
-	echo 'Corosync membership established.'
+	echo 'Done.'
 
 	mkdir -p /var/run/zhive/
 	chmod 711 /var/run/zhive/

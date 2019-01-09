@@ -135,7 +135,7 @@ foreach my $pv (@pvs) {
 		}
 	}
 	if (! $found) {
-		print STDERR "$pv is not a physical volume inder $vgname.\n";
+		print STDERR "$pv is not a physical volume in $vgname.\n";
 		exit 1;
 	}
 
