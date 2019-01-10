@@ -175,7 +175,7 @@ sub new
 
 	my $conf = _clone_config($global_config);
 
-	if (-e $args{config_file}) {
+	if (-e $args{config_file} && -s $args{config_file}) {
 		my $file_conf = read_json($args{config_file});
 		_merge_config($file_conf, $conf);
 	}
