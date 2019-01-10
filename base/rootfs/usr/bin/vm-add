@@ -85,6 +85,11 @@ if (! defined($vm_opts{template}->{memory})) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
+if ($vm_opts{template}->{memory} !~ m!^\d+$!) {
+	print STDERR "Memory must be an integer (supplied value: '$vm_opts{template}->{memory}').\n";
+	exit 1;
+}
+
 my $sys_mem_mb = int(ZHive::Common::get_sys_mem_kb() / 1024);
 my $mem_max = int($sys_mem_mb * .8);
 
