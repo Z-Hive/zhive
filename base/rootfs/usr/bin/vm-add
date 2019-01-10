@@ -191,6 +191,7 @@ vm-add
 vm-add [options] [device1 [device2 ...]]
 
 Example: vm-add -n my_vm -m 1024 -d 10g interface:bridge=br0
+
 See L<vm-attach(8)> documentation for device definitions.
 
 
@@ -223,7 +224,7 @@ Add a virtual machine to be managed by ZHive
                                   See vm-snapshot -l for a list of snapshots.
   --type|-t       type:var=val,...
                     See /etc/zhive/templates/emulators/.
-                    Default is 'kvm', but you can create your own templates.\n"
+                    Default is 'kvm', but you can create your own templates.
                     For example, you might specify -t kvm/my_template:myvar=val
   --add-disk|-d   size[,type=disk_type[,var=val[,...]]]
                     See /etc/zhive/templates/devices/disk/.

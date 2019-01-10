@@ -74,7 +74,7 @@ sub get_attribute
 	my ($self, $attribute) = @_;
 
 	if (! $self->{hv_attributes}) {
-		$self->throw("Attributes are not defined for this object, use hv_list");
+		return undef;
 	}
 
 	return $self->{hv_attributes}->{$attribute};
