@@ -164,6 +164,23 @@ sub resource_attr
 ### Class Internal Methods #####################################################
 ################################################################################
 
+# Caller is responsible for holding the cluster-wide lock
+sub _crm_resource
+{
+	my ($class, @action) = @_;
+
+	my ($out, $err);
+	popen3([ 'crm_resource', @action ], undef, \$out, \$err);
+
+	if (($? >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		throw("Unable execute crm_resource '" . join(' ', @action) . "': $out: $err");
+	}
+
+	return $out;
+}
+
 # Convert the per-id keyed hash coming from cibadmin to a $h->{vm}->{host}->{*} hashref
 sub _rsc_location_to_vm_host
 {

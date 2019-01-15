@@ -43,6 +43,11 @@ sub add
 		shift(@action);
 	}
 
+	if ($action[0] eq 'resource' && $action[1] eq 'cleanup') {
+		push(@{ $self->{_to_cleanup} }, $action[2]);
+		return 1;
+	}
+
 	my $err;
 	popen3([ qw/pcs -f/, $self->{_tmpfile}, @action ], undef, \$err, \$err);
 	if (($? >> 8) != 0) {
@@ -68,6 +73,12 @@ sub commit
 
 	unlink($self->{_tmpfile});
 	delete($self->{_tmpfile});
+
+	if ($self->{_to_cleanup}) {
+		foreach my $vm (@{ $self->{_to_cleanup} }) {
+			ZHive::Pacemaker->_crm_resource('--resource', $vm, '--cleanup');
+		}	
+	}
 
 	$self->_sem_up();
 
