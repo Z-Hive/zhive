@@ -1,0 +1,9 @@
+# 150994944 is the vg metadata size from pvs -o pv_all -> PMdaSize
+
+#drbdadm down all
+#lvchange -an data
+#vgcfgbackup -f /tmp/pool0-current data
+#blkdiscard -z -l 150994944 /dev/vg/data-pv
+#pvscan --cache
+#pvcreate --uuid nocOg0-j6yE-46mt-bSuC-KgoS-geXO-SaKgmY --restorefile /tmp/pool0-current /dev/vg/data-pv --force --force
+#vgcfgrestore --file /tmp/pool0-current2 data --force

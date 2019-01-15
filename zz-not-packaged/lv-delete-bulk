@@ -1,0 +1,214 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use POSIX;
+use File::Temp qw/tempfile/;
+
+use Data::Dumper;
+
+my $vg = shift;
+my $pool = shift;
+my $regex = shift;
+
+if (! defined($vg) || !defined($pool) || ! defined($regex)) {
+	print STDERR "Usage: $0 volgroup pool regex\n";
+	exit 1;
+}
+
+my $vg_mapper_name = $vg;
+$vg_mapper_name =~ s/-/--/g;
+
+my $pool_mapper_name = $pool;
+$pool_mapper_name =~ s/-/--/g;
+
+my $dm_pool_name = "$vg_mapper_name-$pool_mapper_name-tpool";
+
+system(qw/lvchange -K -an/, $vg);
+if (($? >> 8) != 0) {
+	print STDERR "Failed to deactivate $vg: $!\n";
+	exit 1;
+}
+
+my $vol_meta = lv_meta_to_hash($vg);
+my $volumes = $vol_meta->{$vg}->{logical_volumes};
+
+system(qw/lvchange -ay/, "$vg/$pool");
+if (($? >> 8) != 0) {
+	print STDERR "Failed to activate $vg/$pool: $!\n";
+	exit 1;
+}
+
+foreach my $vol (keys $volumes) {
+	if ($vol =~ m!^$regex$!) {
+		if ($volumes->{$vol}->{segment_count} != 1) {
+			print STDERR "$vol has a segment_count > 1 - skipping.\n";
+			next;
+		}
+
+		my $dev_id = $volumes->{$vol}->{segment1}->{device_id};
+		if (! defined($dev_id) || $dev_id !~ m!^\d+$!) {
+			$dev_id //= '(undef)';
+			print STDERR "Device ID is either not defined or not an integer for $vol: '$dev_id'\n";
+			next;
+		}
+
+		system(qw(dmsetup message), $dm_pool_name, 0, "delete $dev_id");
+		if (($? >> 8) != 0) {
+			print STDERR "Failed to delete $vol, skipping: $!\n";
+			next;
+		}
+		delete($volumes->{$vol});
+	}
+}
+
+# Verify that no volume references an origin that we deleted
+foreach my $vol (keys $volumes) {
+	my $origin = $volumes->{$vol}->{segment1}->{origin};
+	if (defined($origin)) {
+		if (! defined($volumes->{$origin})) {
+			print STDERR "Removing reference to deleted origin '$origin' from volume '$vol'.\n";
+			delete($volumes->{$vol}->{segment1}->{origin});
+		}
+	}
+}
+
+my $lv_meta = hash_to_lv_meta($vol_meta);
+
+my ($fh, $file) = tempfile();
+print $fh $lv_meta;
+close($fh);
+
+print "$file\n";
+
+system("vgcfgrestore $vg --quiet --file $file --force");
+if (($? >> 8) != 0) {
+	print STDERR "Failed to restore $vg/$pool ($file): $!\n";
+	exit 1;
+}
+
+unlink($file);
+
+exit 0;
+
+############################################
+
+sub lv_meta_to_hash
+{
+	my $vg = shift;
+
+	my $o = '';
+	my $line;
+	my ($fh, $file) = tempfile();
+	close($fh);
+
+	system("vgcfgbackup $vg --quiet --file $file");
+
+	open($fh, '<', $file)
+		or die "Couldn't open $file: $!";
+
+	while (defined($line = <$fh>)) {
+		chomp($line);
+		next if not $line;
+		$line =~ s/\s*#.*$//;
+		$line =~ s/([^{\[])$/$1,/;
+		$line =~ s/=/=>/;
+		$line =~ s/(\S+) {/"$1" => {/;
+
+		$o .= $line;
+	}
+
+	close($fh);
+	unlink($file);
+
+	my $vol_meta = eval("{$o}") or die $@;
+	return $vol_meta;
+}
+
+sub hash_to_lv_meta
+{
+	my $h = shift;
+	our $tabs;
+	$tabs //= '';
+
+	my $ret = '';
+
+	if (!ref($h)) {
+		if ($h =~ m!^\d+$!) {
+			$ret .= "$h\n";
+		}
+		else {
+			$ret .= "\"$h\"\n";
+		}
+	}
+	elsif (ref($h) eq 'HASH') {
+		foreach my $key (keys(%$h)) {
+			if (ref($h->{$key}) eq 'HASH') {
+				$ret .= "$tabs$key {\n";
+			}
+			else {
+				$ret .= "$tabs$key = ";
+			}
+			$tabs = "$tabs\t";
+			$ret .= hash_to_lv_meta($h->{$key});
+			if (ref($h->{$key}) eq 'HASH') {
+				$ret .= "$tabs}\n";
+			}
+		}
+	}
+	elsif (ref($h) eq 'ARRAY') {
+		$ret .= '[' . join(',', map { if ($_ =~ m!^\d+$!) { $_ } else { "\"$_\"" } } @$h) . "]\n";
+	}
+	else {
+		print STDERR "Unsupported: " . ref($h) . "\n";
+		exit 1;
+	}
+
+	$tabs =~ s/\t//;
+
+	return $ret;
+}
+
+sub get_partition_start
+{
+	my ($dev, $part) = @_;
+
+	my $table = popen(qw/sfdisk -d/, $dev);
+	chomp($table);
+
+	foreach my $line (split("\n", $table)) {
+		if ($line =~ m!^$dev$part : start=\s*(\d+)!) {
+			return $1;
+		}
+	}
+
+	return 0;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
