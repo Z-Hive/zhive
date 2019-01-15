@@ -189,6 +189,30 @@ sub list
 	return sort(@ret);
 }
 
+sub get_snapshots_as_hash
+{
+	my @snapshots = ZHive::VM::Snapshot->list();
+
+	my $h;
+	foreach my $s (@snapshots) {
+		if (ref($s) ne 'ZHive::VM::Snapshot') {
+			throw("get_snapshots_as_hash: Received array with invalid object: " . ref($s));
+		}
+
+		my ($date, $tag, $name);
+		eval {
+			($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($s->snapshot_name());
+		};
+		if (! $date) {
+			next;
+		}
+
+		$h->{$date}->{$tag}->{$name} = $s->get_disk_hosts();
+	}
+
+	return $h;
+}
+
 sub set_name
 {
 	my ($self, $name) = @_;

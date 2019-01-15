@@ -2315,7 +2315,7 @@ sub _vm_list_match
 	my ($opt, $r) = @_;
 
 	return 0 unless defined($r);
-	return 0 unless ($r->{resource_agent} eq 'ocf::zhive:vm-drbd' || $r->{resource_agent} eq 'ocf::zhive:vm-drbd-dev');
+	return 0 unless $r->{resource_agent} eq 'ocf::zhive:vm-drbd';
 
 	return 0 if !$opt->{stopped} && $opt->{host} && !defined $r->{node}->{$opt->{host}};
 	return 0 if $opt->{started} && $r->{active} eq 'false';

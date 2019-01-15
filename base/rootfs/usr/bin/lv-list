@@ -22,12 +22,14 @@ use warnings;
 use ZHive::Date::Partial;
 use ZHive::Device::Disk;
 use ZHive::Device::Disk::DM::LVM;
+use ZHive::VM::Snapshot;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
+use Sys::Hostname;
 
 my %list_opts;
-my ($quiet, $exclude_newest, $show_all);
+my ($quiet, $exclude_newest, $show_all, $orphans);
 GetOptions(
 	"name|n=s"			=> \$list_opts{name},
 	"tag|t=s"			=> \$list_opts{tag},
@@ -36,6 +38,7 @@ GetOptions(
 	"date-max|M=s"		=> sub { $list_opts{date_max} = ZHive::Date::Partial->new(date => $_[1]) },
 	"within|w=s"		=> sub { $list_opts{date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
 	"exclude-newest|e=i"	=> \$exclude_newest,
+	"orphans|o"			=> \$orphans,
 	"all|a"				=> \$show_all,
 	"quiet|q"			=> \$quiet,
 
@@ -69,6 +72,10 @@ if ($exclude_newest &&
 $list_opts{path} = \@ARGV if @ARGV;
 my @lvs = ZHive::Device::Disk::DM::LVM->lv_list(%list_opts);
 
+if ($orphans) {
+	@lvs = get_orphans(@lvs);
+}
+
 if ($exclude_newest) {
 	my %h;
 	foreach my $lv (@lvs) {
@@ -96,6 +103,58 @@ foreach my $lv (@lvs) {
 }
 
 exit 0;
+
+sub get_orphans
+{
+	my @lvs = @_;
+
+	return () unless @lvs;
+
+	my @orphans;
+
+	my $hostname = hostname();
+
+	my $snapshots = ZHive::VM::Snapshot::get_snapshots_as_hash();
+
+	foreach my $lv (@lvs) {
+		my ($date, $tag, $lv_name);
+		eval {
+			($date, $tag, $lv_name) = ZHive::Device::Disk::_snapshot_name_parse($lv->get_name());
+		};
+		if (! $date) {
+			next;
+		}
+
+		my $tag_hash;
+		eval {
+			$tag_hash = $snapshots->{$date}->{$tag};
+		};
+
+		if (! $tag_hash) {
+			push(@orphans, $lv);
+			next;
+		}
+
+		my $orphan = 1;
+		foreach my $vm_name (keys($tag_hash)) {
+			my $exists = 0;
+			if ($tag_hash->{$vm_name}->{$lv_name}) {
+				if (grep( /^$hostname$/, @{ $tag_hash->{$vm_name}->{$lv_name} })) {
+					$exists = 1;
+					$orphan = 0;
+					last;
+				}
+			}
+			last if $exists;
+		}
+
+		if ($orphan) {
+			push(@orphans, $lv);
+		}
+	}
+
+	return @orphans;
+}
 
 __END__
 
@@ -130,6 +189,7 @@ List all LVs filtered by the provided arguments and options.
   --date-max|-M      <date>  Maximum date of snapshots to list.
   --within|-w     <seconds>  Sets --date-min to <seconds> ago.
   --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
+  --orphans|-o               Only list LVs that are not in a VM snapshot.
   --all|-a                   List all LVs in all VGs.
   --quiet|-q                 Supress output on success.
 
