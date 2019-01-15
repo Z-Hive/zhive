@@ -125,10 +125,7 @@ sub get_orphans
 			next;
 		}
 
-		my $tag_hash;
-		eval {
-			$tag_hash = $snapshots->{$date}->{$tag};
-		};
+		my $tag_hash = eval { $snapshots->{$date}->{$tag} };
 
 		if (! $tag_hash) {
 			push(@orphans, $lv);
@@ -139,7 +136,7 @@ sub get_orphans
 		foreach my $vm_name (keys($tag_hash)) {
 			my $exists = 0;
 			if ($tag_hash->{$vm_name}->{$lv_name}) {
-				if (grep( /^$hostname$/, @{ $tag_hash->{$vm_name}->{$lv_name} })) {
+				if (grep(/^$hostname$/, @{ $tag_hash->{$vm_name}->{$lv_name} })) {
 					$exists = 1;
 					$orphan = 0;
 					last;

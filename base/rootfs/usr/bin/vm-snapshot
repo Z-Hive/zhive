@@ -21,11 +21,14 @@ use warnings;
 
 use ZHive;
 use ZHive::Date::Partial;
+use ZHive::Device::Disk;
+use ZHive::Device::Disk::DM::LVM;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
+use Sys::Hostname;
 
-my (%opts, %list_opts, $delete, $list, $quiet, $force);
+my (%opts, %list_opts, $delete, $list, $orphans, $quiet, $force);
 GetOptions(
 	"date|d=s"				=> sub { $opts{date} = ZHive::Date->new(date => $_[1]) },
 	"tag|t=s"				=> \$opts{tag},
@@ -40,6 +43,7 @@ GetOptions(
 	"name|n=s"				=> \$list_opts{name},
 
 	"list|l"				=> \$list,
+	"orphans|o"				=> \$orphans,
 	"quiet|q"				=> \$quiet,
 	"delete"				=> \$delete,
 	"force"					=> \$force,
@@ -76,6 +80,10 @@ else {
 	@snapshots = ZHive::VM::Snapshot->list(%list_opts, %opts);
 }
 
+if ($orphans) {
+	@snapshots = get_orphans(@snapshots);
+}
+
 my $z = ZHive->new();
 if ($list) {
 	print join ("\n", @snapshots) . "\n";
@@ -100,6 +108,45 @@ else {
 }
 
 exit $exit;
+
+sub get_orphans
+{
+	my @snapshots = @_;
+
+	my $hostname = hostname();
+	my @lvs = ZHive::Device::Disk::DM::LVM->lv_list();
+
+	my @orphans;
+	my $h;
+	foreach my $lv (@lvs) {
+		my ($date, $tag, $lv_name) = eval { ZHive::Device::Disk::_snapshot_name_parse($lv->get_name()) };
+		if (! $date) {
+			next;
+		}
+
+		$h->{$date}->{$tag}->{$lv_name} = 1;
+	}
+
+	foreach my $snap (@snapshots) {
+		my $orphan = 0;
+		my $date = $snap->snapshot_date();
+		my $tag = $snap->snapshot_tag();
+		my $disks = $snap->get_disk_hosts();
+
+		foreach my $disk (keys($disks)) {
+			if (grep(/^$hostname$/, @{ $disks->{$disk} }) && ! $h->{$date}->{$tag}->{$disk}) {
+				$orphan = 1;
+				last;
+			}
+		}
+
+		if ($orphan) {
+			push(@orphans, $snap);
+		}
+	}
+
+	return @orphans;
+}
 
 __END__
 
@@ -134,6 +181,8 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
   --pause|-p                 Pause each VM while it is being snapshot.
   --deadline                 Number of minutes to spread out snapshots.
   --list|-l                  List snapshots rather than creating them.
+  --orphans|-o               List snapshots that are missing one or more
+                             LV snapshots.
   --delete                   Delete snapshots rather than create them.
   --force                    Used in conjunction with --delete to force
                              deletion to continue without --tag.
