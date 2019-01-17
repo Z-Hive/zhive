@@ -173,7 +173,9 @@ sub backtrace
 	my $self = shift;
 	my $fh = shift || \*STDERR;
 
-	foreach my $l (reverse @{ $self->{stack} }) {
+	my $msg = _build_stack();
+
+	foreach my $l (reverse @{ $msg }) {
 		print $fh "$l\n";
 	}
 }

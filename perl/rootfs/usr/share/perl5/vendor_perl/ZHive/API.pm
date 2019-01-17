@@ -119,6 +119,17 @@ sub _get_result_exception
 {
 	my ($self, $result) = @_;
 
+    if (defined($result)) {
+        eval {
+            my $a = $result->{exception};
+        };
+
+        if ($@) {
+            print STDERR "API.pm: _get_result_exception: '$result' is not a hash: $@\n";
+			ZHive::Exception::backtrace();
+        }
+    }
+
 	my $e;
 	if ($result->{exception}) {
 		$e = $self->_instantiate_from_deserialized_hash($result->{exception});
