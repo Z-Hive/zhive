@@ -112,6 +112,7 @@ Release:
 		* start/stop
 
 * ZVM refactor
+	* git grep for lv_list and decide how to merge ZVM support
 	* Pull out _get_record from ::Disk. Instead call ZVM->detect
 	* Move DM::LVM to Disk::LVM and rename
 	* Write ->detect functions for each disk class and return an instantiated object
