@@ -271,6 +271,8 @@ sub delete
 		$self->throw("Cannot delete $self->{name} when the pool is inactive!");
 	}
 
+
+	print STDERR "Rename tx_id to dev_id\n";
 	$pool->dm_message(0, "delete " . $self->get_tx_id());
 
 	_remove_record('volumes', 'name', $self->get_name());
