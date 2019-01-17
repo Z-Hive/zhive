@@ -56,10 +56,7 @@ Release:
 			* ZHive::HV
 
 * From LN install:
-	`zhive --name zhive --init` hung because crm_node -n was returning an error. starting pacemaker resolved this... dependency ordering issue?
-
 	When trying to add a VM before drbd-utils is installed:
-
 	~]# vm-add -n mgmt.libertynatural.com  -m 2048 -d 12g
 	Error: I/O error : Is a directory
 	./:1: parser error : Document is empty
@@ -72,9 +69,6 @@ Release:
 * ssh keys on new ZHive instance (check node attributes)
 * check destination pool size on pivot (require 10% free after pivot)
 * pivot_allow_once, pivot_allow attributes
-
-* lv-list --orphan to list snapshots not associated with a VM snapshot
-* vm-snapshot --orphan to list snapshots that are missing the referenced LV snapshots
 
 * vm-migrate
 	* should throw if destination is standby.
