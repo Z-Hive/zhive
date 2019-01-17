@@ -181,8 +181,6 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
   --pause|-p                 Pause each VM while it is being snapshot.
   --deadline                 Number of minutes to spread out snapshots.
   --list|-l                  List snapshots rather than creating them.
-  --orphans|-o               List snapshots that are missing one or more
-                             LV snapshots.
   --delete                   Delete snapshots rather than create them.
   --force                    Used in conjunction with --delete to force
                              deletion to continue without --tag.
@@ -191,6 +189,8 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
   --date-min|-m       <date> Early snapshot date to list/delete.
   --date-max|-M       <date> Latest snapshot date to list/delete.
   --exclude-newest|-e  <num> List/delete all but the newest <num> snapshots.
+  --orphans|-o               List/delete snapshots that are missing one or
+                             more LV snapshots on this host.
 
   Notes:
     --date must be a full date in the format of YYYY-MM-DD_HH-MM-SS
