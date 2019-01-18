@@ -70,27 +70,30 @@ if ($delete && !$opts{tag} && !$force) {
 	exit 1;
 }
 
-my @snapshots;
-if (@ARGV) {
-	foreach my $name (@ARGV) {
-		push(@snapshots, ZHive::VM::Snapshot->list(%list_opts, %opts, name => $name));
-	}
-}
-else {
-	@snapshots = ZHive::VM::Snapshot->list(%list_opts, %opts);
-}
-
-if ($orphans) {
-	@snapshots = get_orphans(@snapshots);
-}
-
 my $z = ZHive->new();
-if ($list) {
-	print join ("\n", @snapshots) . "\n";
-}
-elsif ($delete) {
-	if (!$z->vm_snapshot_delete(@snapshots)) {
-		$exit = 1;
+
+if ($list || $delete) {
+	my @snapshots;
+	if (@ARGV) {
+		foreach my $name (@ARGV) {
+			push(@snapshots, ZHive::VM::Snapshot->list(%list_opts, %opts, name => $name));
+		}
+	}
+	else {
+		@snapshots = ZHive::VM::Snapshot->list(%list_opts, %opts);
+	}
+
+	if ($orphans) {
+		@snapshots = get_orphans(@snapshots);
+	}
+
+	if ($list) {
+		print join ("\n", @snapshots) . "\n";
+	}
+	elsif ($delete) {
+		if (!$z->vm_snapshot_delete(@snapshots)) {
+			$exit = 1;
+		}
 	}
 }
 else {
