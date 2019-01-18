@@ -301,6 +301,9 @@ sub _snapshot_name_split
 	my ($date, $time, $tag, @name) = split ('_', $snap_name);
 	my $name = join('_', @name);
 
+	$date //= '';
+	$time //= '';
+
 	$date = "${date}_$time";
 
 	return ($date, $tag, $name);
@@ -314,7 +317,8 @@ sub _snapshot_name_valid
 
 	my ($date, $tag, $name) = _snapshot_name_split($snap_name);
 
-	return $date =~ m/$types->{snapshot_date_t}/
+	return defined($date) && defined($tag) && defined($name)
+		&& $date =~ m/$types->{snapshot_date_t}/
 		&& $tag =~ m/$types->{snapshot_tag_t}/
 		&& $name =~ m/$types->{name_t}/;
 }
@@ -331,7 +335,7 @@ sub _snapshot_name_parse
 
 	$date = ZHive::Date->new(date => $date);
 
-	return $date, $tag, $name);
+	return ($date, $tag, $name);
 }
 
 sub _snapshot_name_match

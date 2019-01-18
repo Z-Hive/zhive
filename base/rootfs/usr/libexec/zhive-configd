@@ -42,7 +42,7 @@ while (1) {
 			die "Unexpected exit of inotifywait";
 		}
 
-		if ($event =~ m!$qemu_dir MOVED_TO ([a-zA-Z][a-zA-Z0-9.-]*)\.xml!) {
+		if ($event =~ m!$qemu_dir MOVED_TO ([^. ]+)\.xml!) {
 			$vms_to_update{$1}++ unless skip_vm_update($1, $qemu_dir);
 		}
 	}
