@@ -30,11 +30,11 @@ use ZHive::Exception;
 use HTTP::Daemon;
 use HTTP::Response;
 
-sub _class_var_types
+sub class_var_types
 {
 	my $self = shift;
 	return {
-		%{ $self->SUPER::_class_var_types },
+		%{ $self->SUPER::class_var_types },
 		'HTTP::Daemon' => qr(^HTTP::Daemon$)
 	}
 }

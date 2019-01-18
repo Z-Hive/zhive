@@ -34,25 +34,27 @@ use overload
 ### ZHive Internal Methods #################################################
 ################################################################################
 
-sub _class_var_types
+sub class_var_types
 {
 	our $types;
 	BEGIN {
+		my $name_t = "[a-zA-Z0-9_.-]+";
+
 		$types = {
 			int_t					=> qr(^\d+$),
 			float_t					=> qr(^\d*\.?\d+$),
-			path_relative_t			=> qr(^(/?[a-zA-Z0-9._-]+)+/?$),
-			path_t					=> qr(^(/[a-zA-Z0-9._-]+)+/?$),
+			path_relative_t			=> qr(^(/?$name_t)+/?$),
+			path_t					=> qr(^(/$name_t)+/?$),
 			# Do not add pipes in file_mode_t, we don't want someone to allow execution
 			file_mode_t				=> qr(^\+?[<>]{1,2}$),
 			# url_t from https://mathiasbynens.be/demo/url-regex using @gruber v1
 			url_t					=> qr(^\b(([\w-]+://?|www[.])[^\s()<>]+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))$)i,
-			name_t					=> qr(^[a-zA-Z0-9_.-]+$),
-			vm_name_t				=> qr(^[a-zA-Z][a-zA-Z0-9_.-]+$),
+			name_t					=> qr(^$name_t$),
+			vm_name_t				=> qr(^[a-zA-Z]$name_t$),
 			size_t					=> qr(^[1-9][0-9.]*[bBsSkKmMgGtTpPeE]$),
 			hostname_t				=> qr(^[a-zA-Z][a-zA-Z0-9.-]*$),
 			ip4_t					=> qr(^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$),
-			mac_t		 			=> qr(^([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}$),
+			mac_t					=> qr(^([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}$),
 			snapshot_date_t			=> qr(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}$),
 			snapshot_date_partial_t	=> qr(^\d{4}(-\d{2}){0,2}_?(\d{2})?(-\d{2}){0,2}$),
 			snapshot_tag_t			=> qr(^[a-zA-Z0-9.-]+$),
@@ -215,7 +217,7 @@ sub _sanitize_data
 	my $self = shift;
 	my $class = ref($self);
 
-	my $types = $self->_class_var_types();
+	my $types = $self->class_var_types();
 	my $var_types = $self->_class_vars();
 
 	foreach my $key(keys %{$self}) {

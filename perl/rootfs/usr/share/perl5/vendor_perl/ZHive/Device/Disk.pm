@@ -294,10 +294,29 @@ sub _snapshot_name
 	return "$args{date}_$args{tag}_$args{name}";
 }
 
+sub _snapshot_name_split
+{
+	my $snap_name = shift;
+	
+	my ($date, $time, $tag, @name) = split ('_', $snap_name);
+	my $name = join('_', @name);
+
+	$date = "${date}_$time";
+
+	return ($date, $tag, $name);
+}
+
 sub _snapshot_name_valid
 {
 	my $snap_name = shift;
-	return $snap_name =~ m/^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[a-zA-Z0-9.-]+_[a-zA-Z0-9_.-]+$/;
+
+	our $types //= ZHive::Object::class_var_types();
+
+	my ($date, $tag, $name) = _snapshot_name_split($snap_name);
+
+	return $date =~ m/$types->{snapshot_date_t}/
+		&& $tag =~ m/$types->{snapshot_tag_t}/
+		&& $name =~ m/$types->{name_t}/;
 }
 
 sub _snapshot_name_parse
@@ -308,12 +327,11 @@ sub _snapshot_name_parse
 		throw("Cannot parse invalid snapshot name $snap_name.");
 	}
 
-	my ($date, $time, $tag, @name) = split ('_', $snap_name);
-	my $name = join('_', @name);
-	
-	$date = ZHive::Date->new(date => "${date}_$time");
+	my ($date, $tag, $name) = _snapshot_name_split($snap_name);
 
-	return ($date, $tag, $name);
+	$date = ZHive::Date->new(date => $date);
+
+	return $date, $tag, $name);
 }
 
 sub _snapshot_name_match
