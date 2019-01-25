@@ -1,0 +1,79 @@
+--- /usr/share/virt-manager/virtManager/domain.py	2018-01-30 08:19:54.000000000 -0800
++++ /tmp/domain.py	2019-01-25 10:14:34.533311796 -0800
+@@ -22,6 +22,7 @@
+ import os
+ import time
+ import threading
++import re
+ 
+ import libvirt
+ 
+@@ -1476,7 +1477,8 @@
+     @vmmLibvirtObject.lifecycle_action
+     def shutdown(self):
+         self._install_abort = True
+-        self._backend.shutdown()
++        #self._backend.shutdown()
++        os.system("ssh-uri "+self._conn._uri+" vm-stop "+self._name)
+ 
+     @vmmLibvirtObject.lifecycle_action
+     def reboot(self):
+@@ -1486,7 +1488,8 @@
+     @vmmLibvirtObject.lifecycle_action
+     def destroy(self):
+         self._install_abort = True
+-        self._backend.destroy()
++        #self._backend.destroy()
++        os.system("ssh-uri "+self._conn._uri+" vm-stop --force --destroy "+self._name)
+ 
+     @vmmLibvirtObject.lifecycle_action
+     def reset(self):
+@@ -1505,7 +1508,16 @@
+         for error in pre_startup_ret:
+             raise RuntimeError(error)
+ 
+-        self._backend.create()
++        match = re.search('.*(root@|:)(.*)(/system|:\d+)', self._conn._uri);
++        if match:
++            host = match.group(2)
++        else:
++            raise RuntimeError(_("Cannot determine hostname from URI "
++                                 +self._conn._uri))
++
++        #self._backend.create()
++        os.system("ssh-uri "+host+" vm-assign --host "+host+" "+self._name)
++        os.system("ssh-uri "+host+" vm-start "+self._name)
+ 
+     @vmmLibvirtObject.lifecycle_action
+     def suspend(self):
+@@ -1598,14 +1610,23 @@
+         if meter:
+             start_job_progress_thread(self, meter, _("Migrating domain"))
+ 
+-        params = {}
+-        if dest_uri and not tunnel:
+-            params[libvirt.VIR_MIGRATE_PARAM_URI] = dest_uri
+-
+-        if tunnel:
+-            self._backend.migrateToURI3(dest_uri, params, flags)
++        #params = {}
++        #if dest_uri and not tunnel:
++            #params[libvirt.VIR_MIGRATE_PARAM_URI] = dest_uri
++
++        #if tunnel:
++            #self._backend.migrateToURI3(dest_uri, params, flags)
++        #else:
++            #self._backend.migrate3(libvirt_destconn, params, flags)
++
++        match = re.search('.*(root@|:)(.*)(/system|:\d+)', dest_uri);
++        if match:
++            host = match.group(2)
+         else:
+-            self._backend.migrate3(libvirt_destconn, params, flags)
++            raise RuntimeError(_("Cannot determine hostname from URI "
++                                 +dest_uri))
++
++        os.system("ssh-uri "+host+" vm-assign --host "+host+" "+self._name)
+ 
+         # Don't schedule any conn update, migrate dialog handles it for us
+ 
