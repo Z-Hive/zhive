@@ -63,6 +63,9 @@ Release:
 	^
 	New version of drbd84-utils is out, which removes drbd-overview and changes symlinks to /dev/drbd/by-res/vmname/0
 
+	* zhive needs to create /var/run/zhive/, but perhaps there is a race on zhive --init
+	* zhive --add needs to reload the apid. Also double check hostname and make sure it matches. Refuse if hostname does not match
+
 
 
 * reload zhive-apid when zhive.conf changes
