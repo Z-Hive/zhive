@@ -6,8 +6,6 @@ use warnings;
 use POSIX;
 use File::Temp qw/tempfile/;
 
-use Data::Dumper;
-
 my $device = shift;
 my $part = shift;
 
@@ -67,6 +65,9 @@ unlink($file);
 
 my $vol_meta = eval("{$o}") or die $@;
 
+#print hash_to_lv_meta($vol_meta);
+#exit;
+
 my $part_start = get_partition_start($device, $part);
 if ($part_start == 0) {
 	print STDERR "Failed get get the start of partition $part on device $device.\n";
@@ -96,19 +97,110 @@ my $sector_size = popen(qw!blockdev --getpbsz!, $device);
 chomp($sector_size);
 
 system("dd if=/dev/zero of=$device bs=512 count=1 conv=notrunc");
+if (($? >> 8) != 0) {
+	print STDERR "dd failed.\n";
+	exit 1;
+}
 system("blockdev --rereadpt $device");
+if (($? >> 8) != 0) {
+	print STDERR "blockdev failed.\n";
+	exit 1;
+}
 system("pvscan --cache");
+if (($? >> 8) != 0) {
+	print STDERR "pvscan failed.\n";
+	exit 1;
+}
 
 system(qw!blkdiscard -l!, $sector_size * $part_start, $device);
+if (($? >> 8) != 0) {
+	print STDERR "blkdiscard failed.\n";
+	exit 1;
+}
 
 system("pvcreate --uuid $vol_meta->{$vg}->{physical_volumes}->{pv0}->{id} --restorefile $file $device --force --force");
+if (($? >> 8) != 0) {
+	print STDERR "pvcreate failed.\n";
+	exit 1;
+}
 system("vgcfgrestore --file $file $vg");
+if (($? >> 8) != 0) {
+	print STDERR "vgcfgrestore failed.\n";
+	exit 1;
+}
 
 unlink($file);
 
 exit 0;
 
 ############################################
+
+sub sort_keys
+{
+	my $h = shift;
+
+	my @keys = keys(%$h);
+
+	return () if ! @keys;
+
+	my $key_order = {
+		contents => 1,
+		version => 2,
+		description => 3,
+		$vg => 8,
+
+		id => 1,
+		seqno => 2,
+		format => 3,
+		status => 4,
+		flags => 5,
+		extent_size => 6,
+		max_lv => 7,
+		max_pv => 8,
+		metadata_copies => 9,
+		physical_volumes => 10,
+		logical_volumes => 11,
+
+		device => 2,
+		dev_size => 6,
+		pe_start => 7,
+		pe_count => 8,
+
+		creation_host => 6,
+		creation_time => 7,
+		segment_count => 8,
+		segment1 => 9,
+		segment2 => 10,
+		segment3 => 11,
+		segment4 => 12,
+		segment5 => 13,
+
+		start_extent => 1,
+		extent_count => 2,
+		type => 3,
+		stripe_count => 4,
+		stripes => 5
+	};
+
+	my $first = $keys[0];
+
+	if (ref($h) eq 'HASH' && ref($h->{$first}) eq 'HASH' && defined($h->{$first}->{creation_time})) {
+		return sort { $h->{$a}->{creation_time} <=> $h->{$b}->{creation_time} } @keys;
+	}
+	else {
+		return sort {
+			# Keys matching segment\d+ must have a sort order starting at 9, see above.
+			if ($a =~ m!segment(\d+)!) {
+				$key_order->{$a} = 8+$1;
+			}
+			if ($b =~ m!segment(\d+)!) {
+				$key_order->{$b} = 8+$1;
+			}
+
+			($key_order->{$a} // 100) <=> ($key_order->{$b} // 100)
+			} @keys;
+	}
+}
 
 sub hash_to_lv_meta
 {
@@ -127,7 +219,7 @@ sub hash_to_lv_meta
 		}
 	}
 	elsif (ref($h) eq 'HASH') {
-		foreach my $key (keys(%$h)) {
+		foreach my $key (sort_keys($h)) {
 			if (ref($h->{$key}) eq 'HASH') {
 				$ret .= "$tabs$key {\n";
 			}
