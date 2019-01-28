@@ -65,6 +65,12 @@ Release:
 
 	* zhive needs to create /var/run/zhive/, but perhaps there is a race on zhive --init
 	* zhive --add needs to reload the apid. Also double check hostname and make sure it matches. Refuse if hostname does not match
+	* corosync-cfgtool -s &> /dev/null
+		This fails if a ring is faulty and hangs forever in prestart
+		this probably isn't a strong enough check to determine that corosync is up
+		need to wait for "status	= ring 0 active with no faults" on at least 1 ring
+	* Look at semaphore init:
+		Jan 25 11:28:08 duet1.libertynatural.com zhive[58142]: Error: The semaphore cluster_edit already exists (/var/lock/__zhive_cluster_edit)!
 
 
 
