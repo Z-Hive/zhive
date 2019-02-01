@@ -72,6 +72,17 @@ Release:
 	* Look at semaphore init:
 		Jan 25 11:28:08 duet1.libertynatural.com zhive[58142]: Error: The semaphore cluster_edit already exists (/var/lock/__zhive_cluster_edit)!
 
+* vm-stop
+	* make sure destroy and power-cycle work together
+* ntpd should not stop when pacemaker stops
+
+* vm-list
+	* catch error - is pacemaker running? (Transport endpoint is not connected)
+	* in snapshot cron:
+		* check if zhive is running
+
+* Implement _lvs as vg_meta_dump
+	* fallback to lvs if value requests is not supported
 
 
 * reload zhive-apid when zhive.conf changes
