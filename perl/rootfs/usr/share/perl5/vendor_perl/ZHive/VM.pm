@@ -571,9 +571,9 @@ sub libvirt_reset
 
 sub libvirt_migrate
 {
-	my ($self, $dest, $opts) = @_;
+	my ($self, $dest, $migration_options) = @_;
 
-	$opts //= 0;
+	$migration_options //= 0;
 
 	if (! defined($dest)) {
 		$self->throw("Missing required argument destination.");
@@ -584,16 +584,27 @@ sub libvirt_migrate
 		$self->throw("The host $dest is not managed by ZHive.");
 	}
 
+	$migration_options |= Sys::Virt::Domain::MIGRATE_PEER2PEER;
+
+	my $transport = ZHive::Config->libvirt->migration->transport();
+	if ($transport eq 'ssh-tunnelled') {
+		$migration_options |= Sys::Virt::Domain::MIGRATE_TUNNELLED;
+	}
+	elsif ($transport ne 'tcp-connect') {
+		$self->throw("Check /etc/zhive/zhive.conf: Unknown option for libvirt->migration->transport: '$transport'");
+	}
+
+	if (ZHive::Config->libvirt->migration->live()) {
+		$migration_options |= Sys::Virt::Domain::MIGRATE_LIVE;
+	}
+
 	my $dom = $self->_sysvirt_dom();
 	try {
-		$dom->migrate_to_uri("qemu+ssh://$dest/system?command=/usr/libexec/zhive-api.virsh", {},
-		    Sys::Virt::Domain::MIGRATE_LIVE |
-			Sys::Virt::Domain::MIGRATE_PEER2PEER |
-			Sys::Virt::Domain::MIGRATE_TUNNELLED |
-			$opts);
+		$dom->migrate_to_uri("qemu+ssh://$dest/system?command=/usr/libexec/zhive-api.virsh",
+			{}, $migration_options);
 	};
 	catch {
-		$self->throw("Failed to migrate $self->{vm_name}.");
+		$self->throw("Failed to migrate $self->{vm_name}.", $@);
 	};
 
 	return 1;
