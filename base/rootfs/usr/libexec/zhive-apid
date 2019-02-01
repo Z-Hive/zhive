@@ -34,6 +34,9 @@ my $reload = 0;
 
 my $debug = 0;
 
+local %SIG;
+local $SIG{CHLD} //= undef;
+
 sub REAPER {
 	local $!; # don't let waitpid() overwrite current error
 	while ((my $pid = waitpid(-1, WNOHANG)) > 0) {
@@ -47,14 +50,14 @@ my %connections;
 my %hv_servers;
 my %api_sock_to_hv_server;
 
-$SIG{USR1} = sub {
+local $SIG{USR1} = sub {
 		$debug = 1;
 		print STDERR Dumper \%connections;
 		print STDERR Dumper \%hv_servers;
 		print STDERR Dumper \%api_sock_to_hv_server;
 	};
 
-$SIG{USR2} = sub {
+local $SIG{USR2} = sub {
 		$reload = 1;
 		print STDERR "Reloading...\n";
 	};

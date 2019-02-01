@@ -65,6 +65,8 @@ $SIG{__DIE__} //=
 		}
 	};
 
+$SIG{USR2} = sub { backtrace() };
+
 #$SIG{__WARN__} //= $SIG{__DIE__};
 
 ################################################################################
@@ -170,7 +172,6 @@ sub throw
 
 sub backtrace
 {
-	my $self = shift;
 	my $fh = shift || \*STDERR;
 
 	my $msg = _build_stack();
