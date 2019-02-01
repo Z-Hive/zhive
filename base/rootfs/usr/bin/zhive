@@ -19,6 +19,7 @@
 use strict;
 use warnings;
 
+use ZHive;
 use ZHive::Config;
 use ZHive::Common;
 use ZHive::Corosync;

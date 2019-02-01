@@ -24,7 +24,8 @@ pre_start()
 	fi
 
 	echo 'Waiting for Corosync...'
-	while ! corosync-cfgtool -s &> /dev/null; do
+	# Wait for at least 1 ring to be active with no faults
+	while ! corosync-cfgtool -s 2> /dev/null |grep -qP 'status\s+= ring \d+ active with no faults'; do
 		sleep .1
 	done
 	echo 'Done.'
