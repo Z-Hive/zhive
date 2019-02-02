@@ -1,5 +1,5 @@
---- /usr/share/virt-manager/virtManager/domain.py	2018-01-30 08:19:54.000000000 -0800
-+++ /tmp/domain.py	2019-01-25 10:14:34.533311796 -0800
+--- a/usr/share/virt-manager/virtManager/domain.py	2018-01-30 08:19:54.000000000 -0800
++++ b/usr/share/virt-manager/virtManager/domain.py	2019-01-25 10:14:34.533311796 -0800
 @@ -22,6 +22,7 @@
  import os
  import time
@@ -14,7 +14,7 @@
          self._install_abort = True
 -        self._backend.shutdown()
 +        #self._backend.shutdown()
-+        os.system("ssh-uri "+self._conn._uri+" vm-stop "+self._name)
++        os.system("ssh root@"+self._conn._uri+" vm-stop "+self._name)
  
      @vmmLibvirtObject.lifecycle_action
      def reboot(self):
@@ -24,7 +24,7 @@
          self._install_abort = True
 -        self._backend.destroy()
 +        #self._backend.destroy()
-+        os.system("ssh-uri "+self._conn._uri+" vm-stop --force --destroy "+self._name)
++        os.system("ssh root@"+self._conn._uri+" vm-stop --force --destroy "+self._name)
  
      @vmmLibvirtObject.lifecycle_action
      def reset(self):
@@ -41,8 +41,8 @@
 +                                 +self._conn._uri))
 +
 +        #self._backend.create()
-+        os.system("ssh-uri "+host+" vm-assign --host "+host+" "+self._name)
-+        os.system("ssh-uri "+host+" vm-start "+self._name)
++        os.system("ssh root@"+host+" vm-assign --host "+host+" "+self._name)
++        os.system("ssh root@"+host+" vm-start "+self._name)
  
      @vmmLibvirtObject.lifecycle_action
      def suspend(self):
@@ -73,7 +73,7 @@
 +            raise RuntimeError(_("Cannot determine hostname from URI "
 +                                 +dest_uri))
 +
-+        os.system("ssh-uri "+host+" vm-assign --host "+host+" "+self._name)
++        os.system("ssh root@"+host+" vm-assign --host "+host+" "+self._name)
  
          # Don't schedule any conn update, migrate dialog handles it for us
  
