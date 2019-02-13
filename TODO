@@ -55,6 +55,9 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* /usr/bin/zhive
+	* Fix argument checks and default --init to $(hostname)
+
 * From LN install:
 	When trying to add a VM before drbd-utils is installed:
 	~]# vm-add -n mgmt.libertynatural.com  -m 2048 -d 12g
@@ -83,6 +86,21 @@ Release:
 
 * Implement _lvs as vg_meta_dump
 	* fallback to lvs if value requests is not supported
+
+* Update default KVM template with timer settings and test to make sure a VM boots after adding:
+	<clock offset="${clock:utc}
+		?{timezone} timezone="$timezone"
+		>
+			<timer name="rtc" tickpolicy="catchup"/>
+			<timer name="pit" tickpolicy="delay"/>
+			<timer name="hpet" present="no"/>
+			<timer name="kvmclock" present="yes"/>
+	</clock>
+	Include these references in the commit:
+		https://bugzilla.redhat.com/show_bug.cgi?id=1053847
+		https://www.redhat.com/archives/libvir-list/2010-March/msg00304.html
+		https://docs.fedoraproject.org/en-US/Fedora_Draft_Documentation/0.1/html/Virtualization_Deployment_and_Administration_Guide/sect-Virtualization-Tips_and_tricks-Libvirt_Managed_Timers.html
+
 
 
 * reload zhive-apid when zhive.conf changes
