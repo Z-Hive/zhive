@@ -36,6 +36,9 @@ use constant _DEFAULT_CONFIG_FILE => '/etc/zhive/zhive.conf';
 # or by creating a configuration object specifying config_file like so:
 #   ZHive::Config->new(config_file => '/path/to/config.json').
 our $global_config = {
+	api => {
+		hosts 					=> [],
+	},
 	lvm =>  {
 		pool_default			=> undef,
 	},
@@ -236,11 +239,11 @@ sub _merge_config
 			}
 			_merge_config($src->{$key}, $dst->{$key});
 		}
-		elsif (ref($src->{$key})) {
+		elsif (ref($src->{$key}) && ref($src->{$key}) ne 'ARRAY') {
 			throw("Values cannot be a reference: $key=$src->{$key}");
 		}
 		else {
-			if (ref($dst->{$key})) {
+			if (ref($dst->{$key}) && ref($src->{$key}) ne 'ARRAY') {
 				my $ref = ref($dst->{$key});
 				throw("Expected reference $ref, but instead got $key=$src->{$key}");
 			}
@@ -327,6 +330,11 @@ sub AUTOLOAD {
 	my $ret = $self->_fetch_config($function);
 
 	$depth--;
+
+	if (ref($ret) eq 'ARRAY') {
+		return @$ret if wantarray;
+		return $ret->[0];
+	}
 
 	return $ret;
 }

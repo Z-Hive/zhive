@@ -31,6 +31,18 @@ use File::Copy;
 ### ZHive Internal Methods #####################################################
 ################################################################################
 
+sub _class_vars_serializable
+{
+	my $self = shift;
+
+	return {
+		%{ $self->SUPER::_class_vars_serializable() },
+		name	=> 'name_t',
+		keyfile	=> 'path_t',
+		ll_dev	=> 'zhive_disk_t'
+	};
+}
+
 sub _class_vars
 {
 	my $self = shift;
@@ -44,20 +56,76 @@ sub _class_vars
 ### Class Methods ##############################################################
 ################################################################################
 
+sub new
+{
+	my ($class, %args) = @_;
+
+	if (defined($args{path}) && defined($args{ll_dev})) {
+		throw("Path and ll_dev are mutually exclusive.");
+	}
+
+	if (defined($args{ll_dev})) {
+		$args{ll_dev} = ZHive::Device::Disk->detect(path => $args{ll_dev});
+
+		my $ll_dev_name = $args{ll_dev}->get_name();
+		my ($date, $tag, $name);
+
+		if (ZHive::Device::Disk::_snapshot_name_valid($ll_dev_name)) {
+			($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($ll_dev_name);
+		}
+		else {
+			$name = $ll_dev_name;
+		}
+
+		$args{name} = $ll_dev_name;
+
+		if (! defined($args{keyfile})) {
+			$args{keyfile} = ZHive::Config->paths->gpg->key_dir() . "$name.gpg";
+		}
+		$args{path} = "/dev/mapper/$args{name}-luks";
+	}
+	else {
+		$args{name} = $args{path};
+		$args{name} =~ s!^.*/!!; # basename
+		$args{name} =~ s!-luks$!!;
+
+		$args{keyfile} = ZHive::Config->paths->gpg->key_dir() . "$args{name}.gpg";
+	}
+
+	my $self = $class->SUPER::new(%args);
+
+	$self->get_ll_dev();
+
+	if (! -f $self->{keyfile}) {
+		throw("Keyfile '$self->{keyfile}' does not exist!");
+	}
+
+	return $self;
+}
+
 sub format
 {
 	require JSON;
 
 	my ($class, $ll_dev, %opts) = @_;
 
-	if (! ref($ll_dev) || ref($ll_dev) !~ m!^ZHive::Device::Disk!) {
+	if (! $ll_dev) {
 		throw("Missing required argument ZHive::Device::Disk object.");
 	}
+	if (! ref($ll_dev)) {
+		throw("'$ll_dev' is not a ZHive::Device::Disk object.");
+	}
+	if (ref($ll_dev) !~ m!^ZHive::Device::Disk!) {
+		throw("'" . ref($ll_dev) ."' is not a ZHive::Device::Disk object.");
+	}
+
+	$ll_dev->activate();
 
 	my $ll_dev_name = $ll_dev->get_name();
 	my $ll_dev_path = $ll_dev->get_path();
 
 	if (! -b $ll_dev_path) {
+		$ll_dev->deactivate();
 		throw("$ll_dev_path does not exist, cannot format.");
 	}
 
@@ -66,6 +134,7 @@ sub format
 		chomp($dev_info);
 
 		if ($dev_info ne "data") {
+			$ll_dev->deactivate();
 			throw("Device $ll_dev_path has content! Refusing to format without specifying force.");
 		}
 	}
@@ -73,6 +142,7 @@ sub format
 	# Build path to key file and verify it doesn't exist unless force is specified
 	my $key_file = ZHive::Config->paths->gpg->key_dir() . "/$ll_dev_name.gpg";
 	if (! $opts{force} && -e $key_file) {
+		$ll_dev->deactivate();
 		throw("Key file for $ll_dev_name already exists! Refusing to rewrite without specifying force.");
 	}
 	else {
@@ -82,6 +152,7 @@ sub format
 	my $user = $opts{gpg_user};
 	$user //= ZHive::Config->gpg->default_user();
 	if (! defined($user)) {
+		$ll_dev->deactivate();
 		throw("Could not determine GPG Agent user. Pass gpg_user or define gpg->default_user in zhive.conf.");
 	}
 
@@ -94,6 +165,7 @@ sub format
 	my $rc = $?;
 
 	if (($rc >> 8) != 0) {
+		$ll_dev->deactivate();
 		throw("Failed to generate key for $ll_dev_name: $err");
 	}
 
@@ -134,6 +206,7 @@ sub format
 	$rc = $?;
 
 	if (($rc >> 8) != 0) {
+		$ll_dev->deactivate();
 		throw("Failed to luksFormat $ll_dev_name: $err");
 	}
 
@@ -143,18 +216,17 @@ sub format
 		close($fh);
 	}
 	else {
+		$ll_dev->deactivate();
 		throw("Failed to write to configuration file $conf: $!");
 	}
 
+	$ll_dev->deactivate();
 	return $class->new(path => "/dev/mapper/$ll_dev_name-luks");
 }
 
 sub add_password
 {
 	my ($self, $password) = @_;
-
-	my $name = $self->get_name();
-	my $key_file = ZHive::Config->paths->gpg->key_dir() . "$name.gpg";
 
 	pipe(my $r, my $w);
 	my $pid = fork();
@@ -167,7 +239,7 @@ sub add_password
 	close ($w);
 
 	my ($out, $err);
-	popen3([ [ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $key_file ],
+	popen3([ [ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
 			#[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), '/etc/passwd' ] ],
 			[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), '/proc/self/fd/' . fileno($r) ] ],
 		undef, \$out, \$err, $r);
@@ -211,14 +283,12 @@ sub activate
 		}
 	}
 
-	my $name = $self->get_name();
-	my $key_file = ZHive::Config->paths->gpg->key_dir() . "$name.gpg";
-
 	my $ll_dev_path = $ll_dev->get_path();
+	my $name = $self->get_name();
 
 	my ($out, $err);
 	popen3([
-			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $key_file ],
+			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
 			[ qw/cryptsetup luksOpen/, @options, $ll_dev_path, "$name-luks",
 				qw/--key-file -/ ]
 		],
@@ -292,18 +362,7 @@ sub get_name
 {
 	my $self = shift;
 
-	return $self->{name} if $self->{name};
-
-	my $path = $self->get_path();
-	if (! defined($path)) {
-		$self->throw("get_name: Name and path are undefined.");
-	}
-
-	$path =~ s!^.*/!!; # basename
-	$path =~ s!-luks$!!;
-	$self->{name} = $path;
-
-	return $path;
+	return $self->{name};
 }
 
 sub get_ll_dev
@@ -311,12 +370,12 @@ sub get_ll_dev
 	my $self = shift;
 
 	# If there is no block device active and we have ll_dev populated, do nothing.
-	return $self->{_ll_dev} if $self->{_ll_dev};
+	return $self->{ll_dev} if $self->{ll_dev};
 
 	# If there is a block device active, then we can get the ll_dev from dmsetup table.
 	if (-b $self->{path}) {
 		my ($major, $minor) = split(/:/, [ $self->dm_table() ]->[6]);
-		$self->{_ll_dev} = ZHive::Device::Disk->detect(major => $major, minor => $minor);
+		$self->{ll_dev} = ZHive::Device::Disk->detect(major => $major, minor => $minor);
 	}
 	else {
 		my $conf = ZHive::Config->paths->gpg->config_dir() . $self->get_name() . ".json";
@@ -330,10 +389,32 @@ sub get_ll_dev
 			$self->throw("Missing ll_dev from configuration file.");
 		}
 
-		$self->{_ll_dev} = ZHive::Device::Disk->detect(path => $json->{ll_dev});
+		$self->{ll_dev} = ZHive::Device::Disk->detect(path => $json->{ll_dev});
 	}
 
-	return $self->{_ll_dev};
+	return $self->{ll_dev};
+}
+
+sub pre_attach
+{
+	my ($self, $vm) = @_;
+
+	if ($vm->is_active()) {
+		my $ll_dev = $self->get_ll_dev();
+		$ll_dev->pre_attach($vm);
+		$self->activate();
+	}
+
+	return $self->SUPER::pre_attach($vm);
+}
+
+sub post_detach
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+
+	return $self->deactivate() && $ll_dev->post_detach();
 }
 
 sub _setup_agent_env

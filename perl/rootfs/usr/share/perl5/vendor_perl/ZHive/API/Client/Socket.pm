@@ -48,13 +48,13 @@ sub _connect
 
 	my $socket = ZHive::Config->paths->varrun() . "/api/$self->{host}.sock";
 	if (! -S $socket) {
-		$self->throw("$socket does not exist. Is this host a member of Pacemaker?");
+		$self->throw("$socket does not exist. Is zhive-apid running?");
 	}
 
 	my $sock = IO::Socket::UNIX->new(
 		Type => SOCK_STREAM(),
 		Peer => $socket
-	) or $self->throw("Couldn't establish connection to $socket: $!. Is this host a member of Pacemaker?");
+	) or $self->throw("Couldn't establish connection to $socket: $!. Is zhive-apid running?");
 	$sock->autoflush(1);
 
 	$self->{_sock} = $sock;

@@ -109,7 +109,8 @@ sub attach
 	my @devices;
 	foreach my $device (@device_strings) {
 		my $vars = ZHive::Template::parse_type_options($device);
-		push(@devices, ZHive::Device->from_template(%$vars));
+
+		push(@devices, $vars);
 	}
 
 	return $z->vm_device_attach($vm_name, @devices);

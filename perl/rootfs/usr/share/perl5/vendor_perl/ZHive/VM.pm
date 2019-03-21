@@ -972,6 +972,14 @@ sub attach_devices
 		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
+	@devices = map {
+		if (!ref($_)) {
+			$self->throw("$_ is neither a hash nor a device object.");
+		}
+
+		(ref($_) eq 'HASH' && exists($_->{type})) ? ZHive::Device->from_template(%$_) : $_;
+	} @devices;
+
 	$self->_attach_devices(@devices);
 
 	$self->_update_config_date();
@@ -1034,6 +1042,14 @@ sub detach_device
 sub detach_devices
 {
 	my ($self, @devices) = @_;
+
+	@devices = map {
+		if (!ref($_)) {
+			$self->throw("$_ is neither a hash nor a device object.");
+		}
+
+		(ref($_) eq 'HASH' && exists($_->{type})) ? $self->find_devices($_->{type}, @{ $_->{match_list} }) : $_;
+	} @devices;
 
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {

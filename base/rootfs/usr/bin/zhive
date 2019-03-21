@@ -27,16 +27,18 @@ use ZHive::Pacemaker::CIB;
 use ZHive::API::Request;
 
 use Sys::Hostname;
+use JSON;
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
 my %opts;
 GetOptions(
-	"check|c"	=> \$opts{check},
-	"init:s"	=> \$opts{init},
-	"add:s"		=> \$opts{add},
-	"remove:s"	=> \$opts{remove},
-	"name=s"	=> \$opts{name},
+	"check|c"		=> \$opts{check},
+	"init:s"		=> \$opts{init},
+	"client-init:s"	=> \$opts{client_init},
+	"add:s"			=> \$opts{add},
+	"remove:s"		=> \$opts{remove},
+	"name=s"		=> \$opts{name},
 	"authorize-ssh-key"		=> sub {
 									authorize_ssh_key(@ARGV);
 									exit 0;
@@ -53,17 +55,20 @@ if ($opts{check}) {
 	exit (!check());
 }
 
-if (!defined($opts{init}) && !defined($opts{add}) && !defined($opts{remove})) {
+if (!defined($opts{init}) && !defined($opts{client_init})
+		&& !defined($opts{add}) && !defined($opts{remove})) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my ($pubkey, $pubkey_zhive, $password);
-if (defined($opts{init}) || defined($opts{add})) {
+if (defined($opts{init}) || defined($opts{client_init}) || defined($opts{add})) {
 	$pubkey = zhive_api('get_pubkey');
 	chomp($pubkey);
 
-	$pubkey_zhive = zhive_api('get_pubkey_zhive');
-	chomp($pubkey_zhive);
+	if (!defined($opts{client_init})) {
+		$pubkey_zhive = zhive_api('get_pubkey_zhive');
+		chomp($pubkey_zhive);
+	}
 }
 
 if (defined($opts{init})) {
@@ -211,11 +216,40 @@ if (defined($opts{add})) {
 	system(qw/pcs resource enable unison/);
 }
 
+if (defined($opts{client_init})) {
+	my $conf = ZHive::Config->paths->etc() . "zhive.conf";
+
+	my $host = $opts{client_init};
+	print "\n============= Authenticating host $host =============\n";
+
+	system('ssh', $host, qw(zhive --authorize-ssh-key root), "'$pubkey'", "'zhive-api \$SSH_ORIGINAL_COMMAND'");
+	if (($? >> 8) != 0) {
+		print STDERR "Failed authenticate host $host.\n";
+		exit 1;
+	}
+
+	my %conf = (api => { hosts => [ $host ]	});
+
+	if (-e $conf) {
+		print STDERR "\"$conf\" already exists. You will need to manually add $host to \"api\" : \"hosts\" if it isn't there already.\n";
+	}
+	else {
+		if (open(my $fh, '>', $conf)) {
+			print $fh to_json(\%conf, { pretty => 1});
+			close($fh);
+		}
+		else {
+			print STDERR "Failed to open $conf: $!";
+			exit 1;
+		}
+	}
+}
+
 if (defined($opts{remove})) {
 	remove_node($opts{remove});
 }
 else {
-	system(qw/pcs status/);
+	system(qw/pcs status/) unless defined($opts{client_init});
 	print "\nPlease see \`man zhive\` for documentation.\nThank you for installing ZHive!\n";
 }
 
