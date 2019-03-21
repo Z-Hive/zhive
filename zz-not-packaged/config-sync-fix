@@ -1,0 +1,1 @@
+for i in $(virsh list --name); do pcs resource meta $i config_last_updated=$(hostname),$(date +%s); done
