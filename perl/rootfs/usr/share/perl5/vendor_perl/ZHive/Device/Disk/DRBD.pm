@@ -861,6 +861,20 @@ sub pre_attach
 	my ($self, $vm) = @_;
 
 	if ($vm->is_active()) {
+		my $role = _drbdadm('role', $self->{name});
+
+		if ($role =~ m!^Primary!) {
+			try { $self->secondary(); };
+			catch {
+				my $vm_name = $vm->get_name();
+				$self->throw("Refusing to attach disk to $vm_name because DRBD is being held open.");
+			};
+		}
+		elsif ($role =~ m!Primary$!) {
+			my $vm_name = $vm->get_name();
+			$self->throw("Refusing to attach disk to $vm_name because it is primary on peer.");
+		}
+
 		my $ll_dev = $self->get_ll_dev();
 		$ll_dev->pre_attach($vm);
 		$self->primary();

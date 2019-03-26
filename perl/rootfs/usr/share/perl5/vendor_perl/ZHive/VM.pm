@@ -997,7 +997,23 @@ sub _attach_devices
 	my $is_active = $self->is_active();
 
 	foreach my $device (@devices) {
+		if (ref($device) =~ m!ZHive::Device::Disk!) {
+			my $pid = $device->in_use();
+			if ($pid) {
+				my $vm_name = $self->get_name();
+				my $path = $device->get_path();
+				$self->throw("'$path' is in use by process ID '$pid'. Refusing to attach $vm_name.");
+			}
+
+			if ($device->holders) {
+				my $vm_name = $self->get_name();
+				my $path = $device->get_path();
+				$self->throw("'$path' is being held open by one or more device. Refusing to attach to $vm_name.");
+			}
+		}
+
 		$device->pre_attach($self);
+
 		my $xml = $device->get_xml();
 
 		if ($is_active) {
