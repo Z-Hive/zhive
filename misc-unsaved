@@ -1,0 +1,51 @@
+[root@hvtest2 ~]# vm-start test2w
+Missing filehandle for semaphore!
+
+
+Failed resources produce errors in vm-list
+put snapshot regex in a single place
+
+
+
+Disk.pm 266 uninitialized value $time
+
+
+
+
+
+solitary '#' on a config line blows up fwtree
+
+zhive-pre-pacemaker
+	Does not up DRBDs on single-node configuration
+
+	hook virt-manager delete
+	retry zhive apid
+
+
+
+
+
+rpm -e --nodeps qemu-kvm-ev.x86_64 qemu-kvm-common-ev.x86_64 qemu-img-ev.x86_64 libcacard-devel.x86_64 libcacard.x86_64
+yum install libcacard libcacard-devel 'perl(Sys::Virt)' corosync libvirt qemu-kvm pacemaker librbd1
+
+
+
+
+    libvirt => {
+        migration => {
+            transport           => 'tcp-connect', # Supports 'tcp-connect' or 'ssh-tunnelled'
+            live                => 1,
+#           bw_limit_mb         => 0,
+        },
+    },
+
+~]# vm-snapshot -ol 
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
+Use of uninitialized value $time in concatenation (.) or string at /usr/share/perl5/vendor_perl/ZHive/Device/Disk.pm line 266.
