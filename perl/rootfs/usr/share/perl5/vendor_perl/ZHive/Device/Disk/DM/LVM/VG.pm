@@ -66,11 +66,11 @@ sub lvcreate
 
 	my $txt;
 	popen3(
-		[ 'lvcreate', qw/--autobackup n/,
+		[ qw/lvcreate --autobackup n/,
 			'--name', $args{name},
 			'--size', $args{size},
 			$self->{name},
-			@{ $args{pvs} } ? map { $_->get_path() } @{ $args{pvs} } : (),
+			$args{pvs} ? map { $_->get_path() } @{ $args{pvs} } : (),
 		],
 		undef, \$txt, \$txt
 	);

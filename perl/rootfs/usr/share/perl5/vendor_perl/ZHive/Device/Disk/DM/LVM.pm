@@ -176,6 +176,62 @@ sub detect_class
 	return $class;
 }
 
+sub pvcreate
+{
+	my ($class, $opts, $disk) = @_;
+
+	if (ref($opts) ne 'HASH') {
+		$disk = $opts;
+		$opts = {};
+	}
+
+	my $path = ref($disk) ? $disk->get_path() : $disk;
+
+	my $txt;
+	popen3(
+		[ qw/pvcreate --force --yes/,
+			$opts->{metadatasize} ? ('--metadatasize', $opts->{metadatasize}) : (),
+			$opts->{dataalignment} ? ('--dataalignment', $opts->{dataalignment}) : (),
+			$opts->{dataalignmentoffset} ? ('--dataalignmentoffset', $opts->{dataalignmentoffset}) : (),
+			$path
+		],
+		undef, \$txt, \$txt
+	);
+	if ($? >> 8) {
+		throw("pvcreate returned error: $txt", data => [ $opts, $disk ]);
+	}
+
+	return ZHive::Device::Disk::DM::LVM::PV->new(path => $path);
+}
+
+sub vgcreate
+{
+	my ($class, $opts, @disks) = @_;
+
+	if (! defined($opts->{name})) {
+		throw("Missing required argument name.");
+	}
+
+	my @paths = map { ref($_) ? $_->get_path() : $_ } @disks;
+
+	my $txt;
+	popen3(
+		[ qw/vgcreate --force --yes/,
+			$opts->{autobackup} ? ('--autobackup', $opts->{autobackup}) : (),
+			$opts->{metadatasize} ? ('--metadatasize', $opts->{metadatasize}) : (),
+			$opts->{dataalignment} ? ('--dataalignment', $opts->{dataalignment}) : (),
+			$opts->{dataalignmentoffset} ? ('--dataalignmentoffset', $opts->{dataalignmentoffset}) : (),
+			$opts->{name}, @paths
+		],
+		undef, \$txt, \$txt
+	);
+	if ($? >> 8) {
+		throw("pvcreate returned error: $txt", data => [ $opts, \@disks ]);
+	}
+
+	return ZHive::Device::Disk::DM::LVM::VG->new(name => $opts->{name});
+}
+
 ################################################################################
 ### Class Internal Methods #####################################################
 ################################################################################

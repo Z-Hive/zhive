@@ -60,12 +60,10 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (defined($args{path}) && defined($args{ll_dev})) {
-		throw("Path and ll_dev are mutually exclusive.");
-	}
-
 	if (defined($args{ll_dev})) {
-		$args{ll_dev} = ZHive::Device::Disk->detect(path => $args{ll_dev});
+		if (! ref($args{ll_dev})) {
+			$args{ll_dev} = ZHive::Device::Disk->detect(path => $args{ll_dev});
+		}
 
 		my $ll_dev_name = $args{ll_dev}->get_name();
 		my ($date, $tag, $name);
@@ -95,10 +93,6 @@ sub new
 	my $self = $class->SUPER::new(%args);
 
 	$self->get_ll_dev();
-
-	if (! -f $self->{keyfile}) {
-		throw("Keyfile '$self->{keyfile}' does not exist!");
-	}
 
 	return $self;
 }
@@ -265,6 +259,10 @@ sub activate
 		return 1;
 	}
 
+	if (! -f $self->{keyfile}) {
+		throw("Keyfile '$self->{keyfile}' does not exist!");
+	}
+
 	my $ll_dev = $self->get_ll_dev();
 	if (! $ll_dev) {
 		$self->throw("Failed to get lower level device.");
@@ -284,12 +282,11 @@ sub activate
 	}
 
 	my $ll_dev_path = $ll_dev->get_path();
-	my $name = $self->get_name();
 
 	my ($out, $err);
 	popen3([
 			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
-			[ qw/cryptsetup luksOpen/, @options, $ll_dev_path, "$name-luks",
+			[ qw/cryptsetup luksOpen/, @options, $ll_dev_path, $self->get_mapper_name(),
 				qw/--key-file -/ ]
 		],
 		undef, \$out, \$err);
@@ -363,6 +360,15 @@ sub get_name
 	my $self = shift;
 
 	return $self->{name};
+}
+
+sub get_mapper_name
+{
+	my $self = shift;
+
+	my $mapper_name = $self->{path};
+	$mapper_name =~ s!^.*/!!;
+	return $mapper_name;
 }
 
 sub get_ll_dev

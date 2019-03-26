@@ -24,10 +24,13 @@ use warnings;
 use ZHive::Common qw(popen popen3);
 use ZHive::Exception;
 use ZHive::Date;
+use ZHive::Device::Disk::Partition;
 use ZHive::Device::Disk::Removable;
 use ZHive::Device::Disk::DRBD;
 use ZHive::Device::Disk::DM::LUKS;
-use ZHive::Device::Disk::ZVM::Thin qw(_get_record);
+#use ZHive::Device::Disk::ZVM::Thin qw(_get_record);
+use ZHive::Device::Disk::DM::LVM::PV;
+use ZHive::Device::Disk::DM::LVM::VG;
 use ZHive::Device::Disk::DM::LVM::LV;
 use ZHive::Device::Disk::DM::LVM::LV::Thin;
 
@@ -437,6 +440,192 @@ sub pre_attach
 	}
 
 	return $self->SUPER::pre_attach($vm);
+}
+
+sub in_use
+{
+	require Cwd;
+	require File::Glob;
+
+	my $self = shift;
+
+	my $path = $self->get_path();
+	if (! -b $path) {
+		return 0;
+	}
+
+	my $dev = Cwd::abs_path($path);
+	my @links = File::Glob::bsd_glob("/proc/[0-9]*/fd/[0-9]*");
+	foreach my $link (@links) {
+		if (Cwd::abs_path($link) eq $dev) {
+			my $pid = $link;
+			$pid =~ s!^/proc/!!;
+			$pid =~ s!/.*$!!;
+			return $pid;
+		}
+	}
+
+	return 0;
+}
+
+sub holders
+{
+	require Cwd;
+
+	my $self = shift;
+
+	my $name = Cwd::abs_path($self->get_path());
+	$name =~ s!^/.*/!!; # Strip the path
+
+	my $holders_dir = "/sys/block/$name/holders";
+	if (! -d $holders_dir) {
+		return ();
+	}
+
+	opendir(my $dh, $holders_dir);
+	my @holders = grep { /^[^.]/ } readdir($dh);
+	close($dh);
+
+	return @holders;
+}
+
+sub partition
+{
+	require File::Glob;
+
+	my ($self, $opts, $partitions) = @_;
+
+	if (ref($opts) eq 'ARRAY') {
+		$partitions = $opts;
+		$opts = {};
+	}
+
+	if (ref($partitions) ne 'ARRAY') {
+		$self->throw("Partitions is not an array.", data => $partitions);
+	}
+
+	$opts->{type} //= 'msdos';
+	$opts->{unit} //= 'MiB';
+
+	if ($opts->{unit} !~ m!^(s|B|kB|MB|MiB|GB|GiB)$!) {
+		$self->throw("Invalid unit '$opts->{unit}'. Supported units are s (sectors), B (bytes), " .
+			"kB (kilabytes), MB (megabytes), MiB (mebibyte), GB (gigabyte), and GiB (gibibyte).");
+	}
+
+	if ($opts->{type} ne 'msdos' && $opts->{type} ne 'gpt') {
+		$self->throw("Invalid partition table type '$opts->{type}'. Supported types are msdos and gpt");
+	}
+
+	my $path = $self->get_path();
+	my $dev_name = $path;
+	$dev_name =~ s!^/.*/!!;
+
+	if (! $opts->{force}) {
+		my @parts = File::Glob::bsd_glob("/sys/block/$dev_name/${dev_name}[0-9]*");
+		if (@parts) {
+			$self->throw("$path is already partitioned. Use { force => 1 } if you wish to overwrite.");
+		}
+	}
+
+	if (! @$partitions) {
+		$self->throw("You must specify at least one partition.");
+	}
+
+	if (! $partitions->[0]->{start}) {
+		$self->throw("You must specify the start of the first partition.");
+	}
+
+	my $start_offset_mb = $partitions->[0]->{start};
+	my $offset = $start_offset_mb;
+	my $parted = "parted $path --script unit $opts->{unit} mklabel $opts->{type}";
+
+	my $part_num = 1;
+	foreach my $part (@$partitions) {
+		$part->{type} //= 'primary';
+
+		if ($offset < 0) {
+			$self->throw("Only the last partition can be specified without a size.");
+		}
+
+		$part->{start} //= $offset;
+
+		if ($part->{size}) {
+			$offset += $part->{size};
+			$part->{end} = $offset;
+		}
+		else {
+			# Get size of disk since one wasn't specified and we assume the rest of the disk.
+			my $out = popen('parted', $path, 'unit', $opts->{unit}, qw(print free --machine));
+			if ($out =~ m!\n$path:(\d+)\w+:!s) {
+				$part->{end} = $1 - 1;
+			}
+			else {
+				$self->throw("Unable to parse size of disk.", data => $out);
+			}
+
+			$part->{size} = '';
+			$offset = -1;
+		}
+
+		$parted .= " mkpart $part->{type} $part->{start} $part->{end}";
+		if ($part->{bootable}) {
+			$parted .= " set $part_num boot on";
+		}
+
+		$part_num++;
+	}
+
+	my ($out, $err);
+	popen3([ split(' ', $parted) ], undef, \$out, \$err);
+	if (($? >> 8) != 0) {
+		$self->throw("Failed to partition disk: $err");
+	}
+
+	my @parts;
+	for (my $i = 1; $i < $part_num; $i++) {
+		push(@parts, ZHive::Device::Disk::Partition->new(path => "$path$i"));
+	}
+
+	return @parts;
+}
+
+sub mkfs
+{
+	my ($self, %opts) = @_;
+
+	my %supported_fs = (
+		btrfs	=> 1,
+		ext3	=> 1,
+		ext4	=> 1,
+		xfs		=> 1,
+	);
+
+	if (! $opts{type}) {
+		$self->throw("Missing required argument type.");
+	}
+
+	if (! $supported_fs{$opts{type}}) {
+		$self->throw("Unsupported filesystem '$opts{type}'.");
+	}
+
+	my $out;
+	my @features;
+	if ($opts{type} eq 'ext3' || $opts{type} eq 'ext4') {
+		if ($opts{features}) {
+			if (ref($opts{features}) ne 'ARRAY') {
+				$self->throw("features is not an array.", data => \%opts);
+			}
+
+			@features = ( '-O', join(",", @{ $opts{features} }));
+		}
+	}
+
+	$out = popen("mkfs.$opts{type}", @features, $self->get_path());
+	if (($? >> 8) != 0) {
+		$self->throw("Failed to format disk: $out");
+	}
+
+	return 1;
 }
 
 ################################################################################

@@ -39,7 +39,7 @@ ZHive::Device::Disk::DM::LVM::PV - manage LVM physical volume
 
     use ZHive::Device::Disk::DM::LVM::PV;
 
-    $vg = ZHive::Device::Disk::DM::LVM::PV->new(path => $path);
+    $pv = ZHive::Device::Disk::DM::LVM::PV->new(path => $path);
 
 
 =head2 Parent
