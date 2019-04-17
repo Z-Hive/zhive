@@ -109,6 +109,14 @@ sub _deserialize
 	my $e = $self->_get_result_exception($h);
 	$e->throw() if $e;
 
+	# Update our local object if the remote object was modified
+	if (defined($h->{obj})) {
+		my $obj = $self->_instantiate_from_deserialized_hash($h->{obj});
+		if (ref($obj)) {
+			$self->{_obj} = $obj->{_obj};
+		}
+	}
+
 	my $ret = $self->_instantiate_from_deserialized_hash($h->{retval});
 
 	return @$ret if wantarray;
