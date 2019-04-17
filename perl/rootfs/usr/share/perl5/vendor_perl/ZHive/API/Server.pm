@@ -137,6 +137,8 @@ sub _do_api_call
 		$resp->{retval}            = $retval            if defined($retval);
 		$resp->{exception}         = $exception         if (defined($exception) && (ref($exception) || $exception ne ''));
 		$resp->{ignored_exception} = $ignored_exception if defined($ignored_exception);
+		# Return the object in case it was modified by the function call
+		$resp->{obj} = $object;
 		last if exists $resp->{exception};
 	}
 
