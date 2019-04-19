@@ -79,7 +79,9 @@ sub load_template
 
 	my $xml = ZHive::Template::parse_template('devices', $vars{type}, %vars);
 
-	return $self->set_xml($xml);
+	$self->set_xml($xml);
+
+	return $xml;
 }
 
 sub get_vm_name

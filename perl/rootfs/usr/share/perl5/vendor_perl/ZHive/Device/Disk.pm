@@ -201,6 +201,29 @@ sub _get_minor
 	}
 }
 
+sub _detect_path
+{
+	my %args = @_;
+
+	return undef unless defined $args{major} ;
+
+	# Detect device paths for device mapper targets. This will extend to other
+	# possible majors in the future.
+	if ($args{major} == 253) {
+		if (! defined($args{major}) || ! defined($args{minor})) {
+			throw("You must specific both a major and a minor");
+		}
+
+		my $mapper_name = popen(qw!dmsetup info --noheading -c -o name!,
+			"-j", $args{major}, "-m", $args{minor});
+		chomp($mapper_name);
+
+		return "/dev/mapper/$mapper_name";
+	}
+
+	return undef;
+}
+
 # TODO: Caching could be implemented for both lvs and dmsetup since both will return
 # all volumes at once.
 sub _detect_class
@@ -422,7 +445,11 @@ sub detect
 		$args{minor} = _get_minor($args{path});
 	}
 
-	$class = _detect_class(%args, _disk_type => $_disk_type);
+	if (! defined($args{path})) {
+		$args{path} = _detect_path(%args);
+	}
+
+	$class = _detect_class(%args, disk_type => $disk_type);
 
 	return undef unless $class;
 	return $class->new(%args);

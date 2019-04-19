@@ -58,7 +58,7 @@ sub new
 	}
 
 	if (! ref($args{vg})) {
-		# If $args{vg} is 'mapper', that's because the #
+		# If $args{vg} is 'mapper', that's because the
 		# /dev/mapper/vg-lv format was used. we want to parse the
 		# vg and lv from the name.
 		if ($args{vg} eq 'mapper') {
