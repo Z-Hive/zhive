@@ -26,6 +26,19 @@ use ZHive::Exception;
 
 our $AUTOLOAD;
 
+sub new
+{
+	my $class = shift;
+	my @args = @_;
+
+	if (ref($class)) {
+		$AUTOLOAD = "new";
+		return $class->AUTOLOAD(@args);
+	}
+
+	return $class->SUPER::new(@args);
+}
+
 sub _class_vars
 {
 	my $self = shift;
@@ -218,6 +231,15 @@ sub AUTOLOAD {
 		exit 1;
 	}
 
+	my $ret = _autoload(@_);
+
+	$depth--;
+
+	return $ret;
+}
+
+sub _autoload
+{
 	my $self = shift;
 
 	my $function = $AUTOLOAD;
@@ -232,7 +254,6 @@ sub AUTOLOAD {
 
 	# Call the local function if the class indicated that it is safe to do so.
 	if ($object->_api_local()->{$function}) {
-		$depth--;
 		return $object->$function(@_);
 	}
 
@@ -249,8 +270,6 @@ sub AUTOLOAD {
 			#pretty			=> 0,
 		}
 	);
-
-	$depth--;
 
 	my $ret = $self->_dispatch($json);
 

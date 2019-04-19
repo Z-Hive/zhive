@@ -21,11 +21,91 @@ use parent 'ZHive::Device::Disk';
 use strict;
 use warnings;
 
-use ZHive::Common qw/popen/;
+use ZHive::Common qw/popen popen3/;
 
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
+
+sub get_start_offset
+{
+	my $self = shift;
+
+	my $table = $self->get_part_info();
+
+	return $table->{start};
+}
+
+sub get_end_offset
+{
+	my $self = shift;
+
+	my $table = $self->get_part_info();
+
+	return $table->{end};
+}
+
+sub get_size
+{
+	my $self = shift;
+
+	my $table = $self->get_part_info();
+
+	return $table->{size};
+}
+
+sub get_part_info
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+
+	my ($out, $err);
+	popen3([ qw!parted --machine!, $ll_dev->get_path(), qw!unit MiB print! ],
+		undef, \$out, \$err);
+	if (($? >> 8) != 0) {
+		$self->throw("Failed to get partition information for "
+			. $self->get_path() . ": $err");
+	}
+
+
+	my $hash;
+	foreach my $line (split("\n", $out)) {
+		if ($line =~ m!^(\d+):([0-9.]+)MiB:([0-9.]+)MiB:([0-9.]+)MiB:([^:]*):([^:]*):([^;]*);$!) {
+			next unless $1 == $self->get_part_num();
+			$hash->{start} = $2;
+			$hash->{end} = $3;
+			$hash->{size} = $4;
+		}
+	}
+
+	return $hash;
+}
+
+sub get_part_num
+{
+	my $self = shift;
+
+	my $name = $self->get_name();
+	if ($name =~ m!^\w+(\d+)$!) {
+		return $1;
+	}
+
+	$self->throw("Failed to get partion number from $name");
+}
+
+sub get_ll_dev
+{
+	my $self = shift;
+
+	my $path = $self->get_path();
+	my $ll_dev_path = $path;
+	$ll_dev_path =~ s!\d+$!!;
+	my $ll_dev = ZHive::Device::Disk->detect(path => $ll_dev_path);
+	$self->{ll_dev} = $ll_dev;
+
+	return $ll_dev;
+}
 
 1;
 __END__

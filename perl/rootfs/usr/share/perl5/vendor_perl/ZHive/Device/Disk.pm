@@ -589,6 +589,65 @@ sub partition
 	return @parts;
 }
 
+sub resize_part
+{
+	my ($self, $num, $offset) = @_;
+
+	if (! defined($num)) {
+		$self->throw("Missing required argument \$num");
+	}
+
+	my @parts = $self->get_partitions();
+	if ($num != scalar(@parts)) {
+		$self->throw("You cannot resize a partion unless it is the last partition on the disk.");
+	}
+
+	my $part = $parts[$num-1];
+	my $current_offset = $part->get_end_offset();
+
+	if (defined($offset) && $offset < $current_offset) {
+		$self->throw("Specified offset smaller than current offset. Aborting");
+	}
+
+	if (! defined($offset)) {
+		$offset = int($self->getsize64() / 1024 / 1024);
+	}
+
+	if ($current_offset == $offset) {
+		return 1;
+	}
+
+	if ($offset < $current_offset) {
+		$self->throw("Calculated offset smaller than current offset. Aborting");
+	}
+
+	my $path = $self->get_path();
+
+	my ($out, $err);
+	popen3([ "parted", $path, qw!--script unit MiB resizepart!, $num, $offset ],
+		undef, \$out, \$err);
+	if (($? >> 8) != 0) {
+		$self->throw("Failed to resize partition 2 on $path: $err");
+	}
+}
+
+sub get_partitions
+{
+	my $self = shift;
+
+	my @parts;
+	my $path = $self->get_path();
+
+	my $out = popen(qw!parted --machine!, $path, qw!unit MiB print!);
+	foreach my $line (split("\n", $out)) {
+		if ($line =~ m!^(\d+):[0-9.]+MiB:!) {
+			push(@parts, ZHive::Device::Disk::Partition->new(path => "$path$1"));
+		}
+	}
+
+	return @parts;
+}
+
 sub mkfs
 {
 	my ($self, %opts) = @_;
