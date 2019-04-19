@@ -637,7 +637,7 @@ sub resize_part
 	}
 
 	if (! defined($offset)) {
-		$offset = int($self->getsize64() / 1024 / 1024);
+		$offset = int($self->getsize64() / 1024 / 1024) - 1;
 	}
 
 	if ($current_offset == $offset) {
