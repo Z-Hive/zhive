@@ -55,6 +55,8 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* vm->refresh_disks needs to be hooked into all types of disks, not just DRBD
+
 * /usr/bin/zhive
 	* Fix argument checks and default --init to $(hostname)
 	* Forward lookup every ring name to make sure the IPs are different (check DRBD.pm)
