@@ -55,6 +55,10 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* OCF script:
+	* Test scenario:
+		* VM has 4 disks, 2 of the disks are defined on both sides, the other 2 are defined on only one side, and configs are not syncing. Test migration behavior in both directions.
+
 * vm->refresh_disks needs to be hooked into all types of disks, not just DRBD
 
 * /usr/bin/zhive
