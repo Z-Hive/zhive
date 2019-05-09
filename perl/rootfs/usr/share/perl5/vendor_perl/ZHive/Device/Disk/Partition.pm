@@ -59,9 +59,10 @@ sub get_part_info
 	my $self = shift;
 
 	my $ll_dev = $self->get_ll_dev();
+	my $ll_dev_path = $ll_dev->get_path();
 
 	my ($out, $err);
-	popen3([ qw!parted --machine!, $ll_dev->get_path(), qw!unit MiB print! ],
+	popen3([ qw!parted --machine!, $ll_dev_path, qw!unit MiB print! ],
 		undef, \$out, \$err);
 	if (($? >> 8) != 0) {
 		$self->throw("Failed to get partition information for "
@@ -71,6 +72,9 @@ sub get_part_info
 
 	my $hash;
 	foreach my $line (split("\n", $out)) {
+		if ($line =~ m!^$ll_dev_path:[^:]*:[^:]*:[^:]*:[^:]*:(\w+):[^:]*:[^;]*;$!) {
+			$hash->{type} = $1;
+		}
 		if ($line =~ m!^(\d+):([0-9.]+)MiB:([0-9.]+)MiB:([0-9.]+)MiB:([^:]*):([^:]*):([^;]*);$!) {
 			next unless $1 == $self->get_part_num();
 			$hash->{start} = $2;

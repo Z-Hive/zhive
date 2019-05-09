@@ -322,10 +322,15 @@ sub resize
 	my ($self, $size) = @_;
 
 	my $ll_dev = $self->get_ll_dev();
+	my $old_size = $ll_dev->getsize64();
 	$ll_dev->resize($size);
 
+	while ($old_size <= $ll_dev->getsize64) {
+		select(undef, undef, undef, .1);
+	}
+
 	my $txt = '';
-	popen3([ qw/crytpsetup resize/, $self->get_path() ], undef, \$txt, \$txt);
+	popen3([ qw/cryptsetup resize/, $self->get_path() ], undef, \$txt, \$txt);
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

@@ -649,12 +649,22 @@ sub resize_part
 	}
 
 	my $path = $self->get_path();
+	my $part_info = $part->get_part_info();
 
 	my ($out, $err);
+	if ($part_info->{type} && $part_info->{type} eq 'gpt') {
+		popen3([ qw!sgdisk --move-second-header!, $path ], undef, $out, $err);
+		if (($? >> 8) != 0) {
+			$self->throw("Failed to move second header on GPT partition: $err");
+		}
+	}
+
+	system(qw!udevadm settle!);
+
 	popen3([ "parted", $path, qw!--script unit MiB resizepart!, $num, $offset ],
 		undef, \$out, \$err);
 	if (($? >> 8) != 0) {
-		$self->throw("Failed to resize partition 2 on $path: $err");
+		$self->throw("Failed to resize partition $num on $path: $err");
 	}
 }
 
