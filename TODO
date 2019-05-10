@@ -55,6 +55,15 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Commits from KCS 1.6-devel
+	ae38d11 Pulled in commits through d00d800 from KCS
+	ab45198 Pulled from KCS backup host
+	51070c0 Added object replacement in ZHive::API _deserialize in case an object was modified by an API call
+	1f8c253 Added safety checks when attaching disks to VMs
+	18aee14 Updated call to from_template in vm-device
+	874cf9a Added pvcreate, lvcreate, mkfs and partitioning support and added Disk::Partition for ZHive
+	bd50097 Added LUKS integration changes from KCS backups project
+
 * pool-add
 	* meta-size and chunk-size should be optional
 
