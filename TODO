@@ -64,6 +64,9 @@ Release:
 	874cf9a Added pvcreate, lvcreate, mkfs and partitioning support and added Disk::Partition for ZHive
 	bd50097 Added LUKS integration changes from KCS backups project
 
+* Update vm-config
+	* add ways to update allow-migrate and allow_stop
+
 * pool-add
 	* meta-size and chunk-size should be optional
 
