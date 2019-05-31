@@ -142,12 +142,16 @@ stop()
 		DISK_HOSTS=$(vm-config --show-disk-hosts $VM)
 		[ -n "$DISK_HOSTS" ] && ONLINE_DISK_HOSTS=$(hv-list --online --active $DISK_HOSTS)
 
+		ALLOW_MIGRATE=$(vm-attr --type meta --key allow-migrate $VM)
+
 		if [ 0$(echo $ONLINE_DISK_HOSTS |wc -w) -eq 1 ]; then
 			if [ "$ONLINE_DISK_HOSTS" = "$(hostname)" ]; then
 				pcs resource meta $VM allow_stop_once=true
 			else
 				echo "Unexpected result: Current host is offline but a different disk host is online for $VM. This should not happen."
 			fi
+		elif [ "$ALLOW_MIGRATE" = "false" ] || [ "$ALLOW_MIGRATE" = "0" ]; then
+			pcs resource meta $VM allow_stop_once=true
 		fi
 	done
 	[ -n "$VMS" ] && FAILED_VMS=$(vm-list --failed $VMS)
