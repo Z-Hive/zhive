@@ -677,8 +677,9 @@ sub vm_can_stop
 	# we want to allow Pacemaker to issue shutdowns. Normally we do not
 	# want this behavior.
 	my $allow_stop_once = $ocf->is_true(meta('allow_stop_once'));
+	my $allow_stop = $ocf->is_true(meta('allow_stop'));
 
-	if (! $manual_stop && ! $allow_stop_once) {
+	if (! $manual_stop && ! $allow_stop_once && ! $allow_stop) {
 		return 0;
 	}
 
