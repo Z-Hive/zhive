@@ -55,6 +55,10 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Merge Pacemaker.pm functions:
+	locate (this is broken on resource failure on multiple nodes)
+	location_info
+
 * Commits from KCS 1.6-devel
 	ae38d11 Pulled in commits through d00d800 from KCS
 	ab45198 Pulled from KCS backup host
