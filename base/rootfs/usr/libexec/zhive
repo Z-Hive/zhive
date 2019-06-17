@@ -164,6 +164,16 @@ stop()
 	pcs node attribute $(hostname) disable_migration=
 
 	COUNT=1
+	while vm-list --started --host $(hostname) --quiet @all; do
+		sleep 1
+		COUNT=$(($COUNT+1))
+		if [ $COUNT -eq 120 ]; then
+			echo "Waiting for VMs to shutdown: " $(vm-list --started --host $(hostname) @all)
+			COUNT=1
+		fi
+	done
+
+	COUNT=1
 	while drbdadm role all 2> /dev/null |grep -q ^Primary; do
 		luks-gpg-close /dev/mapper/*-luks &> /dev/null
 		drbdadm secondary all 2> /dev/null
