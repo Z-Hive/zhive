@@ -136,6 +136,8 @@ sub resize
 {
 	my ($self, $size) = @_;
 
+	return 1 if ! $size;
+
 	my $txt;
 	popen3([ 'lvresize', '-An', '-L', $size, $self->{vg}->get_name() . '/' . $self->{name} ],
 		undef, \$txt, \$txt);
