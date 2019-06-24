@@ -314,6 +314,12 @@ sub deactivate
 		}
 	}
 
+	my $ll_dev = $self->get_ll_dev();
+	if (! $ll_dev) {
+		$self->throw("Failed to get lower level device.");
+	}
+	$ll_dev->deactivate();
+
 	return 1;
 }
 
