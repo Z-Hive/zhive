@@ -36,7 +36,7 @@ sub get_pool
 {
 	my $self = shift;
 
-	my @table = $self->get_table();
+	my @table = $self->dm_table();
 
 	my $pool_major_minor = $table[3];
 	my ($p_major, $p_minor) = split(':', $pool_major_minor);

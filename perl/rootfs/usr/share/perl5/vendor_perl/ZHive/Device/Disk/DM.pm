@@ -52,7 +52,7 @@ sub get_options
 
 	my $index = $self->get_option_index();
 
-	my @table = $self->get_table();
+	my @table = $self->dm_table();
 	while ($index != 0) {
 		shift(@table);
 	}
