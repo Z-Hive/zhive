@@ -65,7 +65,7 @@ sub new
 
 
 ################################################################################
-### Init Methods ###############################################################
+### Locking Methods ############################################################
 ################################################################################
 
 sub semaphore_init
@@ -74,9 +74,11 @@ sub semaphore_init
 		cluster_edit => 1,
 	);
 
+	# Ignore errors and continue to initialize all semaphores even if
+	# some are already initialized.
 	foreach my $name (keys(%static_semaphores)) {
 		my $sem = ZHive::Lock::Semaphore->new(name => $name);
-		$sem->init($static_semaphores{$name});
+		eval { $sem->init($static_semaphores{$name}) };
 	}
 
 	# Initialize configurable semaphores
@@ -85,7 +87,7 @@ sub semaphore_init
 
 	foreach my $name (keys(%$semaphores)) {
 		my $sem = ZHive::Lock::Semaphore->new(name => $name);
-		$sem->init($semaphores->{$name});
+		eval { $sem->init($semaphores->{$name}) };
 	}
 }
 
@@ -1448,7 +1450,16 @@ sub vm_snapshot
 	my (%reqs, @snapshots);
 	foreach my $vm (@vms) {
 		my $vm_name = $vm->get_name();
-		my $location = $vm->{vm_location};
+		my $location;
+
+		# If the VM is not running, then snapshot it locally.
+		if ($vm->{vm_running}) {
+			$location = $vm->{vm_location};
+		}
+		else {
+			$location = hostname();
+		}
+
 		$reqs{$location} //= ZHive::API::Request->new(host => $location);
 		my $req = $reqs{$location};
 		$vm = $req->add($vm);

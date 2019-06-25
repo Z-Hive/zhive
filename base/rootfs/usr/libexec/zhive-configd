@@ -23,32 +23,31 @@ use ZHive::Config;
 use ZHive::VM;
 use ZHive::Pacemaker::CIB;
 
-use IO::Select;
+use File::Glob;
 
 my $qemu_dir = ZHive::Config->paths->libvirt->qemu();
 
-open(my $inotify, "inotifywait -m $qemu_dir -e MOVED_TO |")
-	or die "Failed to run command: $!";
-
-my $s = IO::Select->new();
-$s->add($inotify);
-
+my %file_times;
 my %vms_to_update;
 while (1) {
-	if ($s->can_read(0)) {
-		my $event = <$inotify>;
+	foreach my $file (File::Glob::bsd_glob("$qemu_dir/*.xml"))
+	{
+		my ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$size,
+			$atime,$mtime,$ctime,$blksize,$blocks)
+				= stat($file);
 
-		if (!defined($event)) {
-			die "Unexpected exit of inotifywait";
-		}
-
-		if ($event =~ m!$qemu_dir MOVED_TO (.*)\.xml!) {
+		if (defined($file_times{$file}) && 
+			$file_times{$file} < $mtime
+			&& $file =~ m!/([^/]+)\.xml$!)
+		{
 			$vms_to_update{$1}++ unless skip_vm_update($1, $qemu_dir);
 		}
+
+		$file_times{$file} = $mtime;
 	}
 
-	# If we timeout waiting for inotify, then it is a good time to announce any recent updates.
-	if (!$s->can_read(3) && keys %vms_to_update) {
+	# If we found any, then announce the updates.
+	if (keys %vms_to_update) {
 		my $cib = ZHive::Pacemaker::CIB->new();
 
 		foreach my $vm_name (keys %vms_to_update) {
@@ -65,9 +64,9 @@ while (1) {
 
 		$cib->commit();
 	}
+	
+	sleep 3;
 }
-
-close($inotify);
 
 exit 0;
 
