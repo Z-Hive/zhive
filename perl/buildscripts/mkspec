@@ -16,6 +16,7 @@ echo 'Requires: perl(DBD::SQLite)'
 echo 'Requires: perl(JSON)'
 echo 'Requires: perl(Sys::Virt)'
 echo 'Requires: perl(XML::Twig)'
+echo 'Requires: parted' # For Device::Disk::Partition
 
 echo 'Provides: perl(ZHive)'
 echo 'Provides: perl(XML::LibXML::Simple)'
