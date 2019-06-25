@@ -449,7 +449,7 @@ sub detect
 		$args{path} = _detect_path(%args);
 	}
 
-	$class = _detect_class(%args, disk_type => $disk_type);
+	$class = _detect_class(%args, _disk_type => $_disk_type);
 
 	return undef unless $class;
 	return $class->new(%args);
