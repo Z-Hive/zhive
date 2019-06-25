@@ -187,7 +187,7 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
   --delete                   Delete snapshots rather than create them.
   --force                    Used in conjunction with --delete to force
                              deletion to continue without --tag.
-  --name|n            <name> Name of the VM for which to list/delete
+  --name|-n           <name> Name of the VM for which to list/delete
                              snapshots.
   --date-min|-m       <date> Early snapshot date to list/delete.
   --date-max|-M       <date> Latest snapshot date to list/delete.
