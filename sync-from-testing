@@ -2,9 +2,14 @@
 
 SSH_HOST="hvtest2"
 PACKAGES="zhive:base zhive-thintools:thintools zhive-luks:luks zhive-testing:testing perl-ZHive:perl"
-BASEDIR="/usr/src/zhive-git/"
+BASEDIR=$(pwd)
 
 cd $BASEDIR
+if ! [ -d "base" ] && ! [ -d "perl" ]; then
+	echo "$BASEDIR does not appear to be the ZHive git tree. Make sure you are in the base of the git tree and try again."
+	exit 1
+fi
+
 MASTER_BRANCH=$(git branch --list master)
 if ! [[ "$MASTER_BRANCH" =~ ^\* ]]; then
 	echo "You are not on the master branch! Refusing to sync from testing."
@@ -15,7 +20,7 @@ for p in $PACKAGES; do
 	RPMPKG=$(echo $p |cut -d : -f1)
 	DIR="$BASEDIR/$(echo $p |cut -d: -f2)/rootfs/"
 
-	BASE64=$(ssh $SSH_HOST "tar -cz \$(rpm -qV $RPMPKG |grep ^..5 |rev |awk '{print $1}' |rev) 2> /dev/null |base64 -w 0")
+	BASE64=$(ssh root@$SSH_HOST "tar -cz \$(rpm -qV $RPMPKG |grep ^..5 |rev |awk '{print $1}' |rev) 2> /dev/null |base64 -w 0")
 	if [ -z "$BASE64" ]; then
 		continue
 	fi
@@ -25,6 +30,6 @@ for p in $PACKAGES; do
 done
 
 cd $BASEDIR/perl/rootfs/
-ssh $SSH_HOST "tar -cz /usr/share/perl5/vendor_perl/ZHive/" | tar -xz
+ssh root@$SSH_HOST "tar -cz /usr/share/perl5/vendor_perl/ZHive/" | tar -xz
 
 exit 0

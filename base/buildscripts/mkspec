@@ -61,7 +61,7 @@ echo ''
 echo '%description'
 echo ''
 echo '%build'
-echo "cp /usr/src/zhive-git/base/$TARBALL %{_builddir}/$TARBALL"
+echo "cp $ZHIVE_PATH/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%pre'
 echo '/usr/bin/getent passwd zhive &> /dev/null || /usr/sbin/useradd -M -d /var/lib/zhive -r -G haclient zhive'

@@ -17,7 +17,7 @@ echo ''
 echo '%description'
 echo ''
 echo '%build'
-echo "cp /usr/src/zhive-git/thintools/$TARBALL %{_builddir}/$TARBALL"
+echo "cp $ZHIVE_PATH/$TARBALL %{_builddir}/$TARBALL"
 echo ''
 echo '%install'
 echo 'mkdir -p $RPM_BUILD_ROOT/'
