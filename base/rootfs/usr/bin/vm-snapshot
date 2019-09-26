@@ -63,12 +63,17 @@ if (@ARGV && $list_opts{name} && ($list || $delete)) {
 	exit 1;
 }
 
-my $exit = 0;
-
 if ($delete && !$opts{tag} && !$force) {
 	print STDERR "You must specify --force if you want to use delete without --tag.\n" unless $quiet;
 	exit 1;
 }
+
+if ($orphans && !($list || $delete)) {
+	print STDERR "The option --orphans is only valid in conjunction with --list or --delete\n";
+	exit 1;
+}
+
+my $exit = 0;
 
 my $z = ZHive->new();
 
