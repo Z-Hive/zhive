@@ -427,6 +427,11 @@ sub detect
 
 	my $_disk_type;
 
+	if ($args{major_minor}) {
+		($args{major}, $args{minor}) = split(/:/, $args{major_minor});
+		delete($args{major_minor});
+	}
+
 	# If twig is passed, it must represent a libvirt disk XML definition.
 	if ($args{twig}) {
 		$_disk_type = $args{twig}->att('device');

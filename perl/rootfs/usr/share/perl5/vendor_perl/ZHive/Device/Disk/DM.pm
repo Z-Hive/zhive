@@ -65,17 +65,37 @@ sub get_options
 
 sub dm_create
 {
-	my ($name, $offset, $length, $type, @table) = @_;
+	my ($name, @table) = @_;
 
-	my $options;
-	if (ref($table[-1]) eq 'ARRAY') {
-		$options = pop(@table);
+	my @processed_table;
+	my $i = 0;
+	foreach my $line (@table) {
+		foreach my $word (@{ $line }) {
+			if (ref($word) eq 'ARRAY') {
+				push(@{ $processed_table[$i] }, scalar(@$word), @$word);
+			}
+			else {
+				push(@{ $processed_table[$i] }, $word);
+			}
+		}
+		$i++;
 	}
 
-	$options = _build_options(@$options);
+	my $table = join("\n", map { join(' ', @$_) } @processed_table) . "\n";
 
-	return _dmsetup('create', $name, '--table',
-		join(' ', $offset, $length, $type, @table, ($options ? $options : ())));
+	my ($out, $err);
+	popen3([ qw(dmsetup create), $name ], $table, \$out, \$err);
+	if (($? >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		throw("Failed to call `dmsetup create $name` with table:\n$table\n $out $err");
+	}
+
+	if (defined($out)) {
+		return $out;
+	}
+
+	return 1;
 }
 
 sub dm_reload
@@ -143,14 +163,22 @@ sub dm_table
 {
 	my $self = shift;
 
-	if (! $self->is_active()) {
-		$self->throw("Cannot get table of inactive pool " . $self-get_name());
+	my $path;
+	if (ref($self)) {
+		$path = $self->get_path();
+		if (! $self->is_active()) {
+			$self->throw("Cannot get table of inactive DM target " . $self->get_name());
+		}
+	}
+	else {
+		$path = $self;
 	}
 
-	my $table = _dmsetup('table', $self->get_path());
+	my $table = _dmsetup('table', $path);
 	chomp($table);
 
-	return split(/\s+/, $table);
+	my @ret = split(/\n/, $table);
+	return map { [ split(/\s+/, $_) ] } @ret;
 }
 
 sub dm_info
@@ -228,7 +256,8 @@ L<ZHive::Device::Disk>
 
 =item my @table = $disk->dm_table();
 
-Returns the dmsetup table of $disk.
+Returns the dmsetup table of $disk. Each element of @table is an arrayref
+of a line of the table split on each word in the line.
 
 =back
 

@@ -38,10 +38,8 @@ sub get_pool
 
 	my @table = $self->dm_table();
 
-	my $pool_major_minor = $table[3];
-	my ($p_major, $p_minor) = split(':', $pool_major_minor);
-
-	return ZHive::Device::Disk->detect(major => $p_major, minor => $p_minor);
+	return ZHive::Device::Disk->detect(major_minor => $table[0]->[3]);
 }
 
+1;
 __END__

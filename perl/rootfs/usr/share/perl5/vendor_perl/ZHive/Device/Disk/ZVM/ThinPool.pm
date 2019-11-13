@@ -249,7 +249,7 @@ sub get_chunk_size
 
 	my @table = $self->dm_table();
 
-	return $table[5] * 512;
+	return $table[0]->[5] * 512;
 }
 
 sub get_tdata
@@ -265,7 +265,7 @@ sub get_tdata
 	}
 	else {
 		my @table = $self->dm_table();
-		($args{major}, $args{minor}) = split(':', $table[5]);
+		($args{major}, $args{minor}) = split(':', $table[0]->[5]);
 	}
 
 	return ZHive::Device::Disk->detect(%args);
@@ -284,7 +284,7 @@ sub get_tmeta
 	}
 	else {
 		my @table = $self->dm_table();
-		($args{major}, $args{minor}) = split(':', $table[4]);
+		($args{major}, $args{minor}) = split(':', $table[0]->[4]);
 	}
 
 	return ZHive::Device::Disk->detect(%args);
