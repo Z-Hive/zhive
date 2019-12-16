@@ -232,7 +232,7 @@ sub stringify
 	my $ret = '';
 
 	if (defined($self->{exception})) {
-		$ret .= $self->{exception};
+		$ret .= "$self->{exception}\n";
 	}
 
 	if (defined($self->{exception_list})) {
