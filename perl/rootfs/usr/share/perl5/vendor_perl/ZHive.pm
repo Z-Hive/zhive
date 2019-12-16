@@ -2375,6 +2375,10 @@ sub _crm_mon
 		foreach my $failure (@{ $xml->{failures}->{failure} }) {
 			my $res = $failure->{op_key};
 			$res =~ s/_.*//;
+
+			# Cloned resources are missed above, don't populate their failure state.
+			next unless defined($self->{_crm_mon_xml_resources}->{$res});
+
 			$self->{_crm_mon_xml_resources}->{$res}->{failed} = 'true';
 			$self->{_crm_mon_xml_resources}->{$res}->{failure_reason} = $failure->{exitreason};
 		}
