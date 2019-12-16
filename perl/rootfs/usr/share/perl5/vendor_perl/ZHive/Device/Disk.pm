@@ -29,6 +29,7 @@ use ZHive::Device::Disk::Removable;
 use ZHive::Device::Disk::DRBD;
 use ZHive::Device::Disk::DM::LUKS;
 #use ZHive::Device::Disk::ZVM::Thin qw(_get_record);
+use ZHive::Device::Disk::ZVM;
 use ZHive::Device::Disk::DM::LVM::PV;
 use ZHive::Device::Disk::DM::LVM::VG;
 use ZHive::Device::Disk::DM::LVM::LV;
@@ -224,6 +225,11 @@ sub _detect_path
 	return undef;
 }
 
+sub detect_class
+{
+	throw("ZHive::Device::Disk->detect_class() not yet implemented.");
+}
+
 # TODO: Caching could be implemented for both lvs and dmsetup since both will return
 # all volumes at once.
 sub _detect_class
@@ -252,56 +258,22 @@ sub _detect_class
 		}
 	}
 
+	my $class;
 	if ($args{major} == 253) {
+		# This if is the job of ZVM and would return ZHive::Device::Disk::ZVM::LUKS
+		# with a parent of ZHive::Device::Disk::DM::crypt
 		if (! -b $args{path} && $args{path} =~ m!/mapper/.*-luks$!) {
 			return 'ZHive::Device::Disk::DM::LUKS';
 		}
 
-		# TODO: dmsetup table could be optimized by directly calling
-		# ioctl(DM_TABLE_STATUS) on /dev/mapper/control
-		my $table = popen('dmsetup', 'table', $args{path});
-		my @table;
-		if (($? >> 8) == 0) {
-			@table = split(/ /, $table);
-		}
-		if (defined($table[2])) {
-=pod
-			if ($table[2] eq 'thin') {
-				if (eval { _get_record('volumes', 'tx_id', $table[4]) }) {
-					return 'ZHive::Device::Disk::ZVM::Thin';
-				}
-				else {
-					return 'ZHive::Device::Disk::DM::LVM::LV::Thin';
-				}
-			}
-			elsif ($table[2] eq 'thin-pool') {
-				my $info = popen('dmsetup', 'info', $args{path});
-				if ($info =~ m!Name:\s+(\w+)!) {
-					my $name = $1;
-					if (eval { _get_record('pools', 'name', $name) }) {
-						return 'ZHive::Device::Disk::ZVM::ThinPool';
-					}
-					else {
-						return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool';
-					}
-				}
-
-				return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool'
-			}
-=cut
-			return 'ZHive::Device::Disk::DM::LVM::LV::Thin' if ($table[2] eq 'thin');
-			return 'ZHive::Device::Disk::DM::LVM::LV::Thinpool' if ($table[2] eq 'thin-pool');
-			return 'ZHive::Device::Disk::DM::LUKS' if ($table[2] eq 'crypt');
-			return 'ZHive::Device::Disk::DM::LVM::LV' if ($table[2] eq 'linear');
-		}
-		else {
-			return ZHive::Device::Disk::DM::LVM::detect_class($args{path});
-		}
+		$class //= ZHive::Device::Disk::ZVM->detect_class(%args);
+		# Move out of DM
+		$class //= ZHive::Device::Disk::DM::LVM->detect_class(%args);
+		$class //= ZHive::Device::Disk::DM->detect_class(%args);
+		$class //= 'ZHive::Device::Disk';
 	}
 
-	return 'ZHive::Device::Disk' if (-b $args{path});
-
-	throw("$args{path} is an unknown disk type.");
+	return $class;
 }
 
 #################################################################################

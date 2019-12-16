@@ -28,6 +28,20 @@ use ZHive::Exception;
 ### Class Methods ##############################################################
 ################################################################################
 
+sub detect_class
+{
+	my ($class, %args) = @_;
+
+	my @table = dm_table($args{path});
+	return undef if ! @table;
+
+	my $type = $table[0]->[2];
+	return 'ZHive::Device::Disk::DM::thin' if ($type eq 'thin');
+	return 'ZHive::Device::Disk::DM::thinpool' if ($type eq 'thin-pool');
+
+	$class->throw("DM $type not yet supported.");
+}
+
 sub deactivate
 {
 	my $self = shift;
@@ -157,6 +171,13 @@ sub dm_suspend
 	my $self = shift;
 
 	return _dmsetup('suspend', $self->{name});
+}
+
+sub dm_status
+{
+	my $self = shift;
+
+	return _dmsetup('status', $self->{name});
 }
 
 sub dm_table

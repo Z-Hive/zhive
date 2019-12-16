@@ -149,26 +149,33 @@ sub lv_list
 
 sub detect_class
 {
-	my $path = shift;
+	my ($class, %args) = @_;
 
 	my $lv;
-	if (ref($path) eq 'HASH') {
-		$lv = $path;
+	if (ref($args{path}) eq 'HASH') {
+		$lv = $args{path};
 	}
 	else {
 		my $json;
 
-		$json = _lvs('-o', 'lv_name,lv_layout,vg_name', $path);
+		try {
+			$json = _lvs('-o', 'lv_name,lv_layout,vg_name', $args{path});
+		};
+
+		if (! $json) {
+			return undef;
+		}
+
 		$lv = $json->{report}[0]->{lv}[0];
 	}
 
 	if (!defined($lv)) {
-		throw("Could not find LV for $path.");
+		throw("Could not find LV for $args{path}.");
 	}
 
 	my $layout = $lv->{lv_layout};
 
-	my $class;
+	$class = undef;
 	$class = 'ZHive::Device::Disk::DM::LVM::LV' if defined($lv);
 	$class = 'ZHive::Device::Disk::DM::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
 	$class = 'ZHive::Device::Disk::DM::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');

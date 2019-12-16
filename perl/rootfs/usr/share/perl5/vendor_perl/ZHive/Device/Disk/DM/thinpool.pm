@@ -50,6 +50,11 @@ sub new
 
 	$args{features} //= [];
 
+	if ($args{path}) {
+		$args{name} //= $args{path};
+		$args{name} =~ s!.*/!!g;
+	}
+
 	my @table;
 	if (defined($args{name}) && ! defined($args{meta_vol})) {
 		@table = ZHive::Device::Disk::DM::dm_table($args{name});
@@ -72,9 +77,6 @@ sub new
 	}
 
 	return $class->SUPER::new(%args);
-
-# Arguments can either be passed or parsed from dm_table
-# If name is defined, parse table, else SUPER::new
 }
 
 sub create
@@ -92,6 +94,48 @@ sub create
 		[ 0, $data_vol->getsize64() / 512,
 		'thin-pool', $meta_vol->get_path(), $data_vol->get_path,
 		$self->{blocksize}, $self->{low_water_mark}, $num_features, @{ $self->{features} } ]);
+}
+
+sub create_thin
+{
+	my ($self, $dev_id) = @_;
+
+	return $self->dm_message(0, "create_thin $dev_id");
+}
+
+sub create_snap
+{
+	my ($self, $dev_id, $orig_id) = @_;
+
+	return $self->dm_message(0, "create_snap $dev_id $orig_id");
+}
+
+sub delete_thin
+{
+	my ($self, $dev_id) = @_;
+
+	return $self->dm_message(0, "delete $dev_id");
+}
+
+sub set_transaction_id
+{
+	my ($self, $curr_id, $new_id) = @_;
+
+	return $self->dm_message(0, "set_transaction_id $curr_id $new_id");
+}
+
+sub reserve_metadata_snap
+{
+	my $self = shift;
+
+	return $self->dm_message(0, 'reserve_metadata_snap');
+}
+
+sub release_metadata_snap
+{
+	my $self = shift;
+
+	return $self->dm_message(0, 'release_metadata_snap');
 }
 
 1;

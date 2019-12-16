@@ -51,4 +51,44 @@ host
 		switch configs
 
 
+ZVM
+sqlite schema:
 
+devices
+	id
+	name
+	size
+	activate
+
+dm_segments
+	did
+	sid
+	sector_start
+	sector_end
+	target_type
+	pending_delete
+
+dm_segment_args
+	sid
+	idx
+	value
+
+dm_row_options
+	sid
+	oid
+
+dm_target_options
+	tid
+	oid
+	opt
+
+dm_targets
+	tid
+	name
+	docs
+
+target_args
+	tid
+	idx
+	name
+	is_dev
