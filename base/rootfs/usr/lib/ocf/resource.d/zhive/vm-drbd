@@ -196,6 +196,7 @@ use ZHive::Pacemaker;
 use ZHive::Exception;
 use ZHive::API::Request;
 
+use POSIX;
 use Switch;
 use Sys::Hostname;
 use Sys::Virt;
@@ -654,13 +655,48 @@ sub validate_all
 
 sub vm_can_start
 {
+	my $needs_test = 0;
 	foreach my $drbd (@drbds) {
 		my $status = $drbd->status();
 		if ($status->{peer} eq 'Primary') {
-			return 0;
+			$needs_test = 1;
+			# If the peer is primary, it is possible it failed.
+			# Disconnect and reconnect DRBDs to verify this.
+			try {
+				$drbd->disconnect();
+			};
 		}
 	}
 
+	return 1 unless $needs_test;
+
+	$ocf->log(OCF::INFO, "Testing peer connection");
+
+	my $start = strftime("%s", localtime());
+	my $break = 0;
+	do {
+		foreach my $drbd (@drbds) {
+			if ($drbd->cstate() eq 'StandAlone') {
+				$drbd->connect();
+				$break = 1;
+			}
+		}
+		sleep 1;
+	} while (! $break || (strftime("%s", localtime()) - $start < 15));
+
+	my $peer_is_up = 0;
+	$start = strftime("%s", localtime());
+	do {
+		foreach my $drbd (@drbds) {
+			if ($drbd->cstate() eq 'Connected') {
+				$peer_is_up = 1;
+			}
+
+		}
+		sleep 1;
+	} while (! $peer_is_up || (strftime("%s", localtime()) - $start < 15));
+
+	return 0 if $peer_is_up;
 	return 1;
 }
 
