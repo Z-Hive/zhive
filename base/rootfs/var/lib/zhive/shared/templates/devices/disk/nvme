@@ -1,0 +1,7 @@
+<!-- not sure how this will work with zhive auto-filling the 'dev' argument, needs tested -->
+<qemu:commandline>
+	<qemu:arg value='-drive'/>
+	<qemu:arg value='file=${vol|arg0},if=none,id=${dev|arg1}'/>
+	<qemu:arg value='-device'/>
+	<qemu:arg value='nvme,drive=${dev|arg1},serial=${serial:1234}'/>
+</qemu:commandline>
