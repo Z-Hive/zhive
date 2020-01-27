@@ -1,3 +1,17 @@
+ZVM::Thin and ZVM::ThinPool have parents of DM
+ZVM is for metadata management and consistency between DM and ZVM database
+
+do {
+begin transaction
+	create entry in db
+	create dm thin
+		on failure "file exists", rollback and create orphan
+		on failure, rollback and throw
+	commit
+	done=1
+while ! done and count < 10 try again
+
+
 == ZHive: 
 6. Implement pool options:
 thin-pool <metadata dev> <data dev> <data block size (sectors)> \
@@ -52,17 +66,32 @@ host
 
 
 ZVM
+
+
+ZVM::db_create(
+	name => blah,
+	segments => [
+		{
+			start => blah,
+			end => blah,
+			type => blah,
+			args => [ $meta_dev, $data_dev, whatever ] # $meta_dev and $data_dev are objects
+		},
+	],
+);
+
 sqlite schema:
 
 devices
 	id
 	name
 	size
+	device_type
 	activate
 
 dm_segments
-	did
 	sid
+	did
 	sector_start
 	sector_end
 	target_type
@@ -71,24 +100,19 @@ dm_segments
 dm_segment_args
 	sid
 	idx
-	value
-
-dm_row_options
-	sid
-	oid
-
-dm_target_options
-	tid
-	oid
-	opt
+	value # index on value, is_dev
+	is_dev
 
 dm_targets
 	tid
 	name
 	docs
 
-target_args
-	tid
-	idx
-	name
-	is_dev
+device_types
+	id
+	type # dm, bcache
+
+device_meta
+	device_id
+	key
+	value

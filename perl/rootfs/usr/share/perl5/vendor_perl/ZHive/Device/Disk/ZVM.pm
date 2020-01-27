@@ -41,9 +41,56 @@ BEGIN {
 ### Class Methods ##############################################################
 ################################################################################
 
+sub new
+{
+	my ($class, %args) = @_;
+
+	my $zvm = $class->SUPER::new(%args);
+
+	$zvm->{_dbh} = dbi();
+	$zvm->init_db();
+
+	return $zvm;
+}
+
 sub detect_class
 {
 	my ($class, %args) = @_;
+
+	if (! $args{name}) {
+		if (! $args{path}) {
+			throw("Missing name and path");
+		}
+
+		$args{name} //= $args{path};
+		$args{name} =~ s!.*/!!g;
+	}
+
+	my $query;
+	$query = "SELECT t.name FROM devices d, dm_targets t, dm_segments s";
+	$query .= " WHERE d.id = s.device_id AND s.dm_target_id = t.id";
+	$query .= " AND d.name = ?";
+
+	my $dbh = dbi();
+	my $sth = $dbh->prepare($query);
+	$sth->execute($args{name});
+
+	my $subclass;
+	while (my $row = $sth->fetchrow_hashref()) {
+		$subclass = $row->{name};
+	}
+
+	if (defined($subclass)) {
+		if ($subclass eq 'thin') {
+			return "${class}::Thin";
+		}
+		elsif ($subclass eq 'thin-pool') {
+			return "${class}::ThinPool";
+		}
+		else {
+			throw("Unsupported subclass $subclass");
+		}
+	}
 
 	return undef;
 }
@@ -57,6 +104,63 @@ sub activate
 	}
 
 	return $self->create();
+}
+
+sub get_device_type
+{
+	my $name = shift;
+
+	my $dbh = dbi();
+
+	my $query = "SELECT t.type_id FROM device_types t, devices d WHERE d.type_id = t.id AND d.name = ?";
+	my $sth = $dbh->prepare($query);
+
+	$sth->execute($name);
+	my $row = $sth->fetchrow_hashref();
+
+	return undef unless defined($row);
+	return $row->{type};
+}
+
+sub get_device_type_id
+{
+	my $type = shift;
+
+	my $dbh = dbi();
+
+	my $query = "SELECT id FROM device_types WHERE type = ?";
+	my $sth = $dbh->prepare($query);
+
+	$sth->execute($type);
+	my $row = $sth->fetchrow_hashref();
+
+	return undef unless defined($row);
+	return $row->{id};
+}
+
+sub db_create
+{
+	my %args = @_;
+
+	my $type_id = get_device_type_id($args{type});
+	if (! defined($type_id)) {
+		throw("Unsupported device type '$args{type}'");
+	}
+
+	$args{activate} //= 1;
+
+	my $dbh = dbi();
+	$dbh->begin_work();
+
+	$dbh->do("INSERT INTO devices (name, size, type_id, activate) VALUES (?, ?, ?, ?)", undef
+		$args{name}, $args{size}, $type_id, $args{activate});
+
+	foreach my $segment (@{ $args{segments} }) {
+		my @args = @{ $segment->{args} };
+		for my $i (0 .. $#args) {
+
+		}
+	}
 }
 
 sub get_records
@@ -137,23 +241,59 @@ sub dbi
 	return $dbh;
 }
 
+sub begin
+{
+	my $self = shift;
+	return $self->{_dbh}->begin_work();
+}
+
+sub commit
+{
+	my $self = shift;
+	return $self->{_dbh}->commit();
+}
+
+sub rollback
+{
+	my $self = shift;
+	return $self->{_dbh}->rollback();
+}
+
 sub init_db
 {
-	my $dbfile = ZHive::Config->dm->sqlite();
-	my $dbh = dbi();
+	my $self = shift;
 
-	$dbh->do(q{CREATE TABLE IF NOT EXISTS devices (
+	my $dbfile = ZHive::Config->dm->sqlite();
+
+	my $dbh = $self->{_dbh};
+
+	$dbh->do(q{CREATE TABLE IF NOT EXISTS device_types (
 		id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-		name VARCHAR(255) UNIQUE NOT NULL,
-		size INTEGER NOT NULL,
-		activate BOOLEAN DEFAULT 1 NOT NULL
-	)}) or throw("Cannot create table devices: $DBI::errstr");
+		type VARCHAR(255) UNIQUE NOT NULL
+	)}) or throw("Cannot create table device_types: $DBI::errstr");
 
 	$dbh->do(q{CREATE TABLE IF NOT EXISTS dm_targets (
 		id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
 		name VARCHAR(255) UNIQUE NOT NULL,
 		docs VARCHAR(4095) NOT NULL
 	)}) or throw("Cannot create table dm_targets: $DBI::errstr");
+
+	$dbh->do(q{CREATE TABLE IF NOT EXISTS devices (
+		id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+		name VARCHAR(255) UNIQUE NOT NULL,
+		type_id INTEGER NOT NULL,
+		size INTEGER NOT NULL,
+		activate BOOLEAN DEFAULT 1 NOT NULL,
+		FOREIGN KEY(type_id) REFERENCES device_types(id)
+	)}) or throw("Cannot create table devices: $DBI::errstr");
+
+	$dbh->do(q{CREATE TABLE IF NOT EXISTS device_meta (
+		device_id INTEGER NOT NULL,
+		key VARCHAR(255) NOT NULL,
+		value VARCHAR(255) NOT NULL,
+		CONSTRAINT dev_id_key_value_unique UNIQUE (device_id, key, value),
+		FOREIGN KEY(device_id) REFERENCES devices(id)
+	)}) or throw("Cannot create table device_meta: $DBI::errstr");
 
 	$dbh->do(q{CREATE TABLE IF NOT EXISTS dm_segments (
 		id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -175,7 +315,12 @@ sub init_db
 		FOREIGN KEY(dm_segment_id) REFERENCES dm_segments(id)
 	)}) or throw("Cannot create table dm_segment_args: $DBI::errstr");
 
-#	$dbh->do(q{CREATE INDEX IF NOT EXISTS tx_id_index ON volumes (tx_id)});
+	$dbh->do(q{CREATE INDEX IF NOT EXISTS segment_value_is_dev ON dm_segment_args (value,is_dev)});
+
+	$dbh->do("INSERT OR IGNORE INTO device_types (type)
+		VALUES (?), (?)", undef,
+		'dm', 'bcache'
+	) or throw("Failed to insert into device_types: $DBI::errstr");
 
 	$dbh->do("INSERT OR IGNORE INTO dm_targets (name, docs)
 		VALUES (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)", undef,
