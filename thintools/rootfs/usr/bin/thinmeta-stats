@@ -21,6 +21,8 @@
 LVS_FILE=$(mktemp)
 lvs --noheading --units m -o lv_name,lv_size,data_percent |grep -vP  '^\s*[0-9]{4}(-[0-9]{2}){5}' > $LVS_FILE
 
+(
+echo "RESOURCE BASE_USAGE(mb) VSIZE(mb) SNAP_USAGE(mb) SNAP_COUNT"
 for RESOURCE in $(drbdadm sh-resources); do
 	DISK=$(drbdadm sh-ll-dev $RESOURCE)
 	DISK_NAME=$(basename $DISK)
@@ -33,5 +35,5 @@ for RESOURCE in $(drbdadm sh-resources); do
 
 	echo "$RESOURCE $BASE_USAGE $VSIZE $SNAP_USAGE $SNAP_COUNT"
 done
-
+) | column -t
 rm $LVS_FILE
