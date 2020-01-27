@@ -262,7 +262,7 @@ sub _detect_class
 	if ($args{major} == 253) {
 		# This if is the job of ZVM and would return ZHive::Device::Disk::ZVM::LUKS
 		# with a parent of ZHive::Device::Disk::DM::crypt
-		if (! -b $args{path} && $args{path} =~ m!/mapper/.*-luks$!) {
+		if ($args{path} =~ m!/mapper/.*-luks$!) {
 			return 'ZHive::Device::Disk::DM::LUKS';
 		}
 
