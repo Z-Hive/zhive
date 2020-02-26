@@ -121,7 +121,7 @@ sub lv_list
 		}
 
 		if ($matched) {
-			my $class = detect_class($lv);
+			my $class = $class->detect_class(path => $lv);
 			my %new_args = (name => $lv->{lv_name}, vg => $lv->{vg_name});
 
 			my $obj = $class->new(%new_args);
@@ -280,7 +280,7 @@ ZHive::Device::Disk::DM::LVM - Manage LVM logical volumes
 
     use ZHive::Device::Disk::DM::LVM;
 
-    $lv = ZHive::Device::Disk::DM::LVM::detect_class($path);
+    $lv = ZHive::Device::Disk::DM::LVM->detect_class(path => $path);
 
 
 =head2 Methods
@@ -359,7 +359,7 @@ For I<filter> options, see --options in L<lvs(8)>.
 
 =back
 
-=item my $class = ZHive::Device::Disk::DM::LVM::detect_class($path);
+=item my $class = ZHive::Device::Disk::DM::LVM->detect_class(path => $path);
 
 Returns the class of the logical volume $path.
 

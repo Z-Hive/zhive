@@ -175,7 +175,7 @@ sub resize
 
 		my $pool = $self->get_pool();
 
-		$self->dm_reload(0, $size / 512,
+		$self->dm_reload(0, $size >> 9,
 			join(' ', 'thin', $pool->get_path(), $self->get_tx_id()));
 	}
 
@@ -245,7 +245,7 @@ sub activate
 	my $pool = $self->get_pool();
 
 	return ZHive::Device::Disk::DM::dm_create($self->get_name(),
-		0, $self->get_size() / 512, 'thin',
+		0, $self->get_size() >> 9, 'thin',
 		$pool->get_path(), $self->get_tx_id());
 }
 

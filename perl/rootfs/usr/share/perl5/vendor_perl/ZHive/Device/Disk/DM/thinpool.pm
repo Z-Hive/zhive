@@ -79,21 +79,81 @@ sub new
 	return $class->SUPER::new(%args);
 }
 
-sub create
+sub activate
 {
 	my $self = shift;
 
 	return 1 if $self->is_active();
 
-	my $num_features = @{ $self->{features} };
-
-	my $data_vol = $self->{data_vol};
-	my $meta_vol = $self->{meta_vol};
+	my $meta_vol = $self->get_meta_vol();
+	my $data_vol = $self->get_data_vol();
+	my @features = $self->get_features();
+	my $num_features = @features;
 
 	return ZHive::Device::Disk::DM::dm_create($self->get_name(),
-		[ 0, $data_vol->getsize64() / 512,
-		'thin-pool', $meta_vol->get_path(), $data_vol->get_path,
-		$self->{blocksize}, $self->{low_water_mark}, $num_features, @{ $self->{features} } ]);
+		[ 0, $data_vol->getsz(),"thin-pool",
+		$meta_vol->get_path(), $data_vol->get_path(),
+		$self->get_blocksize(), $self->get_low_water_mark(),
+		$num_features, @features ]);
+}
+
+sub create
+{
+	my $self = shift;
+
+	return $self->activate();
+}
+
+sub deactivate
+{
+	my $self = shift;
+
+	return 1 if ! $self->is_active();
+
+	return $self->dm_remove();
+}
+
+sub resize
+{
+	my ($self, $size) = @_;
+
+	my $data_vol = $self->get_data_vol();
+	$data_vol->resize($size);
+
+	if ($self->is_active()) {
+		$self->dm_reload();
+	}
+}
+
+sub resize_meta
+{
+	my ($self, $size) = @_;
+
+	my $meta_vol = $self->get_meta_vol();
+	$meta_vol->resize($size);
+
+	if ($self->is_active()) {
+		$self->dm_reload();
+	}
+}
+
+sub dm_reload
+{
+	my $self = shift;
+
+	my $meta_vol = $self->get_meta_vol();
+	my $data_vol = $self->get_data_vol();
+	my @features = $self->get_features();
+	my $num_features = @features;
+
+	my @table;
+
+	push(@table, $meta_vol->get_path(), $data_vol->get_path(),
+		$self->get_blocksize(), $self->get_low_water_mark(),
+		$num_features, @features);
+
+	$self->SUPER::dm_reload(0, $data_vol->getsz(),
+		"thin-pool " . join(' ', @table));
 }
 
 sub create_thin
@@ -136,6 +196,76 @@ sub release_metadata_snap
 	my $self = shift;
 
 	return $self->dm_message(0, 'release_metadata_snap');
+}
+
+sub get_meta_vol
+{
+	my $self = shift;
+
+	if (defined($self->{meta_vol})) {
+		return $self->{meta_vol};
+	}
+
+	my %args;
+	my @table = $self->dm_table();
+
+	($args{major}, $args{minor}) = split(':', $table[0]->[3]);
+
+	return ZHive::Device::Disk->detect(%args);
+}
+
+sub get_data_vol
+{
+	my $self = shift;
+
+	if (defined($self->{data_vol})) {
+		return $self->{data_vol};
+	}
+
+	my %args;
+	my @table = $self->dm_table();
+
+	($args{major}, $args{minor}) = split(':', $table[0]->[4]);
+
+	return ZHive::Device::Disk->detect(%args);
+}
+
+sub get_blocksize
+{
+	my $self = shift;
+
+	if (defined($self->{blocksize})) {
+		return $self->{blocksize};
+	}
+
+	my @table = $self->dm_table();
+	return $table[0]->[5];
+}
+
+sub get_low_water_mark
+{
+	my $self = shift;
+	if (defined($self->{low_water_mark})) {
+		return $self->{low_water_mark};
+	}
+
+	my @table = $self->dm_table();
+	return $table[0]->[6];
+}
+
+sub get_features
+{
+	my $self = shift;
+	if (defined($self->{features})) {
+		return @{ $self->{features} };
+	}
+
+	my @table = $self->dm_table();
+	for (my $i = 8; $i < $table[0]->[7]; $i++) {
+		push(@{ $self->{features} }, $table[0]->[$i]);
+	}
+
+	return @{ $self->{features} };
 }
 
 1;

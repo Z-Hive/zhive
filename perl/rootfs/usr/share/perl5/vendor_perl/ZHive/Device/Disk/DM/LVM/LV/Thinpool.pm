@@ -78,7 +78,7 @@ sub get_chunk_size
 
 	my @table = $self->dm_table();
 
-	return $table[0]->[5] * 512;
+	return $table[0]->[5] << 9;
 }
 
 sub get_tmeta

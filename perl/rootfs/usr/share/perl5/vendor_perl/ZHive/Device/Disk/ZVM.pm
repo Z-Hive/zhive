@@ -33,7 +33,7 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT_OK = qw(dbi get_record get_record_throw get_records remove_record);
+	@EXPORT_OK = qw();
 }
 
 
@@ -48,9 +48,170 @@ sub new
 	my $zvm = $class->SUPER::new(%args);
 
 	$zvm->{_dbh} = dbi();
-	$zvm->init_db();
 
 	return $zvm;
+}
+
+sub insert_device {
+	my ($self, %device) = @_;
+
+	my $statement;
+
+	my $dbh = $self->dbi();
+
+	$device{type_id} = $self->get_device_type_id($device{type});
+
+	$statement = "INSERT INTO devices (name, size, type_id, activate) VALUES (?, ?, ?, ?)";
+	if (! $dbh->do($statement, undef, $device{name}, $device{size}, $device{type_id}, $device{activate})) {
+		# 19 is constraint violation
+		if ($DBI::err == 19) {
+			$self->throw("ZVM device \"$device{name}\" already exists.");
+		}
+		else {
+			$self->throw("Failed to create ZVM device \"$device{name}\": $DBI::errstr");
+		}
+	}
+
+	my $did = $dbh->last_insert_id(undef, undef, 'devices', 'id');
+
+	if ($device{meta}) {
+		foreach my $key (keys(%{ $device{meta} })) {
+			$statement = "INSERT INTO device_meta (device_id, key, value) VALUES (?, ?, ?)";
+			if (! $dbh->do($statement, undef, $did, $key, $device{meta}->{$key})) {
+				$self->throw("Failed to add meta $key => $device{meta}->{$key} for device $device{name}");
+			}
+		}
+	}
+
+	foreach my $segment (@{ $device{segments} }) {
+		$statement = "INSERT INTO dm_segments (device_id, sector_start, sector_end, dm_target_id, pending_delete) VALUES (?, ?, ?, ?, ?)";
+		if (! $dbh->do($statement, undef, $did, $segment->{sector_start}, $segment->{sector_end}, get_dm_target_id($segment->{dm_target}), 0)) {
+			$self->throw("Failed to create ZVM device \"$device{name}\": $DBI::errstr");
+		}
+
+		my $sid = $dbh->last_insert_id(undef, undef, 'dm_segments', 'id');
+
+		my @args = @{ $segment->{args} };
+		for my $i (0 .. $#args) {
+			my $value = $args[$i];
+			my $is_dev = 0;
+			if (ref($args[$i]) =~ m!^ZHive::Device::Disk!) {
+				$value = $args[$i]->get_path();
+				$is_dev = 1;
+			}
+
+			$statement = "INSERT INTO dm_segment_args (dm_segment_id, idx, value, is_dev) VALUES (?, ?, ?, ?)";
+			if (! $dbh->do($statement, undef, $sid, $i, $value, $is_dev)) {
+				$self->throw("Failed to create ZVM device \"$device{name}\": $DBI::errstr");
+			}
+		}
+	}
+
+	return 1;
+}
+
+sub get_device
+{
+	my ($self, $name) = @_;
+
+	my ($statement, $sth, $sth2);
+
+	my $dbh = $self->dbi();
+
+	$statement = "SELECT * FROM devices WHERE name = ?";
+	$sth = $dbh->prepare($statement);
+	$sth->execute($name);
+
+	my $device = $sth->fetchrow_hashref();
+	$sth->finish();
+
+	if (! keys(%$device)) {
+		return undef;
+	}
+
+	$statement = "SELECT * FROM dm_segments WHERE device_id = ?";
+	$sth = $dbh->prepare($statement);
+	$sth->execute($device->{id});
+
+	while (my $segment = $sth->fetchrow_hashref()) {
+		$statement = "SELECT value, is_dev FROM dm_segment_args WHERE dm_segment_id = ? ORDER BY idx";
+		$sth2 = $dbh->prepare($statement);
+		$sth2->execute($segment->{id});
+
+		while (my $arg = $sth2->fetchrow_hashref()) {
+			if ($arg->{is_dev}) {
+				$arg->{value} = ZHive::Device::Disk->detect(path => $arg->{value});
+			}
+
+			push(@{ $segment->{args} }, $arg->{value});
+		}
+		$sth2->finish();
+
+		push(@{ $device->{segments} }, $segment);
+	}
+
+	$sth->finish();
+
+	return $device;
+}
+
+sub update_device
+{
+	my ($self, $device) = @_;
+
+	my ($statement, $sth);
+
+	my $dbh = $self->dbi();
+
+	$statement = "UPDATE devices SET name = ?, size = ?, activate = ? WHERE id = ?";
+	$sth = $dbh->prepare($statement);
+	$sth->execute($device->{name}, $device->{size}, $device->{activate}, $device->{id});
+	$sth->finish();
+
+	foreach my $segment (@{ $device->{segments} }) {
+		$statement = "UPDATE dm_segments SET sector_start = ?, sector_end = ? WHERE id = ?";
+		$sth = $dbh->prepare($statement);
+		$sth->execute($segment->{sector_start}, $segment->{sector_end}, $segment->{id});
+		$sth->finish();
+
+		my $idx = 0;
+		foreach my $arg (@{ $segment->{args} }) {
+			my $value = $arg;
+			my $is_dev = 0;
+			if (ref($arg) =~ m!^ZHive::Device::Disk!) {
+				$value = $arg->get_path();
+				$is_dev = 1;
+			}
+
+			$statement = "UPDATE dm_segment_args SET value = ?, is_dev = ? WHERE dm_segment_id = ? AND idx = ?";
+			$sth = $dbh->prepare($statement);
+			$sth->execute($value, $is_dev, $segment->{id}, $idx);
+			$sth->finish();
+
+			$idx++;
+		}
+	}
+}
+
+sub get_devices_by_segment_type
+{
+	my ($self, $type, @devices) = @_;
+	my ($statement, $sth);
+
+	my $dbh = $self->dbi();
+
+	$statement = "SELECT d.name FROM devices d, dm_segments s, dm_targets t";
+	$statement .= " WHERE s.device_id = d.id AND s.dm_target_id = t.id";
+	$statement .= " AND t.name = ?";
+
+	$sth = $dbh->prepare($statement);
+	$sth->execute($type);
+
+	while (my $row = $sth->fetchrow_hashref()) {
+		push(@devices, $self->get_device($row->{name}));
+	}
+
+	return @devices;
 }
 
 sub detect_class
@@ -68,7 +229,7 @@ sub detect_class
 
 	my $query;
 	$query = "SELECT t.name FROM devices d, dm_targets t, dm_segments s";
-	$query .= " WHERE d.id = s.device_id AND s.dm_target_id = t.id";
+	$query .= " WHERE d.id = s.device_id AND t.id = s.dm_target_id";
 	$query .= " AND d.name = ?";
 
 	my $dbh = dbi();
@@ -76,9 +237,9 @@ sub detect_class
 	$sth->execute($args{name});
 
 	my $subclass;
-	while (my $row = $sth->fetchrow_hashref()) {
-		$subclass = $row->{name};
-	}
+	my $row = $sth->fetchrow_hashref();
+	$subclass = $row->{name};
+	$sth->finish();
 
 	if (defined($subclass)) {
 		if ($subclass eq 'thin') {
@@ -95,28 +256,18 @@ sub detect_class
 	return undef;
 }
 
-sub activate
-{
-	my $self = shift;
-
-	if ($self->is_active()) {
-		return 1;
-	}
-
-	return $self->create();
-}
-
 sub get_device_type
 {
-	my $name = shift;
+	my ($self, $name) = @_;
 
-	my $dbh = dbi();
+	my $dbh = $self->dbi();
 
-	my $query = "SELECT t.type_id FROM device_types t, devices d WHERE d.type_id = t.id AND d.name = ?";
+	my $query = "SELECT t.type FROM device_types t, devices d WHERE d.type_id = t.id AND d.name = ?";
 	my $sth = $dbh->prepare($query);
 
 	$sth->execute($name);
 	my $row = $sth->fetchrow_hashref();
+	$sth->finish();
 
 	return undef unless defined($row);
 	return $row->{type};
@@ -124,119 +275,46 @@ sub get_device_type
 
 sub get_device_type_id
 {
-	my $type = shift;
+	my ($self, $type) = @_;
 
-	my $dbh = dbi();
+	my $dbh = $self->dbi();
 
 	my $query = "SELECT id FROM device_types WHERE type = ?";
 	my $sth = $dbh->prepare($query);
 
 	$sth->execute($type);
 	my $row = $sth->fetchrow_hashref();
+	$sth->finish();
 
 	return undef unless defined($row);
 	return $row->{id};
 }
 
-sub db_create
+sub get_dm_target_id
 {
-	my %args = @_;
-
-	my $type_id = get_device_type_id($args{type});
-	if (! defined($type_id)) {
-		throw("Unsupported device type '$args{type}'");
-	}
-
-	$args{activate} //= 1;
+	my $target = shift;
 
 	my $dbh = dbi();
-	$dbh->begin_work();
 
-	$dbh->do("INSERT INTO devices (name, size, type_id, activate) VALUES (?, ?, ?, ?)", undef
-		$args{name}, $args{size}, $type_id, $args{activate});
+	my $query = "SELECT id FROM dm_targets WHERE name = ?";
+	my $sth = $dbh->prepare($query);
 
-	foreach my $segment (@{ $args{segments} }) {
-		my @args = @{ $segment->{args} };
-		for my $i (0 .. $#args) {
-
-		}
-	}
-}
-
-sub get_records
-{
-	my ($table, $key, $val) = @_;
-
-	my $dbh = dbi();
-	my $sth;
-
-	my $query;
-	if (defined($key)) {
-		if (! defined($val)) {
-			throw("Key ($key) provided but no value was specified.");
-		}
-		$query = "SELECT * FROM $table WHERE $key = ?";
-		$sth = $dbh->prepare($query);
-		$sth->execute($val);
-	}
-	else {
-		$query = "SELECT * FROM $table";
-		$sth = $dbh->prepare($query);
-		$sth->execute();
-	}
-
-	my @results;
-	while (my $row = $sth->fetchrow_hashref()) {
-		push(@results, $row);
-	}
-
+	$sth->execute($target);
+	my $row = $sth->fetchrow_hashref();
 	$sth->finish();
 
-	if (defined($DBI::errstr)) {
-		throw("Could not retrieve record for query \"$query\": $DBI::errstr");
-	}
-
-	return @results;
-}
-
-sub get_record
-{
-	my ($table, $key, $val) = @_;
-
-	my @results = get_records($table, $key, $val);
-
-	if (@results > 1) {
-		throw("More than one record returned for query 'SELECT * FROM $table WHERE $key = $val'!");
-	}
-
-	return $results[0];
-}
-
-sub get_record_throw
-{
-	my ($table, $key, $val) = @_;
-
-	my $record = get_record($table, $key, $val);
-	if (! $record) {
-		throw("Could not find record for $table where $key=$val! This should never happen.");
-	}
-
-	return $record;
-}
-
-sub remove_record
-{
-	my ($table, $key, $val) = @_;
-	my $dbh = dbi();
-
-	$dbh->do("DELETE FROM $table WHERE $key = ?", undef, $val);
+	return undef unless defined($row);
+	return $row->{id};
 }
 
 our $dbh;
 sub dbi
 {
+	return $dbh if defined $dbh;
+
 	my $dbfile = ZHive::Config->dm->sqlite();
-	$dbh //= DBI->connect("dbi:SQLite:dbname=$dbfile","","");
+	$dbh = DBI->connect("dbi:SQLite:dbname=$dbfile","","");
+	_init_db($dbh);
 
 	return $dbh;
 }
@@ -259,13 +337,11 @@ sub rollback
 	return $self->{_dbh}->rollback();
 }
 
-sub init_db
+sub _init_db
 {
-	my $self = shift;
+	my $dbh = shift;
 
 	my $dbfile = ZHive::Config->dm->sqlite();
-
-	my $dbh = $self->{_dbh};
 
 	$dbh->do(q{CREATE TABLE IF NOT EXISTS device_types (
 		id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

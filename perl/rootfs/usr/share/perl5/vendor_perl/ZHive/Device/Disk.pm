@@ -217,7 +217,12 @@ sub _detect_path
 
 		my $mapper_name = popen(qw!dmsetup info --noheading -c -o name!,
 			"-j", $args{major}, "-m", $args{minor});
+		my $ret = ($? >> 8);
 		chomp($mapper_name);
+
+		if ($ret != 0) {
+			throw("Could not determine a path for major:minor $args{major}:$args{minor}: $mapper_name\n");
+		}
 
 		return "/dev/mapper/$mapper_name";
 	}
