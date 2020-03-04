@@ -21,7 +21,7 @@ use parent 'ZHive::Device::Disk::DM::thinpool';
 use strict;
 use warnings;
 
-use DBI;
+use POSIX;
 
 use ZHive::Config;
 use ZHive::Common;
@@ -88,7 +88,12 @@ sub new
 	my $device = $zvm->get_device($args{name});
 
 	if (! keys(%$device)) {
-		throw("Cannot find pool $args{name}");
+		throw("Cannot find ZVM pool $args{name}");
+	}
+
+	my $dm_target_id = $device->{segments}[0]->{dm_target_id};
+	if ($dm_target_id != $zvm->get_dm_target_id('thin-pool')) {
+		throw("$args{name} is not a ZHive::Device::Disk::ZVM::ThinPool object.");
 	}
 
 	$args{meta_vol} = $device->{segments}[0]->{args}[0];
@@ -125,8 +130,6 @@ sub create
 		throw("blocksize must be a multiple of 128.");
 	}
 
-	my $zvm = ZHive::Device::Disk::ZVM->new();
-
 	my $device_size = $args{data_vol}->getsize64();
 
 	my %device = (
@@ -135,7 +138,7 @@ sub create
 		type => 'dm',
 		activate => $args{activate},
 		meta => {
-			next_thin_id => 1
+			next_dev_id => 1
 		},
 		segments => [
 			{
@@ -152,9 +155,10 @@ sub create
 		]
 	);
 
+	my $zvm = ZHive::Device::Disk::ZVM->new();
 	$zvm->begin();
 
-	if ($zvm->insert_device(%device)) {
+	if ($zvm->insert_device(\%device)) {
 		my $thinp = ZHive::Device::Disk::DM::thinpool->new(
 			name => $args{name},
 			meta_vol => $args{meta_vol},
@@ -176,52 +180,134 @@ sub create
 	return $class->new(name => $args{name});
 }
 
-#sub lvcreate
-#{
-#	my ($self, %args) = @_;
-#
-#	if (_get_record('volumes', 'name', $args{name})) {
-#		$self->throw("A volume with the name '$args{name}' already exists.");
-#	}
-#
-#	if (! defined($args{size})) {
-#		$self->throw("Missing required argument 'size'.");
-#	}
-#
-#	my ($size, $unit);
-#
-#	if ($args{size} =~ m!(\d+)([bBsSkKmMgGtTpPeE])?$!) {
-#		$size = $1;
-#		$unit = $2;
-#	}
-#	$unit //= 'b';
-#
-#	$size = convert_to_bytes($size, $unit);
-#
-#	if ($size % 512 != 0) {
-#		$self->throw("Size must be a multiple of 512.");
-#	}
-#
-#	my $tx_id = get_next_tx_id($self->get_id());
-#
-#	my $dbh = _dbi();
-#
-#	# Only commit if the volume is successfully created
-#	$dbh->begin_work();
-#
-#	$dbh->do("INSERT INTO volumes (name, tx_id, pool_id, size) VALUES(?, ?, ?, ?)",
-#		undef, $args{name}, $tx_id, $self->get_id(), $size)
-#		or $self->throw("Failed to create volume $args{name}: $DBI::errstr");
-#
-#	$self->dm_message(0, "create_thin $tx_id");
-#
-#	$dbh->commit();
-#	
-#	my $lv = ZHive::Device::Disk::ZVM::Thin->new(name => $args{name});
-#	$lv->activate();
-#
-#	return $lv;
-#}
+sub lvcreate
+{
+	my ($self, %args) = @_;
+
+	$args{activate} //= 1;
+
+	if (! defined($args{size})) {
+		$self->throw("Missing required argument 'size'.");
+	}
+
+	my ($size, $unit);
+	if ($args{size} =~ m!(\d+)([bBsSkKmMgGtTpPeE])?$!) {
+		$size = $1;
+		$unit = $2;
+	}
+	$unit //= 'b';
+
+	$size = convert_to_bytes($size, $unit);
+
+	if ($size % 512 != 0) {
+		$self->throw("Size must be a multiple of 512.");
+	}
+
+	my $done = 0;
+	my $count = 0;
+	do {
+		my $dev_id = $self->get_next_dev_id();
+		my $failed = 0;
+
+		my %device = (
+			name => $args{name},
+			size => $size,
+			type => 'dm',
+			activate => $args{activate},
+			segments => [
+				{
+					sector_start => 0,
+					sector_end => $size >> 9,
+					dm_target => 'thin',
+					args => [
+						$self,
+						$dev_id
+					]
+				}
+			]
+		);
+
+		my $from_snapshot = (ref($args{origin}) eq 'ZHive::Device::Disk::ZVM::Thin') ? 1 : 0;
+		if ($from_snapshot) {
+			$device{meta}->{origin_id} = $args{origin}->get_dev_id();
+		}
+
+		my $zvm = ZHive::Device::Disk::ZVM->new();
+		$zvm->begin();
+
+		if ($zvm->insert_device(\%device)) {
+			try {
+				if ($from_snapshot) {
+					$self->create_snap($dev_id, $args{origin}->get_dev_id());
+				}
+				else {
+					$self->create_thin($dev_id);
+				}
+			};
+
+			# If create_thin failed, we need to insert an orphan
+			catch {
+				if ($@ =~ "failed: File exists") {
+					$@ = '';
+					$zvm->rollback();
+					$zvm->insert_device($self->setup_orphan(\%device));
+					$count++;
+					$failed = 1;
+				}
+				else {
+					throw("Failed to create thin: $@");
+				}
+			};
+
+			if (! $failed) {
+				$zvm->commit();
+				$done = 1;
+			}
+		}
+		else {
+			$zvm->rollback();
+			throw("Failed to create database entry for $args{name}");
+		}
+	} while (! $done && $count < 10);
+	
+	my $lv = ZHive::Device::Disk::ZVM::Thin->new(name => $args{name});
+
+	$lv->activate() if $args{activate};
+
+	return $lv;
+}
+
+sub lvsnapshot
+{
+	my ($self, %args) = @_;
+
+	if (! $args{origin}) {
+		$self->throw("Cannot create snapshot with an origin.");
+	}
+
+	$args{size} = $args{origin}->get_size();
+
+	if (! $args{name}) {
+		$args{tag} //= 'manual';
+		$args{activate} //= 0;
+		$args{name} = ZHive::Device::Disk::_snapshot_name(%args, name => $args{origin}->get_name());
+	}
+
+	return $self->lvcreate(%args);
+}
+
+sub setup_orphan 
+{
+	my ($self, $device) = @_;
+
+	my $dev_id = $device->{segments}[0]->{args}[1];
+	$device->{name} = strftime("%F_%H-%M-%S", localtime()) . "-orphan-$dev_id";
+	$device->{activate} = 0;
+	$device->{size} = 0;
+	$device->{segments}[0]->{sector_end} = 0;
+
+	return $device;
+}
 
 sub resize
 {
@@ -270,6 +356,23 @@ sub get_pools
 	}
 
 	return @pools;
+}
+
+sub get_next_dev_id
+{
+	my $self = shift;
+
+	my $zvm = ZHive::Device::Disk::ZVM->new();
+
+	$zvm->begin();
+
+	my $name = $self->get_name();
+	my $meta = $zvm->get_device_meta($name);
+	$zvm->increment_device_meta_value($name, 'next_dev_id');
+
+	$zvm->commit();
+
+	return $meta->{next_dev_id};
 }
 
 

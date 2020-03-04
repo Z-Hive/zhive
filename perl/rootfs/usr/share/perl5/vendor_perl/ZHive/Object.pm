@@ -77,6 +77,7 @@ sub class_var_types
 				'ZHive::API::Request',
 				'ZHive::API::Request::Part',
 				'ZHive::Device::Disk::DM::LVM::VG',
+				'ZHive::Device::Disk::ZVM::ThinPool',
 				'XML::Twig::Elt'
 			),
 		 };

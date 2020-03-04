@@ -51,7 +51,7 @@ sub new
 			throw("$args{name} is not a thin object (" . $table[0]->[2] . ")");
 		}
 
-		$args{size}     = $table[0]->[1];
+		$args{size}     = $table[0]->[1] << 9;
 		$args{pool_vol} = ZHive::Device::Disk->detect(major_minor => $table[0]->[3]);
 		$args{dev_id}   = $table[0]->[4];
 	}
@@ -59,15 +59,46 @@ sub new
 	return $class->SUPER::new(%args);
 }
 
-sub create
+sub activate
 {
 	my $self = shift;
+
+	return 1 if $self->is_active();
 
 	my $pool = $self->get_pool();
 
 	return ZHive::Device::Disk::DM::dm_create($self->get_name(),
 		[ 0, $self->get_size() >> 9,
-		'thin', $pool->get_path(), $self->get_id() ]);
+		'thin', $pool->get_path(), $self->get_dev_id() ]);
+}
+
+sub create
+{
+	my $self = shift;
+
+	return $self->activate();
+}
+
+sub deactivate
+{
+	my $self = shift;
+
+	return 1 if ! $self->is_active();
+
+	return $self->dm_remove();
+}
+
+sub resize
+{
+	my ($self, $size) = @_;
+
+	my $pool = $self->get_pool();
+	$self->dm_reload(0, $size >> 9,
+		join(' ', 'thin', $pool->get_path(), $self->get_dev_id()));
+
+	$self->{size} = $size;
+
+	return 1;
 }
 
 sub get_pool
@@ -77,11 +108,19 @@ sub get_pool
 	return $self->{pool_vol};
 }
 
-sub get_id
+sub get_dev_id
 {
 	my $self = shift;
 
-	return $self->{dev_id};
+	return $self->{dev_id} if defined($self->{dev_id});
+
+	if (! $self->is_active()) {
+		$self->throw("Cannot get id of inactive device");
+	}
+
+	my @table = $self->dm_table();
+
+	return $self->{dev_id} = $table[4];
 }
 
 sub get_size
@@ -89,6 +128,23 @@ sub get_size
 	my $self = shift;
 
 	return $self->{size};
+}
+
+sub discard
+{
+	my ($self, $offset) = @_;
+	$offset //= 0;
+
+	my ($out, $err);
+	popen3([ qw/blkdiscard --offset/, $offset, $self->get_path() ],
+		undef, \$out, \$err);
+	if (($? >> 8) != 0) {
+		$out //= '';
+		$err //= '';
+		$self->throw("Failed to discard $self->{name}: $out $err");
+	}
+
+	return 1;
 }
 
 1;

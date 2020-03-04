@@ -53,6 +53,20 @@ sub deactivate
 	return $self->dm_remove();
 }
 
+sub rename
+{
+	my ($self, $new_name) = @_;
+
+	if ($self->is_active()) {
+		_dmsetup('rename', $self->get_name(), $new_name);
+	}
+
+	$self->{name} = $new_name;
+	$self->{path} = "/dev/mapper/$new_name";
+
+	return 1;
+}
+
 sub get_path
 {
 	my $self = shift;

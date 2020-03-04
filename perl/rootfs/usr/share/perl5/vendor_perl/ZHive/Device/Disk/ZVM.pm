@@ -53,40 +53,40 @@ sub new
 }
 
 sub insert_device {
-	my ($self, %device) = @_;
+	my ($self, $device) = @_;
 
 	my $statement;
 
 	my $dbh = $self->dbi();
 
-	$device{type_id} = $self->get_device_type_id($device{type});
+	$device->{type_id} = $self->get_device_type_id($device->{type});
 
 	$statement = "INSERT INTO devices (name, size, type_id, activate) VALUES (?, ?, ?, ?)";
-	if (! $dbh->do($statement, undef, $device{name}, $device{size}, $device{type_id}, $device{activate})) {
+	if (! $dbh->do($statement, undef, $device->{name}, $device->{size}, $device->{type_id}, $device->{activate})) {
 		# 19 is constraint violation
 		if ($DBI::err == 19) {
-			$self->throw("ZVM device \"$device{name}\" already exists.");
+			$self->throw("ZVM device \"$device->{name}\" already exists.");
 		}
 		else {
-			$self->throw("Failed to create ZVM device \"$device{name}\": $DBI::errstr");
+			$self->throw("Failed to create ZVM device \"$device->{name}\": $DBI::errstr");
 		}
 	}
 
 	my $did = $dbh->last_insert_id(undef, undef, 'devices', 'id');
 
-	if ($device{meta}) {
-		foreach my $key (keys(%{ $device{meta} })) {
+	if ($device->{meta}) {
+		foreach my $key (keys(%{ $device->{meta} })) {
 			$statement = "INSERT INTO device_meta (device_id, key, value) VALUES (?, ?, ?)";
-			if (! $dbh->do($statement, undef, $did, $key, $device{meta}->{$key})) {
-				$self->throw("Failed to add meta $key => $device{meta}->{$key} for device $device{name}");
+			if (! $dbh->do($statement, undef, $did, $key, $device->{meta}->{$key})) {
+				$self->throw("Failed to add meta $key => $device->{meta}->{$key} for device $device->{name}");
 			}
 		}
 	}
 
-	foreach my $segment (@{ $device{segments} }) {
+	foreach my $segment (@{ $device->{segments} }) {
 		$statement = "INSERT INTO dm_segments (device_id, sector_start, sector_end, dm_target_id, pending_delete) VALUES (?, ?, ?, ?, ?)";
-		if (! $dbh->do($statement, undef, $did, $segment->{sector_start}, $segment->{sector_end}, get_dm_target_id($segment->{dm_target}), 0)) {
-			$self->throw("Failed to create ZVM device \"$device{name}\": $DBI::errstr");
+		if (! $dbh->do($statement, undef, $did, $segment->{sector_start}, $segment->{sector_end}, $self->get_dm_target_id($segment->{dm_target}), 0)) {
+			$self->throw("Failed to create ZVM device \"$device->{name}\": $DBI::errstr");
 		}
 
 		my $sid = $dbh->last_insert_id(undef, undef, 'dm_segments', 'id');
@@ -102,7 +102,7 @@ sub insert_device {
 
 			$statement = "INSERT INTO dm_segment_args (dm_segment_id, idx, value, is_dev) VALUES (?, ?, ?, ?)";
 			if (! $dbh->do($statement, undef, $sid, $i, $value, $is_dev)) {
-				$self->throw("Failed to create ZVM device \"$device{name}\": $DBI::errstr");
+				$self->throw("Failed to create ZVM device \"$device->{name}\": $DBI::errstr");
 			}
 		}
 	}
@@ -193,6 +193,94 @@ sub update_device
 	}
 }
 
+sub delete_device
+{
+	my ($self, $name) = @_;
+
+	my $dev_id = $self->get_device_id($name);
+
+	if (! $dev_id) {
+		$self->throw("Could not get device_id for $name");
+	}
+
+	my ($statement, $sth, $sth2);
+	my $dbh = $self->dbi();
+
+	$statement = "SELECT id FROM dm_segments WHERE device_id = ?";
+	$sth = $dbh->prepare($statement);
+	$sth->execute($dev_id);
+
+	foreach my $segment ($sth->fetchrow_hashref()) {
+		$statement = "DELETE FROM dm_segment_args WHERE dm_segment_id = ?";
+		$sth2 = $dbh->prepare($statement);
+		$sth2->execute($segment->{id});
+		$sth2->finish();
+	}
+	$sth->finish();
+
+	$statement = "DELETE FROM dm_segments WHERE device_id = ?";
+	$sth = $dbh->prepare($statement);
+	$sth->execute($dev_id);
+	$sth->finish();
+
+	$statement = "DELETE FROM devices WHERE id = ?";
+	$sth = $dbh->prepare($statement);
+	$sth->execute($dev_id);
+	$sth->finish();
+
+	$statement = "DELETE FROM device_meta WHERE device_id = ?";
+	$sth = $dbh->prepare($statement);
+	$sth->execute($dev_id);
+	$sth->finish();
+
+	return 1;
+}
+
+sub get_device_meta
+{
+	my ($self, $name) = @_;
+
+	my $dbh = $self->dbi();
+	my $statement = "SELECT key, value FROM device_meta WHERE device_id = ?";
+	my $sth = $dbh->prepare($statement);
+	$sth->execute($self->get_device_id($name));
+
+	my %meta;
+	foreach my $row ($sth->fetchrow_hashref()) {
+		$meta{$row->{key}} = $row->{value};
+	}
+
+	$sth->finish();
+
+	return \%meta;
+}
+
+sub update_device_meta_value
+{
+	my ($self, $name, $key, $value) = @_;
+
+	my $dbh = $self->dbi();
+	my $statement = "UPDATE device_meta SET value = ? WHERE device_id = ? AND key = ?";
+	my $sth = $dbh->prepare($statement);
+	$sth->execute($value, $self->get_device_id($name), $key);
+	$sth->finish();
+
+	return 1;
+}
+
+sub increment_device_meta_value
+{
+	my ($self, $name, $key) = @_;
+
+	my $dbh = $self->dbi();
+	my $statement = "UPDATE device_meta SET value = value + 1 WHERE device_id = ? AND key = ?";
+	my $sth = $dbh->prepare($statement);
+	$sth->execute($self->get_device_id($name), $key);
+	$sth->finish();
+
+	return 1;
+}
+
 sub get_devices_by_segment_type
 {
 	my ($self, $type, @devices) = @_;
@@ -256,6 +344,21 @@ sub detect_class
 	return undef;
 }
 
+sub get_device_id
+{
+	my ($self, $name) = @_;
+
+	my $dbh = $self->dbi();
+	my $statement = "SELECT id FROM devices WHERE name = ?";
+	my $sth = $dbh->prepare($statement);
+	$sth->execute($name);
+
+	my $row = $sth->fetchrow_hashref();
+	$sth->finish();
+
+	return $row->{id};
+}
+
 sub get_device_type
 {
 	my ($self, $name) = @_;
@@ -292,7 +395,7 @@ sub get_device_type_id
 
 sub get_dm_target_id
 {
-	my $target = shift;
+	my ($self, $target) = @_;
 
 	my $dbh = dbi();
 
@@ -385,7 +488,7 @@ sub _init_db
 	$dbh->do(q{CREATE TABLE IF NOT EXISTS dm_segment_args (
 		dm_segment_id INTEGER NOT NULL,
 		idx INTEGER NOT NULL,
-		value VARCHAR(255) UNIQUE NOT NULL,
+		value VARCHAR(255) NOT NULL,
 		is_dev BOOLEAN DEFAULT 0 NOT NULL,
 		CONSTRAINT dm_segment_id_idx_unique UNIQUE (dm_segment_id, idx),
 		FOREIGN KEY(dm_segment_id) REFERENCES dm_segments(id)
