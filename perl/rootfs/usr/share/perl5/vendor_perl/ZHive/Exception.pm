@@ -65,7 +65,7 @@ $SIG{__DIE__} //=
 		}
 	};
 
-$SIG{USR2} = sub { backtrace() };
+$SIG{USR2} = sub { print STDERR "Backtrace trigged by SIGUSR2:\n"; backtrace() };
 
 #$SIG{__WARN__} //= $SIG{__DIE__};
 

@@ -104,6 +104,7 @@ while (1) {
 			foreach my $child (values(%{ $hv_servers{$hv_sock}->{prefork} })) {
 				if (! $hv_servers{$hv_sock}->{busy}->{$child}) {
 					delete($hv_servers{$hv_sock}->{prefork}->{$child});
+					$s->remove($child);
 					close($child);
 				}
 				else {

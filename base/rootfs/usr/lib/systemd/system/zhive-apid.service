@@ -32,4 +32,4 @@ RestartSec=1
 #Group=haclient
 
 ExecStart=/usr/libexec/zhive-apid
-ExecReload=/bin/kill -USR2 $MAINPID
+ExecReload=/bin/kill -HUP $MAINPID
