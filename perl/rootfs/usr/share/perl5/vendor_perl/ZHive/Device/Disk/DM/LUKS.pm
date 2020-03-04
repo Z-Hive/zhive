@@ -226,17 +226,16 @@ sub add_password
 	my $pid = fork();
 	if (! $pid) {
 		close($r);
-		print $w "$password\n";
+		print $w $password;
 		close($w);
 		exit;
 	}
-	close ($w);
+	close($w);
 
 	my ($out, $err);
 	popen3([ [ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
-			#[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), '/etc/passwd' ] ],
-			[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), '/proc/self/fd/' . fileno($r) ] ],
-		undef, \$out, \$err, $r);
+			[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), $r ] ],
+		undef, \$out, \$err);
 	my $rc = $?;
 
 	waitpid($pid, 0);

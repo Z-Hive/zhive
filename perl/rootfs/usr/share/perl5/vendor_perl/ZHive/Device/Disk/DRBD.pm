@@ -85,7 +85,7 @@ sub new
 
 	$args{major} = 147;
 
-	$class->SUPER::new(path => "/dev/drbd/by-res/$name", %args);
+	$class->SUPER::new(%args, path => "/dev/drbd/by-res/$name");
 }
 
 # TODO: get_next_minor/port needs to be locked per host

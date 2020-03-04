@@ -22,6 +22,7 @@ use warnings;
 
 use ZHive::Exception;
 
+use Fcntl;
 use IO::Handle;
 use IO::Select;
 use MIME::Base64;
@@ -272,25 +273,65 @@ sub pipeline_exec
 {
 	my @pipe = @_;
 
-	my $p = shift(@pipe);
-	if (scalar(@pipe) == 0) {
-		exec(@$p);
+	my $p;
+	my %fds;
+	foreach $p (@pipe) {
+		my @fds = grep { defined(eval { fileno($_) }) } @$p;
+		$fds{$p} = \@fds;
+		foreach my $fd (@fds) {
+			my $flags = fcntl($fd, F_GETFD, 0) or warn $!;
+			fcntl($fd, F_SETFD, $flags & (~FD_CLOEXEC)) or die "Can't set flags: $!\n";
+		}
+
+		@$p = map { defined(eval { fileno($_) }) ? "/proc/self/fd/" . fileno($_) : $_ } @$p;
 	}
 
-	# Set up a pipe into the child
-	pipe(my $r, my $w);
+	my ($r_prev, $w_prev);
+	$r_prev = \*STDIN;
 
-	if (fork()) {
+	while (@pipe > 1) {
+		$p = shift(@pipe);
+		my ($r, $w);
+
+		# Set up a pipe into the child
+		pipe($r, $w);
+
+		if (! fork()) {
+			close($r);
+			close($w_prev) if $w_prev;
+
+			# Close all FDs not passed to this pipe segment (process)
+			foreach my $key (keys(%fds)) {
+				next if $key eq $p;
+				foreach my $fh (@{ $fds{$key} }) {
+					close($fh);
+				}
+			}
+
+			open(STDIN, '<&', $r_prev);
+			open(STDOUT, '>&', $w);
+			exec(@$p);
+		}
+
+		# Close all FDs that were passed to the pipe segment in the fork above
+		foreach my $fh (@{ $fds{$p} }) {
+			close($fh);
+		}
+
+		delete($fds{$p});
+
 		close($w);
-		open(STDIN, '<&', $r);
-		pipeline_exec(@pipe);
-	}
-	close($r);
+		close($r_prev);
 
-	# Redirect stdout into the writing side of the pipe and exec so
-	# we pipe into the child.
-	open(STDOUT, '>&', $w);
-	exec(@$p);
+		$r_prev = $r;
+		$w_prev = $w;
+	}
+
+	close($w_prev) if $w_prev;
+
+	open(STDIN, '<&', $r_prev);
+
+	exec(@{ $pipe[0] });
 }
 
 sub popen
@@ -365,8 +406,13 @@ sub popen3
 	pipe(my $out_from_child, my $out_to_parent);
 	pipe(my $err_from_child, my $err_to_parent);
 
-	my @leak_fd = grep { ref($_) eq 'GLOB' } @$cmd;
-	my @cmd = map { ref($_) eq 'GLOB' ? "/proc/self/fd/" . fileno($_) : $_ } @$cmd;
+	my @leak_fd = grep { defined(eval { fileno($_) }) } @$cmd;
+	foreach my $fd (@leak_fd) {
+		my $flags = fcntl($fd, F_GETFD, 0) or warn $!;
+		fcntl($fd, F_SETFD, $flags & (~FD_CLOEXEC)) or die "Can't set flags: $!\n";
+	}
+
+	my @cmd = map { defined(eval { fileno($_) }) ? "/proc/self/fd/" . fileno($_) : $_ } @$cmd;
 	#print join(" ", @cmd) . "\n";
 
 	my $pid = fork();
@@ -381,14 +427,6 @@ sub popen3
 
 		$out_to_parent->autoflush(1);
 		$err_to_parent->autoflush(1);
-
-		# NYTProf blows up closing file descriptors, so only do it if NYTProf is not loaded
-		if (!defined(&DB::sub)) {
-			my %leak_fd = map { fileno($_) => 1 } @leak_fd;
-			foreach my $fileno (3 .. 25) {
-				POSIX::close($fileno) unless $leak_fd{$fileno};
-			}
-		}
 
 		if (ref($cmd) eq 'ARRAY') {
 			if (ref($cmd->[0]) eq 'ARRAY') {
@@ -647,11 +685,19 @@ provide process information.
 
 If I<$stdin> is undef or '', then STDIN is closed to the child.
 
+You can pass file handles as arguments to the command they will be leaked
+into the child process with the command updated as /proc/self/fd/N .
+Note that the leaked file handles will be closed by popen3 so if you
+leak a file descriptor you will not be able to use it after calling
+popen3. This is for safety to make sure that the read/write side of the
+pipe is closed if a pipe is being passed.
 
 =item my $output = popen3([ [ I<@cmd1> ], ... ], I<$stdin>, I<\$stdout>, I<\$stderr>);
 
 Same as above, but if the first argument is an array of arrays, then it
 will run the commands as a pipeline using L<pipeline_exec()>.
+
+As above, file handles can be passed as arguments to commands.
 
 Example:
 
