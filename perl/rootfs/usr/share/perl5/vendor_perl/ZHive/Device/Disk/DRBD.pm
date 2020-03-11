@@ -21,7 +21,7 @@ use parent 'ZHive::Device::Disk';
 use strict;
 use warnings;
 
-use ZHive::Common qw/popen popen3 randbytes_base64/;
+use ZHive::Common qw/popen popen3 randbytes_base64 option_filter/;
 use ZHive::Corosync;
 use ZHive::Exception;
 use ZHive::Config;
@@ -288,26 +288,139 @@ sub resize
 	return 1;
 }
 
+sub list
+{
+	my ($class, $opts) = @_;
+
+	my $valid_filters = _valid_filters();
+	my $base_groupdir = ZHive::Config->paths->groups() . '/drbd';
+
+	my $sh_status = sh_status();
+
+	my $h;
+	foreach my $filter (keys(%{ $opts->{filters} })) {
+		# The name of the DRBD in sh_status is res_name, so we
+		# need to map it to name. Name is also special in that
+		# we want to do a case sensitive search.
+		if ($filter eq 'name') {
+			$h->{res_name} = {
+				input => [ keys(%$sh_status) ],
+				filter => $opts->{filters}->{$filter},
+				groupdir => $base_groupdir,
+				noun => 'DRBD',
+				case_sensitive => 1
+			};
+			next;
+		}
+		if ($filter eq 'll_dev') {
+			$h->{ll_dev} = {
+				input => [ map { $sh_status->{$_}->{ll_dev} } keys(%$sh_status) ],
+				filter => $opts->{filters}->{$filter},
+				groupdir => "$base_groupdir/$filter",
+				noun => 'll_dev'
+			};
+			next;
+		}
+
+		if (! $valid_filters->{$filter} ) {
+			throw("Invalid filter $filter");
+		}
+
+		$h->{$filter} = {
+			input => [ keys(%{ $valid_filters->{$filter} }) ],
+			filter => $opts->{filters}->{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => $filter
+		};
+	}
+
+	my @ret;
+	foreach my $hash (option_filter($h, (values(%$sh_status)))) {
+		push(@ret, ZHive::Device::Disk::DRBD->new(name => $hash->{res_name}));
+	}
+
+	return @ret;
+}
+
 sub status
 {
 	my $self = shift;
 
-	my $status = popen('drbdsetup', 'sh-status', $self->get_minor());
+	my $status = sh_status();
 
-	my %status;
-	foreach my $x (split(/[\r\n]+/s, $status)) {
-		my ($var, $val) = split(/=/, $x);
+	return $status->{$self->get_name()};
+}
+
+sub sh_status
+{
+	my $drbd = shift;
+
+	open(my $drbd_status, "drbdadm sh-status |")
+		or throw("Could not run drbdadm sh-status: $!");
+
+	my ($res, $drbds);
+	my $last = 0;
+	while (defined(my $line = <$drbd_status>)) {
+		chomp($line);
+		next unless length($line);
+
+		my ($var, $val) = split(/=/, $line);
 		$var =~ s/^_//;
-		$status{$var} = $val;
+
+		if ($var eq 'conf_res_name') {
+			# If $drbd was passed and we already got the data for
+			# $drbd, skip processing the rest of $drbd_status
+			last if $last;
+			next if (defined($drbd) && $val ne $drbd);
+
+			$res = $val;
+			$last = 1 if defined($drbd);
+			next;
+		}
+
+		if (defined($res)) {
+			$drbds->{$res}->{$var} = $val;
+		}
 	}
 
-	# This is a special case where it is locally diskless and up but not connected.
-	# In this case, ($status{disk} eq ''), so we set it to diskless:
-	if ($status{disk} eq '' && $status{cstate} eq 'Unconfigured' && $status{known} eq 'Unconfigured') {
-		$status{disk} = 'Diskless';
+	close($drbd_status);
+
+	my $xml = dump_xml_all();
+	foreach my $key (keys(%$drbds)) {
+		# Add ll_dev to sh_status
+		my @v = keys(%{ $xml->{$key}->{host}->{hostname()}->{volume} });
+		$drbds->{$key}->{ll_dev} = $v[0];
+		
+		# This is a special case where it is locally diskless and up but not connected.
+		# In this case, ($drbds->{$key}->{disk} eq ''), so we set it to diskless:
+		if ($drbds->{$key}->{disk} eq '' && $drbds->{$key}->{cstate} eq 'Unconfigured' && $drbds->{$key}->{known} eq 'Unconfigured') {
+			$drbds->{$key}->{disk} = 'Diskless';
+		}
+
+		if ($drbds->{$key}->{disk} eq '') {
+			$drbds->{$key}->{disk} = 'DUnknown';
+		}
 	}
 
-	return \%status;
+	return $drbds;
+}
+
+sub _valid_filters
+{
+	my $filters;
+
+	my @roles = ( qw(Primary Secondary Unknown) );
+	my @dstates = ( qw(UpToDate Outdated Inconsistent Diskless DUnknown Consistent) );
+	my @cstates = ( qw(Connected StandAlone WFConnection SyncSource SyncTarget PausedSyncS PausedSyncT VerifyS VerifyT Unconfigured) );
+
+	return {
+		role => { map { $_ => 1 } @roles },
+		peer => { map { $_ => 1 } @roles },
+		disk => { map { $_ => 1 } @dstates },
+		pdsk => { map { $_ => 1 } @dstates },
+		cstate => { map { $_ => 1 } @cstates },
+		cstate => { map { $_ => 1 } @cstates }
+	};
 }
 
 sub cstate
@@ -625,35 +738,6 @@ sub net_options
 
 	_drbdadm('net-options', $self->{name}, @opts);
 	return 1;
-}
-
-sub sh_status
-{
-	open(my $drbd_status, "drbdadm sh-status |")
-		or throw("Could not run drbdadm sh-status: $!");
-
-	my $res;
-	my $drbds;
-	while (defined(my $line = <$drbd_status>)) {
-		chomp($line);
-		next unless length($line);
-
-		my ($var, $val) = split(/=/, $line);
-		$var =~ s/^_//;
-
-		if ($var eq 'conf_res_name') {
-			$res = $val;
-			next;
-		}
-
-		if (defined($res)) {
-			$drbds->{$res}->{$var} = $val;
-		}
-	}
-
-	close($drbd_status);
-
-	return $drbds;
 }
 
 sub dump_xml_common

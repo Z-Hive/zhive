@@ -36,7 +36,21 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(gc_prefix atoi26 itoa26 randbytes_base64 read_json pipeline_exec popen popen3 pid_find convert_to_bytes Error);
+	@EXPORT = qw(
+		atoi26
+		itoa26
+		convert_to_bytes
+		Error
+		gc_prefix
+		name_filter
+		option_filter
+		pid_find
+		pipeline_exec
+		popen
+		popen3
+		randbytes_base64
+		read_json
+	);
 	@EXPORT_OK = (@EXPORT);
 }
 
@@ -267,6 +281,202 @@ sub get_sys_mem_kb
 	else {
 		throw("get_sys_mem_kb: Couldn't get meminfo.");
 	}
+}
+
+sub name_filter
+{
+	my (%opts) = @_;
+
+	my ($input, $filter, @ret);
+
+	$opts{noun} //= 'input';
+
+	if ($opts{case_sensitive}) {
+		$input->{$_} = $_ foreach (@{ $opts{input} });
+	}
+	else {
+		$input->{lc($_)} = $_ foreach (@{ $opts{input} });
+	}
+
+	# If all of the filters are negations, add explicit @all
+	if (scalar(@{ $opts{filter} }) == grep { /^\^/ } @{ $opts{filter} }) {
+		push(@{ $opts{filter} }, '@all');
+	}
+
+	# Expand groups and deduplicate
+	$filter->{$_} = 1 foreach (_name_filter($opts{filter}, $opts{groupdir}));
+
+	# Validate that all exact match filters exist in the input.
+	foreach my $f (grep { m!^\^?([\w_.-]+)$! } keys(%$filter)) {
+		my $m = $f;
+		$m =~ s/^\^//;
+		$m = lc($m) if ! $opts{case_sensitive};
+		if (! $input->{$m}) {
+			throw("No $opts{noun} matched filter: \"$f\".\n");
+		}
+	}
+
+	# If the filter contains ^@all, return an empty array
+	if ($filter->{'^@all'}) {
+		return ();
+	}
+
+	# Get regex filters
+	my @regex = grep { m!^\^?/.*/i?$! } keys(%$filter);
+
+	if (! $opts{case_sensitive}) {
+		$filter = { map { lc($_) => 1 } keys(%$filter) };
+	}
+
+	# Apply filters to input
+	foreach my $i (keys(%$input)) {
+		# Skip input that has a negated filter
+		if ($filter->{"^$i"}) {
+			next;
+		}
+
+		# Run regex through each input
+		my $next = 0;
+		foreach my $r (@regex) {
+			my ($raw_regex, $case_sensitive);
+			if ($r =~ m!^\^?/(.*)/(i?)$!) {
+				$raw_regex = $1;
+				$case_sensitive = defined($2) && $2 eq 'i' ? 0 : 1;
+				throw("Empty regex passed: $r") if (-z $raw_regex);
+			}
+
+			if ((! $opts{case_sensitive}) || (! $case_sensitive)) {
+				$raw_regex = "(?i)$raw_regex";
+			}
+
+			# Skip input if it matches a negated regex
+			if ($r =~ m!^\^/(.*)/i?$!) {
+				if ($i =~ m!$raw_regex!) {
+					$next = 1;
+					last;
+				}
+			}
+			# Push input to @ret if it matches regex
+			elsif ($r =~ m!^/(.*)/i?$!) {
+				if ($i =~ m!$raw_regex!) {
+					push(@ret, $input->{$i});
+					$next = 1;
+					last;
+				}
+			}
+		}
+
+		next if $next;
+
+		# Push input if it matches in filter or if @all is specified
+		if ($filter->{$i} || $filter->{'@all'}) {
+			push(@ret, $input->{$i});
+		}
+	}
+
+	return @ret;
+}
+
+sub _name_filter
+{
+	my ($group, $groupdir, $_list, $_seen, @_stack) = @_;
+
+	$_list //= {};
+	$_seen //= {};
+
+	if (!@_stack) {
+		@_stack = ($group);
+	}
+
+	my ($in, @temp);
+	if (ref($group) eq 'ARRAY') {
+		@temp = @{ $group};
+	}
+	else {
+		if (! open($in, '<', "$groupdir/$group")) {
+			throw("Group \@$group does not exist.");
+		}
+
+		@temp = <$in>;
+		close($in);
+	}
+
+	foreach my $i (@temp) {
+		chomp($i);
+		if ($i =~ m!@! && $i !~ m!^\^?@(\w+)$!) {
+			throw("Invalid group name $i (Supports characters [0-9a-zA-Z])");
+		}
+
+		# Prevent recursing the same group multiple times
+		if ($i ne '@all' && $i =~ m!^\^?@(\w+)$!) {
+			my $g = $1;
+			if ($_seen->{$g}) {
+				push(@_stack, $i);
+				throw("Recursive group definition found for $i in \@$group", data => \@_stack);
+			}
+
+			$_seen->{$g} = 1;
+		}
+
+		# Recurse on groups except for @all
+		if ($i ne '@all' && $i =~ m!^@(\w+)$!) {
+			_name_filter($1, $groupdir, $_list, $_seen, @_stack, $i);
+		}
+		# Recurse negated groups and add negated members to the list
+		elsif ($i =~ m!^\^@(\w+)$!) {
+			foreach my $m (_name_filter($1, $groupdir, {}, $_seen, @_stack, $i)) {
+				# If the group is being negated and it includes a negated member,
+				# then treat the member as if it was never part of that group.
+				if ($m !~ m!^\^(\w+)$!) {
+					$_list->{"^$m"} = 1;
+				}
+			}
+		}
+		else {
+			$_list->{$i} = 1;
+		}
+	}
+
+	# Remove members that have a negation
+	foreach my $k (grep { m!^\^(\w+)! } keys(%$_list)) {
+		my $m = $k;
+		$m =~ s/^\^//;
+		delete($_list->{$m});
+	}
+
+	return grep { $_list->{$_} } keys(%$_list);
+}
+
+sub option_filter
+{
+	my ($opts, @input) = @_;
+
+	my $total_filters = scalar(keys(%$opts));
+	my (%filters, @ret);
+	
+	foreach my $key (keys(%$opts)) {
+		$filters{$key}->{$_} = 1 foreach (name_filter(%{ $opts->{$key} }));
+	}
+
+	foreach my $i (@input) {
+		my $matches = 0;
+
+		foreach my $key (keys(%filters)) {
+			if (! $i->{$key}) {
+				throw("Hash missing filtered key $key", data => $i);
+			}
+
+			if ($filters{$key}->{$i->{$key}}) {
+				$matches++;
+			}
+		}
+
+		if ($matches == $total_filters) {
+			push(@ret, $i);
+		}
+	}
+
+	return @ret;
 }
 
 sub pipeline_exec
