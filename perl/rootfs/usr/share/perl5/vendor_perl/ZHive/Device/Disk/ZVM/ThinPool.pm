@@ -342,17 +342,19 @@ sub get_pools
 
 	my $zvm = ZHive::Device::Disk::ZVM->new();
 
-	my @results;
+	my @pools;
 	if (defined($name)) {
-		return ($class->new(name => $name));
+		my $pool = eval { $class->new(name => $name) };
+		undef($@);
+		push(@pools, $pool) if $pool;
 	}
 	else {
+		my @results;
 		push(@results, $zvm->get_devices_by_segment_type('thin-pool'));
-	}
 
-	my @pools;
-	foreach my $p (@results) {
-		push(@pools, $class->new(name => $p->{name}));
+		foreach my $p (@results) {
+			push(@pools, $class->new(name => $p->{name}));
+		}
 	}
 
 	return @pools;

@@ -32,7 +32,11 @@ sub detect_class
 {
 	my ($class, %args) = @_;
 
-	my @table = dm_table($args{path});
+	my @table;
+	try {
+		@table = dm_table($args{path});
+	};
+
 	return undef if ! @table;
 
 	my $type = $table[0]->[2];
