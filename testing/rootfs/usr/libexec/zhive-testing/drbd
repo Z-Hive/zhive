@@ -26,13 +26,14 @@ my ($drbd, $snap, $clone);
 my $z = ZHive->new();
 my $revert_date = ZHive::Date->new();
 
-my %drbd_list_opts = (
-	role => 'Secondary'
+my %list_filters = (
+	name => ['@all'],
+	role => ['Secondary']
 );
 
 ok($z->drbd_add({ size => '100m' }, $randname), "drbd_add");
 ok($drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
-ok($z->drbd_list(\%drbd_list_opts, '@all'), "drbd_list");
+ok(ZHive::Device::Disk::DRBD->list(%list_filters), "list");
 ok($drbd->get_name(), "get_name");
 ok($drbd->down(), "down");
 ok($drbd->up_noconnect(), "up_noconnect");

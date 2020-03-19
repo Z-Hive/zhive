@@ -156,11 +156,17 @@ sub get_dot_hash
 
 sub get_hash
 {
-	my $self = shift;
+	my ($self, %maps) = @_;
 
 	my $twig = $self->get_twig();
 
-	return $self->_get_hash($twig);
+	my $hash = $self->_get_hash($twig);
+
+	if (keys(%maps)) {
+		map_keys($hash, %maps);
+	}
+
+	return $hash;
 }
 
 sub match_dots
@@ -203,6 +209,87 @@ sub match_dots
 	}
 
 	return 0;
+}
+
+sub map_keys {
+	my ($hash, %keys) = @_;
+
+	# We want to call map_key depth-first, so sort by longest number of dots
+	# For example: my $count = () = $str =~ /\./g;
+	foreach my $key (sort { scalar( () = $b =~ /\./g ) <=> scalar( () = $a =~ /\./g ) } keys(%keys)) {
+		my @path = split(/\./, $key);
+		map_key($hash, $keys{$key}, @path);
+	}
+
+	return $hash;
+}
+
+# This function modifies $h in place and returns the result as a convenience
+sub map_key {
+	my ($h, $key, @path) = @_;
+
+	my $p = shift(@path);
+
+	# * is used as a placeholder, which is useful when you are keyed
+	# on unique names but wish to key deeper past a variable key.
+	# This requires a homogeneous structure after the wildcard.
+	if ($p eq '*') {
+		foreach my $k (keys(%$h)) {
+			map_key($h, $key, $k, @path);
+		}
+	}
+	elsif (! @path) {
+		# Convert this to an arrayref so that the array code
+		# can do the same thing
+		if (ref($h->{$p}) eq 'HASH') {
+			$h->{$p} = [$h->{$p}];
+		}
+
+		if (ref($h->{$p}) eq 'ARRAY') {
+			my $records = $h->{$p};
+			$h->{$p} = {};
+			foreach my $i (@$records) {
+				if (! defined($i->{$key})) {
+					throw("No such key '$key'", data => { key => $key, hash => $h, path => [ $p, @path ] });
+				}
+
+				# Use the value of $i->{$key} as the key
+				# since it is being keyed upon
+				$h->{$p}->{$i->{$key}} = $i;
+
+				# If there are only 2 keys in the record
+				# and one is that which we are keying upon,
+				# then set the parent's value to that
+				# record's only remaining value
+				if (scalar(keys(%$i)) == 2) {
+					# Delete the key being keyed upon so that
+					# we can check below if it is the last one
+					my $final_key = delete($i->{$key});
+
+					# Order matters, the delete has
+					# to happen first or the next line
+					# will not work.
+					my ($k, $v) = %$i;
+					$h->{$p}->{$final_key} = $v;
+				}
+			}
+		}
+	}
+	elsif (ref($h) eq 'HASH' && exists($h->{$p})) {
+		if (ref($h->{$p}) eq 'ARRAY') {
+			foreach my $i (@{ $h->{$p} }) {
+				map_key($i, $key, @path);
+			}
+		}
+		else {
+			map_key($h->{$p}, $key, @path);
+		}
+	}
+	else {
+		throw("No such end path '$p'", data => { hash => $h, key => $key, path => [ $p, @path ] });
+	}
+
+	return $h;
 }
 
 sub set_twig_attr

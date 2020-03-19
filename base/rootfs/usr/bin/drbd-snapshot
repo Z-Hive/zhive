@@ -26,7 +26,7 @@ use ZHive::Device::Disk::DRBD;
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
-my (%opts, %list_opts);
+my (%opts, %filter_opts);
 GetOptions(
 	# $z->drbd_snapshot() options
 	"disconnect"	=> \$opts{disconnect},
@@ -42,28 +42,30 @@ GetOptions(
 	"tag|t=s"				=> \$opts{tag},
 	"date|d=s"				=> sub { $opts{date} = ZHive::Date->new(date => $_[1]) },
 
-	# $z->drbd_list() options
-	"role=s"			=> \$list_opts{role},
-	"peer-role=s"		=> \$list_opts{peer},
-	"dstate=s"			=> \$list_opts{disk},
-	"peer-dstate=s"		=> \$list_opts{pdsk},
-	"cstate=s"			=> \$list_opts{cstate},
-	"ll-dev=s"			=> \$list_opts{ll_dev},
-	"primary"			=> sub { $list_opts{role} = 'Primary' },
-	"secondary"			=> sub { $list_opts{role} = 'Secondary' },
+	# DRBD->_list() options
+	"role=s"		=> \@{ $filter_opts{role} },
+	"peer=s"		=> \@{ $filter_opts{peer} },
+	"peer-role=s"	=> \@{ $filter_opts{peer} },
+	"dstate=s"		=> \@{ $filter_opts{disk} },
+	"pdsk=s"		=> \@{ $filter_opts{pdsk} },
+	"peer-dstate=s"	=> \@{ $filter_opts{pdsk} },
+	"cstate=s"		=> \@{ $filter_opts{cstate} },
+	"ll-dev=s"		=> \@{ $filter_opts{ll_dev} },
+	"primary"		=> sub { push(@{ $filter_opts{role} }, 'Primary') },
+	"secondary"		=> sub { push(@{ $filter_opts{role} }, 'Secondary') },
 
-	"debug|D"			=> sub { $ZHive::Exception::DEBUG++ }
+	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-my @drbds = @ARGV;
-if (!@drbds) {
+if (! @ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
+push(@{ $filter_opts{name} }, @ARGV);
+
+my @drbds = ZHive::Device::Disk::DRBD->list(%filter_opts);
+
 my $z = ZHive->new();
-
-@drbds = $z->drbd_list(\%list_opts, @drbds);
-
 $z->drbd_ll_dev_snapshot(\%opts, @drbds);
 
 exit 0;
@@ -77,7 +79,7 @@ drbd-snapshot
 
 =head1 SYNOPSIS
 
-drbd-snapshot [options] (drbd|@drbd_group|%vm|%@vm_group) [...]
+drbd-snapshot [options] (drbd|/regex/|@drbd_group) [...]
 
 
 =head1 DESCRIPTION
@@ -88,7 +90,7 @@ be named <date>_<tag>_<drbd_name>.
 
 =head1 ARGUMENTS
 
-(drbd|@drbd_group|%vm|%@vm_group) [...]
+(drbd|/regex/|@drbd_group) [...]
 
 See drbd-list(8) for more information about these arguments.
 

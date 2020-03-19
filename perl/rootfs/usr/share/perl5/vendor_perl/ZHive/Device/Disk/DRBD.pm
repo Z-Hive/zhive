@@ -21,14 +21,15 @@ use parent 'ZHive::Device::Disk';
 use strict;
 use warnings;
 
-use ZHive::Common qw/popen popen3 randbytes_base64 option_filter/;
-use ZHive::Corosync;
-use ZHive::Exception;
-use ZHive::Config;
 use ZHive::API::Request;
+use ZHive::Common qw/popen popen3 randbytes_base64 option_filter/;
+use ZHive::Config;
+use ZHive::Corosync;
 use ZHive::Date;
-use ZHive::Template;
 use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Exception;
+use ZHive::Object::XML;
+use ZHive::Template;
 
 use Sys::Hostname;
 use IO::Select;
@@ -290,7 +291,11 @@ sub resize
 
 sub list
 {
-	my ($class, $opts) = @_;
+	my ($class, %filters) = @_;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
+	}
 
 	my $valid_filters = _valid_filters();
 	my $base_groupdir = ZHive::Config->paths->groups() . '/drbd';
@@ -298,14 +303,14 @@ sub list
 	my $sh_status = sh_status();
 
 	my $h;
-	foreach my $filter (keys(%{ $opts->{filters} })) {
+	foreach my $filter (keys(%filters)) {
 		# The name of the DRBD in sh_status is res_name, so we
 		# need to map it to name. Name is also special in that
 		# we want to do a case sensitive search.
 		if ($filter eq 'name') {
 			$h->{res_name} = {
 				input => [ keys(%$sh_status) ],
-				filter => $opts->{filters}->{$filter},
+				filter => $filters{$filter},
 				groupdir => $base_groupdir,
 				noun => 'DRBD',
 				case_sensitive => 1
@@ -315,7 +320,7 @@ sub list
 		if ($filter eq 'll_dev') {
 			$h->{ll_dev} = {
 				input => [ map { $sh_status->{$_}->{ll_dev} } keys(%$sh_status) ],
-				filter => $opts->{filters}->{$filter},
+				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'll_dev'
 			};
@@ -328,7 +333,7 @@ sub list
 
 		$h->{$filter} = {
 			input => [ keys(%{ $valid_filters->{$filter} }) ],
-			filter => $opts->{filters}->{$filter},
+			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => $filter
 		};
@@ -346,14 +351,12 @@ sub status
 {
 	my $self = shift;
 
-	my $status = sh_status();
-
-	return $status->{$self->get_name()};
+	return sh_status($self->get_name());
 }
 
 sub sh_status
 {
-	my $drbd = shift;
+	my $drbd_name = shift;
 
 	open(my $drbd_status, "drbdadm sh-status |")
 		or throw("Could not run drbdadm sh-status: $!");
@@ -368,41 +371,112 @@ sub sh_status
 		$var =~ s/^_//;
 
 		if ($var eq 'conf_res_name') {
-			# If $drbd was passed and we already got the data for
-			# $drbd, skip processing the rest of $drbd_status
+			# If $drbd_name was passed and we already got the data for
+			# $drbd_name, skip processing the rest of $drbd_status
 			last if $last;
-			next if (defined($drbd) && $val ne $drbd);
+			next if (defined($drbd_name) && $val ne $drbd_name);
 
 			$res = $val;
-			$last = 1 if defined($drbd);
+
+			# If the resource is unconfigured, res_name is
+			# not populated, but conf_res_name is. Set res_name
+			# equal to conf_res_name.
+			$drbds->{$res}->{res_name} = $res;
+			$last = 1 if defined($drbd_name);
 			next;
 		}
 
 		if (defined($res)) {
-			$drbds->{$res}->{$var} = $val;
+			$drbds->{$res}->{$var} //= $val;
 		}
 	}
 
 	close($drbd_status);
 
-	my $xml = dump_xml_all();
+	my $hash = get_drbd_hash();
 	foreach my $key (keys(%$drbds)) {
 		# Add ll_dev to sh_status
-		my @v = keys(%{ $xml->{$key}->{host}->{hostname()}->{volume} });
-		$drbds->{$key}->{ll_dev} = $v[0];
-		
+		$drbds->{$key}->{ll_dev} = $hash->{$key}->{host}->{hostname()}->{volume}->{disk}->{"#PCDATA"};
+		# Add port to sh_status
+		$drbds->{$key}->{port} = $hash->{$key}->{host}->{hostname()}->{address}->{port};
+		# Add shared-secret to sh_status
+		$drbds->{$key}->{secret} = $hash->{$key}->{section}->{net}->{"shared-secret"};
+
 		# This is a special case where it is locally diskless and up but not connected.
 		# In this case, ($drbds->{$key}->{disk} eq ''), so we set it to diskless:
-		if ($drbds->{$key}->{disk} eq '' && $drbds->{$key}->{cstate} eq 'Unconfigured' && $drbds->{$key}->{known} eq 'Unconfigured') {
+		if ($drbds->{$key}->{disk} eq ''
+				&& $drbds->{$key}->{cstate} eq 'Unconfigured'
+				&& $drbds->{$key}->{known} eq 'Unconfigured') {
 			$drbds->{$key}->{disk} = 'Diskless';
 		}
 
 		if ($drbds->{$key}->{disk} eq '') {
-			$drbds->{$key}->{disk} = 'DUnknown';
+			if ($drbds->{$key}->{known} eq 'Unconfigured') {
+				$drbds->{$key}->{disk} = 'Unconfigured';
+			}
+			else {
+				$drbds->{$key}->{disk} = 'DUnknown';
+			}
+		}
+		if ($drbds->{$key}->{role} eq '') {
+			if ($drbds->{$key}->{known} eq 'Unconfigured') {
+				$drbds->{$key}->{role} = 'Unconfigured';
+			}
+			else {
+				$drbds->{$key}->{role} = 'Unknown';
+			}
+		}
+		if ($drbds->{$key}->{pdsk} eq '') {
+			$drbds->{$key}->{pdsk} = 'DUnknown';
+		}
+		if ($drbds->{$key}->{peer} eq '') {
+			$drbds->{$key}->{peer} = 'Unknown';
 		}
 	}
 
+	return $drbds->{$drbd_name} if defined($drbd_name);
 	return $drbds;
+}
+
+sub get_xml_hash
+{
+	my $xml = ZHive::Object::XML->new(xml => _drbdadm('dump-xml'));
+	my $hash = $xml->get_hash(
+		'config.resource' => 'name',
+		'config.resource.host' => 'name',
+		'config.resource.section' => 'name',
+		'config.resource.section.option' => 'name',
+		'config.common.section' => 'name',
+		'config.common.section.option' => 'name',
+	);
+
+	return $hash;
+}
+
+sub get_drbd_hash
+{
+	my $drbd_name = shift;
+
+	my $hash = get_xml_hash();
+
+	my $ret = $hash->{config}->{resource};
+	if (defined($drbd_name)) {
+		if ($ret->{$drbd_name}) {
+			$ret = $ret->{$drbd_name};
+		}
+		else {
+			throw("No such DRBD '$drbd_name'");
+		}
+	}
+
+	return $ret;
+}
+
+sub get_common_hash
+{
+	my $hash = get_xml_hash();
+
+	return $hash->{config}->{common};
 }
 
 sub _valid_filters
@@ -419,7 +493,6 @@ sub _valid_filters
 		disk => { map { $_ => 1 } @dstates },
 		pdsk => { map { $_ => 1 } @dstates },
 		cstate => { map { $_ => 1 } @cstates },
-		cstate => { map { $_ => 1 } @cstates }
 	};
 }
 
@@ -740,41 +813,6 @@ sub net_options
 	return 1;
 }
 
-sub dump_xml_common
-{
-	my $xml = _dump_xml();
-
-	return $xml->{common};
-}
-
-sub dump_xml_all
-{
-	my $xml = _dump_xml();
-
-	return $xml->{resource};
-}
-
-sub _dump_xml
-{
-	require XML::LibXML::Simple;
-
-	my $raw_xml = _drbdadm('dump-xml');
-
-	my $xml = XML::LibXML::Simple::XMLin($raw_xml,
-						ForceArray => 'section',
-							KeyAttr => {
-								section => 'name',
-								option => 'name',
-								host => 'name',
-								volume => 'disk',
-								resource => 'name'
-							},
-							ContentKey => '-value'
-						);
-
-	return $xml;
-}
-
 sub get_remote_hosts
 {
 	my $self = shift;
@@ -791,19 +829,24 @@ sub get_remote_hosts
 	return $remotes[0];
 }
 
-# hostname is optional, defaults to hostname() in _xml_get_port
 sub get_port
 {
 	my ($self, $hostname) = @_;
 
-	return _xml_get_port($self->_drbd_dump_xml(), $hostname);
+	my $hash = get_drbd_hash($self->get_name());
+
+	$hostname //= hostname();
+
+	return $hash->{host}->{$hostname}->{address}->{port};
 }
 
 sub get_secret
 {
 	my $self = shift;
 
-	return _xml_get_secret($self->_drbd_dump_xml());
+	my $hash = get_drbd_hash($self->get_name());
+
+	return $hash->{section}->{net}->{'shared-secret'};
 }
 
 # Needed for APIs to fetch DRBD objects remotely.
@@ -829,11 +872,11 @@ sub get_next_minor
 {
 	my ($class, $hostname) = @_;
 
-	my $xml = dump_xml_all();
+	my $hash = get_drbd_hash();
 
 	my $next_minor = ZHive::Config->drbd->first_minor() - 1;
-	foreach my $drbd_name (keys %{ $xml }) {
-		my $minor = _xml_get_minor($xml->{$drbd_name}, $hostname);
+	foreach my $drbd_name (keys %{ $hash }) {
+		my $minor = _$hash->{$drbd_name}->{host}->{$hostname}->{volume}->{device}->{minor};
 		$minor //= -1;
 
 		$next_minor = $minor > $next_minor ? $minor : $next_minor;
@@ -846,11 +889,11 @@ sub get_next_port
 {
 	my ($class, $hostname) = @_;
 
-	my $xml = dump_xml_all();
+	my $hash = get_drbd_hash();
 
 	my $next_port = ZHive::Config->drbd->first_port() - 1;
-	foreach my $drbd_name (keys %{ $xml }) {
-		my $port = _xml_get_port($xml->{$drbd_name}, $hostname);
+	foreach my $drbd_name (keys %{ $hash }) {
+		my $port = $hash->{$drbd_name}->{host}->{$hostname}->{address}->{port};
 		$port //= -1;
 
 		$next_port = $port > $next_port ? $port : $next_port;
@@ -867,26 +910,36 @@ sub get_ko_count
 {
 	my $self = shift;
 
-	my $ko_count = $self->_xml_get_ko_count(_dump_xml());
+	my $hash = get_xml_hash();
+
+	my $ko_count = $hash->{config}->{resource}->{$self->get_name()}->{section}->{net}->{ko_count};
+	$ko_count //= $hash->{config}->{common}->{section}->{net}->{'ko-count'};
+
+	# if all else fails, see drbd/linux/drbd_limits.h:#define drbd_ko_count_def  7
+	$ko_count //= 7;
+
+	return $ko_count;
 }
 
 sub get_minor
 {
 	my $self = shift;
 
-	return _xml_get_minor($self->_drbd_dump_xml());
+	my $hash = get_drbd_hash($self->get_name());
+
+	return $hash->{host}->{hostname()}->{volume}->{device}->{minor};
 }
 
 sub get_hosts
 {
 	my $self = shift;
 
-	my $xml = $self->_drbd_dump_xml();
+	my $hash = get_drbd_hash($self->get_name());
 
 	# The function _write_res will use the hostname _missinghost if only
 	# one host is specified. The underscore makes this intentionally an
 	# invalid hostname, so exclude it when returning the list of hosts.
-	return grep { $_ ne '_missinghost' } keys($xml->{host});
+	return grep { $_ ne '_missinghost' } keys($hash->{host});
 }
 
 sub get_ll_dev
@@ -1138,86 +1191,6 @@ sub _sh_status_validate
 	}
 }
 
-sub _drbd_dump_xml
-{
-	require XML::LibXML::Simple;
-
-	my $self = shift;
-
-	my $xml_raw = _drbdadm( 'dump-xml', $self->{name});
-	my $xml = XML::LibXML::Simple::XMLin($xml_raw,
-		ForceArray => 'section',
-		KeyAttr => {
-			section => 'name',
-			option => 'name',
-			host => 'name',
-			volume => 'disk',
-			resource => 'name'
-		},
-		ContentKey => '-value'
-	);
-
-	return $xml;
-}
-
-# The _xml_get_* functions expect XML as presented by $self->_drbd_dump_xml(),
-# or dump_xml_all()->{resname}
-
-sub _xml_get_secret
-{
-	my $xml = shift;
-
-	return $xml->{section}->{net}->{option}->{'shared-secret'};
-}
-
-sub _xml_get_ll_dev
-{
-	my ($xml, $hostname) = @_;
-
-	$hostname //= hostname();
-
-	return [ keys(%{ $xml->{host}->{$hostname}->{volume} }) ]->[0];
-}
-
-sub _xml_get_ko_count
-{
-	my ($self, $xml) = @_;
-
-	# It would be really nice to have a drbdadm command to query the current
-	# value, but that doesn't appear to exist so we must parse the config.
-
-	# First check if resource configuration file defines it.
-	my $ko_count = $xml->{resource}->{$self->get_name()}->{section}->{net}->{option}->{'ko-count'};
-
-	# If not, check common (global_common.conf)
-	$ko_count //= $xml->{common}->[0]->{section}->{net}->{option}->{'ko-count'};
-
-	# If all else fails, see drbd/linux/drbd_limits.h:#define DRBD_KO_COUNT_DEF  7
-	$ko_count //= 7;
-
-	return $ko_count;
-}
-
-sub _xml_get_minor
-{
-	my ($xml, $hostname) = @_;
-
-	$hostname //= hostname();
-
-	my $ll_dev = _xml_get_ll_dev($xml);
-
-	return $xml->{host}->{$hostname}->{volume}->{$ll_dev}->{device}->[0]->{minor};
-}
-
-sub _xml_get_port
-{
-	my ($xml, $hostname) = @_;
-
-	$hostname //= hostname();
-
-	return $xml->{host}->{$hostname}->{address}->[0]->{port};
-}
-
 1;
 __END__
 
@@ -1289,6 +1262,48 @@ Initialize the DRBD
 
 Resize $drbd's lower level devices and then itself. Only send resize
 request to $drbd if $size is not passed.
+
+
+=item Zhive::Device::Disk::DRBD->list(%filters);
+
+Returns an array of L<Zhive::Device::Disk::DRBD objects> objects given
+the provided filters. Each filter must be an arrayref. All filters support
+groups (prefixed with @), negation (prefixed with ^), and regex (/regex/).
+
+Supported filters are:
+
+=over 4
+
+=item name
+
+Valid DRBD names or groups
+
+=item ll_dev
+
+Valid DRBD lower level device or groups
+
+=item role
+
+Primary Secondary Unknown
+
+=item peer
+
+Same as role
+
+=item disk
+
+UpToDate Outdated Inconsistent Diskless DUnknown Consistent
+
+=item pdsk
+
+Same as disk
+
+=item cstate
+
+Connected StandAlone WFConnection SyncSource SyncTarget PausedSyncS
+PausedSyncT VerifyS VerifyT Unconfigured
+
+=back
 
 
 =item $drbd->activate();
@@ -1373,8 +1388,8 @@ See ll_dev_snapshot for additional options.
 
 Returns the status of $drbd as a I<HASHREF>. Fields include flags_susp,
 pdsk, disk, volume, res_name, minor, flags_aftr_isp, resynced_percent,
-flags_peer_isp, sh_status_process, cstate, peer, known, role, and
-flags_user_isp
+flags_peer_isp, sh_status_process, cstate, peer, known, role, secret,
+port, ll_dev, and flags_user_isp
 
 
 =item my $cstate = $drbd->cstate();
@@ -1559,18 +1574,25 @@ Change the disk options of $drbd. Format is I<option> => I<value>. See L<drbd.co
 Change the net options of $drbd. Format is I<option> => I<value>. See L<drbd.conf(8)>.
 
 
-=item my $drbds = ZHive::Device::Disk::DRBD::sh_status();
+=item my $drbds = ZHive::Device::Disk::DRBD::sh_status($drbd_name);
 
-Returns a hashref of the status of all DRBDs in the format $drbds->{I<res>}->{I<var>} = I<val>
-
-
-=item my $xml = ZHive::Device::Disk::DRBD::dump_xml_common()
-
-Returns the XML of /etc/drbd.d/global_common.conf
+Returns a hashref of the status of all DRBDs in the format
+$drbds->{I<res>}->{I<var>} = I<val>. If $drbd_name is specified, only
+returns the status of $drbd_name.
 
 
-=item my $xml = ZHive::Device::Disk::DRBD::dump_xml_all()
+=item my $hash = ZHive::Device::Disk::DRBD::get_xml_hash()
 
-Returns the XML of all DRBD resources
+Returns a hashref of the XML of /etc/drbd.d/global_common.conf as well
+as all DRBD resources.
+
+=item my $hash = ZHive::Device::Disk::DRBD::get_common_hash()
+
+Returns a hashref of the XML of /etc/drbd.d/global_common.conf
+
+
+=item my $hash = ZHive::Device::Disk::DRBD::get_drbd_hash($drbd_name)
+
+Returns a hashref of the XML of all DRBD resources. Optionally takes $drbd_name
 
 =back

@@ -49,10 +49,20 @@ if (! defined($ARGV[0])) {
 
 my $z = ZHive->new();
 
-$drbds{outdated} = { map { $_->{name} => $_ }
-	$z->drbd_list({ cstate => '^Connected', disk => 'Outdated' }, @ARGV) };
-$drbds{other} = { map { $_->{name} => $_ }
-	$z->drbd_list({ cstate => '^Connected', disk => '^Outdated' }, @ARGV) };
+$drbds{outdated} = {
+	map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
+				name	=> \@ARGV,
+				cstate	=> ['^/connect/'],
+				disk	=> ['Outdated']
+		)
+};
+$drbds{other} = {
+	map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
+				name	=> \@ARGV,
+				cstate	=> ['^/connect/'],
+				disk	=> ['^Outdated']
+			)
+};
 
 open(my $event, "drbdsetup events |");
 my $s = IO::Select->new();

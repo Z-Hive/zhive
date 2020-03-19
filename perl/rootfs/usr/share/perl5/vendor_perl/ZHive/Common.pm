@@ -298,8 +298,8 @@ sub name_filter
 		$input->{lc($_)} = $_ foreach (@{ $opts{input} });
 	}
 
-	# If all of the filters are negations, add explicit @all
-	if (scalar(@{ $opts{filter} }) == grep { /^\^/ } @{ $opts{filter} }) {
+	# If all of the filters are negations or if there are no filters, add explicit @all
+	if ((scalar(@{ $opts{filter} }) == grep { /^\^/ } @{ $opts{filter} }) || (scalar(@{ $opts{filter} }) == 0)) {
 		push(@{ $opts{filter} }, '@all');
 	}
 
@@ -463,7 +463,7 @@ sub option_filter
 
 		foreach my $key (keys(%filters)) {
 			if (! $i->{$key}) {
-				throw("Hash missing filtered key $key", data => $i);
+				throw("Hash missing filtered key $key for $opts->{$key}->{noun}", data => $i);
 			}
 
 			if ($filters{$key}->{$i->{$key}}) {

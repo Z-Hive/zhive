@@ -389,7 +389,7 @@ sub drbd_import
 	my $pool_local = $self->get_pool($opts->{local_pool});
 	my $vg_local = $pool_local->get_vg();
 	my $req_remote = ZHive::API::Request->new(host => $remote_host);
-	my $drbd_list = $req_remote->add($self)->drbd_list(@drbd_names);
+	my $drbd_list = $req_remote->add('ZHive::Device::Disk::DRBD')->list({ filters => { name => \@drbd_names } });
 
 	async_send_requests($req_remote);
 
@@ -745,141 +745,6 @@ sub drbd_get_vms
 	$lock->unlock();
 
 	return $self->_drbd_get_vms_from_cache($drbd);
-}
-
-
-#TODO: Validate filter options. Note that dstate is reported as "disk/pdsk" by `drbdsetup dstate`.
-#$VAR1 = {
-#          'flags_susp' => '',
-#          'pdsk' => 'UpToDate',
-#          'disk' => 'UpToDate',
-#          'volume' => '0',
-#          'res_name' => 'foo',
-#          'minor' => '7740',
-#          'flags_aftr_isp' => '',
-#          'resynced_percent' => '',
-#          'flags_peer_isp' => '',
-#          'sh_status_process' => undef,
-#          'cstate' => 'Connected',
-#          'peer' => 'Secondary',
-#          'known' => 'Configured',
-#          'role' => 'Secondary',
-#          'flags_user_isp' => ''
-#        };
-
-
-# drbd_list validates options in args against the XML and state data structures.
-# If you pass something as an arg that does not exist in the state nore xml
-# structure, then it will return an empty list.
-sub drbd_list
-{
-	my ($self, @list) = @_;
-
-	my $opts = {};
-	if (ref($list[0]) eq 'HASH') {
-		$opts = shift(@list);
-	}
-
-	return () if !@list;
-
-	my $xml = $self->_drbd_xml($opts->{cache});
-	my $drbds = $self->_drbd_sh_status($opts->{cache});
-
-	delete($opts->{cache});
-
-	# Populate $xml->{$res}->{obj} as a hash ready for instantiation as a
-	# ZHive::Device::Disk::DRBD object.
-	foreach my $drbd_name (keys %{ $xml }) {
-		my $drbd = $xml->{$drbd_name};
-		my $obj = $drbd->{obj} = {};
-
-		$obj->{name} = $drbd_name;
-		$obj->{minor} = ZHive::Device::Disk::DRBD::_xml_get_minor($xml->{$drbd_name});
-		$obj->{hosts} = [ keys($drbd->{host}) ];
-	}
-
-	# Return DRBDs by "%vmname"
-	my @vm_drbd_names;
-	my @vm_list = @list;
-	my @vms = $self->vm_list({ connect => 1 }, grep { $_ =~ s/^%// } @vm_list);
-	foreach my $vm (@vms) {
-		my @drbds = $vm->get_drbd_disks();
-		foreach my $drbd (@drbds) {
-			push(@vm_drbd_names, $drbd->get_name());
-		}
-	}
-
-	my @drbd_list = $self->_get_drbds(@list, @vm_drbd_names);
-
-	# Combine information from `drbdadm dump-xml` with `drbdadm sh-status` so that
-	# _drbd_list_match can filter using data from either.
-	foreach my $drbd (@drbd_list) {
-		foreach my $key (keys %{ $xml->{$drbd}->{obj} }) {
-			$drbds->{$drbd}->{$key} = $xml->{$drbd}->{obj}->{$key};
-		}
-	}
-
-	# Filter the list of DRBDs passed into the resulting list of resource names to
-	# instantiate.
-	my @drbds = grep { _drbd_list_match($opts, $drbds->{$_}) } @drbd_list;
-
-	return map { ZHive::Device::Disk::DRBD->new( %{ $xml->{$_}->{obj} } ) } @drbds;
-}
-
-sub _drbd_list_match
-{
-	my ($opt, $drbd_info) = @_;
-
-	return 0 unless defined($drbd_info);
-
-	foreach my $key (keys %{ $opt }) {
-		return 0 if (defined($opt->{$key}) && !defined($drbd_info->{$key}));
-
-		if (defined($opt->{$key}) && defined($drbd_info->{$key})) {
-			if ($opt->{$key} =~ /^\^(.+)$/) {
-				return 0 if lc($1) eq lc($drbd_info->{$key});
-			}
-			else {
-				return 0 if lc($opt->{$key}) ne lc($drbd_info->{$key});
-			}
-		}
-	}
-
-	return 1;
-}
-
-sub _get_drbds
-{
-	my ($self, @drbds) = @_;
-
-	return $self->_group_buildlist(ZHive::Config->paths->groups() . '/drbd', $self->{_drbd_xml}, {}, @drbds);
-}
-
-sub _drbd_sh_status
-{
-	my $self = shift;
-	my $cache = shift;
-
-	if ($cache && defined($self->{_drbd_sh_status})) {
-		return $self->{_drbd_sh_status};
-	}
-
-	$self->{_drbd_sh_status} = ZHive::Device::Disk::DRBD::sh_status();
-
-	return $self->{_drbd_sh_status};
-}
-
-sub _drbd_xml
-{
-	my ($self, $cache) = @_;
-
-	if ($cache && defined($self->{_drbd_xml})) {
-		return $self->{_drbd_xml};
-	}
-
-	$self->{_drbd_xml} = ZHive::Device::Disk::DRBD::dump_xml_all();
-
-	return $self->{_drbd_xml};
 }
 
 sub _drbd_get_vms_from_cache
@@ -2516,8 +2381,8 @@ ZHive - Used to query and manage ZHive
 
     my $z = ZHive->new();
 
-    # get a list of DRBDs
-    my @drbds = $z->drbd_list();
+    # get a list of ThinPools
+    my @pools = $z->get_pools();
 
 
 =head2 Parent
@@ -2737,56 +2602,6 @@ Only delete the DRBD(s) locally.
 
 Returns a VM object if $drbd is attached to said VM. $drbd is a
 L<ZHive::Device::Disk::DRBD> object.
-
-
-=item my @drbds = $z->drbd_list(I<\%opts>, I<@drbd_names>);
-
-Return a list of L<ZHive::Device::Disk::DRBD> objects given filter
-options and a list of names or groups (e.g. @all) of DRBDs.
-
-Allowed options are:
-
-=over 4
-
-=item cache => 1
-
-If specified, use cache from previous calls.
-
-=item ll_dev => I<ll_dev>
-
-Lower level device of the DRBD(s).
-
-=item role => I<role>
-
-Local role of the DRBD(s).
-
-=item peer => I<role>
-
-Peer role of the DRBD(s).
-
-=item disk => I<dstate>
-
-Local disk state of the DRBD(s).
-
-=item pdsk => I<dstate>
-
-Peer disk state of the DRBD(s).
-
-=item cstate => I<cstate>
-
-Local connection state of the DRBD(s).
-
-Valid B<role>: Primary, Secondary, Unknown
-
-Valid B<dstate>: UpToDate, Outdated, Inconsistent, Diskless, DUnknown,
-Consistent
-
-Valid B<cstate>: Connected, StandAlone, WFConnection, SyncSource,
-SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
-
-=back
-
-=back
 
 
 =head2 HV Methods

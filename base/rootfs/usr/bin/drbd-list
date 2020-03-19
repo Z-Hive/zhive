@@ -19,7 +19,7 @@
 use strict;
 use warnings;
 
-use ZHive;
+use ZHive::Device::Disk::DRBD;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -30,30 +30,33 @@ my (%opts, %filter_opts);
 $opts{delimiter} = "\t";
 
 GetOptions(
-	"json"				=> \$opts{json},
-	"order|o=s"			=> \$opts{order},
-	"delimiter|d=s"		=> \$opts{delimiter},
-	"quiet|q"			=> \$opts{quiet},
+	"json"			=> \$opts{json},
+	"order|o=s"		=> \$opts{order},
+	"delimiter|d=s"	=> \$opts{delimiter},
+	"quiet|q"		=> \$opts{quiet},
 
-	"role=s"			=> \$filter_opts{role},
-	"peer-role=s"		=> \$filter_opts{peer},
-	"dstate=s"			=> \$filter_opts{disk},
-	"peer-dstate=s"		=> \$filter_opts{pdsk},
-	"cstate=s"			=> \$filter_opts{cstate},
-	"ll-dev=s"			=> \$filter_opts{ll_dev},
-	"primary"			=> sub { $filter_opts{role} = 'Primary' },
-	"secondary"			=> sub { $filter_opts{role} = 'Secondary' },
+	"role=s"		=> \@{ $filter_opts{role} },
+	"peer=s"		=> \@{ $filter_opts{peer} },
+	"peer-role=s"	=> \@{ $filter_opts{peer} },
+	"dstate=s"		=> \@{ $filter_opts{disk} },
+	"pdsk=s"		=> \@{ $filter_opts{pdsk} },
+	"peer-dstate=s"	=> \@{ $filter_opts{pdsk} },
+	"cstate=s"		=> \@{ $filter_opts{cstate} },
+	"ll-dev=s"		=> \@{ $filter_opts{ll_dev} },
+	"primary"		=> sub { push(@{ $filter_opts{role} }, 'Primary') },
+	"secondary"		=> sub { push(@{ $filter_opts{role} }, 'Secondary') },
 
-	"debug|D"			=> sub { $ZHive::Exception::DEBUG++ }
+	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!defined($ARGV[0])) {
-	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
+if (! @ARGV) {
+	pod2usage(-verbose => 1, -output => \*STDERR);
+	exit 1;
 }
 
-my $z = ZHive->new();
+push(@{ $filter_opts{name} }, @ARGV);
 
-my @drbds = $z->drbd_list(\%filter_opts, @ARGV);
+my @drbds = ZHive::Device::Disk::DRBD->list(%filter_opts);
 
 if (!@drbds) {
 	exit 1;
@@ -91,7 +94,7 @@ drbd-list
 
 =head1 SYNOPSIS
 
-drbd-list [options] (drbd|@drbd_group|%vm|%@vm_group) [...]
+drbd-list [options] (drbd|/regex/|@drbd_group) [...]
 
 
 =head1 DESCRIPTION
@@ -104,11 +107,12 @@ getting usage, pass '' as one of the arguments.
 
 =head1 ARGUMENTS
 
-(drbd|@drbd_group|%vm|%@vm_group) [...]
+(drbd|/regex/|@drbd_group) [...]
 
-Arguments can be listed as DRBD names, DRBD groups (@drbd_group), Virtual
-Machines (%vm) or Virtual Machine groups (%@vm_group). @all implicitly
-lists all DRBDs. All groups are defined here: /etc/zhive/groups/
+Arguments can be listed as DRBD names or DRBD groups (@drbd_group). @all
+implicitly lists all DRBDs. You can negate an argument with '^' preceding
+the name or group. All groups are defined here:
+/var/lib/zhive/shared/groups
 
 
 =head1 OPTIONS
@@ -117,8 +121,10 @@ lists all DRBDs. All groups are defined here: /etc/zhive/groups/
 
   --role        <role>    Local Role
   --peer-role   <role>    Peer role
+  --peer        <role>    Peer role
   --dstate      <dstate>  Local disk state
   --peer-dstate <dstate>  Peer disk state
+  --pdsk        <dstate>  Peer disk state
   --cstate      <cstate>  Local connection state
   --primary               Locally primary
   --secondary             Locally secondary
@@ -137,7 +143,9 @@ lists all DRBDs. All groups are defined here: /etc/zhive/groups/
   Valid cstates: Connected, StandAlone, WFConnection, SyncSource, SyncTarget,
                  PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
 
-The above options can also be negated by using '^' (e.g. ^UpToDate).
+The above options can also be negated by using '^' (e.g. ^UpToDate). Also
+note that arguments are not case sensitive (i.e. uptodate will match
+UpToDate). This is not true for DRBD names, which matches case sensitively.
 
 
 =head1 SEE ALSO
