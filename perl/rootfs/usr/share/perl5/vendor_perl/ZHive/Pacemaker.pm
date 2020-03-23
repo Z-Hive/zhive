@@ -355,4 +355,9 @@ then you would do the following: type => 'op', key => 'start,timeout'
 
 =back
 
+
+=item my $crm_mon = ZHive::Pacemaker->crm_mon();
+
+Runs `crm_mon -r -X` and converts the XML to a hashref and returns it.
+
 =back
