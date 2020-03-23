@@ -19,7 +19,7 @@
 use strict;
 use warnings;
 
-use ZHive;
+use ZHive::HV;
 use ZHive::Config;
 
 use IO::Socket::UNIX;
@@ -57,9 +57,8 @@ local $SIG{HUP} = sub {
 
 my @hvs = ZHive::Config->api->hosts();
 if (!@hvs) {
-	my $z = ZHive->new();
 	do {
-		@hvs = map { $_->{hv_name} } $z->hv_list('@all');
+		@hvs = map { $_->{hv_name} } ZHive::HV->list(name => ['@all']);
 	} while (! @hvs && sleep 1);
 }
 

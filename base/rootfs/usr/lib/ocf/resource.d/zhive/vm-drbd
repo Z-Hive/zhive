@@ -329,7 +329,7 @@ try {
 		case 'migrate_to'	{
 			my $target_node = meta("migrate_target");
 
-			my ($remote_hv) = $z->hv_list($target_node);
+			my ($remote_hv) = ZHive::HV->list(name => [$target_node]);
 			if ($ocf->is_true($remote_hv->get_attribute('disable_migration'))) {
 				$ocf->exit_reason("Migration is disabled by node attribute on $target_node during shutdown.");
 				$exit = OCF::ERR_GENERIC;

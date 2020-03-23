@@ -25,5 +25,4 @@ my %hv_list_opts = (
 
 ok($z = ZHive->new(), "new");
 ok($z->_map_drbd_to_pcs(), "_map_drbd_to_pcs");
-ok($z->hv_list(\%hv_list_opts, '@all'), "hv_list");
 ok($z->get_pool(), "get_pool");

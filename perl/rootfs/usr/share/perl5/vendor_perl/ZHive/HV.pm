@@ -21,6 +21,11 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
+use ZHive::Common qw/option_filter/;
+use ZHive::Config;
+use ZHive::Exception;
+use ZHive::Pacemaker;
+
 ################################################################################
 ### ZHive Internal Methods #################################################
 ################################################################################
@@ -28,14 +33,7 @@ use warnings;
 sub _class_vars_serializable
 {
 	return {
-		hv_name					=> 'hostname_t',
-		hv_resources_running	=> 'int_t',
-		hv_online				=> 'int_t',
-		hv_node_id				=> 'int_t',
-		hv_is_dc				=> 'int_t',
-		hv_maint_mode			=> 'int_t',
-		hv_standby				=> 'int_t',
-		hv_attributes			=> 'HASH',
+		hv_name => 'hostname_t',
 	};
 }
 
@@ -69,15 +67,120 @@ sub get_name
 	return $self->{hv_name};
 }
 
+sub list
+{
+	my ($class, %filters) = @_;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
+	}
+
+	my $valid_filters = _valid_filters();
+	my $base_groupdir = ZHive::Config->paths->groups() . '/hv';
+
+	my $nodes = status();
+
+	foreach my $node (keys(%$nodes)) {
+		$nodes->{$node}->{reason_standby} = $nodes->{$node}->{attributes}->{reason_standby};
+		$nodes->{$node}->{reason_standby} //= '';
+	}
+
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		if ($filter eq 'name') {
+			$h->{name} = {
+				input => [ keys(%$nodes) ],
+				filter => $filters{$filter},
+				groupdir => $base_groupdir,
+				noun => 'HV'
+			};
+			next;
+		}
+		if ($filter eq 'id') {
+			$h->{id} = {
+				input => [ map { $nodes->{$_}->{id} } keys(%$nodes) ],
+				filter => $filters{$filter},
+				groupdir => "$base_groupdir/$filter",
+				noun => 'HV'
+			};
+			next;
+		}
+		if ($filter eq 'reason_standby') {
+			$h->{reason_standby} = {
+				input => [ map { $nodes->{$_}->{reason_standby} } keys(%$nodes) ],
+				filter => $filters{$filter},
+				groupdir => "$base_groupdir/$filter",
+				noun => 'HV',
+				validate_filters => 0
+			};
+			next;
+		}
+
+		if (! $valid_filters->{$filter} ) {
+			throw("Invalid filter $filter");
+		}
+
+		$h->{$filter} = {
+			input => [ keys(%{ $valid_filters->{$filter} }) ],
+			filter => $filters{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => $filter
+		};
+	}
+
+	my @ret;
+	foreach my $hash (option_filter($h, (values(%$nodes)))) {
+		push(@ret, ZHive::HV->new(hv_name => $hash->{name}));
+	}
+
+	return @ret;
+}
+
+sub status
+{
+	my $self = shift;
+
+	my $crm_mon = ZHive::Pacemaker->crm_mon();
+
+	my $status = $crm_mon->{nodes}->{node};
+	my $attrs = $crm_mon->{node_attributes}->{node};
+	$status->{$_}->{attributes} = $attrs->{$_} foreach(keys(%$status));
+
+	if (defined($self) && ref($self)) {
+		return $status->{$self->get_name()};
+	}
+
+	return $status;
+}
+
+sub get_attributes
+{
+	my $self = shift;
+
+	my $status = $self->status();
+
+	return $status->{attributes};
+}
+
 sub get_attribute
 {
 	my ($self, $attribute) = @_;
 
-	if (! $self->{hv_attributes}) {
-		return undef;
-	}
+	my $attributes = $self->get_attributes();
 
-	return $self->{hv_attributes}->{$attribute};
+	return $attributes->{$attribute};
+}
+
+sub _valid_filters
+{
+	my @true_false = ( qw(true false) );
+
+	return {
+		is_dc => { map { $_ => 1 } @true_false },
+		maintenance => { map { $_ => 1 } @true_false },
+		online => { map { $_ => 1 } @true_false },
+		standby => { map { $_ => 1 } @true_false },
+	}
 }
 
 1;
@@ -108,10 +211,113 @@ L<ZHive::Object>
 
 Returns the name of $hv
 
+=item my @drbds = ZHive::HV->list(%filters);
+
+Returns an array of L<ZHive::HV> objects given the provided filters. Each
+filter must be an arrayref. All filters support groups (prefixed with @),
+negation (prefixed with ^), and regex (/regex/).
+
+
+Supported filters are:
+
+=over 4
+
+=item name
+
+Valid VM names or groups
+
+=item id
+
+Corosync ID of HV. Takes a numerical value.
+
+=item is_dc
+
+Indicator on whether or not an HV is the domain controller. Takes true
+or false.
+
+=item maintenance
+
+Whether or not HV is in maintenance mode. Takes true or false.
+
+=item online
+
+Whether or not HV is online. Takes true or false.
+
+=item standby
+
+Whether or not HV is in standby. Takes true or false.
+
+=item reason_standby
+
+If HV is in standby, it will have a reason (defaulting to
+administrative). You can filter on what the reason is.
+
+=back
+
+
+=item my $status = $hv->status();
+
+Returns a hashref of status details for $hv. Can also be called as
+ZHive::HV::status(), in which case the hashref is keyed on the names of
+all HVs in the cluster.
+
+Keys in the hashref for status are as follows:
+
+=over 4
+
+=item expected_up
+
+true/false on whether or not the HV is expected to be up.
+
+=item is_dc
+
+true/false on whether or not the HV is the domain controller.
+
+=item standby
+
+true/false on whether or not the HV is in standby.
+
+=item unclean
+
+true/false on whether or not the HV is in an unclean state.
+
+=item name
+
+Name of the HV
+
+=item resources_running
+
+The number of resources running on HV.
+
+=item online
+
+true/false on whether or not the HV is online.
+
+=item maintenance
+
+true/false on whether or no the HV is in maintenance mode.
+
+=item shutdown
+
+true/false on whether or not the HV is shutdown.
+
+=item id
+
+The Corosync ID of the HV.
+
+=item attributes
+
+A hashref of the attributes for the HV and their values.
+
+=back
+
+
+=item my $attrs = $hv->get_attributes();
+
+Returns a hashref of the attributes for $hv.
+
 =item my $attr = $hv->get_attribute($attribute);
 
-Returns the value of $hv's attribute. This requires that hv_attributes is
-already populated in the ZHive::HV object, which currently only happens
-if $hv is instantiated with hv_list(). See `perldoc ZHive` for details.
+Returns the value of $attribute for $hv.
 
 =back

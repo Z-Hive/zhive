@@ -193,7 +193,7 @@ sub drbd_add
 
 	# Detect remote host if not specified.
 	if (!defined($remote_host) && !$opts->{local_only}) {
-		my @hvs = grep { $_->get_name() ne $local_host } $self->hv_list('@all');
+		my @hvs = grep { $_->get_name() ne $local_host } ZHive::HV->list(name => ['@all']);
 
 		if (@hvs == 1) {
 			$remote_host = $hvs[0]->get_name();
@@ -373,7 +373,7 @@ sub drbd_import
 
 	# Detect remote host if not specified.
 	if (!defined($remote_host)) {
-		my @hvs = grep { $_->get_name() ne $local_host } $self->hv_list('@all');
+		my @hvs = grep { $_->get_name() ne $local_host } ZHive::HV->list(name => ['@all']);
 
 		if (@hvs == 1) {
 			$remote_host = $hvs[0]->get_name();
@@ -768,93 +768,12 @@ sub _drbd_get_vms_from_cache
 ### HV Methods #################################################################
 ################################################################################
 
-sub hv_list
-{
-	my ($self, @list) = @_;
-
-	my $opts = {};
-	if (ref($list[0]) eq 'HASH') {
-		$opts = shift(@list);
-	}
-
-	return () if !@list;
-
-	$self->_crm_mon();
-	my $xml = $self->{_crm_mon_xml_nodes};
-
-	foreach my $hv_name (keys %{ $xml }) {
-		my $hv = $xml->{$hv_name};
-		my $obj = $hv->{obj} = {};
-
-		$hv->{host} = $hv_name; # Required to match on hostname
-		$obj->{hv_name} = $hv_name;
-		$obj->{hv_online} = $hv->{online} eq 'true' ? 1 : 0;
-		$obj->{hv_standby} = $hv->{standby} eq 'true' ? 1 : 0;
-		$obj->{hv_maint_mode} = $hv->{maintenance} eq 'true' ? 1 : 0;
-		$obj->{hv_is_dc} = $hv->{is_dc} eq 'true' ? 1 : 0;
-		$obj->{hv_node_id} = int $hv->{id} || undef;
-		$obj->{hv_resources_running} = int $hv->{resources_running} || undef;
-		$obj->{hv_attributes} = $hv->{attributes};
-	}
-
-	my $attrs = delete($opts->{attribute});
-
-	my @hvs = grep {
-			_hv_list_match($opts, $xml->{$_})
-			&& _hv_list_attr_match($attrs, $xml->{$_}->{attributes});
-		} $self->_get_hvs(@list);
-
-	return map { ZHive::HV->new( %{ $xml->{$_}->{obj} } ) } @hvs;
-}
-
-sub _get_hvs
-{
-	my ($self, @hvs) = @_;
-
-	return $self->_group_buildlist(ZHive::Config->paths->groups() . '/hv', $self->{_crm_mon_xml_nodes}, {}, @hvs);
-}
-
-sub _hv_list_match
-{
-	my ($opt, $h) = @_;
-
-	return 0 unless defined($h);
-
-	foreach my $key (keys %{ $opt }) {
-		return 0 if (defined($opt->{$key}) && defined($h->{$key}) && $opt->{$key} ne $h->{$key});
-	}
-
-	return 1;
-}
-
-sub _hv_list_attr_match
-{
-	my ($opt, $h) = @_;
-
-	if (! defined($opt) || ! @$opt) {
-		return 1;
-	}
-
-	return 0 unless defined($h);
-
-	foreach my $attr (@$opt) {
-		my ($key, $value) = split('=', $attr);
-		if (!defined($value)) {
-			throw("Missing value when parsing '$attr', which should take the form of 'attribute=value'.");
-		}
-
-		return 0 unless defined($h->{$key});
-		return 0 if ($h->{$key} ne $value);
-	}
-
-	return 1;
-}
 
 sub update_corosync_all
 {
 	my ($self, $hash) = @_;
 
-	my @hvs = $self->hv_list('@all');
+	my @hvs = ZHive::HV->list(name => ['@all']);
 	my %requests;
 
 	foreach my $hv (@hvs) {
@@ -897,14 +816,16 @@ sub update_corosync
 	my @api_pubkeys;
 	my @zhive_pubkeys;
 
-	my @hvs = $self->hv_list('@all');
+	my @hvs = ZHive::HV->list(name => ['@all']);
 	foreach my $hv (@hvs) {
-		my $api_pubkey = $hv->{hv_attributes}->{api_pubkey};
+		my $attrs = $hv->get_attributes();
+
+		my $api_pubkey = $attrs->{api_pubkey};
 		if (defined($api_pubkey)) {
 			push(@api_pubkeys, $api_pubkey);
 		}
 
-		my $zhive_pubkey = $hv->{hv_attributes}->{zhive_pubkey};
+		my $zhive_pubkey = $attrs->{zhive_pubkey};
 		if (defined($zhive_pubkey)) {
 			push(@zhive_pubkeys, $zhive_pubkey);
 		}
@@ -1146,14 +1067,14 @@ sub vm_migrate
 
 	my @hvs;
 	if (defined($opts->{host})) {
-		@hvs = $self->hv_list({ online => 'true' }, $opts->{host});
+		@hvs = ZHive::HV->list(online => ['true'], name => [$opts->{host}]);
 
 		if (!@hvs) {
 			$self->throw("Host '$opts->{host}' is not online or does not exist.");
 		}
 	}
 	else {
-		@hvs = $self->hv_list({ online => 'true' }, '@all');
+		@hvs = ZHive::HV->list(online => ['true'], name => ['@all']);
 	}
 
 	my $cib = ZHive::Pacemaker::CIB->new();
@@ -1664,7 +1585,7 @@ sub vm_delete
 		$self->throw("No stopped VMs found for the given names.");
 	}
 
-	my @hvs = $self->hv_list({ online => 'true' }, '@all');
+	my @hvs = ZHive::HV->list(online => ['true'], name => ['@all']);
 
 	my @exceptions;
 	my %req;

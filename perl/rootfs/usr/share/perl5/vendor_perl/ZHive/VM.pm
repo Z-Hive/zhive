@@ -24,6 +24,7 @@ use warnings;
 use ZHive;
 use ZHive::Config;
 use ZHive::Common;
+use ZHive::HV;
 use ZHive::Exception;
 use ZHive::API::Request;
 use ZHive::Template;
@@ -579,8 +580,7 @@ sub libvirt_migrate
 		$self->throw("Missing required argument destination.");
 	}
 
-	my $z = ZHive->new();
-	if (! $z->hv_list($dest)) {
+	if (! ZHive::HV->list(name => [$dest])) {
 		$self->throw("The host $dest is not managed by ZHive.");
 	}
 
@@ -1637,8 +1637,7 @@ sub config_sync
 		}
 	}
 
-	my $z = ZHive->new();
-	if ($location ne hostname() && $z->hv_list({ online => 'true' }, $location)) {
+	if ($location ne hostname() && ZHive::HV->list(online => ['true'], name => [$location])) {
 			my $req = ZHive::API::Request->new(host => $location);
 			my $r_vm = $req->add($self);
 			my $xml = $r_vm->libvirt_get_xml();

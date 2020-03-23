@@ -228,6 +228,8 @@ sub map_keys {
 sub map_key {
 	my ($h, $key, @path) = @_;
 
+	my ($key_name, $key_value_name) = split('=', $key);
+
 	my $p = shift(@path);
 
 	# * is used as a placeholder, which is useful when you are keyed
@@ -235,7 +237,11 @@ sub map_key {
 	# This requires a homogeneous structure after the wildcard.
 	if ($p eq '*') {
 		foreach my $k (keys(%$h)) {
-			map_key($h, $key, $k, @path);
+			# Only decend on hashrefs and arrayrefs, because
+			# there may be text strings at that level
+			if (ref($h->{$k})) {
+				map_key($h, $key, $k, @path);
+			}
 		}
 	}
 	elsif (! @path) {
@@ -249,28 +255,21 @@ sub map_key {
 			my $records = $h->{$p};
 			$h->{$p} = {};
 			foreach my $i (@$records) {
-				if (! defined($i->{$key})) {
-					throw("No such key '$key'", data => { key => $key, hash => $h, path => [ $p, @path ] });
+				if (! defined($i->{$key_name})) {
+					throw("No such key '$key_name'", data => { key => $key, hash => $h, path => [ $p, @path ] });
 				}
 
-				# Use the value of $i->{$key} as the key
-				# since it is being keyed upon
-				$h->{$p}->{$i->{$key}} = $i;
-
-				# If there are only 2 keys in the record
-				# and one is that which we are keying upon,
-				# then set the parent's value to that
-				# record's only remaining value
-				if (scalar(keys(%$i)) == 2) {
-					# Delete the key being keyed upon so that
-					# we can check below if it is the last one
-					my $final_key = delete($i->{$key});
-
-					# Order matters, the delete has
-					# to happen first or the next line
-					# will not work.
-					my ($k, $v) = %$i;
-					$h->{$p}->{$final_key} = $v;
+				# If the key is being assigned to a specific
+				# child, then set it. Note that if there are
+				# multiple child keys, then the ones not
+				# specified are lost in the assignment.
+				if (defined($key_value_name) && length($key_value_name)) {
+					$h->{$p}->{$i->{$key_name}} = $i->{$key_value_name};
+				}
+				else {
+					# Use the value of $i->{$key_name} as the key
+					# since it is being keyed upon
+					$h->{$p}->{$i->{$key_name}} = $i;
 				}
 			}
 		}
@@ -630,11 +629,115 @@ $obj->{twig}. For example, one hash entry for a SCSI disk would be
 $hashref->{'disk.target.bus'} == 'scsi'.
 
 
-=item my $hashref = $obj->get_hash();
+=item my $hashref = $obj->get_hash(%maps);
 
 Returns a hashref of the attributes extracted from $obj->{twig}. Using
 the same example above in get_dot_hash, the entry would be
 $hashref->{disk}->{target}->{bus} == 'scsi'.
+
+=over 4
+
+=item %maps
+
+get_hash() optionally takes a hash of mappings. See map_keys() for
+details.
+
+=back
+
+
+=item my $hashref = map_keys($hashref, %maps);
+
+Takes a hashref and a hash of mappings to alter the structure of
+the hashref. This modifies the hashref in place, and returns it as
+a convience.
+
+For example, if you have a hashref that looks like this:
+
+=begin text
+
+{
+  'resource' => {
+    'name' => 'vm-template',
+    'section' => {
+      'name' => 'net',
+      'option' => {
+        'value' => 'dMNjha1UmcWSyo9CkmwfGkYdcx0lJsEYd4KNSl',
+        'name' => 'shared-secret'
+      }
+    },
+    'conf-file-line' => '/etc/drbd.d/vm-template.res:3'
+  }
+}
+
+=end text
+
+And you wish for 'name' to be the key and 'value' to be the value under
+option, you would call map_keys() as follows:
+  item map_keys($hashref, 'resource.section.option' => 'name=value');
+
+Which would result in the following hash:
+
+=begin text
+
+{
+  'resource' => {
+    'name' => 'vm-template',
+    'section' => {
+      'name' => 'net',
+      'option' => {
+        'shared-secret' => 'dMNjha1UmcWSyo9CkmwfGkYdcx0lJsEYd4KNSl'
+      }
+    },
+    'conf-file-line' => '/etc/drbd.d/vm-template.res:3'
+  }
+}
+
+=end text
+
+Note that if there are any other hashes under option, they will not be
+in the resulting structure. If you want to preserve the other hashes,
+then call map_keys() like this:
+  map_keys($hashref, 'resource.section.option' => 'name');
+
+=begin text
+
+{
+  'resource' => {
+    'name' => 'vm-template',
+    'section' => {
+      'name' => 'net',
+      'option' => {
+        'shared-secret' => {
+          'value' => 'dMNjha1UmcWSyo9CkmwfGkYdcx0lJsEYd4KNSl',
+          'name' => 'shared-secret'
+        }
+      }
+    },
+    'conf-file-line' => '/etc/drbd.d/vm-template.res:3'
+  }
+}
+
+=end text
+
+You pass can multiple maps at the same time, but note that this is a
+depth-first operation:
+  map_keys($hashref, 'resource.section.option' => 'name=value', 'resource.section' => 'name=option');
+
+=begin text
+
+{
+  'resource' => {
+    'name' => 'vm-template',
+    'section' => {
+      'net' => {
+        'shared-secret' => 'dMNjha1UmcWSyo9CkmwfGkYdcx0lJsEYd4KNSl'
+      }
+    },
+    'conf-file-line' => '/etc/drbd.d/vm-template.res:3'
+  }
+}
+
+=end text
 
 
 =item my $bool = $obj->match_dots(I<@dotstring_list>);

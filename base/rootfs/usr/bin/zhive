@@ -23,6 +23,7 @@ use ZHive;
 use ZHive::Config;
 use ZHive::Common;
 use ZHive::Corosync;
+use ZHive::HV;
 use ZHive::Pacemaker::CIB;
 use ZHive::API::Request;
 
@@ -112,7 +113,7 @@ if (defined($opts{init})) {
 
 if (defined($opts{add})) {
 	my $z = ZHive->new();
-	if ($z->hv_list({ online => 'false' }, '@all')) {
+	if (ZHive::HV->list(online => ['false'], name => ['@all'])) {
 		print STDERR "A node can only be added to ZHive if all current nodes are online.\n";
 		print STDERR "If you are replacing a defunct node, please remove it first.\n";
 		exit 1;
@@ -263,7 +264,7 @@ sub remove_node
 
 	my $z = ZHive->new();
 
-	my @offline_nodes = $z->hv_list({ online => 'false' }, '@all');
+	my @offline_nodes = ZHive::HV->list(online => ['false'], name => ['@all']);
 	if ($node eq hostname() && @offline_nodes != 1) {
 		print STDERR "You cannot remove a node from ZHive from that node unless it is the only node left.\n";
 		exit 1;
@@ -275,7 +276,7 @@ sub remove_node
 		exit 1;
 	}
 
-	if (! $z->hv_list($node)) {
+	if (! ZHive::HV->list(name => [$node])) {
 		print STDERR "$node does not exist in ZHive.\n";
 		exit 1;
 	}

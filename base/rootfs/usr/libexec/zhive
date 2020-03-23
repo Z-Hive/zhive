@@ -102,7 +102,7 @@ start()
 		sleep .1
 	done
 
-	if hv-list --quiet --attribute reason_standby=shutdown $(hostname); then
+	if hv-list --quiet --reason-standby shutdown $(hostname); then
 		hv-unstandby $(hostname)
 	fi
 

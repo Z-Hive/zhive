@@ -442,12 +442,12 @@ sub get_xml_hash
 {
 	my $xml = ZHive::Object::XML->new(xml => _drbdadm('dump-xml'));
 	my $hash = $xml->get_hash(
-		'config.resource' => 'name',
+		'config.common.section.option' => 'name=value',
+		'config.common.section' => 'name=option',
+		'config.resource.section.option' => 'name=value',
+		'config.resource.section' => 'name=option',
 		'config.resource.host' => 'name',
-		'config.resource.section' => 'name',
-		'config.resource.section.option' => 'name',
-		'config.common.section' => 'name',
-		'config.common.section.option' => 'name',
+		'config.resource' => 'name'
 	);
 
 	return $hash;
@@ -481,8 +481,6 @@ sub get_common_hash
 
 sub _valid_filters
 {
-	my $filters;
-
 	my @roles = ( qw(Primary Secondary Unknown) );
 	my @dstates = ( qw(UpToDate Outdated Inconsistent Diskless DUnknown Consistent) );
 	my @cstates = ( qw(Connected StandAlone WFConnection SyncSource SyncTarget PausedSyncS PausedSyncT VerifyS VerifyT Unconfigured) );
@@ -1264,10 +1262,10 @@ Resize $drbd's lower level devices and then itself. Only send resize
 request to $drbd if $size is not passed.
 
 
-=item Zhive::Device::Disk::DRBD->list(%filters);
+=item my @drbds = Zhive::Device::Disk::DRBD->list(%filters);
 
-Returns an array of L<Zhive::Device::Disk::DRBD objects> objects given
-the provided filters. Each filter must be an arrayref. All filters support
+Returns an array of L<Zhive::Device::Disk::DRBD> objects given the
+provided filters. Each filter must be an arrayref. All filters support
 groups (prefixed with @), negation (prefixed with ^), and regex (/regex/).
 
 Supported filters are:

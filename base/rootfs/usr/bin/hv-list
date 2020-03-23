@@ -19,7 +19,7 @@
 use strict;
 use warnings;
 
-use ZHive;
+use ZHive::HV;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -35,16 +35,14 @@ GetOptions(
 	"delimiter|d=s"		=> \$opts{delimiter},
 	"quiet|q"			=> \$opts{quiet},
 
-	"host=s"			=> \$filter_opts{host},
+	"online"			=> sub { push(@{ $filter_opts{online} }, 'true') },
+	"offline"			=> sub { push(@{ $filter_opts{online} }, 'false') },
+	"active"			=> sub { push(@{ $filter_opts{standby} }, 'false') },
+	"standby"			=> sub { push(@{ $filter_opts{standby} }, 'true') },
+	"is-dc"				=> sub { push(@{ $filter_opts{is_dc} }, 'true') },
+	"reason-standby=s"	=> \@{ $filter_opts{reason_standby} },
 
-	"online"			=> sub { $filter_opts{online} = 'true' },
-	"offline"			=> sub { $filter_opts{online} = 'false' },
-	"active"			=> sub { $filter_opts{standby} = 'false' },
-	"standby"			=> sub { $filter_opts{standby} = 'true' },
-	"is-dc"				=> sub { $filter_opts{is_dc} = 'true' },
-	"attribute=s"		=> \@{ $filter_opts{attribute} },
-
-	"id=i"				=> \$filter_opts{id},
+	"id=i"				=> \@{ $filter_opts{id} },
 
 	"debug|D"			=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
@@ -53,9 +51,9 @@ if (!defined($ARGV[0])) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my $z = ZHive->new();
+push(@{ $filter_opts{name} }, @ARGV);
 
-my @hvs = $z->hv_list(\%filter_opts, @ARGV);
+my @hvs = ZHive::HV->list(%filter_opts);
 
 if (!@hvs) {
 	exit 1;
@@ -92,7 +90,7 @@ hv-list
 
 =head1 SYNOPSIS
 
-hv-list [options] (hv|@group) [...]
+hv-list [options] (hv|/regex/|@group) [...]
 
 
 =head1 DESCRIPTION
@@ -105,27 +103,26 @@ getting usage, pass '' as one of the arguments.
 
 =head1 ARGUMENTS
 
-(hv|@group) [...]
+(hv|/regex/|@group) [...]
 
-@group lists the HVs in the specified group. @all implicitly lists all HVs
-managed by ZHive. You can list as many groups and HVs as you wish.
+Arguments can be listed as HV names or HV groups (@hv_group). @all
+implicitly lists all HVs. You can negate an argument with '^' preceding
+the name or group. All groups are defined here:
+/var/lib/zhive/shared/groups
 
 
 =head1 OPTIONS
 
 =head2 Optional:
 
-  --online        List online hypervisors
-  --offline       List offline hypervisors
-  --active        List active hypervisors
-  --standby       List standby hypervisors
-  --is-dc         Show the current domain controller
-  --attribute     List hypervisors with the specified attributes in the
-                  form var=val. This option can be specified as many
-                  times as you want.
+  --online         List online hypervisors
+  --offline        List offline hypervisors
+  --active         List active hypervisors
+  --standby        List standby hypervisors
+  --is-dc          List the current domain controller
+  --reason-standby List hypervisors with specified reason_standby attribute
+  --id N           List hypervisor with id N
 
-  --host <hv>     List specified hypervisor
-  --id N          List hypervisor with id N
   --order|-o      Changes column order
   --delimiter|-d  Changes column delimiter
   --json          Outputs as JSON

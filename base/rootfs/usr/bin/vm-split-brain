@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use ZHive;
+use ZHive::HV;
 use ZHive::VM;
 use ZHive::Common qw/Error/;
 use ZHive::API::Request;
@@ -45,7 +46,7 @@ if (! @ARGV) {
 my $exit = 0;
 
 my $z = ZHive->new();
-my @hvs = $z->hv_list('@all');
+my @hvs = ZHive::HV->list(name => ['@all']);
 my @vms = $z->vm_list(@ARGV);
 
 if (! @vms) {

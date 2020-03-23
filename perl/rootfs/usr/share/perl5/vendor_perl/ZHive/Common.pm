@@ -291,6 +291,9 @@ sub name_filter
 
 	$opts{noun} //= 'input';
 
+	# By default, we want to validate filters
+	$opts{validate_filters} //= 1;
+
 	if ($opts{case_sensitive}) {
 		$input->{$_} = $_ foreach (@{ $opts{input} });
 	}
@@ -307,12 +310,14 @@ sub name_filter
 	$filter->{$_} = 1 foreach (_name_filter($opts{filter}, $opts{groupdir}));
 
 	# Validate that all exact match filters exist in the input.
-	foreach my $f (grep { m!^\^?([\w_.-]+)$! } keys(%$filter)) {
-		my $m = $f;
-		$m =~ s/^\^//;
-		$m = lc($m) if ! $opts{case_sensitive};
-		if (! $input->{$m}) {
-			throw("No $opts{noun} matched filter: \"$f\".\n");
+	if ($opts{validate_filters}) {
+		foreach my $f (grep { m!^\^?([\w_.-]+)$! } keys(%$filter)) {
+			my $m = $f;
+			$m =~ s/^\^//;
+			$m = lc($m) if ! $opts{case_sensitive};
+			if (! $input->{$m}) {
+				throw("No $opts{noun} matched filter: \"$f\".\n");
+			}
 		}
 	}
 
@@ -462,7 +467,7 @@ sub option_filter
 		my $matches = 0;
 
 		foreach my $key (keys(%filters)) {
-			if (! $i->{$key}) {
+			if (! exists($i->{$key})) {
 				throw("Hash missing filtered key $key for $opts->{$key}->{noun}", data => $i);
 			}
 

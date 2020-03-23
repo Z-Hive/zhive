@@ -22,6 +22,7 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
+use ZHive::Object::XML;
 
 use Sys::Hostname;
 
@@ -68,8 +69,6 @@ sub pcs
 
 sub location_info
 {
-	require XML::LibXML::Simple;
-
 	my $class = shift;
 
 	my ($xml, $err);
@@ -86,9 +85,10 @@ sub location_info
 		$xml = "<xpath-query>$xml</xpath-query>";
 	}
 
-	$xml = XML::LibXML::Simple::XMLin($xml, ForceArray => [ 'rsc_location' ]);
+	my $oxml = ZHive::Object::XML->new(xml => $xml);
+	my $hash = $oxml->get_hash('xpath-query.rsc_location' => 'id');
 
-	return _rsc_location_to_vm_host($xml->{rsc_location});
+	return _rsc_location_to_vm_host($hash->{'xpath-query'}->{rsc_location});
 }
 
 sub locate
@@ -108,28 +108,26 @@ sub locate
 
 sub resource_attr
 {
-	require XML::LibXML::Simple;
-
 	my ($class, %opts) = @_;
 
 	my $res = $opts{resource};
 	my $type = $opts{type};
 	my $key = $opts{key};
 
-	my $xml = _parse_xml();
-	$xml = $xml->{configuration}->{resources}->{primitive}->{$res};
+	my $hash = _parse_xml();
+	$hash = $hash->{configuration}->{resources}->{primitive}->{$res};
 
 	if ($type eq 'meta') {
-		$xml = $xml->{meta_attributes}->{nvpair};
+		$hash = $hash->{meta_attributes}->{nvpair};
 	}
 	elsif ($type eq 'op') {
-		$xml = $xml->{operations}->{op};
+		$hash = $hash->{operations}->{op};
 	}
 	elsif ($type eq 'util') {
-		$xml = $xml->{utilization}->{nvpair};
+		$hash = $hash->{utilization}->{nvpair};
 	}
 	elsif ($type eq 'instance') {
-		$xml = $xml->{instance_attributes}->{nvpair};
+		$hash = $hash->{instance_attributes}->{nvpair};
 	}
 	else {
 		throw("Unsupported type $type.");
@@ -144,20 +142,60 @@ sub resource_attr
 	do {
 		my $k = shift @key;
 
-		if (defined($xml->{$k})) {
-			$xml = $xml->{$k};
+		if (defined($hash->{$k})) {
+			$hash = $hash->{$k};
 		}
 	} while (@key);
 
 	my $value;
-	if (ref($xml) eq 'HASH') {
-		$value = $xml->{value};
+	if (ref($hash) eq 'HASH') {
+		$value = $hash->{value};
 	}
 	else {
-		$value = $xml;
+		$value = $hash;
 	}
 
 	return $value;
+}
+
+sub crm_mon
+{
+	my $oxml = ZHive::Object::XML->new(xml => popen(qw/crm_mon -r -X/));
+	my $hash = $oxml->get_hash(
+			'crm_mon.failures.failure' => 'op_key',
+			'crm_mon.node_attributes.node.attribute' => 'name=value',
+			'crm_mon.node_attributes.node' => 'name=attribute',
+			'crm_mon.node_history.node' => 'name=resource_history',
+			'crm_mon.nodes.node' => 'name',
+			'crm_mon.resources.resource.node' => 'name',
+			'crm_mon.resources.resource' => 'id'
+		);
+
+	$hash = $hash->{crm_mon};
+
+	my $resources = {};
+	if (defined($hash->{resources}) && defined($hash->{resources}->{resource})) {
+		$resources = $hash->{resources}->{resource};
+	}
+
+	# In some new version of Pacemaker, crm_mon -r -X stopped reporting failed VMs using the "failed" attribute.
+	# Now it reports a failure if there exists any failures in the <failures> structure. If this is the case, then
+	# poke the resource "failed" flag as true.
+	if (exists($hash->{failures}) && exists($hash->{failures}->{failure}) && ref($hash->{failures}->{failure}) eq 'HASH') {
+		foreach my $key (keys(%{ $hash->{failures}->{failure} } )) {
+			my $res = $key;
+			$res =~ s/_.*//;
+
+			# Cloned resources are missed above, don't populate their failure state.
+			next unless defined($resources->{$res});
+
+			$resources->{$res}->{failed} = 'true';
+			$resources->{$res}->{failure_reason} = $hash->{failures}->{failure}->{$key}->{exitreason};
+		}
+	}
+
+	return $hash;
+
 }
 
 ################################################################################
@@ -205,11 +243,10 @@ sub _rsc_location_to_vm_host
 
 sub _get_dc_semaphore
 {
-	require ZHive;
+	require ZHive::HV;
 	require ZHive::Lock::Semaphore;
 
-	my $z = ZHive->new();
-	my ($dc) = $z->hv_list({ is_dc => 'true' }, '@all');
+	my ($dc) = ZHive::HV->list(is_dc => ['true'], name => ['@all']);
 	my $dc_name = $dc->get_name();
 
 	my $s = ZHive::Lock::Semaphore->new(name => 'cluster_edit');
@@ -222,14 +259,21 @@ sub _get_dc_semaphore
 
 sub _parse_xml
 {
-	require XML::LibXML::Simple;
+	my $oxml = ZHive::Object::XML->new(xml => _get_cib_xml());
+	my $hash = $oxml->get_hash(
+		'cib.status.node_state.lrm.lrm_resources.lrm_resource' => 'id',
+		'cib.status.node_state' => 'id',
+		'cib.configuration.resources.primitive.*.nvpair' => 'name',
+		'cib.configuration.resources.primitive.*.op' => 'name',
+		'cib.configuration.resources.primitive' => 'id',
+		'cib.configuration.constraints.rsc_location' => 'id',
+		'cib.configuration.crm_config.cluster_property_set.nvpair' => 'name=value',
+		'cib.configuration.nodes.node.instance_attributes.nvpair' => 'name=value',
+		'cib.configuration.nodes.node' => 'uname'
+	);
+	$hash = $hash->{cib};
 
-	return XML::LibXML::Simple::XMLin(
-			_get_cib_xml(),
-			ForceArray => [
-				'rsc_location', 'nvpair', 'op', 'primitive'
-			]
-		);
+	return $hash;
 }
 
 sub _get_cib_xml

@@ -9,6 +9,7 @@ use File::Temp qw/tempfile/;
 use ZHive;
 use ZHive::Date;
 use ZHive::Device::Disk::DRBD;
+use ZHive::HV;
 use ZHive::Exception;
 
 use Sys::Hostname;
@@ -67,7 +68,7 @@ ok($drbd->disk_options(fencing => 'resource-only'), "disk_options (fencing => 'r
 ok($drbd->net_options(protocol => 'C', 'allow-two-primaries' => 'yes'), "net_options (protocol => 'C', 'allow-two-primaries' => 'yes')");
 ok($drbd->adjust(), "adjust");
 ok($drbd->delete(local => 1), "delete (local)");
-ok($z->drbd_import({ remote_host => get_remote_name($z), connect => 1 }, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
+ok($z->drbd_import({ remote_host => get_remote_name(), connect => 1 }, "$randname"), "drbd_import (from hvtest1.ewheeler.net)");
 $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname);
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
 # There is a race where a disk is freshly UpToDate on one side but its
@@ -89,9 +90,8 @@ exit 0;
 
 sub get_remote_name
 {
-	my $z = shift;
 	my $remote_name;
-	foreach my $hv ($z->hv_list('@all')) {
+	foreach my $hv (ZHive::HV->list(name => ['@all'])) {
 		my $name = $hv->get_name();
 		if ($name ne hostname()) {
 			$remote_name = $name;
