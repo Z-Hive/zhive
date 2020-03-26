@@ -168,7 +168,10 @@ sub crm_mon
 			'crm_mon.node_history.node' => 'name=resource_history',
 			'crm_mon.nodes.node' => 'name',
 			'crm_mon.resources.resource.node' => 'name',
-			'crm_mon.resources.resource' => 'id'
+			'crm_mon.resources.resource' => 'id',
+			'crm_mon.resources.clone.resource.node' => 'name',
+			'crm_mon.resources.clone.resource' => 'role',
+			'crm_mon.resources.clone' => 'id'
 		);
 
 	$hash = $hash->{crm_mon};
@@ -176,6 +179,39 @@ sub crm_mon
 	my $resources = {};
 	if (defined($hash->{resources}) && defined($hash->{resources}->{resource})) {
 		$resources = $hash->{resources}->{resource};
+	}
+
+	my $rsc_location = ZHive::Pacemaker->location_info();
+	my $vm_assignments;
+	foreach my $vmname (keys %{ $rsc_location }) {
+		foreach my $c (values %{ $rsc_location->{$vmname} }) {
+			# Pacemaker will only start a resource on a node
+			# with a positive score, so skip negative scores
+			next if ($c->{score} < 0);
+			if (! defined($vm_assignments->{$vmname}) || $vm_assignments->{$vmname}->{score} < $c->{score}) {
+				$vm_assignments->{$vmname} = $c;
+			}
+		}
+	}
+
+	# Fix up resource node and assignments.
+	foreach my $resource (keys(%$resources)) {
+		my @nodes = keys(%{ $resources->{$resource}->{node} });
+		$resources->{$resource}->{assigned_node} = $vm_assignments->{$resource}->{node};
+		if ($resources->{$resource}->{active} eq 'true') {
+			$resources->{$resource}->{node} = $nodes[0];
+		}
+		else {
+			$resources->{$resource}->{node} = '';
+		}
+	}
+
+	# Fix up clone node. ocf:linbit:drbd is an example of a clone resource.
+	foreach my $clone (keys(%{ $hash->{resources}->{clone} })) {
+		foreach my $role (keys(%{ $hash->{resources}->{clone}->{$clone}->{resource} })) {
+			my @nodes = keys(%{ $hash->{resources}->{clone}->{$clone}->{resource}->{$role}->{node} });
+			$hash->{resources}->{clone}->{$clone}->{resource}->{$role}->{node} = $nodes[0];
+		}
 	}
 
 	# In some new version of Pacemaker, crm_mon -r -X stopped reporting failed VMs using the "failed" attribute.
@@ -193,6 +229,11 @@ sub crm_mon
 			$resources->{$res}->{failure_reason} = $hash->{failures}->{failure}->{$key}->{exitreason};
 		}
 	}
+
+	# Filters for list() functions require that all items in the
+	# list have all keys being filtered, so set failure_reason to
+	# '' if there is no failure.
+	$resources->{$_}->{failure_reason} //= '' foreach (keys(%$resources));
 
 	return $hash;
 

@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use ZHive;
+use ZHive::VM;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -40,13 +41,13 @@ if (!@vm_names) {
 my %vmlist_opts;
 my $prompt = "You are about to delete the following VM(s): ";
 if (! $opts{destroy}) {
-	$vmlist_opts{stopped} = 1;
+	$vmlist_opts{active} = ['false'];
 	$prompt = "You are about to delete the following stopped VM(s): ";
 }
 
 my $z = ZHive->new();
 if (! $opts{force}) {
-	my @vms = $z->vm_list(\%vmlist_opts, @vm_names);
+	my @vms = ZHive::VM->list(name => [@vm_names], %vmlist_opts);
 	if (! @vms) {
 		if (! $opts{destroy}) {
 			print STDERR "None of the VMs you passed were stopped (or do not exist).\n";

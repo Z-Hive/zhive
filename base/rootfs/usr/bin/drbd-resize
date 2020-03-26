@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use ZHive;
+use ZHive::VM;
 use ZHive::API::Request;
 use ZHive::Device::Disk::DRBD;
 
@@ -53,11 +54,12 @@ $drbd->resize($opts{size});
 my $z = ZHive->new();
 
 my @vms = $z->drbd_get_vms($drbd);
-@vms = $z->vm_list({ started => 1 }, @vms);
+@vms = ZHive::VM->list(name => [ map { $_->get_name() } @vms ], active => ['true']);
+my $vm_status = ZHive::VM::status();
 
 my %reqs;
 foreach my $vm (@vms) {
-	my $loc = $vm->{vm_location};
+	my $loc = $vm_status->{$vm->get_name()}->{node};
 
 	if ($loc eq hostname()) {
 		$vm->refresh_disks();

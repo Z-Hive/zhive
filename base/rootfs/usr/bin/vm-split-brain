@@ -37,17 +37,14 @@ GetOptions(
 	'debug|D'			=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-my @vmnames = @ARGV;
-
 if (! @ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
 my $exit = 0;
 
-my $z = ZHive->new();
 my @hvs = ZHive::HV->list(name => ['@all']);
-my @vms = $z->vm_list(@ARGV);
+my @vms = ZHive::VM->list(name => \@ARGV);
 
 if (! @vms) {
 	Error("No VMs found.");

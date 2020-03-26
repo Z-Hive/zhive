@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use ZHive;
+use ZHive::VM;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -53,7 +54,7 @@ if (! $vm_name) {
 my $z = ZHive->new();
 # If any of the show options are set, then show. Otherwise call vm_config.
 if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
-	my ($vm) = $z->vm_list($vm_name);
+	my ($vm) = ZHive::VM->list(name => [$vm_name]);
 	if ($opts{show}) {
 		show($vm);
 	}

@@ -92,7 +92,8 @@ sub list
 				input => [ keys(%$nodes) ],
 				filter => $filters{$filter},
 				groupdir => $base_groupdir,
-				noun => 'HV'
+				noun => 'HV',
+				case_sensitive => 1
 			};
 			next;
 		}
@@ -124,7 +125,7 @@ sub list
 			input => [ keys(%{ $valid_filters->{$filter} }) ],
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
-			noun => $filter
+			noun => 'HV'
 		};
 	}
 

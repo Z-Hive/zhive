@@ -917,7 +917,7 @@ sub vm_start
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list({ stopped => 1, managed => 1 }, @vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names, active => ['false'], managed => ['true']);
 
 	if (!@vms) {
 		$self->throw("No stopped or managed VMs found for the given names. Make sure they are running and managed.");
@@ -925,8 +925,9 @@ sub vm_start
 
 	my $cib = ZHive::Pacemaker::CIB->new();
 
+	my $status = ZHive::VM::status();
 	foreach my $vm (@vms) {
-		$vm->cleanup(cib => $cib) if $vm->{vm_failed};
+		$vm->cleanup(cib => $cib) if ($status->{$vm->get_name()}->{failed} eq 'true');
 		$vm->enable(cib => $cib);
 	}
 
@@ -940,14 +941,15 @@ sub vm_start
 	my @failed_vms;
 
 	do {
-		@vms = $self->vm_list(keys(%vms));
+		@vms = ZHive::VM->list(name => [ keys(%vms) ]);
 		foreach my $vm (@vms) {
 			my $vmname = $vm->get_name();
-			if ($vm->{vm_failed} == 1) {
+			my $status = $vm->status();
+			if ($status->{failed} eq 'true') {
 				push(@failed_vms, $vm);
 				delete($vms{$vmname});
 			}
-			elsif ($vm->{vm_running} == 1) {
+			elsif ($status->{active} eq 'true') {
 				delete($vms{$vmname});
 			}
 		}
@@ -957,6 +959,8 @@ sub vm_start
 		sleep 1;
 	} while (keys(%vms));
 
+	$status = ZHive::VM::status();
+
 	# If any VMs failed, disable them:
 	foreach my $vm (@failed_vms) {
 		$vm->disable();
@@ -964,7 +968,7 @@ sub vm_start
 
 	if (@failed_vms) {
 		$self->throw("The following VM(s) failed to start (see vm-cleanup(8)): \n" .
-			join(' ', map { $_->get_name() . ": " . $_->{vm_failure_reason} . "\n" } @failed_vms));
+			join(' ', map { $_->get_name() . ": " . $status->{$_->get_name()}->{failure_reason} . "\n" } @failed_vms));
 	}
 
 	return 1;
@@ -982,10 +986,14 @@ sub vm_stop
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list({ started => 1, notfailed => 1, managed => 1 }, @vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names, active => ['true']);
+	if (! @vms) {
+		return 1;
+	}
 
-	if (!@vms) {
-		$self->throw("Cannot stop VM(s) if they are failed, unmanaged, or stopped. See vm-cleanup(8), vm-manage(8) or vm-start(8).");
+	@vms = ZHive::VM->list(name => \@vm_names, active => ['true'], failed => ['false'], managed => ['true']);
+	if (! @vms) {
+		$self->throw("Cannot stop VM(s) if they are failed or unmanaged. See vm-cleanup(8) or vm-manage(8).");
 	}
 
 	my $cib = ZHive::Pacemaker::CIB->new();
@@ -1016,13 +1024,14 @@ sub vm_stop
 	my @failed_vms;
 
 	do {
-		@vms = $self->vm_list(keys(%vms));
+		@vms = ZHive::VM->list(name => [ keys(%vms) ]);
 		foreach my $vm (@vms) {
 			my $vmname = $vm->get_name();
-			if ($vm->{vm_running} == 0) {
+			my $status = $vm->status();
+			if ($status->{active} == 'false') {
 				delete($vms{$vmname});
 			}
-			elsif ($vm->{vm_failed} == 1) {
+			elsif ($status->{failed} == 'true') {
 				push(@failed_vms, $vm);
 				delete($vms{$vmname});
 			}
@@ -1051,14 +1060,15 @@ sub vm_migrate
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list({ started => 1 }, @vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names, active => ['true']);
+	my $vm_status = ZHive::VM::status();
 
 	if (!@vms) {
 		$self->throw("No running VMs found in a clean state for the given name(s). Make sure that the VM(s) are not failed or unmanaged");
 	}
 
 	if (defined($opts->{host})) {
-		@vms = grep { $_->{vm_location} ne $opts->{host} } @vms;
+		@vms = grep { $vm_status->{$_->get_name()}->{assigned_node} ne $opts->{host} } @vms;
 	}
 
 	if (!@vms) {
@@ -1088,7 +1098,7 @@ sub vm_migrate
 			my $diskname = $disk->get_name();
 
 			my $drbd_remote;
-			my @drbd_remotes = grep { $_ ne $vm->{vm_location} } $disk->get_hosts();
+			my @drbd_remotes = grep { $_ ne $vm_status->{$vmname}->{assigned_node} } $disk->get_hosts();
 			if (! defined($opts->{host}) && @drbd_remotes > 1) {
 				$self->throw("$diskname has multiple peers, you must specify host.");
 			}
@@ -1113,7 +1123,8 @@ sub vm_migrate
 
 		$vm_assignments{$vmname} //= $opts->{host};
 		if (!defined($vm_assignments{$vmname})) {
-			my @remote_hvs = map { $_->get_name() } grep { $_->get_name() ne $vm->{vm_location} } @hvs;
+			my @remote_hvs = map { $_->get_name() }
+				grep { $_->get_name() ne $vm_status->{$vmname}->{assigned_node} } @hvs;
 			if (@remote_hvs > 1) {
 				$self->throw("Cannot detect migrate destination for $vmname, you must specify host.");
 			}
@@ -1137,13 +1148,14 @@ sub vm_migrate
 	my @failed_vms;
 
 	do {
-		@vms = $self->vm_list({ started => 1 }, keys(%vms));
+		@vms = ZHive::VM->list(name => [ keys(%vms) ], active => ['true']);
+		$vm_status = ZHive::VM::status();
 		foreach my $vm (@vms) {
 			my $vmname = $vm->get_name();
-			if ($vm->{vm_location} eq $vm->{vm_assignment}) {
+			if ($vm_status->{$vmname}->{node} eq $vm_status->{$vmname}->{assigned_node}) {
 				delete($vms{$vmname});
 			}
-			elsif ($vm->{vm_failed} == 1) {
+			elsif ($vm_status->{$vmname}->{failed} eq 'true') {
 				push(@failed_vms, $vm);
 				delete($vms{$vmname});
 			}
@@ -1161,7 +1173,7 @@ sub vm_migrate
 
 	# If any VMs failed, reassign them to where they are running and clean up:
 	foreach my $vm (@failed_vms) {
-		$vm->assign(host => $vm->{vm_location}, cib => $cib);
+		$vm->assign(host => $vm_status->{$vm->get_name()}->{node}, cib => $cib);
 		$vm->cleanup(cib => $cib);
 	}
 	eval { $cib->commit() };
@@ -1184,7 +1196,7 @@ sub vm_assign
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list(@vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names);
 
 	if (!@vms) {
 		$self->throw("No VMs found for the given names.");
@@ -1212,7 +1224,8 @@ sub vm_snapshot
 
 	return () if (! @vm_names);
 
-	my @vms = $self->vm_list(@vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names);
+	my $vm_status = ZHive::VM::status();
 
 	if (!@vms) {
 		$self->throw("No VMs found for the given names.");
@@ -1239,8 +1252,8 @@ sub vm_snapshot
 		my $location;
 
 		# If the VM is not running, then snapshot it locally.
-		if ($vm->{vm_running}) {
-			$location = $vm->{vm_location};
+		if ($vm_status->{$vm_name}->{active} eq 'true') {
+			$location = $vm_status->{$vm_name}->{node};
 		}
 		else {
 			$location = hostname();
@@ -1355,12 +1368,10 @@ sub vm_revert
 		} @revert_to_names;
 
 	@vm_names = grep { ! /_/ } @vm_names;
-	my @vms = $self->vm_list(@vm_names, keys(%revert_to_vms));
+	my @vms = ZHive::VM->list(name => [ @vm_names, keys(%revert_to_vms) ]);
 
 	if ($opts->{destroy}) {
 		$self->vm_stop({ destroy => 1 }, map { $_->get_name() } @vms);
-		# Get the list again to update flags like vm_running
-		@vms = $self->vm_list(@vm_names, keys(%revert_to_vms));
 	}
 
 	if (!@vms) {
@@ -1371,10 +1382,11 @@ sub vm_revert
 		$self->throw("Date must be specified.");
 	}
 
+	my $vm_status = ZHive::VM::status();
 	foreach my $vm (@vms) {
 		my $vm_name = $vm->get_name();
 
-		if ($vm->{vm_running}) {
+		if ($vm_status->{$vm_name}->{active} eq 'true') {
 			$self->throw($vm_name . " is running, will not revert unless destroy is specified.");
 		}
 
@@ -1423,7 +1435,7 @@ sub vm_revert
 
 		$self->drbd_revert({ %revert_opts, backup_tag => $backup_tag, backup_date => $backup_date }, @drbds);
 
-		if ($vm->{vm_running}) {
+		if ($vm_status->{$vm_name}->{active} eq 'true') {
 			$vm->enable();
 		}
 	}
@@ -1443,7 +1455,7 @@ sub vm_add_from_snapshot
 	my $vmname = $snap->get_name();
 
 	$new_name //= $vmname;
-	if ($self->vm_list($new_name)) {
+	if (ZHive::VM->list(name => [$new_name])) {
 		$self->throw("$new_name already exists. aborting.");
 	}
 
@@ -1579,13 +1591,13 @@ sub vm_delete
 
 	return 0 if ! @vm_names;
 
-	my @vms = $self->vm_list({ stopped => 1 }, @vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names, active => ['false']);
 
 	if (!@vms) {
 		$self->throw("No stopped VMs found for the given names.");
 	}
 
-	my @hvs = ZHive::HV->list(online => ['true'], name => ['@all']);
+	my @hvs = ZHive::HV->list(name => ['@all'], online => ['true']);
 
 	my @exceptions;
 	my %req;
@@ -1719,7 +1731,7 @@ sub vm_device_media
 {
 	my ($self, $opts, $vm_name, @match_filters) = @_;
 
-	my ($vm) = $self->vm_list($vm_name);
+	my ($vm) = ZHive::VM->list(name => [$vm_name]);
 
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
@@ -1793,7 +1805,7 @@ sub vm_device_update
 {
 	my ($self, $opts, $vm_name, @filter) = @_;
 
-	my ($vm) = $self->vm_list($vm_name);
+	my ($vm) = ZHive::VM->list(name => [$vm_name]);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
@@ -1860,7 +1872,7 @@ sub vm_config
 {
 	my ($self, $opts, $vm_name) = @_;
 
-	my ($vm) = $self->vm_list($vm_name);
+	my ($vm) = ZHive::VM->list(name => [$vm_name]);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
@@ -1963,7 +1975,7 @@ sub vm_manage
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list({ unmanaged => 1 }, @vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names, managed => ['false']);
 
 	if (!@vms) {
 		$self->throw("No unmanaged VMs found for the given names.");
@@ -1991,7 +2003,7 @@ sub vm_unmanage
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list({ managed => 1 }, @vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names, managed => ['true']);
 
 	if (!@vms) {
 		$self->throw("No managed VMs found for the given names.");
@@ -2019,7 +2031,7 @@ sub vm_cleanup
 
 	return 0 if !@vm_names;
 
-	my @vms = $self->vm_list({ failed => 1 }, @vm_names);
+	my @vms = ZHive::VM->list(name => \@vm_names, failed => ['true']);
 
 	if (!@vms) {
 		$self->throw("No failed VMs found for the given names.");
@@ -2036,212 +2048,26 @@ sub vm_cleanup
 	return 1;
 }
 
-sub vm_list
-{
-	my ($self, @list) = @_;
-
-	my $opts = {};
-	if (ref($list[0]) eq 'HASH') {
-		$opts = shift(@list);
-	}
-
-	return () if !@list;
-
-	@list = map { ref($_) ? $_->get_name() : $_ } @list;
-
-	# Calculate assignments by score
-	my $rsc_location = ZHive::Pacemaker->location_info();
-	my $vm_assignments;
-	foreach my $vmname (keys %{ $rsc_location }) {
-		foreach my $c (values %{ $rsc_location->{$vmname} }) {
-			# Pacemaker will only start a resource on a node with a positive score, so skip
-			# negative scores:
-			next if ($c->{score} < 0);
-			if (!defined($vm_assignments->{$vmname}) || $vm_assignments->{$vmname}->{score} < $c->{score}) {
-				$vm_assignments->{$vmname} = $c;
-			}
-		}
-	}
-
-	$self->_crm_mon();
-	my $xml = $self->{_crm_mon_xml_resources};
-
-	# Filter the resources to process
-	my @resources = $self->_get_vms(@list);
-	@resources = grep { _vm_list_match($opts, $xml->{$_}) } @resources;
-
-	my @ret;
-
-	# Add metadata to the object
-	foreach my $vm_name (@resources) {
-		my $r = $xml->{$vm_name};
-		my $obj = $r->{obj} = {};
-
-		$obj->{vm_name} = $vm_name;
-		$obj->{vm_running} = $r->{active} eq 'true' ? 1 : 0;
-		$obj->{vm_failed} = $r->{failed} eq 'true' ? 1 : 0;
-		$obj->{vm_failure_reason} = $r->{failure_reason} if $obj->{vm_failed};
-		$obj->{vm_unmanaged} = $r->{managed} eq 'false' ? 1 : 0;
-		$obj->{vm_role} = $r->{role};
-
-		if ($r->{active} eq 'true') {
-			my @a;
-			eval{ ($obj->{vm_location}, @a) = keys (%{ $r->{node} || {} }) };
-		}
-		else {
-			$obj->{vm_location} = $vm_assignments->{$vm_name}->{node};
-		}
-		$obj->{vm_assignment} = $vm_assignments->{$vm_name}->{node};
-
-		# Build the VM object to return;
-		push @ret, ZHive::VM->new( %{ $obj } );
-	}
-
-	return @ret;
-}
-
-sub _get_vms
-{
-	my ($self, @res) = @_;
-
-	return $self->_group_buildlist(ZHive::Config->paths->groups() . '/vm', $self->{_crm_mon_xml_resources}, {}, @res);
-}
-
-sub _vm_list_match
-{
-	my ($opt, $r) = @_;
-
-	return 0 unless defined($r);
-	return 0 unless $r->{resource_agent} eq 'ocf::zhive:vm-drbd';
-
-	return 0 if !$opt->{stopped} && $opt->{host} && !defined $r->{node}->{$opt->{host}};
-	return 0 if $opt->{started} && $r->{active} eq 'false';
-	return 0 if $opt->{stopped} && !defined($opt->{host}) && $r->{active} eq 'true';
-	return 0 if $opt->{stopped} && defined($opt->{host}) && defined($r->{node}) && defined($r->{node}->{$opt->{host}});
-	return 0 if $opt->{failed} && $r->{failed} eq 'false';
-	return 0 if $opt->{notfailed} && $r->{failed} eq 'true';
-	return 0 if $opt->{unmanaged} && $r->{managed} eq 'true';
-	return 0 if $opt->{managed} && $r->{managed} eq 'false';
-	return 0 if $opt->{role} && lc($r->{role}) ne lc($opt->{role});
-
-	return 1;
-}
-
 
 ################################################################################
 ### Class Internal Methods #####################################################
 ################################################################################
 
-sub _crm_mon
-{
-	require XML::LibXML::Simple;
-
-	my $self = shift;
-
-	$self->{_crm_mon_xml} = popen(qw/crm_mon -r -X/);
-	if (($? >> 8) != 0) {
-		$self->throw("crm_mon exited with an error. Is pacemaker running? $! " . ($? >> 8));
-	}
-
-	$self->{_crm_mon_xml} = XML::LibXML::Simple::XMLin($self->{_crm_mon_xml}, ForceArray => [ 'node', 'resource', 'failure', 'attribute' ], ContentKey => '-value');
-
-	my $xml = $self->{_crm_mon_xml};
-
-	if (defined($xml->{resources}) && defined($xml->{resources}->{resource})) {
-		$self->{_crm_mon_xml_resources} = $xml->{resources}->{resource};
-	}
-	else {
-		$self->{_crm_mon_xml_resources} = {};
-	}
-
-	# In some new version of Pacemaker, crm_mon -r -X stopped reporting failed VMs using the "failed" attribute.
-	# Now it reports a failure if there exists any failures in the <failures> structure. If this is the case, then
-	# poke the resource "failed" flag as true.
-	if (exists($xml->{failures}) && exists($xml->{failures}->{failure}) && ref($xml->{failures}->{failure}) eq 'ARRAY') {
-		foreach my $failure (@{ $xml->{failures}->{failure} }) {
-			my $res = $failure->{op_key};
-			$res =~ s/_.*//;
-
-			# Cloned resources are missed above, don't populate their failure state.
-			next unless defined($self->{_crm_mon_xml_resources}->{$res});
-
-			$self->{_crm_mon_xml_resources}->{$res}->{failed} = 'true';
-			$self->{_crm_mon_xml_resources}->{$res}->{failure_reason} = $failure->{exitreason};
-		}
-		#my @failures = @{ $xml->{failures}->{failure} };
-		#my @failed_resources = map { my $op = $_->{op_key}; $op =~ s/_.*//; $op } @failures;
-		#$self->{_crm_mon_xml_resources}->{$_}->{failed} = 'true' foreach @failed_resources;
-	}
-
-	if (defined($xml->{nodes}) && defined($xml->{nodes}->{node})) {
-		$self->{_crm_mon_xml_nodes} = $xml->{nodes}->{node};
-
-		if (defined($xml->{node_attributes})
-				&& ref($xml->{node_attributes}) eq 'HASH'
-				&& defined($xml->{node_attributes}->{node})) {
-			foreach my $node (keys(%{ $xml->{node_attributes}->{node} })) {
-				next unless defined($xml->{node_attributes}->{node}->{$node});
-				next unless ref($xml->{node_attributes}->{node}->{$node});
-				next unless defined($xml->{node_attributes}->{node}->{$node}->{attribute});
-				$self->{_crm_mon_xml_nodes}->{$node}->{attributes} = $xml->{node_attributes}->{node}->{$node}->{attribute};
-			}
-		}
-	}
-	else {
-		$self->throw("Unable to find node tree from crm_mon.");
-	}
-
-	return $self->{_crm_mon_xml};
-
-}
-
-sub _group_buildlist
-{
-	my ($self, $dir, $xml, $seen, @list) = @_;
-	my @ret;
-
-	foreach my $r (@list) {
-		if ($r eq '@all') {
-			push @ret, sort grep { !$seen->{$_}++ } keys (%$xml);
-		}
-		elsif ($r =~ /^\@/) {
-			next if $seen->{$r}++;	# Actually, this is a group, but no cycles...
-
-			my $group = $r;
-			$group =~ s/^\@//;
-
-			my @list;
-			if (open(my $in, '<', "$dir/$group")) {
-				@list = <$in>;
-				chomp foreach (@list);
-				push @ret, $self->_group_buildlist($dir, $xml, $seen, @list);
-				close($in);
-			}
-			else {
-				$self->throw("Warning: Group \@$group doesn't exist.");
-			}
-		}
-		else {
-			push @ret, $r if !$seen->{$r}++;
-		}
-	}
-
-	return @ret;
-}
-
-# This is a slow operation because it does a dumpxml for all local and remove VMs
+# This is a slow operation because it does a dumpxml for all local and remote VMs
 # in order to find all disks attached to all VMs to generate a cache.
 sub _map_drbd_to_pcs
 {
 	my $self = shift;
 
 	my (%requests, %drbds, %vm_reqs);
-	foreach my $vm ($self->vm_list('@all')) {
+	foreach my $vm (ZHive::VM->list(name => ['@all'])) {
 		my $attr = $vm->get_pcs_attr(type => 'meta', key => 'config_last_updated');
 
 		my ($hv, $update_time) = split (/,/, $attr) if defined $attr;
-		$hv //= $vm->{vm_location};
-		$hv //= hostname();
+		my $vm_status = $vm->status();
+		$hv //= $vm_status->{node};
+		$hv = $vm_status->{assigned_node} if ((! defined($hv)) || $hv eq '');
+		$hv = hostname() if ((! defined($hv)) || $hv eq '');
 
 		$requests{$hv} //= ZHive::API::Request->new(host => $hv);
 
@@ -2523,6 +2349,8 @@ Only delete the DRBD(s) locally.
 
 Returns a VM object if $drbd is attached to said VM. $drbd is a
 L<ZHive::Device::Disk::DRBD> object.
+
+=back
 
 
 =head2 HV Methods
@@ -2883,42 +2711,6 @@ ZHive.
 =item $z->vm_cleanup(I<@vm_names>);
 
 For each VM in I<@vm_names>, clean up any failed states it may have.
-
-
-=item my @vms = $z->vm_list([I<$opts>, ]I<@vm_names>);
-
-Returns a list of L<ZHive::VM> objects filtered by the options and
-list of VMs passed.
-
-Allowed options are:
-
-=over 4
-
-=item started => 1
-
-Only return L<ZHive::VM> objects if the VMs are started.
-
-=item stopped => 1
-
-Only return L<ZHive::VM> objects if the VMs are stopped.
-
-=item notfailed => 1
-
-Only return L<ZHive::VM> objects if th VMs are not in failed states.
-
-=item failed => 1
-
-Only return L<ZHive::VM> objects if th VMs are in failed states.
-
-=item managed => 1
-
-Only return L<ZHive::VM> objects if th VMs are managed.
-
-=item unmanaged => 1
-
-Only return L<ZHive::VM> objects if th VMs are not managed.
-
-=back
 
 =back
 

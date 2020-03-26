@@ -63,8 +63,7 @@ foreach my $iso (@{ $opts{isos} }) {
 	$index++;
 }
 
-my $z = ZHive->new();
-if ($z->vm_list($vm_opts{template}->{name})) {
+if (ZHive::VM->list(name => [$vm_opts{template}->{name}])) {
 	print STDERR "$vm_opts{template}->{name} already exists. Aborting.\n";
 	exit 1;
 }
@@ -151,7 +150,9 @@ foreach my $device (@ARGV) {
 	push(@devices, ZHive::Device->from_template(%device));
 }
 
+my $z = ZHive->new();
 my $vm;
+
 if ($opts{from_snapshot}) {
 	if (@{ $opts{disks} }) {
 		print STDERR "You cannot specify --add-disk with --from-snapshot.\n";

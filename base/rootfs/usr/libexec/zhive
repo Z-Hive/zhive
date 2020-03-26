@@ -137,7 +137,7 @@ stop()
 		sleep .3;
 	done
 
-	VMS=$(vm-list --started --host $(hostname) @all)
+	VMS=$(vm-list --started --location $(hostname) @all)
 	for VM in $VMS; do
 		DISK_HOSTS=$(vm-config --show-disk-hosts $VM)
 		[ -n "$DISK_HOSTS" ] && ONLINE_DISK_HOSTS=$(hv-list --online --active $DISK_HOSTS)
@@ -164,11 +164,11 @@ stop()
 	pcs node attribute $(hostname) disable_migration=
 
 	COUNT=1
-	while vm-list --started --host $(hostname) --quiet @all; do
+	while vm-list --started --location $(hostname) --quiet @all; do
 		sleep 1
 		COUNT=$(($COUNT+1))
 		if [ $COUNT -eq 120 ]; then
-			echo "Waiting for VMs to shutdown: " $(vm-list --started --host $(hostname) @all)
+			echo "Waiting for VMs to shutdown: " $(vm-list --started --location $(hostname) @all)
 			COUNT=1
 		fi
 	done

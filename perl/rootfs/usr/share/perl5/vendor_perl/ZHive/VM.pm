@@ -60,13 +60,6 @@ sub _class_vars_serializable
 {
 	return {
 		vm_name				=> 'vm_name_t',
-		vm_assignment		=> 'hostname_t',
-		vm_location			=> 'hostname_t',
-		vm_running			=> 'int_t',
-		vm_unmanaged		=> 'int_t',
-		vm_failed			=> 'int_t',
-		vm_failure_reason	=> 'freetext_t',
-		vm_role				=> 'name_t',
 	};
 }
 
@@ -223,6 +216,82 @@ our %_sysvirt_vm_state_reason_text = (
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
+
+sub list
+{
+	my ($class, %filters) = @_;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
+	}
+
+	my $valid_filters = _valid_filters();
+	my $base_groupdir = ZHive::Config->paths->groups() . '/vm';
+
+	my $vms = status();
+
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		if ($filter eq 'name') {
+			$h->{id} = {
+				input => [ keys(%$vms) ],
+				filter => $filters{$filter},
+				groupdir => $base_groupdir,
+				noun => 'VM',
+				case_sensitive => 1
+			};
+			next;
+		}
+		if ($filter eq 'failure_reason') {
+			$h->{failure_reason} = {
+				input => [ map { $vms->{$_}->{failure_reason} } keys(%$vms) ],
+				filter => $filters{$filter},
+				groupdir => "$base_groupdir/$filter",
+				noun => 'VM',
+				validate_filters => 0
+			};
+			next;
+		}
+		if ($filter eq 'location') {
+			$h->{node} = {
+				input => [ map { $vms->{$_}->{node} } keys(%$vms) ],
+				filter => $filters{$filter},
+				groupdir => "$base_groupdir/$filter",
+				noun => 'VM',
+				validate_filters => 0
+			};
+			next;
+		}
+		if ($filter eq 'assignment') {
+			$h->{assigned_node} = {
+				input => [ map { $vms->{$_}->{assigned_node} } keys(%$vms) ],
+				filter => $filters{$filter},
+				groupdir => "$base_groupdir/$filter",
+				noun => 'VM',
+				validate_filters => 0
+			};
+			next;
+		}
+
+		if (! $valid_filters->{$filter} ) {
+			throw("Invalid filter $filter");
+		}
+
+		$h->{$filter} = {
+			input => [ keys(%{ $valid_filters->{$filter} }) ],
+			filter => $filters{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => 'VM'
+		};
+	}
+
+	my @ret;
+	foreach my $hash (option_filter($h, (values(%$vms)))) {
+		push(@ret, ZHive::VM->new(vm_name => $hash->{id}));
+	}
+
+	return @ret;
+}
 
 sub assign
 {
@@ -1418,6 +1487,22 @@ sub has_luks
 	return 0;
 }
 
+sub status
+{
+	my $self = shift;
+
+	my $crm_mon = ZHive::Pacemaker->crm_mon();
+	my $status = $crm_mon->{resources}->{resource};
+	delete($status->{$_}) foreach
+		grep { $status->{$_}->{resource_agent} ne 'ocf::zhive:vm-drbd' } keys(%$status);
+
+	if (defined($self) && ref($self)) {
+		return $status->{$self->get_name()};
+	}
+
+	return $status;
+}
+
 ################################################################################
 ### Overloaded Methods #########################################################
 ################################################################################
@@ -1513,6 +1598,21 @@ sub libvirt_get_xml
 ################################################################################
 ### Class Internal Methods #####################################################
 ################################################################################
+
+sub _valid_filters
+{
+	my @true_false = ( qw(true false) );
+	my @role = ( qw(Started Stopped Migrating) );
+
+	return {
+		active => { map { $_ => 1 } @true_false },
+		blocked => { map { $_ => 1 } @true_false },
+		failed => { map { $_ => 1 } @true_false },
+		managed => { map { $_ => 1 } @true_false },
+		orphaned => { map { $_ => 1 } @true_false },
+		role => { map { $_ => 1 } @role },
+	}
+}
 
 sub _pcs_resource
 {
@@ -1712,6 +1812,58 @@ L<ZHive::Object::XML>
 =head2 Methods
 
 =over 4
+
+=item ZHive::VM->list(%filters);
+
+Returns an array of L<Zhive::VM> objects given the provided filters. Each
+filter must be an arrayref. All filters support groups (prefixed with @),
+negation (prefixed with ^), and regex (/regex/).
+
+Supported filters are:
+
+=over 4
+
+=item name
+
+Valid VM names or groups
+
+=item location
+
+If active, the hypervisor VMs are running on
+
+=item assignment
+
+The hypervisor to which VMs are assigned
+
+=item active
+
+Whether or not VMs are active. true/false
+
+=item failed
+
+Whether or not VMs are failed. true/false
+
+=item managed
+
+Whether or not VMs are managed. true/false
+
+=item blocked
+
+Whether or not VMs are blocked. true/false
+
+=item orphaned
+
+Whether or not VMs are orphaned. true/false
+
+=item role
+
+The role of VMs. Started/Stopped/Migrating
+
+=item failure_reason
+
+If VMs are failed, this is the reason
+
+=back
 
 
 =item $vm->assign(%opts);

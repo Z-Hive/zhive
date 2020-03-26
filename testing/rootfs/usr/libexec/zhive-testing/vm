@@ -78,7 +78,7 @@ while (! $vm->is_active()) {
 }
 ok($vmsnap = $z->vm_add_from_snapshot("$revert_opts{date}_$revert_opts{tag}_$randname", "snap-$randname"), "vm_add_from_snapshot");
 ok($vmsnap->enable(), 'vmsnap->enable()');
-while ($z->vm_list({ stopped => 1 }, $vmname, $vmsnap->get_name())) {
+while (ZHive::VM->list(name => [ $vmname, $vmsnap->get_name() ], active => ['false'])) {
 	select(undef, undef, undef, .1);
 }
 ok($z->vm_stop({ destroy => 1 }, $vmname, $vmsnap->get_name()), "vm_stop");

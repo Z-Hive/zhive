@@ -19,7 +19,7 @@
 use strict;
 use warnings;
 
-use ZHive;
+use ZHive::VM;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -36,31 +36,34 @@ GetOptions(
 	"locate"		=> \$opts{locate},
 	"quiet|q"		=> \$opts{quiet},
 
-	"host=s"	=> \$filter_opts{host},
-	"role=s"	=> \$filter_opts{role},
+	"location=s"	=> \@{ $filter_opts{location} },
+	"host=s"		=> \@{ $filter_opts{location} },
+	"assignment=s"	=> \@{ $filter_opts{assignment} },
+	"role=s"		=> \@{ $filter_opts{role} },
+	"failure-reason=s"	=> \@{ $filter_opts{failure_reason} },
 
-	"started"	=> \$filter_opts{started},
-	"stopped"	=> \$filter_opts{stopped},
-	"notfailed"	=> \$filter_opts{notfailed},
-	"failed"	=> \$filter_opts{failed},
-	"managed"	=> \$filter_opts{managed},
-	"unmanaged"	=> \$filter_opts{unmanaged},
+	"started"		=> sub { push(@{ $filter_opts{active} }, 'true') },
+	"stopped"		=> sub { push(@{ $filter_opts{active} }, 'false') },
+	"failed"		=> sub { push(@{ $filter_opts{failed} }, 'true') },
+	"notfailed"		=> sub { push(@{ $filter_opts{failed} }, 'false') },
+	"managed"		=> sub { push(@{ $filter_opts{managed} }, 'true') },
+	"unmanaged"		=> sub { push(@{ $filter_opts{managed} }, 'false') },
 
-	"debug|D"	=> sub { $ZHive::Exception::DEBUG++ }
+	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!defined($ARGV[0])) {
+if (! @ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-if (defined($filter_opts{stopped}) && defined($filter_opts{host})) {
-	print STDERR "--stopped and --host <hv> are mutually exclusive.\n";
+if (defined($filter_opts{stopped}) && defined($filter_opts{location})) {
+	print STDERR "--stopped and --location <hv> are mutually exclusive.\n";
 	exit 1;
 }
 
-my $z = ZHive->new();
+$filter_opts{name} = \@ARGV;
 
-my @vms = $z->vm_list(\%filter_opts, @ARGV);
+my @vms = ZHive::VM->list(%filter_opts);
 
 if ($opts{json}) {
 	print to_json([ @vms ], { pretty => 1,  convert_blessed => 1 });
@@ -77,7 +80,7 @@ elsif ($opts{quiet}) {
 # Print output
 my @order = ( "vm_name" );
 if (defined($opts{locate})) {
-	@order = ("vm_name", "vm_location");
+	@order = ("vm_name", "location");
 }
 
 if (defined($opts{order})) {
@@ -101,27 +104,25 @@ vm-list
 
 =head1 SYNOPSIS
 
-vm-list [options] (vm|@group) [...]
+vm-list [options] (vm|/regex/|@vm_group) [...]
 
 
 =head1 DESCRIPTION
 
-List the VM(s) and/or VM group(s) filtered by the given options.
+List all VMs filtered by the given arguments and options.
 
-  @group lists the VMs in the specified group. @all implicitly lists all
-  VMs managed by ZHive. You can list as many groups and VMs as you wish.
-
-  If calling this in a script and you need to pass the empty set without
-    getting  usage, pass '' as one of the arguments.
-  Exit codes: 0 if any VMs were found, otherwise 1.
+If calling this in a script and you need to pass the empty set without
+getting usage, pass '' as one of the arguments.
 
 
 =head1 ARGUMENTS
 
-(vm|@group) [...]
+(vm|/regex/|@vm_group) [...]
 
-@group lists the VMs in the specified group. @all implicitly lists all VMs
-managed by ZHive. You can list as many groups and VMs as you wish.
+Arguments can be listed as VM names or VM groups (@vm_group). @all
+implicitly lists all VMs. You can negate an argument with '^' preceding
+the name or group. All groups are defined here:
+/var/lib/zhive/shared/groups
 
 
 =head1 OPTIONS
@@ -135,12 +136,16 @@ managed by ZHive. You can list as many groups and VMs as you wish.
   --failed        Display only failed VMs
   --notfailed     Display only VMs that are not failed
 
-  --host <hv>     Display only VMs assigned to <hv>
-  --role <role>   Display only VMs with the role <role>
-  --locate        Same as -o vm_name,vm_location
+  --location       <hv>     Display only VMs running on <hv>
+  --host           <hv>     Same as --location
+  --assignment     <hv>     Display only VMs assigned to <hv>
+  --role           <role>   Display only VMs with the role <role>
+  --failure-reason <reason> Display only VMs with failure reason <reason>
+
   --order|-o      Changes column order
   --delimiter|-d  Changes column delimiter
   --json          Outputs as JSON
+  --locate        Same as -o vm_name,location
   --quiet|-q      Omits output
 
   --debug|-D      Add additional debugging information for errors.

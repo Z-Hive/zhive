@@ -41,18 +41,18 @@ MAILTO=root
 30  0  *  *  6 root /usr/libexec/thinmeta-cleanup
 
 # Snapshot VMs running on this host
- 0  *  *  *  * root vm-snapshot --quiet --tag hourly  $(vm-list --started --host $(hostname) @snapshot_hourly)
-10 23  *  *  * root vm-snapshot --quiet --tag daily   $(vm-list --started --host $(hostname) @snapshot_daily)
-30 23  *  *  6 root vm-snapshot --quiet --tag weekly  $(vm-list --started --host $(hostname) @snapshot_weekly)
-45 23  1  *  * root vm-snapshot --quiet --tag monthly $(vm-list --started --host $(hostname) @snapshot_monthly)
-59 23 31 12  * root vm-snapshot --quiet --tag yearly  $(vm-list --started --host $(hostname) @snapshot_yearly)
+ 0  *  *  *  * root vm-snapshot --quiet --tag hourly  $(vm-list --started --location $(hostname) @snapshot_hourly)
+10 23  *  *  * root vm-snapshot --quiet --tag daily   $(vm-list --started --location $(hostname) @snapshot_daily)
+30 23  *  *  6 root vm-snapshot --quiet --tag weekly  $(vm-list --started --location $(hostname) @snapshot_weekly)
+45 23  1  *  * root vm-snapshot --quiet --tag monthly $(vm-list --started --location $(hostname) @snapshot_monthly)
+59 23 31 12  * root vm-snapshot --quiet --tag yearly  $(vm-list --started --location $(hostname) @snapshot_yearly)
 
 # Cleanup VM snapshots of VMs running on this host
- 5  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest 36 --tag hourly  $(vm-list --host $(hostname) @snapshot_hourly)
-10  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest  8 --tag daily   $(vm-list --host $(hostname) @snapshot_daily)
-20  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest  5 --tag weekly  $(vm-list --host $(hostname) @snapshot_weekly)
-30  1  1  *  * root vm-snapshot --quiet --delete --exclude-newest 13 --tag monthly $(vm-list --host $(hostname) @snapshot_monthly)
-40  1 31 12  * root vm-snapshot --quiet --delete --exclude-newest  3 --tag yearly  $(vm-list --host $(hostname) @snapshot_yearly)
+ 5  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest 36 --tag hourly  $(vm-list --assignment $(hostname) @snapshot_hourly)
+10  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest  8 --tag daily   $(vm-list --assignment $(hostname) @snapshot_daily)
+20  1  *  *  * root vm-snapshot --quiet --delete --exclude-newest  5 --tag weekly  $(vm-list --assignment $(hostname) @snapshot_weekly)
+30  1  1  *  * root vm-snapshot --quiet --delete --exclude-newest 13 --tag monthly $(vm-list --assignment $(hostname) @snapshot_monthly)
+40  1 31 12  * root vm-snapshot --quiet --delete --exclude-newest  3 --tag yearly  $(vm-list --assignment $(hostname) @snapshot_yearly)
 
 # DRBD handler cleanup
 50  1  *  *  * root lvremove --force -An $(lv-list --all --exclude-newest 3 --tag after-resync-target) &> /dev/null

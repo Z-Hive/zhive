@@ -21,6 +21,7 @@ use warnings;
 
 use ZHive;
 use ZHive::Device;
+use ZHive::VM
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -56,7 +57,7 @@ if ($opts{attach} && $opts{detach}) {
 }
 
 my $z = ZHive->new();
-my ($vm) = $z->vm_list($vm_name);
+my ($vm) = ZHive::VM->list(name => [$vm_name]);
 if (! $vm) {
 	print STDERR "Could not find VM $vm_name.\n";
 	exit 1;

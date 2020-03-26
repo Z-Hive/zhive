@@ -312,7 +312,7 @@ if (defined($debug)) {
 }
 
 my $z = ZHive->new();
-my ($vm) = $z->vm_list({ connect => 1 }, $ocf->instance());
+my ($vm) = ZHive::VM->list(name => [$ocf->instance()]);
 
 # if $vm is not defined, assume it needs its configuration synced.
 if (! $vm->is_defined()) {

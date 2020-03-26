@@ -20,6 +20,7 @@ use strict;
 use warnings;
 
 use ZHive;
+use ZHive::VM;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -53,7 +54,7 @@ if (! $vm_name) {
 
 my $z = ZHive->new();
 if ($opts{list}) {
-	my ($vm) = $z->vm_list($vm_name);
+	my ($vm) = ZHive::VM->list(name => [$vm_name]);
 
 	my @devices = $vm->find_devices('disk', "disk.device=$opts{type}", @ARGV);
 	my @hashes;

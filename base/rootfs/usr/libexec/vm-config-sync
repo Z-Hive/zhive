@@ -19,16 +19,14 @@
 use strict;
 use warnings;
 
-use ZHive;
+use ZHive::VM;
 use ZHive::Exception;
 
 if (! @ARGV) {
 	usage() && exit 1;
 }
 
-my $z = ZHive->new();
-
-my @vms = $z->vm_list(@ARGV);
+my @vms = ZHive::VM->list(name => \@ARGV);
 
 if (! @vms) {
 	print STDERR "None of the listed VMs were found to be managed by ZHive: " . join(' ', @ARGV) . "\n";
