@@ -777,7 +777,7 @@ sub update_corosync_all
 	my %requests;
 
 	foreach my $hv (@hvs) {
-		my $hostname = $hv->{hv_name};
+		my $hostname = $hv->get_name();
 
 		# If the host is not online, update authkeys the next time it comes online.
 		if (! $hv->{hv_online}) {
@@ -1363,8 +1363,8 @@ sub vm_revert
 	my @revert_to_names = grep { ZHive::Device::Disk::_snapshot_name_valid($_) } @vm_names;
 	my %revert_to_vms = map {
 			my %h;
-			@h{qw/date tag vm_name/} = ZHive::Device::Disk::_snapshot_name_parse($_);
-			($h{vm_name} => \%h)
+			@h{qw/date tag name/} = ZHive::Device::Disk::_snapshot_name_parse($_);
+			($h{name} => \%h)
 		} @revert_to_names;
 
 	@vm_names = grep { ! /_/ } @vm_names;
@@ -1411,7 +1411,7 @@ sub vm_revert
 			$revert_opts{tag} = $opts->{tag};
 		}
 
-		my $snap = ZHive::VM::Snapshot->new(%revert_opts, vm_name => $vm->get_name());
+		my $snap = ZHive::VM::Snapshot->new(%revert_opts, name => $vm->get_name());
 		$vm->libvirt_define($snap->get_xml());
 
 		my @drbds;
@@ -2582,7 +2582,7 @@ Delete each VM in I<@vm_names>. When a VM is deleted, its
 disks and XML are snapshotted using a date of the current date
 and a tag of C<deleted>. If a VM in I<@vm_names> is running,
 it will be skipped. To recover a deleted VM, you can run
-$z->vm_add_from_snapshot(I<date>_deleted_I<vm_name>
+$z->vm_add_from_snapshot(I<date>_deleted_I<name>
 
 
 =item $z->vm_device_attach(I<$vm_name>, I<@devices>);

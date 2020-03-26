@@ -59,7 +59,7 @@ sub _class_api_methods
 sub _class_vars_serializable
 {
 	return {
-		vm_name				=> 'vm_name_t',
+		name => 'vm_name_t',
 	};
 }
 
@@ -79,7 +79,7 @@ sub _class_vars
 
 sub _class_vars_required
 {
-	return [ qw/vm_name/ ];
+	return [ qw/name/ ];
 }
 
 
@@ -287,7 +287,7 @@ sub list
 
 	my @ret;
 	foreach my $hash (option_filter($h, (values(%$vms)))) {
-		push(@ret, ZHive::VM->new(vm_name => $hash->{id}));
+		push(@ret, ZHive::VM->new(name => $hash->{id}));
 	}
 
 	return @ret;
@@ -313,7 +313,7 @@ sub assign
 		$self->throw("Reason is invalid, may only contain [a-zA-Z0-9-]: $args{reason}");
 	}
 
-	my $assignments = $cib->resource_attr(type => 'meta', key => 'assignments', resource => $self->{vm_name});
+	my $assignments = $cib->resource_attr(type => 'meta', key => 'assignments', resource => $self->get_name());
 	if (defined($assignments)) {
 		$assignments = JSON::from_json($assignments);
 	}
@@ -321,8 +321,8 @@ sub assign
 	# Read in the current assignments and merge them into the json assignments,
 	# overriding any json in favor of active assignments.
 	my $res_constraints = $cib->location_info();
-	if (defined($res_constraints->{$self->{vm_name}})) {
-		$res_constraints = $res_constraints->{$self->{vm_name}};
+	if (defined($res_constraints->{$self->get_name()})) {
+		$res_constraints = $res_constraints->{$self->get_name()};
 	}
 	foreach my $h (keys %$res_constraints) {
 		next unless defined $res_constraints->{$h}->{id};
@@ -360,7 +360,7 @@ sub enable
 {
 	my ($self, %args) = @_;
 
-	return _pcs_resource($args{cib}, 'enable', $self->{vm_name});
+	return _pcs_resource($args{cib}, 'enable', $self->get_name());
 }
 
 sub disable
@@ -371,13 +371,13 @@ sub disable
 	$cib //= ZHive::Pacemaker::CIB->new();
 
 	if ($args{destroy}) {
-		$cib->pcs(qw/resource meta/, $self->{vm_name}, 'force_stop_once=true');
+		$cib->pcs(qw/resource meta/, $self->get_name(), 'force_stop_once=true');
 	}
 	if ($args{power_cycle}) {
-		$cib->pcs(qw/resource meta/, $self->{vm_name}, 'power_cycle_once=true');
+		$cib->pcs(qw/resource meta/, $self->get_name(), 'power_cycle_once=true');
 	}
 
-	$cib->pcs(qw/resource disable/, $self->{vm_name});
+	$cib->pcs(qw/resource disable/, $self->get_name());
 
 	if (!$args{cib}) {
 		$cib->commit();
@@ -431,14 +431,14 @@ sub manage
 {
 	my ($self, %args) = @_;
 
-	return _pcs_resource($args{cib}, 'manage', $self->{vm_name});
+	return _pcs_resource($args{cib}, 'manage', $self->get_name());
 }
 
 sub unmanage
 {
 	my ($self, %args) = @_;
 
-	return _pcs_resource($args{cib}, 'unmanage', $self->{vm_name});
+	return _pcs_resource($args{cib}, 'unmanage', $self->get_name());
 }
 
 sub cleanup
@@ -450,21 +450,21 @@ sub cleanup
 	}
 
 	if ($args{enable}) {
-		_pcs_resource($args{cib}, 'enable', $self->{vm_name});
+		_pcs_resource($args{cib}, 'enable', $self->get_name());
 	}
 
 	if ($args{disable}) {
-		_pcs_resource($args{cib}, 'disable', $self->{vm_name});
+		_pcs_resource($args{cib}, 'disable', $self->get_name());
 	}
 
-	return _pcs_resource($args{cib}, 'cleanup', $self->{vm_name});
+	return _pcs_resource($args{cib}, 'cleanup', $self->get_name());
 }
 
 sub locate
 {
 	my $self = shift;
 
-	return ZHive::Pacemaker->locate($self->{vm_name});
+	return ZHive::Pacemaker->locate($self->get_name());
 }
 
 sub is_defined
@@ -503,7 +503,7 @@ sub state
 		($state, $reason) = $dom->get_state();
 	};
 	catch {
-		$self->throw("Failed to get state for $self->{vm_name}.");
+		$self->throw("Failed to get state for $self->{name}.");
 	};
 
 	return $_sysvirt_vm_state_text{$_sysvirt_vm_state{$state}} if $text;
@@ -520,7 +520,7 @@ sub state_reason
 		($state, $reason) = $dom->get_state();
 	};
 	catch {
-		$self->throw("Failed to get state reason for $self->{vm_name}.");
+		$self->throw("Failed to get state reason for $self->{name}.");
 	};
 
 	return $_sysvirt_vm_state_reason_text{$_sysvirt_vm_state_reason{$state}->{$reason}} if $text;
@@ -537,7 +537,7 @@ sub libvirt_create
 		$dom->create();
 	};
 	catch {
-		$self->throw("Failed to start $self->{vm_name}.");
+		$self->throw("Failed to start $self->{name}.");
 	};
 
 	return 1;
@@ -553,7 +553,7 @@ sub libvirt_shutdown
 		$dom->shutdown();
 	};
 	catch {
-		$self->throw("Failed to shutdown $self->{vm_name}.");
+		$self->throw("Failed to shutdown $self->{name}.");
 	};
 
 	return 1;
@@ -569,7 +569,7 @@ sub libvirt_destroy
 		$dom->destroy();
 	};
 	catch {
-		$self->throw("Failed to destroy $self->{vm_name}.");
+		$self->throw("Failed to destroy $self->{name}.");
 	};
 
 	return 1;
@@ -585,7 +585,7 @@ sub libvirt_suspend
 		$dom->suspend();
 	};
 	catch {
-		$self->throw("Failed to suspend $self->{vm_name}.");
+		$self->throw("Failed to suspend $self->{name}.");
 	};
 
 	return 1;
@@ -601,7 +601,7 @@ sub libvirt_resume
 		$dom->resume();
 	};
 	catch {
-		$self->throw("Failed to resume $self->{vm_name}.");
+		$self->throw("Failed to resume $self->{name}.");
 	};
 
 	return 1;
@@ -617,7 +617,7 @@ sub libvirt_reboot
 		$dom->reboot();
 	};
 	catch {
-		$self->throw("Failed to reboot $self->{vm_name}.");
+		$self->throw("Failed to reboot $self->{name}.");
 	};
 
 	return 1;
@@ -633,7 +633,7 @@ sub libvirt_reset
 		$dom->reset();
 	};
 	catch {
-		$self->throw("Failed to reboot $self->{vm_name}.");
+		$self->throw("Failed to reboot $self->{name}.");
 	};
 
 	return 1;
@@ -673,7 +673,7 @@ sub libvirt_migrate
 			{}, $migration_options);
 	};
 	catch {
-		$self->throw("Failed to migrate $self->{vm_name}.", $@);
+		$self->throw("Failed to migrate $self->{name}.", $@);
 	};
 
 	return 1;
@@ -688,7 +688,7 @@ sub libvirt_undefine
 		$dom->undefine();
 	};
 	catch {
-		$self->throw("Unable to undefine $self->{vm_name}.");
+		$self->throw("Unable to undefine $self->{name}.");
 	};
 
 	return 1;
@@ -703,7 +703,7 @@ sub libvirt_define
 		$self->{_dom} = $virt->define_domain($xml);
 	};
 	catch {
-		$self->throw("Unable to define $self->{vm_name}.");
+		$self->throw("Unable to define $self->{name}.");
 	};
 
 	return 1;
@@ -724,7 +724,7 @@ sub libvirt_update_device
 		$dom->update_device($device->get_xml(), Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 	};
 	catch {
-		$self->throw("Failed to modify device for $self->{vm_name}.");
+		$self->throw("Failed to modify device for $self->{name}.");
 	};
 
 	if (!$opts->{config_only} && $self->is_active()) {
@@ -737,7 +737,7 @@ sub libvirt_update_device
 			$dom->update_device($twig->sprint(), Sys::Virt::Domain::DEVICE_MODIFY_FORCE);
 		};
 		catch {
-			$self->throw("Failed to modify device for $self->{vm_name}.");
+			$self->throw("Failed to modify device for $self->{name}.");
 		};
 	}
 
@@ -754,7 +754,7 @@ sub libvirt_get_uuid
 		$uuid = $dom->get_uuid_string();
 	};
 	catch {
-		$self->throw("Unable to obtain UUID for $self->{vm_name}.");
+		$self->throw("Unable to obtain UUID for $self->{name}.");
 	};
 
 	return $uuid;
@@ -775,7 +775,7 @@ sub libvirt_set_vcpus
 		$dom->set_vcpus($count, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 	};
 	catch {
-		$self->throw("Failed to update vcpu count for $self->{vm_name}.");
+		$self->throw("Failed to update vcpu count for $self->{name}.");
 	};
 
 	if (!$opts->{config_only} && $self->is_active()) {
@@ -783,7 +783,7 @@ sub libvirt_set_vcpus
 			$dom->set_vcpus($count);
 		};
 		catch {
-			$self->throw("Failed to update vcpu count for $self->{vm_name}.");
+			$self->throw("Failed to update vcpu count for $self->{name}.");
 		};
 	}
 
@@ -808,7 +808,7 @@ sub libvirt_set_memory
 		$dom->set_memory($mem, Sys::Virt::Domain::DEVICE_MODIFY_CONFIG);
 	};
 	catch {
-		$self->throw("Failed to update memory for $self->{vm_name}.");
+		$self->throw("Failed to update memory for $self->{name}.");
 	};
 
 	if (!$opts->{config_only} && $self->is_active()) {
@@ -816,7 +816,7 @@ sub libvirt_set_memory
 			$dom->set_memory($mem);
 		};
 		catch {
-			$self->throw("Failed to update memory for $self->{vm_name}.");
+			$self->throw("Failed to update memory for $self->{name}.");
 		};
 	}
 
@@ -1016,7 +1016,7 @@ sub update_devices
 
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
-		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot update devices.");
+		$self->throw("$self->{name} is running but not on this host (running on $location); cannot update devices.");
 	}
 
 	foreach my $device (@devices) {
@@ -1038,7 +1038,7 @@ sub attach_devices
 
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
-		$self->throw("$self->{vm_name} is running but not on this host (running on $location); cannot attach device.");
+		$self->throw("$self->{name} is running but not on this host (running on $location); cannot attach device.");
 	}
 
 	@devices = map {
@@ -1092,7 +1092,7 @@ sub _attach_devices
 			catch {
 				my $e = $@;
 				$device->post_detach($self);
-				$self->throw("Failed to attach device to $self->{vm_name}: " . $e->message());
+				$self->throw("Failed to attach device to $self->{name}: " . $e->message());
 			};
 		}
 
@@ -1101,7 +1101,7 @@ sub _attach_devices
 		};
 		catch {
 			$device->post_detach($self);
-			$self->throw("Failed to attach device to $self->{vm_name}.");
+			$self->throw("Failed to attach device to $self->{name}.");
 		};
 
 		# Add the device to the end of the XML device list that is memory resident
@@ -1138,7 +1138,7 @@ sub detach_devices
 
 	my $location = $self->locate();
 	if (defined($location) && $location ne hostname()) {
-		$self->throw("$self->{vm_name} is not running nor assigned to this host, cannot detach device.");
+		$self->throw("$self->{name} is not running nor assigned to this host, cannot detach device.");
 	}
 
 	my $dom = $self->_sysvirt_dom();
@@ -1154,7 +1154,7 @@ sub detach_devices
 			catch {
 				# The XML state is inconsistent so delete it from the class object.
 				$self->delete_xml();
-				$self->throw("Failed to detach device from $self->{vm_name}.");
+				$self->throw("Failed to detach device from $self->{name}.");
 			};
 		}
 
@@ -1163,7 +1163,7 @@ sub detach_devices
 		};
 		catch {
 			$self->delete_xml();
-			$self->throw("Failed to detach device from $self->{vm_name}.");
+			$self->throw("Failed to detach device from $self->{name}.");
 		};
 
 		$device->post_detach($self);
@@ -1215,7 +1215,7 @@ sub import_xml
 	my $localhost = hostname();
 
 	# Note that $vm must exist as an object even though it does not yet exist in the cluster nor libvirt.
-	my $vm = ZHive::VM->new(vm_name => $name);
+	my $vm = ZHive::VM->new(name => $name);
 	$vm->libvirt_define($xml);
 
 	my $op_settings = ZHive::Config->ocf->op();
@@ -1298,7 +1298,7 @@ sub refresh_disks
 			$dom->block_resize($path, $size, Sys::Virt::Domain::BLOCK_RESIZE_BYTES);
 		};
 		catch {
-			$self->throw("Failed to resize $path attached to $self->{vm_name}.");
+			$self->throw("Failed to resize $path attached to $self->{name}.");
 		};
 	}
 
@@ -1337,7 +1337,7 @@ sub get_vm_by_name
 {
 	my ($class, $name) = @_;
 
-	my $vm = $class->new(vm_name => $name);
+	my $vm = $class->new(name => $name);
 
 	my $config;
 	try {
@@ -1352,7 +1352,7 @@ sub get_name
 {
 	my $self = shift;
 
-	return $self->{vm_name};
+	return $self->{name};
 }
 
 sub get_start_time
@@ -1417,7 +1417,7 @@ sub get_pcs_attr
 {
 	my ($self, %opts) = @_;
 
-	return ZHive::Pacemaker->resource_attr(%opts, resource => $self->{vm_name});
+	return ZHive::Pacemaker->resource_attr(%opts, resource => $self->get_name());
 }
 
 sub get_next_disk_letter
@@ -1555,7 +1555,7 @@ sub delete
 {
 	my ($self, %args) = @_;
 
-	my $ret = _pcs_resource($args{cib}, 'delete', $self->{vm_name});
+	my $ret = _pcs_resource($args{cib}, 'delete', $self->get_name());
 
 	# Do our best to invalidate this object since it was deleted:
 	delete($self->{$_}) foreach keys %$self;
@@ -1587,7 +1587,7 @@ sub libvirt_get_xml
 		$xml = $dom->get_xml_description(Sys::Virt::Domain::XML_INACTIVE);
 	};
 	catch {
-		$self->throw("Unable to get XML description for $self->{vm_name}");
+		$self->throw("Unable to get XML description for $self->{name}");
 	};
 
 	$self->set_xml($xml);
@@ -1661,8 +1661,8 @@ sub _assignment_update
 	}
 
 	my $res_constraints = $cib->location_info();
-	if (defined($res_constraints->{$self->{vm_name}})) {
-		$res_constraints = $res_constraints->{$self->{vm_name}};
+	if (defined($res_constraints->{$self->get_name()})) {
+		$res_constraints = $res_constraints->{$self->get_name()};
 	}
 
 	foreach my $h (keys %$assignments) {
@@ -1674,12 +1674,13 @@ sub _assignment_update
 		}
 	}
 
+	my $name = $self->get_name();
 	foreach my $h (keys %strongest_reason) {
 		$cib->pcs(qw/constraint location add/,
-			"$strongest_reason{$h}_$self->{vm_name}", $self->{vm_name}, $h, $strongest_score{$h});
+			"$strongest_reason{$h}_$name", $name, $h, $strongest_score{$h});
 	}
 
-	$cib->pcs(qw/resource meta/, $self->{vm_name}, 'assignments=' . JSON::to_json($assignments));
+	$cib->pcs(qw/resource meta/, $name, 'assignments=' . JSON::to_json($assignments));
 }
 
 sub _update_config_date
@@ -1688,7 +1689,7 @@ sub _update_config_date
 	$opts{location} //= hostname();
 	$opts{cib} //= 'ZHive::Pacemaker';
 
-	return $opts{cib}->pcs(qw/resource update/, $self->{vm_name},
+	return $opts{cib}->pcs(qw/resource update/, $self->get_name(),
 		'meta', "config_last_updated=$opts{location}," . time());
 }
 
@@ -1702,15 +1703,15 @@ sub config_sync
 	my $force_update = 0;
 
 	if (! defined($last_updated)) {
-		#print STDERR "Warning: config_last_updated not populated. for $self->{vm_name}\n";
+		#print STDERR "Warning: config_last_updated not populated. for $self->{name}\n";
 		$force_update = 1;
 	}
 	if (! defined($location)) {
-		#print STDERR "Warning: config_last_updated location not populated. for $self->{vm_name}\n";
+		#print STDERR "Warning: config_last_updated location not populated. for $self->{name}\n";
 		$force_update = 1;
 	}
 	if (! defined($pcs_mod_epoch)) {
-		#print STDERR "Warning: config_last_updated epoch not populated for $self->{vm_name}.\n";
+		#print STDERR "Warning: config_last_updated epoch not populated for $self->{name}.\n";
 		$force_update = 1;
 	}
 
@@ -1718,14 +1719,14 @@ sub config_sync
 		$location = $self->locate();
 
 		if (! defined($location)) {
-			$self->throw("Cannot find the last updated location for $self->{vm_name}.");
+			$self->throw("Cannot find the last updated location for $self->{name}.");
 		}
 
 		$self->_update_config_date(location => $location);
 		$pcs_mod_epoch = time();
 	}
 
-	my $config = ZHive::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml";
+	my $config = ZHive::Config->paths->libvirt->qemu() . "/$self->{name}.xml";
 
 	my $config_mod_epoch;
 	if (-e $config) {
@@ -1745,7 +1746,7 @@ sub config_sync
 			$xml = $req->result($xml);
 
 			# Indicate to zhive-configd that it should not update config_last_updated.
-			if (open(my $fh, '>', ZHive::Config->paths->libvirt->qemu() . "/$self->{vm_name}.xml.config_sync")) {
+			if (open(my $fh, '>', ZHive::Config->paths->libvirt->qemu() . "/$self->{name}.xml.config_sync")) {
 				close($fh);
 			}
 			$self->libvirt_define($xml);
@@ -1780,10 +1781,10 @@ sub _sysvirt_dom
 	my $virt = ZHive::libvirt();
 
 	try {
-		$self->{_dom} = $virt->get_domain_by_name($self->{vm_name});
+		$self->{_dom} = $virt->get_domain_by_name($self->get_name());
 	};
 	catch {
-		$self->throw("Couldn't obtain domain object for $self->{vm_name}.");
+		$self->throw("Couldn't obtain domain object for $self->{name}.");
 	};
 
 	return $self->{_dom};

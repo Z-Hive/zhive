@@ -33,7 +33,7 @@ use ZHive::Pacemaker;
 sub _class_vars_serializable
 {
 	return {
-		hv_name => 'hostname_t',
+		name => 'hostname_t',
 	};
 }
 
@@ -48,7 +48,7 @@ sub _class_vars
 
 sub _class_vars_required
 {
-	return [ qw/hv_name/ ];
+	return [ qw/name/ ];
 }
 
 sub _api_local
@@ -64,7 +64,7 @@ sub get_name
 {
 	my $self = shift;
 
-	return $self->{hv_name};
+	return $self->{name};
 }
 
 sub list
@@ -131,7 +131,7 @@ sub list
 
 	my @ret;
 	foreach my $hash (option_filter($h, (values(%$nodes)))) {
-		push(@ret, ZHive::HV->new(hv_name => $hash->{name}));
+		push(@ret, ZHive::HV->new(name => $hash->{name}));
 	}
 
 	return @ret;
@@ -196,7 +196,7 @@ ZHive::HV - Manage ZHive hypervisor objects
 
     use ZHive::HV;
 
-    $hv = ZHive::HV->new(hv_name => $name);
+    $hv = ZHive::HV->new(name => $name);
 
 
 =head2 Parent

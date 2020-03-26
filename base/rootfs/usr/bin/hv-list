@@ -68,7 +68,7 @@ if ($opts{json}) {
 }
 
 # Print output
-my @order = ( "hv_name" );
+my @order = ( "name" );
 if (defined($opts{order})) {
 	@order = split(/,/, $opts{order});
 }

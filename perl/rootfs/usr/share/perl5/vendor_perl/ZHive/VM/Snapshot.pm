@@ -82,8 +82,8 @@ sub new
 	$args{date} //= ZHive::Date->new();
 	$args{tag} //= 'manual';
 
-	if (!defined($args{xml}) && !defined($args{vm_name})) {
-		throw("ZHive::VM::Snapshot: Either 'xml' or 'vm_name' is a required attribute");
+	if (!defined($args{xml}) && !defined($args{name})) {
+		throw("ZHive::VM::Snapshot: Either 'xml' or 'name' is a required attribute");
 	}
 
 	my $twig;
@@ -96,11 +96,11 @@ sub new
 		delete($args{xml});
 
 		my $name = $twig->first_child_text('name');
-		if (defined($args{vm_name}) && $name ne $args{vm_name}) {
-			throw("vm_name must match the name in XML or provide one or the other but not both.");
+		if (defined($args{name}) && $name ne $args{name}) {
+			throw("name must match the name in XML or provide one or the other but not both.");
 		}
 
-		$args{vm_name} = $name;
+		$args{name} = $name;
 	}
 
 	return $class->SUPER::new(%args, twig => $twig);
@@ -114,7 +114,7 @@ sub from_vm
 	my $skip = delete($args{skip_disk_snapshots});
 	my $delay_per_disk = delete($args{delay_per_disk});
 
-	my $self = ZHive::VM::Snapshot->new(%args, vm_name => $vm_name);
+	my $self = ZHive::VM::Snapshot->new(%args, name => $vm_name);
 
 	$args{date} //= $self->{date};
 	$args{tag} //= $self->{tag};
@@ -148,7 +148,7 @@ sub get_snapshot
 
 	my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($snapshot_name);
 
-	return ZHive::VM::Snapshot->new(vm_name => $name, tag => $tag, date => $date);
+	return ZHive::VM::Snapshot->new(name => $name, tag => $tag, date => $date);
 }
 
 sub list
@@ -173,7 +173,7 @@ sub list
 	my %snapshots;
 	foreach my $h (@snapshot_hashes) {
 		push(@{ $snapshots{$h->{name}} },
-			ZHive::VM::Snapshot->new(date => $h->{date}, tag => $h->{tag}, vm_name => $h->{name}));
+			ZHive::VM::Snapshot->new(date => $h->{date}, tag => $h->{tag}, name => $h->{name}));
 	}
 
 	my @ret;
@@ -231,7 +231,7 @@ sub snapshot_name
 {
 	my $self = shift;
 
-	return $self->{date}->_date_format() . "_$self->{tag}_$self->{vm_name}";
+	return $self->{date}->_date_format() . "_$self->{tag}_$self->{name}";
 }
 
 sub snapshot_date
@@ -439,7 +439,7 @@ Allowed arguments are:
 
 =over 4
 
-=item vm_name => I<name>
+=item name => I<name>
 
 Name of the VM from which the snapshot was created. Required unless C<xml>
 is specified.
@@ -448,7 +448,7 @@ is specified.
 =item xml => I<xml>
 
 The XML of a VM from which the snapshot was crated. Required unless
-C<vm_name> is specified.
+C<name> is specified.
 
 
 =item date => I<date>
@@ -466,7 +466,7 @@ The tag of the snapshot.
 =item my $snapshot = ZHive::VM::Snapshot->from_vm(I<$vm>, I<%args>);
 
 Create a snapshot of I<$vm>. The arguments are the same as from C<new>
-but C<vm_name> is obtained from I<$vm> so is not required (and in fact
+but C<name> is obtained from I<$vm> so is not required (and in fact
 will be overwritten if specified). Note that I<$vm> is a L<ZHive::VM>
 object.
 
@@ -474,7 +474,7 @@ object.
 =item my $snapshot = ZHive::VM::Snapshot->get_snapshot(I<$snapshot_name>);
 
 Returns a ZHive::VM::Snapshot object given a snapshot name in the
-format <date>_<tag>_<vm_name>.
+format <date>_<tag>_<name>.
 
 
 =item my @snapshot_list = ZHive::VM::Snapshot->list(I<%args>);

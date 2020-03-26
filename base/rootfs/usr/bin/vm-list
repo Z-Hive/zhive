@@ -78,9 +78,9 @@ elsif ($opts{quiet}) {
 }
 
 # Print output
-my @order = ( "vm_name" );
+my @order = ( "name" );
 if (defined($opts{locate})) {
-	@order = ("vm_name", "location");
+	@order = ("name", "location");
 }
 
 if (defined($opts{order})) {
@@ -145,7 +145,7 @@ the name or group. All groups are defined here:
   --order|-o      Changes column order
   --delimiter|-d  Changes column delimiter
   --json          Outputs as JSON
-  --locate        Same as -o vm_name,location
+  --locate        Same as -o name,location
   --quiet|-q      Omits output
 
   --debug|-D      Add additional debugging information for errors.

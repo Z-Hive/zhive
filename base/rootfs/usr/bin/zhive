@@ -270,7 +270,7 @@ sub remove_node
 		exit 1;
 	}
 
-	my $node_offline = grep { $node } map { $_->{hv_name} } @offline_nodes;
+	my $node_offline = grep { $node } map { $_->{name} } @offline_nodes;
 	if (@offline_nodes && ! $node_offline) {
 		print STDERR "A node can only be removed from ZHive if all other nodes are online.\n";
 		exit 1;

@@ -58,7 +58,7 @@ local $SIG{HUP} = sub {
 my @hvs = ZHive::Config->api->hosts();
 if (!@hvs) {
 	do {
-		@hvs = map { $_->{hv_name} } ZHive::HV->list(name => ['@all']);
+		@hvs = map { $_->{name} } ZHive::HV->list(name => ['@all']);
 	} while (! @hvs && sleep 1);
 }
 
@@ -81,7 +81,7 @@ foreach my $hv (@hvs) {
 	$s->add($server);
 	$hv_servers{$server} = {
 		prefork	=> {},
-		hv_name	=> $hv,
+		name	=> $hv,
 		busy => {}
 	};
 }
@@ -130,12 +130,12 @@ while (1) {
 			elsif ($backoff{$hv_sock}->{count} >= PREFORK_BACKOFF) {
 				# Only print once
 				if ($backoff{$hv_sock}->{count} == PREFORK_BACKOFF) {
-					print STDERR "Backoff for API worker for " . $hv_servers{$hv_sock}->{hv_name} . "\n";
+					print STDERR "Backoff for API worker for " . $hv_servers{$hv_sock}->{name} . "\n";
 				}
 				last;
 			}
 
-			print STDERR "Preforking API worker for " . $hv_servers{$hv_sock}->{hv_name} . "\n";
+			print STDERR "Preforking API worker for " . $hv_servers{$hv_sock}->{name} . "\n";
 
 			socketpair(my $child, my $parent, AF_UNIX, SOCK_STREAM, PF_UNSPEC)
 				or die $!;
@@ -147,7 +147,7 @@ while (1) {
 				STDOUT->fdopen($parent, 'w');
 				$parent->autoflush(1);
 				POSIX::close($_) for 3 .. POSIX::sysconf(&POSIX::_POSIX_OPEN_MAX);
-				exec(qw/zhive-api --host/, $hv_servers{$hv_sock}->{hv_name}, 'api-worker');
+				exec(qw/zhive-api --host/, $hv_servers{$hv_sock}->{name}, 'api-worker');
 			}
 			$child->autoflush(1);
 
