@@ -55,6 +55,12 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Refactor try/catch
+* *-revert allow passing full snapshot string
+	* Check behavior two VGs have the same snapshot name
+* fail gracefully on failed parse of vmsnapshot
+* Move _snapshot_name_parse() and make it not an internal function
+
 * /usr/share/perl5/vendor_perl/ZHive/Device/Disk/DM/LUKS.pm
 	* Return new() instead of detect() on format()
 
@@ -447,7 +453,7 @@ ocf:
 			popen3
 	* Consider refactoring everything related to snapshot dates into a central location.
 		* Disk.pm contains _snapshot_date*
-		* LVM->lv_list contains partial date matching code
+		* LVM::LV->list() contains partial date matching code
 
 drbd-delete:
 	* volumes are renamed instead of snapshotted, so they aren't being deactivated.
