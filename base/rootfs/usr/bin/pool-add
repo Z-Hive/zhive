@@ -81,10 +81,9 @@ elsif ($opts{metasize} !~ m/$size_regex/) {
 	print STDERR "Malformed metasize: $opts{metasize}";
 }
 
-if (!defined($opts{poolname})) {
-	my @pools = ZHive::Device::Disk::DM::LVM->lv_list(
-		vg_name => $vgname,
-		select => "lv_layout = pool");
+if (! defined($opts{poolname})) {
+	my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(
+		vg_name => [$vgname]);
 
 	my %taken;
 	foreach my $pool (@pools) {

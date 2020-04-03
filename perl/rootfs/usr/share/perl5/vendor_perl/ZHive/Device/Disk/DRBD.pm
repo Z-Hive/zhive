@@ -874,7 +874,7 @@ sub get_next_minor
 
 	my $next_minor = ZHive::Config->drbd->first_minor() - 1;
 	foreach my $drbd_name (keys %{ $hash }) {
-		my $minor = _$hash->{$drbd_name}->{host}->{$hostname}->{volume}->{device}->{minor};
+		my $minor = $hash->{$drbd_name}->{host}->{$hostname}->{volume}->{device}->{minor};
 		$minor //= -1;
 
 		$next_minor = $minor > $next_minor ? $minor : $next_minor;

@@ -22,7 +22,7 @@ use warnings;
 use ZHive;
 use ZHive::Date::Partial;
 use ZHive::Device::Disk;
-use ZHive::Device::Disk::DM::LVM;
+use ZHive::Device::Disk::DM::LVM::LV;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -122,7 +122,7 @@ sub get_orphans
 	my @snapshots = @_;
 
 	my $hostname = hostname();
-	my @lvs = ZHive::Device::Disk::DM::LVM->lv_list();
+	my @lvs = ZHive::Device::Disk::DM::LVM::LV->list(name => ['@all']);
 
 	my @orphans;
 	my $h;

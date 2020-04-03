@@ -316,7 +316,7 @@ sub name_filter
 			$m =~ s/^\^//;
 			$m = lc($m) if ! $opts{case_sensitive};
 			if (! $input->{$m}) {
-				throw("No $opts{noun} matched filter: \"$f\".\n");
+				throw("No $opts{noun} matched filter $opts{filter_name}=$f.\n");
 			}
 		}
 	}
@@ -460,7 +460,7 @@ sub option_filter
 	my (%filters, @ret);
 	
 	foreach my $key (keys(%$opts)) {
-		$filters{$key}->{$_} = 1 foreach (name_filter(%{ $opts->{$key} }));
+		$filters{$key}->{$_} = 1 foreach (name_filter(%{ $opts->{$key} }, filter_name => $key));
 	}
 
 	foreach my $i (@input) {

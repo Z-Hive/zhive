@@ -46,6 +46,7 @@ GetOptions(
 	"primary"		=> sub { push(@{ $filter_opts{role} }, 'Primary') },
 	"secondary"		=> sub { push(@{ $filter_opts{role} }, 'Secondary') },
 
+	"help|h"	    => sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 

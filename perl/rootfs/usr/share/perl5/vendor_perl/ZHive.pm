@@ -100,19 +100,22 @@ sub get_pools
 {
 	my ($self, $pool_name) = @_;
 
-	my %args = (lv_layout => 'thin,pool');
+	my %args;
 	if (defined($pool_name)) {
 		if ($pool_name =~ m!/!) {
-			$args{lv_full_name} = $pool_name;
+			$args{lv_full_name} = [ $pool_name ];
 			$pool_name =~ s!^[^/]+/!!;
 		}
 		else {
-			$args{lv_name} = $pool_name;
+			$args{lv_name} = [ $pool_name ];
 		}
+	}
+	else {
+		$args{lv_name} = ['@all'];
 	}
 
 	my @pools = (
-		ZHive::Device::Disk::DM::LVM->lv_list(%args),
+		ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(%args),
 		ZHive::Device::Disk::ZVM::ThinPool->get_pools($pool_name)
 	);
 
@@ -389,7 +392,7 @@ sub drbd_import
 	my $pool_local = $self->get_pool($opts->{local_pool});
 	my $vg_local = $pool_local->get_vg();
 	my $req_remote = ZHive::API::Request->new(host => $remote_host);
-	my $drbd_list = $req_remote->add('ZHive::Device::Disk::DRBD')->list({ filters => { name => \@drbd_names } });
+	my $drbd_list = $req_remote->add('ZHive::Device::Disk::DRBD')->list(name => \@drbd_names);
 
 	async_send_requests($req_remote);
 
@@ -416,7 +419,10 @@ sub drbd_import
 			next;
 		}
 
-		my $ll_dev_local = ZHive::Device::Disk::DM::LVM->lv_list(lv_name => $name, vg_name => $vg_local->get_name());
+		my ($ll_dev_local) = eval {
+			ZHive::Device::Disk::DM::LVM::LV->list(
+				lv_name => [$name], vg_name => [$vg_local->get_name()]);
+		};
 
 		my $ll_dev_exists;
 		if ($ll_dev_local) {
@@ -596,15 +602,15 @@ sub drbd_revert
 	return 0 if !@drbds;
 
 	my %lv_list_opts = (
-		tag		=> $opts->{tag},
-		date	=> $opts->{date}
+		snap_tag	=> $opts->{tag},
+		snap_date	=> $opts->{date}
 	);
 
-	if (!defined($lv_list_opts{date})) {
+	if (!defined($lv_list_opts{snap_date})) {
 		$self->throw("Missing required argument date");
 	}
 
-	if (!defined($lv_list_opts{tag})) {
+	if (!defined($lv_list_opts{snap_tag})) {
 		$self->throw("Missing required argument tag");
 	}
 
@@ -631,7 +637,7 @@ sub drbd_revert
 		}
 
 		# TODO: Somehow assert that $lv_local is defined before issuing the rename.
-		my $lv_local = $req_local->add('ZHive::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
+		my $lv_local = $req_local->add('ZHive::Device::Disk::DM::LVM::LV')->list(snap_name => $name, %lv_list_opts);
 
 		my $drbd_local = $req_local->add($drbd);
 		my $ll_dev_local = $drbd_local->get_ll_dev();
@@ -658,7 +664,7 @@ sub drbd_revert
 			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
 			$ll_dev_remote->deactivate();
 
-			$lv_remote = $req_remote{$remote_host}->add('ZHive::Device::Disk::DM::LVM')->lv_list(name => $name, %lv_list_opts);
+			$lv_remote = $req_remote{$remote_host}->add('ZHive::Device::Disk::DM::LVM::LV')->list(snap_name => $name, %lv_list_opts);
 			$lv_remote->snapshot(setactivationskip => 'n', name => $name);
 
 			$drbd_remote->up_noconnect();
@@ -677,7 +683,7 @@ sub drbd_revert
 		};
 		catch {
 			if (! $req_local->has_result($lv_local) || ! defined($req_local->result($lv_local))) {
-				$self->throw("Unable to find a logical volume on $local_host to revert using name=$name, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
+				$self->throw("Unable to find a logical volume on $local_host to revert using name=$name, tag=$lv_list_opts{snap_tag}, date=$lv_list_opts{snap_date}.");
 			}
 			if (! $req_local->has_result($ll_dev_local) || ! defined($req_local->result($ll_dev_local))) {
 				$self->throw("Unable to find lower level device for $name");
@@ -686,7 +692,7 @@ sub drbd_revert
 			if (! $opts->{local_only}) {
 				my $req_remote = $req_remote{$remote_host};
 				if (! $req_remote->has_result($lv_remote) || ! defined($req_remote->result($lv_remote))) {
-					$self->throw("Unable to find a logical volume on $remote_host to revert using name=$name, tag=$lv_list_opts{tag}, date=$lv_list_opts{date}.");
+					$self->throw("Unable to find a logical volume on $remote_host to revert using name=$name, tag=$lv_list_opts{snap_tag}, date=$lv_list_opts{snap_date}.");
 				}
 				if (! $req_remote->has_result($ll_dev_remote) || ! defined($req_remote->result($ll_dev_remote))) {
 					$self->throw("Unable to find lower level device for $name");
@@ -1028,10 +1034,10 @@ sub vm_stop
 		foreach my $vm (@vms) {
 			my $vmname = $vm->get_name();
 			my $status = $vm->status();
-			if ($status->{active} == 'false') {
+			if ($status->{active} eq 'false') {
 				delete($vms{$vmname});
 			}
-			elsif ($status->{failed} == 'true') {
+			elsif ($status->{failed} eq 'true') {
 				push(@failed_vms, $vm);
 				delete($vms{$vmname});
 			}
@@ -1328,7 +1334,7 @@ sub vm_snapshot_delete
 	my %requests;
 	foreach my $host (keys %lv_names_by_host) {
 		$requests{$host} = ZHive::API::Request->new(host => $host);
-		$lvs_results{$host} = $requests{$host}->add('ZHive::Device::Disk::DM::LVM')->lv_list(lv_name => $lv_names_by_host{$host});
+		$lvs_results{$host} = $requests{$host}->add('ZHive::Device::Disk::DM::LVM::LV')->list(lv_name => [$lv_names_by_host{$host}]);
 	}
 	async_send_requests(values(%requests));
 

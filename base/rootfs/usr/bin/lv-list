@@ -21,7 +21,7 @@ use warnings;
 
 use ZHive::Date::Partial;
 use ZHive::Device::Disk;
-use ZHive::Device::Disk::DM::LVM;
+use ZHive::Device::Disk::DM::LVM::LV;
 use ZHive::VM::Snapshot;
 
 use Getopt::Long qw(:config bundling);
@@ -31,46 +31,48 @@ use Sys::Hostname;
 my %list_opts;
 my ($quiet, $exclude_newest, $show_all, $orphans);
 GetOptions(
-	"name|n=s"			=> \$list_opts{name},
-	"tag|t=s"			=> \$list_opts{tag},
-	"date|d=s"			=> sub { $list_opts{date} = ZHive::Date::Partial->new(date => $_[1]) },
-	"date-min|m=s"		=> sub { $list_opts{date_min} = ZHive::Date::Partial->new(date => $_[1]) },
-	"date-max|M=s"		=> sub { $list_opts{date_max} = ZHive::Date::Partial->new(date => $_[1]) },
-	"within|w=s"		=> sub { $list_opts{date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
+	"snap-name|n=s"		=> \$list_opts{snap_name},
+	"snap-tag|t=s"		=> \$list_opts{snap_tag},
+	"snap-date|d=s"		=> sub { $list_opts{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
+	"snap-date-min|m=s"	=> sub { $list_opts{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
+	"snap-date-max|M=s"	=> sub { $list_opts{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
+	"within|w=s"		=> sub { $list_opts{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
+
+	"vg|v=s"			=> \@{ $list_opts{vg_name} },
+
 	"exclude-newest|e=i"	=> \$exclude_newest,
 	"orphans|o"			=> \$orphans,
-	"all|a"				=> \$show_all,
 	"quiet|q"			=> \$quiet,
 
 	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!@ARGV && !$show_all) {
+if (! @ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-if ($list_opts{tag} && $list_opts{tag} =~ m/_/) {
+if ($list_opts{snap_tag} && $list_opts{snap_tag} =~ m/_/) {
 	print STDERR "Tags are not allowed to contain underscores.\n";
 	exit 1;
 }
 
-if ($exclude_newest && !$list_opts{tag}) {
+if ($exclude_newest && ! $list_opts{snap_tag}) {
 	print STDERR "--tag is required when using --exclude-newest.\n";
 	exit 1;
 }
 
 if ($exclude_newest &&
-		! ($list_opts{tag}
-		|| $list_opts{name}
-		|| $list_opts{date}
-		|| $list_opts{date_min}
-		|| $list_opts{date_max})) {
+		! ($list_opts{snap_tag}
+		|| $list_opts{snap_name}
+		|| $list_opts{snap_date}
+		|| $list_opts{snap_date_min}
+		|| $list_opts{snap_date_max})) {
 	print STDERR "--exclude-newest can only be used if another list option is used as well.\n\n";
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-$list_opts{path} = \@ARGV if @ARGV;
-my @lvs = ZHive::Device::Disk::DM::LVM->lv_list(%list_opts);
+$list_opts{lv_name} = \@ARGV;
+my @lvs = ZHive::Device::Disk::DM::LVM::LV->list(%list_opts);
 
 if ($orphans) {
 	@lvs = get_orphans(@lvs);
@@ -162,32 +164,41 @@ lv-list
 
 =head1 SYNOPSIS
 
-lv-list [options] [/dev/]vg1[/vol1] [[/dev/]vg2[/vol2] ...]
+lv-list [options] (lv|/regex/|@lv_group) [...]
 
 
 =head1 DESCRIPTION
 
-List all LVs filtered by the provided arguments and options.
+List all LVs filtered by the given arguments and options.
+
+If calling this in a script and you need to pass the empty set without
+getting usage, pass '' as one of the arguments.
 
 
 =head1 ARGUMENTS
 
-[/dev/]vg1[/vol1] [[/dev/]vg2[/vol2] ...]
+(lv|/regex/|@lv_group) [...]
+
+Arguments can be listed as LV names or LV groups (@lv_group). @all
+implicitly lists all LVs. You can negate an argument with '^' preceding
+the name or group (this is not applicable to --snap-* options). All
+groups are defined here:
+/var/lib/zhive/shared/groups
 
 
 =head1 OPTIONS
 
 =head2 Optional:
 
-  --name|-n          <name>  List the snapshots of the LV <name>.
-  --tag|-t            <tag>  Tag of snapshots to list.
-  --date|-d          <date>  Date of snapshots to list.
-  --date-min|-m      <date>  Minimum date of snapshots to list.
-  --date-max|-M      <date>  Maximum date of snapshots to list.
+  --snap-name|-n     <name>  List the snapshots for the LV <name>.
+  --snap-tag|-t       <tag>  Tag of snapshots to list.
+  --snap-date|-d     <date>  Date of snapshots to list.
+  --snap-date-min|-m <date>  Minimum date of snapshots to list.
+  --snap-date-max|-M <date>  Maximum date of snapshots to list.
   --within|-w     <seconds>  Sets --date-min to <seconds> ago.
+  --vg|-v              <vg>  List all LVs in the volume group <vg>.
   --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
   --orphans|-o               Only list LVs that are not in a VM snapshot.
-  --all|-a                   List all LVs in all VGs.
   --quiet|-q                 Supress output on success.
 
   --debug|-D                 Add additional debugging information for errors.

@@ -21,43 +21,31 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
-use ZHive::Device::Disk::DM::LVM;
+use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 use JSON;
 
-my %opts;
+my (%opts, %filter_opts);
 GetOptions(
-	"all|a"		=> \$opts{show_all},
-	"json"		=> \$opts{json},
+	"json"			=> \$opts{json},
 
-	"help|h"	=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
+	"vg|g=s"	=> \@{ $filter_opts{vg_name} },
 
-	"debug|D"	=> sub { $ZHive::Exception::DEBUG++ }
+
+	"help|h"		=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
+	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!@ARGV && !$opts{show_all}) {
-	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
+if (! @ARGV) {
+	pod2usage(-verbose => 1, -output => \*STDERR);
+	exit 1;
 }
 
-my $field_data = {};
-my %list_opts = (
-	select => "lv_layout = pool",
-	fields => 'lv_full_name,data_percent,metadata_percent,lv_size,lv_metadata_size',
-	field_data => $field_data
-);
+push(@{ $filter_opts{name} }, @ARGV);
 
-foreach my $vol (@ARGV) {
-	$vol =~ s!^/dev/!!;
-
-	my ($vg, $pool) = split('/', $vol);
-
-	push(@{ $list_opts{vg_name} }, $vg) if $vg;
-	push(@{ $list_opts{lv_name} }, $pool) if $pool;
-}
-
-my @pools = ZHive::Device::Disk::DM::LVM->lv_list(%list_opts);
+my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(%filter_opts);
 
 if ($opts{json}) {
 	print to_json([ @pools ], { pretty => 1, convert_blessed => 1 });
@@ -66,11 +54,11 @@ else {
 	printf("%-25s  %-9s  %-6s   %-9s  %-6s\n",
 		'Pool', 'Data Size', 'Data %', 'Meta Size', 'Meta %') if @pools;
 	foreach my $pool (@pools) {
-		my $fd = $field_data->{$pool};
+		my $status = $pool->status();
 		printf("%-25s  %9s  %6s   %9s  %6s\n",
 			$pool->get_path(),
-			$fd->{lv_size},	$fd->{data_percent},
-			$fd->{lv_metadata_size}, $fd->{metadata_percent}
+			$status->{lv_size},	$status->{data_percent},
+			$status->{lv_metadata_size}, $status->{metadata_percent}
 		);
 	}
 }

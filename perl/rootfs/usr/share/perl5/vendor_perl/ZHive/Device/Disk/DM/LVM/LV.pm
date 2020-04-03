@@ -22,6 +22,8 @@ use strict;
 use warnings;
 
 use ZHive::Common;
+use ZHive::Exception;
+use ZHive::Device::Disk::DM::LVM;
 use ZHive::Device::Disk::DM::LVM::VG;
 
 ################################################################################
@@ -74,6 +76,110 @@ sub new
 	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
 
 	return $class->SUPER::new(%args, major => 253);
+}
+
+sub list
+{
+	my ($class, %filters) = @_;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
+	}
+
+	my $snap_date = delete($filters{snap_date});
+	my $snap_tag = delete($filters{snap_tag});
+	my $snap_name = delete($filters{snap_name});
+	my $snap_date_min = delete($filters{snap_date_min});
+	my $snap_date_max = delete($filters{snap_date_max});
+
+	my $check_snap = (
+		defined($snap_date) ||
+		defined($snap_date_min) ||
+		defined($snap_date_max) ||
+		defined($snap_tag) ||
+		defined($snap_name)
+	);
+
+	my $base_groupdir = ZHive::Config->paths->groups() . '/lv';
+	my %fields = map { $_ => 1 } (qw(lv_name vg_name lv_layout data_percent lv_size));
+	my @select = ('(lv_layout=linear||lv_layout=sparse)');
+
+	if ($filters{name}) {
+		$filters{lv_name} = $filters{name};
+		delete($filters{name});
+	}
+
+	$fields{$_} = 1 foreach keys(%filters);
+
+	my @lvs;
+	
+	try {
+		@lvs = ZHive::Device::Disk::DM::LVM::_lvs(
+			'--select', join('&&', @select),
+			'--options', join(',', keys(%fields)));
+	};
+	catch {
+		my $err = $@;
+		$@ = undef;
+		throw("Failed to get logical volumes. Perhaps you used an invalid field?",
+			data => { error => $err, fields => [ keys(%fields) ] });
+	};
+
+	my $lvs;
+	foreach my $lv (@lvs) {
+		my $name = $lv->{lv_name};
+		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
+		if ($check_snap) {
+			if (scalar(@snapshot) == 3) {
+				my $match = ZHive::Device::Disk::_snapshot_name_match({
+						date => $snap_date,
+						tag => $snap_tag,
+						name => $snap_name,
+						date_min => $snap_date_min,
+						date_max => $snap_date_max
+					},
+					$name);
+
+				if ($match) {
+					$lvs->{$name} = $lv;
+				}
+			}
+		}
+		else {
+			$lvs->{$name} = $lv;
+		}
+	}
+
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		$h->{$filter} = {
+			input => [ keys(%{ { map { $lvs->{$_}->{$filter} => 1 } keys(%$lvs) } }) ],
+			filter => $filters{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => 'LV'
+		};
+	}
+
+	my @ret;
+	foreach my $hash (option_filter($h, (values(%$lvs)))) {
+		my $class;
+		if ($hash->{lv_layout} eq 'linear') {
+			$class = 'ZHive::Device::Disk::DM::LVM::LV';
+		}
+		elsif ($hash->{lv_layout} eq 'thin,sparse') {
+			$class = 'ZHive::Device::Disk::DM::LVM::LV::Thin';
+		}
+		else {
+			throw("Unknown layout '$hash->{lv_layout}' for LV $hash->{lv_name}.", data => $hash);
+		}
+
+		my $lv = $class->new(name => $hash->{lv_name}, vg => $hash->{vg_name});
+		$lv->{_status} = $lvs->{$lv->get_name()};
+
+		push(@ret, $lv);
+	}
+
+	return sort { $a->{name} cmp $b->{name} } @ret;
 }
 
 sub lvconvert
@@ -231,6 +337,22 @@ sub is_active
 	return 1 if ($attrs[4] eq 'a');
 
 	return 0;
+}
+
+sub status
+{
+	my ($self, %opts) = @_;
+
+	$opts{cache} //= 1;
+	if ($opts{cache} && $self->{_status}) {
+		return $self->{_status};
+	}
+
+	my @hash = ZHive::Device::Disk::DM::LVM::_lvs(
+		'--select', 'lv_name=' . $self->get_name() . '&&vg_name=' . $self->get_vg()->get_name(),
+		'--options', 'lv_all');
+
+	return $self->{_status} = $hash[0];
 }
 
 # TODO: Activate must set the minor!

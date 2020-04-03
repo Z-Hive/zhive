@@ -22,6 +22,7 @@ use strict;
 use warnings;
 
 use ZHive::Common;
+use ZHive::Exception;
 
 use POSIX qw(strftime);
 
@@ -47,6 +48,62 @@ sub _class_vars
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
+
+sub list
+{
+	my ($class, %filters) = @_;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
+	}
+
+	my $base_groupdir = ZHive::Config->paths->groups() . '/thinpool';
+	my %fields = map { $_ => 1 }
+		(qw(lv_name vg_name data_percent metadata_percent lv_size lv_metadata_size));
+	my @select = ('lv_layout=pool');
+
+	if ($filters{name}) {
+		$filters{lv_name} = $filters{name};
+		delete($filters{name});
+	}
+
+	$fields{$_} = 1 foreach keys(%filters);
+
+	my @lvs;
+	
+	try {
+		@lvs = ZHive::Device::Disk::DM::LVM::_lvs(
+			'--select', join('&&', @select),
+			'--options', join(',', keys(%fields)));
+	};
+	catch {
+		my $err = $@;
+		$@ = undef;
+		throw("Failed to get logical volumes. Perhaps you used an invalid field?",
+			data => { error => $err, fields => [ keys(%fields) ] });
+	};
+
+	my $lvs = { map { $_->{lv_name} => $_ } @lvs };
+
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		$h->{$filter} = {
+			input => [ keys(%{ { map { $lvs->{$_}->{$filter} => 1 } keys(%$lvs) } }) ],
+			filter => $filters{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => 'Thinpool'
+		};
+	}
+
+	my @ret;
+	foreach my $hash (option_filter($h, (values(%$lvs)))) {
+		my $pool = ZHive::Device::Disk::DM::LVM::LV::Thinpool->new(name => $hash->{lv_name}, vg => $hash->{vg_name});
+		$pool->{_status} = $lvs->{$pool->get_name()};
+		push(@ret, $pool);
+	}
+
+	return sort { $a->{name} cmp $b->{name} } @ret;
+}
 
 sub lvcreate
 {
