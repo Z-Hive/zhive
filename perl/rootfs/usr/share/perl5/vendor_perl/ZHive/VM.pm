@@ -219,7 +219,14 @@ our %_sysvirt_vm_state_reason_text = (
 
 sub list
 {
-	my ($class, %filters) = @_;
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %filters = @args;
 
 	if (! keys(%filters)) {
 		throw("Missing filters");
@@ -238,7 +245,8 @@ sub list
 				filter => $filters{$filter},
 				groupdir => $base_groupdir,
 				noun => 'VM',
-				case_sensitive => 1
+				case_sensitive => 1,
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 			};
 			next;
 		}
@@ -281,7 +289,8 @@ sub list
 			input => [ keys(%{ $valid_filters->{$filter} }) ],
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
-			noun => 'VM'
+			noun => 'VM',
+			validate_filters => defined($opts->{validate_filters}) ? $opts->{validate_filters} : 1
 		};
 	}
 
@@ -290,7 +299,15 @@ sub list
 		push(@ret, ZHive::VM->new(name => $hash->{id}));
 	}
 
-	return @ret;
+	if (wantarray) {
+		return sort { $a->{name} cmp $b->{name} } @ret;
+	}
+	elsif (@ret > 1) {
+		throw("More than one match found but caller expected single result.");
+	}
+	else {
+		return $ret[0];
+	}
 }
 
 sub assign

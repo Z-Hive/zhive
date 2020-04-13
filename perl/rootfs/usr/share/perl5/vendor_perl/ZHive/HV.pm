@@ -69,7 +69,14 @@ sub get_name
 
 sub list
 {
-	my ($class, %filters) = @_;
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %filters = @args;
 
 	if (! keys(%filters)) {
 		throw("Missing filters");
@@ -93,7 +100,8 @@ sub list
 				filter => $filters{$filter},
 				groupdir => $base_groupdir,
 				noun => 'HV',
-				case_sensitive => 1
+				case_sensitive => 1,
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 			};
 			next;
 		}
@@ -102,7 +110,8 @@ sub list
 				input => [ map { $nodes->{$_}->{id} } keys(%$nodes) ],
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
-				noun => 'HV'
+				noun => 'HV',
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 			};
 			next;
 		}
@@ -112,7 +121,7 @@ sub list
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'HV',
-				validate_filters => 0
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 			};
 			next;
 		}
@@ -125,7 +134,8 @@ sub list
 			input => [ keys(%{ $valid_filters->{$filter} }) ],
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
-			noun => 'HV'
+			noun => 'HV',
+			validate_filters => defined($opts->{validate_filters}) ? $opts->{validate_filters} : 1
 		};
 	}
 
@@ -134,7 +144,15 @@ sub list
 		push(@ret, ZHive::HV->new(name => $hash->{name}));
 	}
 
-	return @ret;
+	if (wantarray) {
+		return sort { $a->{name} cmp $b->{name} } @ret;
+	}
+	elsif (@ret > 1) {
+		throw("More than one match found but caller expected single result.");
+	}
+	else {
+		return $ret[0];
+	}
 }
 
 sub status

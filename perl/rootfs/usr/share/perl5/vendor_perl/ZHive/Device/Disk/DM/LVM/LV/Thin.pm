@@ -90,6 +90,13 @@ sub snapshot
 	return $newlv;
 }
 
+sub get_snapshots
+{
+	my ($self, %opts) = @_;
+
+	return ZHive::Device::Disk::DM::LVM::LV->list(%opts, snap_name => $self->get_name());
+}
+
 1;
 __END__
 

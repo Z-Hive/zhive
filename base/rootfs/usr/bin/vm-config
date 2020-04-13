@@ -54,7 +54,7 @@ if (! $vm_name) {
 my $z = ZHive->new();
 # If any of the show options are set, then show. Otherwise call vm_config.
 if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
-	my ($vm) = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->list(name => [$vm_name]);
 	if ($opts{show}) {
 		show($vm);
 	}

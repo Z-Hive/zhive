@@ -63,7 +63,7 @@ if (defined($filter_opts{stopped}) && defined($filter_opts{location})) {
 
 $filter_opts{name} = \@ARGV;
 
-my @vms = ZHive::VM->list(%filter_opts);
+my @vms = ZHive::VM->list({ validate_filters => 1 }, %filter_opts);
 
 if ($opts{json}) {
 	print to_json([ @vms ], { pretty => 1,  convert_blessed => 1 });

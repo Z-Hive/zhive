@@ -25,9 +25,9 @@ use DBI;
 
 use ZHive::Config;
 use ZHive::Common;
-use ZHive::Exception;
 use ZHive::Device::Disk;
 use ZHive::Device::Disk::ZVM;
+use ZHive::Exception;
 
 ################################################################################
 ### ZHive Internal Methods #####################################################
@@ -87,40 +87,145 @@ sub new
 	}
 
 	$args{size} = $device->{size};
-	$args{pool_vol} = $device->{segments}[0]->{args}[0];
+	$args{pool_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
 	$args{dev_id} = $device->{segments}[0]->{args}[1];
 
 	return $class->SUPER::new(%args);
 }
 
+sub list
+{
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %filters = @args;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
+	}
+
+	my $snap_date = delete($filters{snap_date});
+	my $snap_tag = delete($filters{snap_tag});
+	my $snap_name = delete($filters{snap_name});
+	my $snap_date_min = delete($filters{snap_date_min});
+	my $snap_date_max = delete($filters{snap_date_max});
+
+	my $check_snap = (
+		defined($snap_date) ||
+		defined($snap_date_min) ||
+		defined($snap_date_max) ||
+		defined($snap_tag) ||
+		defined($snap_name)
+	);
+
+	my $base_groupdir = ZHive::Config->paths->groups() . 'thin';
+
+	my $zvm = ZHive::Device::Disk::ZVM->new();
+	my @thins = $zvm->get_devices_by_segment_type('thin');
+
+	my $thins;
+	foreach my $thin (@thins) {
+		my $name = $thin->{name};
+		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
+		if ($check_snap) {
+			if (scalar(@snapshot) == 3) {
+				my $match = ZHive::Device::Disk::_snapshot_name_match({
+						date => $snap_date,
+						tag => $snap_tag,
+						name => $snap_name,
+						date_min => $snap_date_min,
+						date_max => $snap_date_max
+					},
+					$name);
+
+				if ($match) {
+					$thins->{$name} = $thin;
+				}
+			}
+		}
+		else {
+			$thins->{$name} = $thin;
+		}
+	}
+
+	foreach my $key (keys(%$thins)) {
+		$thins->{$key}->{active} = (-b "/dev/mapper/" . $thins->{$key}->{name}) ? 1 : 0;
+		$thins->{$key}->{pool} = $thins->{$key}->{segments}->[0]->{args}->[0];
+		$thins->{$key}->{pool} =~ s!^/.*/!!g;
+	}
+
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		$h->{$filter} = {
+			input => [ keys(%{ { map { $thins->{$_}->{$filter} => 1 } keys(%$thins) } }) ],
+			filter => $filters{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => 'ZVM Thin',
+			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+		};
+	}
+
+	my @ret;
+	foreach my $hash (option_filter($h, (values(%$thins)))) {
+		my $thin = ZHive::Device::Disk::ZVM::Thin->new(name => $hash->{name});
+		push(@ret, $thin);
+	}
+
+	if (wantarray) {
+		return sort { $a->{name} cmp $b->{name} } @ret;
+	}
+	elsif (@ret > 1) {
+		throw("More than one match found but caller expected single result.");
+	}
+	else {
+		return $ret[0];
+	}
+}
+
 sub activate
 {
-	my $self = shift;
+	my ($self, %opts) = @_;
 
 	return 1 if $self->is_active();
 
 	$self->SUPER::activate();
 
-	my $zvm = ZHive::Device::Disk::ZVM->new();
-	my $device = $zvm->get_device($self->get_name());
-	$device->{activate} = 1;
+	if (! $opts{skip_update}) {
+		my $zvm = ZHive::Device::Disk::ZVM->new();
+		my $device = $zvm->get_device($self->get_name());
 
-	return $zvm->update_device($device);
+		if ($device->{activate} == 0) {
+			$device->{activate} = 1;
+			$zvm->update_device($device);
+		}
+	}
+
+	return 1;
 }
 
 sub deactivate
 {
-	my $self = shift;
+	my ($self, %opts) = @_;
 
 	return 1 if ! $self->is_active();
 
 	$self->SUPER::deactivate();
 
-	my $zvm = ZHive::Device::Disk::ZVM->new();
-	my $device = $zvm->get_device($self->get_name());
-	$device->{activate} = 0;
+	if (! $opts{skip_update}) {
+		my $zvm = ZHive::Device::Disk::ZVM->new();
+		my $device = $zvm->get_device($self->get_name());
 
-	return $zvm->update_device($device);
+		if ($device->{activate} == 1) {
+			$device->{activate} = 0;
+			$zvm->update_device($device);
+		}
+	}
+
+	return 1;
 }
 
 sub resize
@@ -252,6 +357,46 @@ sub delete
 	return 1;
 }
 
+sub status
+{
+	my $self = shift;
+
+	my %status;
+
+	my $zvm = ZHive::Device::Disk::ZVM->new();
+
+	my $hash = $zvm->get_device($self->get_name());
+
+	$status{activate} = $hash->{activate} ? 'true' : 'false';
+
+	try {
+		my $status = $self->dm_status();
+		my @status = split(' ', $status);
+
+		if ($status[4] eq '-') {
+			$status{data_percent} = sprintf('%.2f', 0);
+		}
+		else {
+			$status{data_percent} = sprintf('%.2f', ($status[3] / $status[4]) * 100);
+		}
+
+		$status{active} = 'true';
+	};
+	catch {
+		undef($@);
+		$status{active} = 'false';
+	};
+
+	$status{lv_size} = eval { convert_from_bytes($self->getsize64()) };
+
+	$status{lv_size} //= '';
+	$status{data_percent} //= '';
+
+	$self->{_status} = \%status;
+
+	return \%status;
+}
+
 sub get_dev_id
 {
 	my $self = shift;
@@ -267,6 +412,13 @@ sub get_dev_id
 	};
 
 	return $self->{dev_id};
+}
+
+sub get_snapshots
+{
+	my ($self, %opts) = @_;
+
+	return ZHive::Device::Disk::ZVM::Thin->list(%opts, snap_name => $self->get_name());
 }
 
 1;

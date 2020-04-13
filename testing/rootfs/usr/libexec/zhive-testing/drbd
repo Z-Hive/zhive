@@ -34,7 +34,7 @@ my %list_filters = (
 
 ok($z->drbd_add({ size => '100m' }, $randname), "drbd_add");
 ok($drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
-ok(ZHive::Device::Disk::DRBD->list(%list_filters), "list");
+ok(my @vols = ZHive::Device::Disk::DRBD->list(%list_filters), "list");
 ok($drbd->get_name(), "get_name");
 ok($drbd->down(), "down");
 ok($drbd->up_noconnect(), "up_noconnect");

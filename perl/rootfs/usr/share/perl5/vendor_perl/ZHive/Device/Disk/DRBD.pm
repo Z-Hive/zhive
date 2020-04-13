@@ -171,7 +171,8 @@ sub add_res
 	$secret =~ tr![/=\+]+!!d;
 	$secret = substr($secret, 0, 40);
 
-	foreach my $host (keys %{ $opts{hosts} }) {
+	my $hosts = delete($opts{hosts});
+	foreach my $host (keys %$hosts) {
 		my $req = ZHive::API::Request->new(host => $host);
 		my $drbd_class = $req->add($class);
 
@@ -291,7 +292,14 @@ sub resize
 
 sub list
 {
-	my ($class, %filters) = @_;
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %filters = @args;
 
 	if (! keys(%filters)) {
 		throw("Missing filters");
@@ -313,7 +321,8 @@ sub list
 				filter => $filters{$filter},
 				groupdir => $base_groupdir,
 				noun => 'DRBD',
-				case_sensitive => 1
+				case_sensitive => 1,
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 			};
 			next;
 		}
@@ -322,7 +331,8 @@ sub list
 				input => [ map { $sh_status->{$_}->{ll_dev} } keys(%$sh_status) ],
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
-				noun => 'll_dev'
+				noun => 'll_dev',
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 			};
 			next;
 		}
@@ -335,7 +345,8 @@ sub list
 			input => [ keys(%{ $valid_filters->{$filter} }) ],
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
-			noun => $filter
+			noun => $filter,
+			validate_filters => defined($opts->{validate_filters}) ? $opts->{validate_filters} : 1
 		};
 	}
 
@@ -344,7 +355,15 @@ sub list
 		push(@ret, ZHive::Device::Disk::DRBD->new(name => $hash->{res_name}));
 	}
 
-	return @ret;
+	if (wantarray) {
+		return sort { $a->{name} cmp $b->{name} } @ret;
+	}
+	elsif (@ret > 1) {
+		throw("More than one match found but caller expected single result.");
+	}
+	else {
+		return $ret[0];
+	}
 }
 
 sub status

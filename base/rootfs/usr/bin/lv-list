@@ -72,7 +72,7 @@ if ($exclude_newest &&
 }
 
 $list_opts{lv_name} = \@ARGV;
-my @lvs = ZHive::Device::Disk::DM::LVM::LV->list(%list_opts);
+my @lvs = ZHive::Device::Disk::DM::LVM::LV->list({ validate_filters => 1 }, %list_opts);
 
 if ($orphans) {
 	@lvs = get_orphans(@lvs);

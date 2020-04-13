@@ -50,7 +50,7 @@ sub _class_vars_serializable
 
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
-		name		=> 'name_t',
+		name	=> 'name_t',
 	};
 }
 
@@ -96,8 +96,8 @@ sub new
 		throw("$args{name} is not a ZHive::Device::Disk::ZVM::ThinPool object.");
 	}
 
-	$args{meta_vol} = $device->{segments}[0]->{args}[0];
-	$args{data_vol} = $device->{segments}[0]->{args}[1];
+	$args{data_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
+	$args{meta_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[1]);
 	$args{blocksize} = $device->{segments}[0]->{args}[2];
 	$args{low_water_mark} = $device->{segments}[0]->{args}[3];
 
@@ -109,6 +109,10 @@ sub new
 sub create
 {
 	my ($class, %args) = @_;
+
+	if (! $args{name}) {
+		throw("Missing required argument name.");
+	}
 
 	# Validate that meta_vol and data_vol are block devices.
 	if (ref($args{data_vol}) !~ m!^ZHive::Device::Disk!) {
@@ -185,6 +189,14 @@ sub lvcreate
 	my ($self, %args) = @_;
 
 	$args{activate} //= 1;
+
+	if (! defined($args{name})) {
+		$self->throw("Missing required argument 'name'.");
+	}
+
+	if ($self->get_lv_by_name($args{name})) {
+		$self->throw("ZVM device $args{name} already exists.");
+	}
 
 	if (! defined($args{size})) {
 		$self->throw("Missing required argument 'size'.");
@@ -336,28 +348,99 @@ sub resize
 	return 1;
 }
 
-sub get_pools
+sub list
 {
-	my ($class, $name) = @_;
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %filters = @args;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
+	}
+
+	my $base_groupdir = ZHive::Config->paths->groups() . 'thinpool';
 
 	my $zvm = ZHive::Device::Disk::ZVM->new();
+	my @pools = $zvm->get_devices_by_segment_type('thin-pool');
+	my $pools = { map { $_->{name} => $_ } @pools };
 
-	my @pools;
-	if (defined($name)) {
-		my $pool = eval { $class->new(name => $name) };
-		undef($@);
-		push(@pools, $pool) if $pool;
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		$h->{$filter} = {
+			input => [ keys(%{ { map { $pools->{$_}->{$filter} => 1 } keys(%$pools) } }) ],
+			filter => $filters{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => 'ZVM ThinPool',
+			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+		};
+	}
+
+	my @ret;
+	foreach my $hash (option_filter($h, (values(%$pools)))) {
+		my $pool = ZHive::Device::Disk::ZVM::ThinPool->new(name => $hash->{name});
+		push(@ret, $pool);
+	}
+
+	if (wantarray) {
+		return sort { $a->{name} cmp $b->{name} } @ret;
+	}
+	elsif (@ret > 1) {
+		throw("More than one match found but caller expected single result.");
 	}
 	else {
-		my @results;
-		push(@results, $zvm->get_devices_by_segment_type('thin-pool'));
-
-		foreach my $p (@results) {
-			push(@pools, $class->new(name => $p->{name}));
-		}
+		return $ret[0];
 	}
+}
 
-	return @pools;
+# 0 2097152 thin-pool 0 47/262144 20/16384 - rw no_discard_passdown queue_if_no_space
+sub status
+{
+	my $self = shift;
+
+	my %status;
+
+	try {
+		my $status = $self->dm_status();
+		my @status = split(' ', $status);
+
+		my ($numerator, $demoniator) = split('/', $status[4]);
+		$status{metadata_percent} = sprintf('%.2f', ($numerator / $demoniator) * 100);
+		($numerator, $demoniator) = split('/', $status[5]);
+		$status{data_percent} = sprintf('%.2f', ($numerator / $demoniator) * 100);
+	};
+	catch {
+		undef($@);
+	};
+
+	my $data_vol = $self->get_data_vol();
+	my $meta_vol = $self->get_meta_vol();
+
+	$status{lv_size} = eval { convert_from_bytes($data_vol->getsize64()) };
+	$status{lv_metadata_size} = eval { convert_from_bytes($meta_vol->getsize64()) };
+
+	$status{metadata_percent} //= '';
+	$status{data_percent} //= '';
+	$status{lv_size} //= '';
+	$status{lv_metadata_size} //= '';
+
+	$self->{_status} = \%status;
+
+	return \%status;
+}
+
+sub get_lv_by_name
+{
+	my ($self, $name) = @_;
+
+	return ZHive::Device::Disk::ZVM::Thin->list(
+		name => [ $name ],
+		pool => [ $self->get_name() ]
+	);
 }
 
 sub get_next_dev_id
@@ -375,6 +458,61 @@ sub get_next_dev_id
 	$zvm->commit();
 
 	return $meta->{next_dev_id};
+}
+
+sub get_data_vol
+{
+	my $self = shift;
+
+	return $self->{data_vol};
+}
+
+sub get_meta_vol
+{
+	my $self = shift;
+
+	return $self->{meta_vol};
+}
+
+sub activate
+{
+	my $self = shift;
+
+	if (! $self->is_active()) {
+		$self->SUPER::activate();
+	}
+
+	my @volumes = ZHive::Device::Disk::ZVM::Thin->list(
+		pool => [ $self->get_name() ],
+		active => [ 0 ],
+		activate => [ 1 ]
+	);
+
+	foreach my $volume (@volumes) {
+		$volume->activate(skip_update => 1);
+	}
+
+	return 1;
+}
+
+sub deactivate
+{
+	my $self = shift;
+
+	my @volumes = ZHive::Device::Disk::ZVM::Thin->list(
+		pool => [ $self->get_name() ],
+		active => [ 1 ]
+	);
+
+	foreach my $volume (@volumes) {
+		$volume->deactivate(skip_update => 1);
+	}
+
+	if ($self->is_active()) {
+		$self->SUPER::deactivate();
+	}
+
+	return 1;
 }
 
 

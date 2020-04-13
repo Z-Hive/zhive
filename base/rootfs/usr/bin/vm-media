@@ -54,7 +54,7 @@ if (! $vm_name) {
 
 my $z = ZHive->new();
 if ($opts{list}) {
-	my ($vm) = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->list(name => [$vm_name]);
 
 	my @devices = $vm->find_devices('disk', "disk.device=$opts{type}", @ARGV);
 	my @hashes;

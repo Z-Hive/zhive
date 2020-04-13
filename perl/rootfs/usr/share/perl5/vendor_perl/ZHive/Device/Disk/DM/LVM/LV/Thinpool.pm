@@ -51,7 +51,14 @@ sub _class_vars
 
 sub list
 {
-	my ($class, %filters) = @_;
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %filters = @args;
 
 	if (! keys(%filters)) {
 		throw("Missing filters");
@@ -91,7 +98,8 @@ sub list
 			input => [ keys(%{ { map { $lvs->{$_}->{$filter} => 1 } keys(%$lvs) } }) ],
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
-			noun => 'Thinpool'
+			noun => 'Thinpool',
+			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 		};
 	}
 
@@ -102,7 +110,15 @@ sub list
 		push(@ret, $pool);
 	}
 
-	return sort { $a->{name} cmp $b->{name} } @ret;
+	if (wantarray) {
+		return sort { $a->{name} cmp $b->{name} } @ret;
+	}
+	elsif (@ret > 1) {
+		throw("More than one match found but caller expected single result.");
+	}
+	else {
+		return $ret[0];
+	}
 }
 
 sub lvcreate
@@ -127,6 +143,16 @@ sub lvcreate
 	delete $args{size};
 
 	return ZHive::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
+}
+
+sub get_lv_by_name
+{
+	my ($self, $name) = @_;
+
+	return ZHive::Device::Disk::DM::LVM::LV::Thin->list(
+		lv_name => [ $name ],
+		pool_lv => [ $self->get_name() ]
+	);
 }
 
 sub get_chunk_size

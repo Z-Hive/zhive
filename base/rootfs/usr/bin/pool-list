@@ -22,6 +22,7 @@ use warnings;
 use ZHive::Common;
 use ZHive::Exception;
 use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::Device::Disk::ZVM::ThinPool;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -33,7 +34,6 @@ GetOptions(
 
 	"vg|g=s"	=> \@{ $filter_opts{vg_name} },
 
-
 	"help|h"		=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
@@ -43,20 +43,35 @@ if (! @ARGV) {
 	exit 1;
 }
 
+my $num_vg_names = scalar(@{ $filter_opts{vg_name} });
+
 push(@{ $filter_opts{name} }, @ARGV);
 
-my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(%filter_opts);
+my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list({ validate_filters => 1 }, %filter_opts);
+
+if ($num_vg_names == 0) {
+	delete($filter_opts{vg_name});
+	push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list({ validate_filters => 1 }, %filter_opts));
+}
 
 if ($opts{json}) {
 	print to_json([ @pools ], { pretty => 1, convert_blessed => 1 });
 }
 else {
-	printf("%-25s  %-9s  %-6s   %-9s  %-6s\n",
-		'Pool', 'Data Size', 'Data %', 'Meta Size', 'Meta %') if @pools;
+	printf("%-25s  %-4s  %-9s  %-6s   %-9s  %-6s\n",
+		'Pool', 'Type', 'Data Size', 'Data %', 'Meta Size', 'Meta %') if @pools;
 	foreach my $pool (@pools) {
+		my $type = "unknown";;
+		if (ref($pool) =~ m!::LVM::!) {
+			$type = "LVM";
+		}
+		elsif (ref($pool) =~ m!::ZVM::!) {
+			$type = "ZVM";
+		}
+
 		my $status = $pool->status();
-		printf("%-25s  %9s  %6s   %9s  %6s\n",
-			$pool->get_path(),
+		printf("%-25s  %-4s  %9s  %6s   %9s  %6s\n",
+			$pool->get_path(), $type,
 			$status->{lv_size},	$status->{data_percent},
 			$status->{lv_metadata_size}, $status->{metadata_percent}
 		);
@@ -74,30 +89,40 @@ pool-list
 
 =head1 SYNOPSIS
 
-pool-list [options] [--all|[/dev/]vg1[/pool1] [[/dev/]vg2[/pool2] ...]]
+pool-list [options] (thinpool|/regex/|@thinpool_group) [...]
 
 
 =head1 DESCRIPTION
 
-List the thinpools on the system filtered by the passed arguments.
+List all thinpools filtered by the given arguments and options.
+
+If calling this in a script and you need to pass the empty set without
+getting usage, pass '' as one of the arguments.
 
 
 =head1 ARGUMENTS
 
-[/dev/]vg1[/pool1] [[/dev/]vg2[/pool2] ...]
+(thinpool|/regex/|@thinpool_group) [...]
+
+Arguments can be listed as thinpool names or thinpool groups
+(@thinpool_group). @all implicitly lists all thinpools. You can negate
+an argument with '^' preceding the name or group. All groups are
+defined here:
+/var/lib/zhive/shared/groups
 
 
 =head1 OPTIONS
 
 =head2 Optional:
 
-  --all|-a    List all pools on the system.
+  --vg|-g <vg>  List all pools in the VG <vg>. This implicitly returns no
+                ZVM thinpools since VGs are not applicable to ZVM.
 
-  --json      List all pools as json.
+  --json        List all pools as json.
 
-  --help|-h   Print this help menu.
+  --help|-h     Print this help menu.
 
-  --debug|-D  Add additional debugging information for errors.
+  --debug|-D    Add additional debugging information for errors.
 
 
 =head1 SEE ALSO

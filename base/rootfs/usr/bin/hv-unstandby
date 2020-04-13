@@ -35,7 +35,7 @@ if (!defined($hv_name)) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-my ($hv) = ZHive::HV->list(name => [$hv_name]);
+my $hv = ZHive::HV->list(name => [$hv_name]);
 if (! defined($hv)) {
 	print STDERR "Could not find HV '$hv_name'.\n";
 	exit 1;

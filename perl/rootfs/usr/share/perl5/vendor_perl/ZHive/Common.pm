@@ -40,6 +40,7 @@ BEGIN {
 		atoi26
 		itoa26
 		convert_to_bytes
+		convert_from_bytes
 		Error
 		gc_prefix
 		name_filter
@@ -90,6 +91,27 @@ sub convert_to_bytes
 	};
 
 	return $size * $multiplier;
+}
+
+sub convert_from_bytes
+{
+	my $size = shift;
+
+	if (! defined($size)) {
+		throw("ZHive::Common::convert_from_bytes: Missing size.");
+	}
+
+	my @unit = qw(b k m g t p e);
+	my $index = 0;
+
+	while ($size >= 1024) {
+		$size = $size / 1024;
+		$index++;
+	}
+
+	$size = sprintf("%.2f$unit[$index]", $size);
+
+	return $size;
 }
 
 sub itoa26
@@ -291,8 +313,8 @@ sub name_filter
 
 	$opts{noun} //= 'input';
 
-	# By default, we want to validate filters
-	$opts{validate_filters} //= 1;
+	# By default, do not validate filters
+	$opts{validate_filters} //= 0;
 
 	if ($opts{case_sensitive}) {
 		$input->{$_} = $_ foreach (@{ $opts{input} });
@@ -302,7 +324,7 @@ sub name_filter
 	}
 
 	# If all of the filters are negations or if there are no filters, add explicit @all
-	if ((scalar(@{ $opts{filter} }) == grep { /^\^/ } @{ $opts{filter} }) || (scalar(@{ $opts{filter} }) == 0)) {
+	if ((scalar(@{ $opts{filter} }) == grep { defined($_) && /^\^/ } @{ $opts{filter} }) || (scalar(@{ $opts{filter} }) == 0)) {
 		push(@{ $opts{filter} }, '@all');
 	}
 
@@ -315,7 +337,7 @@ sub name_filter
 			my $m = $f;
 			$m =~ s/^\^//;
 			$m = lc($m) if ! $opts{case_sensitive};
-			if (! $input->{$m}) {
+			if (! defined($input->{$m})) {
 				throw("No $opts{noun} matched filter $opts{filter_name}=$f.\n");
 			}
 		}
@@ -395,7 +417,7 @@ sub _name_filter
 
 	my ($in, @temp);
 	if (ref($group) eq 'ARRAY') {
-		@temp = @{ $group};
+		@temp = @{ $group };
 	}
 	else {
 		if (! open($in, '<', "$groupdir/$group")) {
@@ -407,6 +429,7 @@ sub _name_filter
 	}
 
 	foreach my $i (@temp) {
+		next unless defined($i);
 		chomp($i);
 		if ($i =~ m!@! && $i !~ m!^\^?@(\w+)$!) {
 			throw("Invalid group name $i (Supports characters [0-9a-zA-Z])");

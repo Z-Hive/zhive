@@ -112,11 +112,12 @@ sub get_pools
 	}
 	else {
 		$args{lv_name} = ['@all'];
+		$pool_name = '@all';
 	}
 
 	my @pools = (
 		ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(%args),
-		ZHive::Device::Disk::ZVM::ThinPool->get_pools($pool_name)
+		ZHive::Device::Disk::ZVM::ThinPool->list(name => [$pool_name])
 	);
 
 	if (! @pools) {
@@ -247,13 +248,11 @@ sub drbd_add
 				$name = $destname;
 			}
 
-			my $vg_local = $req_local->add($pool_local)->get_vg();
-			$snapshot_local = $vg_local->get_lv_by_name($snapshot);
+			$snapshot_local = $pool_local->get_lv_by_name($snapshot);
 			$ll_dev_local = $snapshot_local->snapshot(name => $name);
 
 			if ($remote_host) {
-				my $vg_remote = $req_remote->add($pool_remote)->get_vg();
-				$snapshot_remote = $vg_remote->get_lv_by_name($snapshot);
+				$snapshot_remote = $pool_remote->get_lv_by_name($snapshot);
 				$ll_dev_remote = $snapshot_remote->snapshot(name => $name);
 			}
 
@@ -329,8 +328,9 @@ sub drbd_add
 			}
 			else {
 				$drbd_local->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
-				$drbd_remote->waitfor(pdsk => 'Inconsistent', disk => 'Inconsistent', cstate => 'Connected');
 				$drbd_local->new_current_uuid();
+
+				$drbd_remote->waitfor(pdsk => 'UpToDate', disk => 'UpToDate', cstate => 'Connected');
 			}
 
 			# Revert any settings to those specified by the config.
@@ -390,7 +390,6 @@ sub drbd_import
 	}
 
 	my $pool_local = $self->get_pool($opts->{local_pool});
-	my $vg_local = $pool_local->get_vg();
 	my $req_remote = ZHive::API::Request->new(host => $remote_host);
 	my $drbd_list = $req_remote->add('ZHive::Device::Disk::DRBD')->list(name => \@drbd_names);
 
@@ -419,10 +418,7 @@ sub drbd_import
 			next;
 		}
 
-		my ($ll_dev_local) = eval {
-			ZHive::Device::Disk::DM::LVM::LV->list(
-				lv_name => [$name], vg_name => [$vg_local->get_name()]);
-		};
+		my $ll_dev_local = $pool_local->get_lv_by_name($name);
 
 		my $ll_dev_exists;
 		if ($ll_dev_local) {
@@ -636,11 +632,11 @@ sub drbd_revert
 			$self->throw("Cannot revert $name because it is primary.");
 		}
 
-		# TODO: Somehow assert that $lv_local is defined before issuing the rename.
-		my $lv_local = $req_local->add('ZHive::Device::Disk::DM::LVM::LV')->list(snap_name => $name, %lv_list_opts);
-
 		my $drbd_local = $req_local->add($drbd);
 		my $ll_dev_local = $drbd_local->get_ll_dev();
+
+		# TODO: Somehow assert that $lv_local is defined before issuing the rename.
+		my $lv_local = $ll_dev_local->get_snapshots(%lv_list_opts);
 
 		$drbd_local->down();
 
@@ -661,10 +657,11 @@ sub drbd_revert
 			$drbd_remote->down();
 
 			$ll_dev_remote = $drbd_remote->get_ll_dev();
+			$lv_remote = $ll_dev_remote->get_snapshots(%lv_list_opts);
+
 			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
 			$ll_dev_remote->deactivate();
 
-			$lv_remote = $req_remote{$remote_host}->add('ZHive::Device::Disk::DM::LVM::LV')->list(snap_name => $name, %lv_list_opts);
 			$lv_remote->snapshot(setactivationskip => 'n', name => $name);
 
 			$drbd_remote->up_noconnect();
@@ -1737,7 +1734,7 @@ sub vm_device_media
 {
 	my ($self, $opts, $vm_name, @match_filters) = @_;
 
-	my ($vm) = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->list(name => [$vm_name]);
 
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
@@ -1811,7 +1808,7 @@ sub vm_device_update
 {
 	my ($self, $opts, $vm_name, @filter) = @_;
 
-	my ($vm) = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->list(name => [$vm_name]);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
@@ -1878,7 +1875,7 @@ sub vm_config
 {
 	my ($self, $opts, $vm_name) = @_;
 
-	my ($vm) = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->list(name => [$vm_name]);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}

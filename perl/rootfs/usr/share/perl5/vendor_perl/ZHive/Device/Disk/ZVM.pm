@@ -139,10 +139,6 @@ sub get_device
 		$sth2->execute($segment->{id});
 
 		while (my $arg = $sth2->fetchrow_hashref()) {
-			if ($arg->{is_dev}) {
-				$arg->{value} = ZHive::Device::Disk->detect(path => $arg->{value});
-			}
-
 			push(@{ $segment->{args} }, $arg->{value});
 		}
 		$sth2->finish();
@@ -283,8 +279,8 @@ sub increment_device_meta_value
 
 sub get_devices_by_segment_type
 {
-	my ($self, $type, @devices) = @_;
-	my ($statement, $sth);
+	my ($self, $type) = @_;
+	my ($statement, $sth, @devices);
 
 	my $dbh = $self->dbi();
 
