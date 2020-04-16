@@ -147,7 +147,7 @@ sub dm_reload
 	}
 
 	try {
-		_dmsetup('reload', $self->{name}, '--table', "$offset $length $table");
+		_dmsetup('reload', $self->get_path(), '--table', "$offset $length $table");
 	};
 
 	if (! $is_suspended) {
@@ -167,35 +167,35 @@ sub dm_message
 		$self->throw("$self->{path} is inactive, cannot send message '$message'");
 	}
 
-	return _dmsetup('message', $self->{name}, $sector, $message);
+	return _dmsetup('message', $self->get_path(), $sector, $message);
 }
 
 sub dm_remove
 {
 	my $self = shift;
 
-	return _dmsetup('remove', $self->{name});
+	return _dmsetup('remove', $self->get_path());
 }
 
 sub dm_resume
 {
 	my $self = shift;
 
-	return _dmsetup('resume', $self->{name});
+	return _dmsetup('resume', $self->get_path());
 }
 
 sub dm_suspend
 {
 	my $self = shift;
 
-	return _dmsetup('suspend', $self->{name});
+	return _dmsetup('suspend', $self->get_path());
 }
 
 sub dm_status
 {
 	my $self = shift;
 
-	return _dmsetup('status', $self->{name});
+	return _dmsetup('status', $self->get_path());
 }
 
 sub dm_table

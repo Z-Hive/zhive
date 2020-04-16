@@ -36,23 +36,20 @@ sub _class_vars
 
 sub _class_vars_required
 {
-	return [ qw/name size pool_vol dev_id/ ];
+	return [ qw/name size dev_id/ ];
 }
 
 sub new
 {
-	my $class = shift;
-	my %args = @_;
+	my ($class, %args) = @_;
 
-	my @table;
-	if (defined($args{name}) && ! defined($args{pool_vol})) {
-		@table = ZHive::Device::Disk::DM::dm_table($args{name});
+	if (defined($args{name}) && ! defined($args{size})) {
+		my @table = ZHive::Device::Disk::DM::dm_table($args{name});
 		if ($table[0]->[2] ne 'thin') {
 			throw("$args{name} is not a thin object (" . $table[0]->[2] . ")");
 		}
 
 		$args{size}     = $table[0]->[1] << 9;
-		$args{pool_vol} = ZHive::Device::Disk->detect(major_minor => $table[0]->[3]);
 		$args{dev_id}   = $table[0]->[4];
 	}
 

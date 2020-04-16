@@ -40,7 +40,6 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		name		=> 'name_t',
-		pool_vol    => 'ZHive::Device::Disk::ZVM::ThinPool'
 	};
 }
 
@@ -87,7 +86,6 @@ sub new
 	}
 
 	$args{size} = $device->{size};
-	$args{pool_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
 	$args{dev_id} = $device->{segments}[0]->{args}[1];
 
 	return $class->SUPER::new(%args);
@@ -153,7 +151,7 @@ sub list
 	}
 
 	foreach my $key (keys(%$thins)) {
-		$thins->{$key}->{active} = (-b "/dev/mapper/" . $thins->{$key}->{name}) ? 1 : 0;
+		$thins->{$key}->{active} = (-b "/dev/zvm/" . $thins->{$key}->{name}) ? 1 : 0;
 		$thins->{$key}->{pool} = $thins->{$key}->{segments}->[0]->{args}->[0];
 		$thins->{$key}->{pool} =~ s!^/.*/!!g;
 	}
@@ -192,7 +190,17 @@ sub activate
 
 	return 1 if $self->is_active();
 
-	$self->SUPER::activate();
+	if (! -d '/dev/zvm') {
+		mkdir('/dev/zvm');
+	}
+
+	my $name = $self->get_name();
+	my $pool = $self->get_pool();
+	ZHive::Device::Disk::DM::dm_create('zvm-' . $self->get_name(),
+		[ 0, $self->get_size() >> 9,
+		'thin', $pool->get_path(), $self->get_dev_id() ]);
+
+	symlink("/dev/mapper/zvm-$name", "/dev/zvm/$name");
 
 	if (! $opts{skip_update}) {
 		my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -214,6 +222,7 @@ sub deactivate
 	return 1 if ! $self->is_active();
 
 	$self->SUPER::deactivate();
+	unlink('/dev/zvm/' . $self->get_name());
 
 	if (! $opts{skip_update}) {
 		my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -311,14 +320,21 @@ sub rename
 
 	my $orig_name = $self->get_name();
 	my $new_name = $args{name};
-	if (!defined($new_name)) {
+	if (! defined($new_name)) {
 		$new_name = ZHive::Device::Disk::_snapshot_name(name => $orig_name, %args);
 	}
 	elsif (defined($args{tag}) || defined($args{date})) {
 		$self->throw("You cannot pass a name with a date and tag since name overrides the name.");
 	}
 
-	$self->SUPER::rename($new_name);
+	if ($self->is_active()) {
+		ZHive::Device::Disk::DM::_dmsetup('rename', "zvm-$orig_name", "zvm-$new_name");
+		unlink("/dev/zvm/$orig_name");
+		symlink("/dev/mapper/zvm-$new_name", "/dev/zvm/$new_name");
+	}
+
+	$self->{name} = $new_name;
+	$self->{path} = "/dev/zvm/$new_name";
 
 	my $zvm = ZHive::Device::Disk::ZVM->new();
 	my $device = $zvm->get_device($orig_name);
@@ -412,6 +428,27 @@ sub get_dev_id
 	};
 
 	return $self->{dev_id};
+}
+
+sub get_pool
+{
+	my $self = shift;
+
+	return $self->{pool_vol} if $self->{pool_vol};
+
+	my $zvm = ZHive::Device::Disk::ZVM->new();
+	my $device = $zvm->get_device($self->get_name());
+
+	return $self->{pool_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
+}
+
+sub get_path
+{
+	my $self = shift;
+
+	$self->{path} //= '/dev/zvm/' . $self->get_name();
+
+	return $self->{path};
 }
 
 sub get_snapshots

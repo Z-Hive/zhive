@@ -327,6 +327,7 @@ sub detect_class
 
 	if (defined($subclass)) {
 		if ($subclass eq 'thin') {
+			$args{path} = "/dev/zvm/$args{name}";
 			return "${class}::Thin";
 		}
 		elsif ($subclass eq 'thin-pool') {
