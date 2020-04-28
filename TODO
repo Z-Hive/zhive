@@ -55,6 +55,35 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* zvm bash script
+
+add
+	--table size:
+	remove
+	resize
+	activate
+	deactivate
+	rename
+	snapshot
+
+
+	0 4194304 dm-sometarget 253:134 253:135 128 0 0
+	4194304 100 dm-sometarget 253:134 253:135 128 0 0
+
+
+	0 35258368 linear 8:48 65920
+	35258368 35258368 linear 8:32 65920
+	70516736 17694720 linear 8:16 17694976
+	88211456 17694720 linear 8:16 256
+
+	--target '10M:linear /dev/sdc 65920'
+	--target '/dev/sdb4:linearfoo /dev/sdb4 /dev/sdb3 65920' # use whole device length, implicit size from device
+	--target '3G:linear /dev/sda 17694976'
+	--target 'linear /dev/sda 256'
+
+	length can be omitted if only one disk exists in the table, or it can be specified by /dev/foo or like 1G
+
+
 * Refactor try/catch
 * *-revert allow passing full snapshot string
 	* Check behavior two VGs have the same snapshot name
