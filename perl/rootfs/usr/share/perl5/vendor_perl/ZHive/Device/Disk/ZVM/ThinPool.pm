@@ -96,8 +96,8 @@ sub new
 		throw("$args{name} is not a ZHive::Device::Disk::ZVM::ThinPool object.");
 	}
 
-	$args{data_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
-	$args{meta_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[1]);
+	$args{meta_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
+	$args{data_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[1]);
 	$args{blocksize} = $device->{segments}[0]->{args}[2];
 	$args{low_water_mark} = $device->{segments}[0]->{args}[3];
 
@@ -150,8 +150,8 @@ sub create
 				sector_end => $device_size >> 9,
 				dm_target => 'thin-pool',
 				args => [
-					$args{data_vol},
 					$args{meta_vol},
+					$args{data_vol},
 					$args{blocksize},
 					$args{low_water_mark}
 				]
@@ -164,7 +164,7 @@ sub create
 
 	if ($zvm->insert_device(\%device)) {
 		my $thinp = ZHive::Device::Disk::DM::thinpool->new(
-			name => $args{name},
+			name => 'zvm-' . $args{name},
 			meta_vol => $args{meta_vol},
 			data_vol => $args{data_vol},
 			blocksize => $args{blocksize}
@@ -172,6 +172,7 @@ sub create
 
 		if ($thinp->create()) {
 			$zvm->commit();
+			symlink("/dev/mapper/zvm-$args{name}", "/dev/zvm/$args{name}");
 		}
 		else {
 			throw("Failed to create thin-pool device");
@@ -284,7 +285,7 @@ sub lvcreate
 	
 	my $lv = ZHive::Device::Disk::ZVM::Thin->new(name => $args{name});
 
-	$lv->activate() if $args{activate};
+	$lv->activate(skip_update => 1) if $args{activate};
 
 	return $lv;
 }
@@ -363,6 +364,16 @@ sub list
 		throw("Missing filters");
 	}
 
+	if (defined($filters{path})) {
+		foreach my $path (@{ $filters{path} }) {
+			next unless $path =~ m!^/dev/zvm/!;
+			my $name = $path;
+			$name =~ s!.*/!!;
+			push(@{ $filters{name} }, $name);
+		}
+		delete($filters{path});
+	}
+
 	my $base_groupdir = ZHive::Config->paths->groups() . 'thinpool';
 
 	my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -433,6 +444,15 @@ sub status
 	return \%status;
 }
 
+sub get_path
+{
+	my $self = shift;
+
+	$self->{path} //= '/dev/zvm/' . $self->get_name();
+
+	return $self->{path};
+}
+
 sub get_lv_by_name
 {
 	my ($self, $name) = @_;
@@ -460,6 +480,13 @@ sub get_next_dev_id
 	return $meta->{next_dev_id};
 }
 
+sub get_dm_name
+{
+	my $self = shift;
+
+	return 'zvm-' . $self->get_name();
+}
+
 sub get_data_vol
 {
 	my $self = shift;
@@ -478,19 +505,13 @@ sub activate
 {
 	my $self = shift;
 
-	if (! $self->is_active()) {
-		$self->SUPER::activate();
-	}
+	return 1 if $self->is_active();
 
-	my @volumes = ZHive::Device::Disk::ZVM::Thin->list(
-		pool => [ $self->get_name() ],
-		active => [ 0 ],
-		activate => [ 1 ]
-	);
+	$self->SUPER::activate();
 
-	foreach my $volume (@volumes) {
-		$volume->activate(skip_update => 1);
-	}
+	# Udev handles symlinking to /dev/zvm, so call udevadm settle to
+	# be sure it's available.
+	system(qw/udevadm settle/);
 
 	return 1;
 }

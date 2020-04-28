@@ -39,8 +39,8 @@ our $global_config = {
 	api => {
 		hosts 					=> [],
 	},
-	lvm =>  {
-		pool_default			=> undef,
+	pool =>  {
+		default					=> undef,
 	},
 	dm => {
 		sqlite					=> '/var/lib/zhive/dm-thin.sqlite',
@@ -353,7 +353,7 @@ ZHive::Config - Manage ZHive's configuration
 
     use ZHive::Config;
 
-    my $default_pool = ZHive::Config->lvm->pool_default();
+    my $default_pool = ZHive::Config->pool->default();
 
 =head2 Parent
 
@@ -368,8 +368,8 @@ L<ZHive::Object>
 The way that ZHive::Config works is by using AUTOLOAD to decend
 ZHive's configuration. Each configuration item is autoloaded as a
 method and can be chained to go deeper in the configuration tree. For
-example, to get { lvm => { pool_default => 'default_pool_name' } },
-you would issue ZHive::Config->lvm->pool_default().
+example, to get { pool => { default => 'default_pool_name' } },
+you would issue ZHive::Config->pool->default().
 
 Currently the configuration tree, including default values, looks likes
 this as a Perl hash, but zhive.conf is respresented in JSON (Note
@@ -378,8 +378,8 @@ that JSON requires escaping '\' as '\\'):
 =begin text
 
 {
-	lvm =>  {
-		pool_default			=> undef,
+	pool =>  {
+		default					=> undef,
 	},
 	dm => {
 		sqlite					=> '/var/lib/zhive/dm-thin.sqlite',

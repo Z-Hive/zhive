@@ -221,7 +221,7 @@ sub get_pubkey_zhive
 		mkdir($key_dir);
 		chown($uid, $gid, $key_dir);
 
-		my $child = fork;
+		my $child = fork();
 		if (!$child) {
 			$< = $> = $uid;
 			$( = $) = $gid;

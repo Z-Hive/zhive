@@ -1,0 +1,12 @@
+ACTION!="change|add", GOTO="zvm_end"
+SUBSYSTEM!="block", GOTO="zvm_end"
+ENV{SYSTEMD_READY}=="?", GOTO="zvm_end"
+
+ENV{PATH}="/usr/local/sbin:/usr/sbin:/usr/local/bin:/usr/bin"
+
+IMPORT{program}="/bin/sh -c '/usr/lib/udev/zvm --get-symlink'"
+ENV{ZVM_SYMLINK}!="", SYMLINK+="$env{ZVM_SYMLINK}"
+
+RUN+="/bin/sh -c '/usr/lib/udev/zvm 2>&1 | /usr/bin/logger -t zvm-udev'"
+
+LABEL="zvm_end"

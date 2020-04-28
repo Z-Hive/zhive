@@ -190,17 +190,11 @@ sub activate
 
 	return 1 if $self->is_active();
 
-	if (! -d '/dev/zvm') {
-		mkdir('/dev/zvm');
-	}
+	$self->SUPER::activate();
 
-	my $name = $self->get_name();
-	my $pool = $self->get_pool();
-	ZHive::Device::Disk::DM::dm_create('zvm-' . $self->get_name(),
-		[ 0, $self->get_size() >> 9,
-		'thin', $pool->get_path(), $self->get_dev_id() ]);
-
-	symlink("/dev/mapper/zvm-$name", "/dev/zvm/$name");
+	# Udev handles symlinking to /dev/zvm, so call udevadm settle to
+	# be sure it's available.
+	system(qw/udevadm settle/);
 
 	if (! $opts{skip_update}) {
 		my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -222,7 +216,6 @@ sub deactivate
 	return 1 if ! $self->is_active();
 
 	$self->SUPER::deactivate();
-	unlink('/dev/zvm/' . $self->get_name());
 
 	if (! $opts{skip_update}) {
 		my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -428,6 +421,13 @@ sub get_dev_id
 	};
 
 	return $self->{dev_id};
+}
+
+sub get_dm_name
+{
+	my $self = shift;
+
+	return 'zvm-' . $self->get_name();
 }
 
 sub get_pool

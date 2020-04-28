@@ -64,6 +64,17 @@ sub list
 		throw("Missing filters");
 	}
 
+	if (defined($filters{path})) {
+		# For some reason, lv_path is empty in the JSON returned
+		# by LVS, so we need to conver to lv_full_name instead.
+		foreach my $path (@{ $filters{path} }) {
+			my $full_name = $path;
+			$full_name =~ s!^/dev/!!;
+			push(@{ $filters{lv_full_name} }, $full_name);
+		}
+		delete($filters{path});
+	}
+
 	my $base_groupdir = ZHive::Config->paths->groups() . '/thinpool';
 	my %fields = map { $_ => 1 }
 		(qw(lv_name vg_name data_percent metadata_percent lv_size lv_metadata_size));

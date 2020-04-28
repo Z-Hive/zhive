@@ -82,6 +82,12 @@ while (1) {
 		my $name = $drbd->{name};
 		my $status = $drbd->status();
 
+		# If there is no status, the DRBD was probably deleted while this script was running.
+		if (! $status) {
+			remove($name);
+			next;
+		}
+
 		# Wait for the ll_dev to become available and give up after $opts{up_timeout} seconds.
 		$up_start_time{$name} //= time();
 		if (! defined($upped{$name}) && $status->{cstate} eq 'Unconfigured') {

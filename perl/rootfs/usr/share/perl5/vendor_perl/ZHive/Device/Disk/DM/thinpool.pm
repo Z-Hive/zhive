@@ -90,7 +90,7 @@ sub activate
 	my @features = $self->get_features();
 	my $num_features = @features;
 
-	return ZHive::Device::Disk::DM::dm_create($self->get_name(),
+	return ZHive::Device::Disk::DM::dm_create($self->get_dm_name(),
 		[ 0, $data_vol->getsz(),"thin-pool",
 		$meta_vol->get_path(), $data_vol->get_path(),
 		$self->get_blocksize(), $self->get_low_water_mark(),

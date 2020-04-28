@@ -1,0 +1,100 @@
+#!/usr/bin/perl
+
+use ZHive::Exception;
+use ZHive::Device::Disk::DM;
+use ZHive::Device::Disk::ZVM;
+
+use Getopt::Long qw(:config bundling);
+
+$ZHive::Exception::DEBUG = 3;
+
+use strict;
+use warnings;
+
+my %opts;
+GetOptions(
+	"get-symlink"	=> \$opts{symlink},
+);
+
+# For some reason the check in the udev script is not working, so check
+# here. If it is defined, the device is being removed, not added.
+if (defined($ENV{SYSTEMD_READY})) {
+	exit 0;
+}
+
+my $dm_name = $ENV{DM_NAME};
+
+my $zvm;
+
+try {
+	$zvm = ZHive::Device::Disk::ZVM->new();
+};
+catch {
+	print STDERR "Could not open ZVM database when processing $ENV{DEVNAME}\n$@";
+	exit 1;
+};
+
+
+if (defined($dm_name) && $dm_name =~ m!^zvm-(.+)$!) {
+	my $name = $1;
+	if ($zvm->get_device($name)) {
+		if ($opts{symlink}) {
+			print "ZVM_SYMLINK=zvm/$name\n";
+			exit 0;
+		}
+	}
+}
+
+$ENV{DEVLINKS} .= ' ' . $ENV{DEVNAME};
+
+my @devices;
+foreach my $path (split(' ', $ENV{DEVLINKS})) {
+	push(@devices, $zvm->get_dependant_devices($path));
+}
+
+if (! @devices) {
+	exit 0;
+}
+
+# Spawn a child to activate dependant volumes and then exit
+# If udev times out and kills this process, we may need to
+# proceed as a grandchild.
+my $cpid = fork();
+if (! defined($cpid)) {
+	print STDERR "Failed to spawn child\n";
+	exit 1;
+}
+
+if ($cpid > 0) {
+	exit 0;
+}
+
+foreach my $device (@devices) {
+	my $name = $device->{name};
+
+	next if -b "/dev/zvm/$name";
+	next unless $device->{activate};
+
+	my $next = 0;
+
+	my @ll_devs = $zvm->get_device_args($name);
+	foreach my $ll_dev (@ll_devs) {
+		if (! -b $ll_dev) {
+			$next = 1;
+			last;
+		}
+	}
+	next if $next;
+
+	# activate device
+	my @table = $zvm->generate_dm_table($device);
+	try {
+		ZHive::Device::Disk::DM::dm_create("zvm-$name", @table);
+	};
+	catch {
+		print STDERR "Unable to activate $name\n";
+		print STDERR $@;
+	};
+}
+
+exit 0;

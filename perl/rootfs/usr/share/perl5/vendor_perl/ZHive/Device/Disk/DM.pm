@@ -62,7 +62,7 @@ sub rename
 	my ($self, $new_name) = @_;
 
 	if ($self->is_active()) {
-		_dmsetup('rename', $self->get_name(), $new_name);
+		_dmsetup('rename', $self->get_dm_name(), $new_name);
 	}
 
 	$self->{name} = $new_name;
@@ -71,11 +71,18 @@ sub rename
 	return 1;
 }
 
+sub get_dm_name
+{
+	my $self = shift;
+
+	return $self->get_name();
+}
+
 sub get_path
 {
 	my $self = shift;
 
-	return $self->{path} //= "/dev/mapper/$self->{name}";
+	return $self->{path} //= '/dev/mapper/' . $self->get_dm_name();
 }
 
 sub get_options

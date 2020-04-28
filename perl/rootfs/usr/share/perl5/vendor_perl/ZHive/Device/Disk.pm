@@ -210,6 +210,8 @@ sub _detect_path
 
 	# Detect device paths for device mapper targets. This will extend to other
 	# possible majors in the future.
+	# TODO: Consider parsing /proc/devices to get device majors
+	# because some may have multiple majors such as DM.
 	if ($args{major} == 253) {
 		if (! defined($args{major}) || ! defined($args{minor})) {
 			throw("You must specific both a major and a minor");
@@ -237,6 +239,8 @@ sub detect_class
 
 # TODO: Caching could be implemented for both lvs and dmsetup since both will return
 # all volumes at once.
+# TODO: Consider parsing /proc/devices to get device majors because some
+# may have multiple majors such as DM.
 sub _detect_class
 {
 	my %args = @_;
@@ -275,8 +279,9 @@ sub _detect_class
 		# Move out of DM
 		$class //= ZHive::Device::Disk::DM::LVM->detect_class(%args);
 		$class //= ZHive::Device::Disk::DM->detect_class(%args);
-		$class //= 'ZHive::Device::Disk';
 	}
+
+	$class //= 'ZHive::Device::Disk';
 
 	return $class;
 }

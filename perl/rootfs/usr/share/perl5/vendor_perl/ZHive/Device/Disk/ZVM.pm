@@ -298,6 +298,48 @@ sub get_devices_by_segment_type
 	return @devices;
 }
 
+sub get_dependant_devices
+{
+	my ($self, $path) = @_;
+	my ($statement, $sth, @devices);
+
+	my $dbh = $self->dbi();
+
+	$statement = "SELECT d.name FROM devices d, dm_segments s, dm_segment_args a";
+	$statement .= " WHERE s.device_id = d.id AND s.id = a.dm_segment_id";
+	$statement .= " AND a.is_dev = 1 AND a.value = ?";
+
+	$sth = $dbh->prepare($statement);
+	$sth->execute($path);
+
+	while (my $row = $sth->fetchrow_hashref()) {
+		push(@devices, $self->get_device($row->{name}));
+	}
+
+	return @devices;
+}
+
+sub get_device_args
+{
+	my ($self, $name) = @_;
+	my ($statement, $sth, @paths);
+
+	my $dbh = $self->dbi();
+
+	$statement = "SELECT a.value FROM devices d, dm_segments s, dm_segment_args a";
+	$statement .= " WHERE s.device_id = d.id AND s.id = a.dm_segment_id";
+	$statement .= " AND a.is_dev = 1 AND d.name = ?";
+
+	$sth = $dbh->prepare($statement);
+	$sth->execute($name);
+
+	while (my $row = $sth->fetchrow_hashref()) {
+		push(@paths, $row->{value});
+	}
+
+	return @paths;
+}
+
 sub detect_class
 {
 	my ($class, %args) = @_;
@@ -339,6 +381,23 @@ sub detect_class
 	}
 
 	return undef;
+}
+
+sub generate_dm_table
+{
+	my ($self, $device) = @_;
+
+	my @table;
+	foreach my $segment (@{ $device->{segments} }) {
+		push(@table, [
+			$segment->{sector_start},
+			$segment->{sector_end},
+			$self->get_dm_target($segment->{dm_target_id}),
+			@{ $segment->{args} }
+		]);
+	}
+
+	return @table;
 }
 
 sub get_device_id
@@ -390,6 +449,23 @@ sub get_device_type_id
 	return $row->{id};
 }
 
+sub get_dm_target
+{
+	my ($self, $target_id) = @_;
+
+	my $dbh = dbi();
+
+	my $query = "SELECT name FROM dm_targets WHERE id = ?";
+	my $sth = $dbh->prepare($query);
+
+	$sth->execute($target_id);
+	my $row = $sth->fetchrow_hashref();
+	$sth->finish();
+
+	return undef unless defined($row);
+	return $row->{name};
+}
+
 sub get_dm_target_id
 {
 	my ($self, $target) = @_;
@@ -413,8 +489,12 @@ sub dbi
 	return $dbh if defined $dbh;
 
 	my $dbfile = ZHive::Config->dm->sqlite();
-	$dbh = DBI->connect("dbi:SQLite:dbname=$dbfile","","");
-	_init_db($dbh);
+	$dbh = DBI->connect("dbi:SQLite:dbname=$dbfile","","")
+		or throw("Failed to open ZVM database: $!");
+
+	if (! -s $dbfile) {
+		_init_db($dbh);
+	}
 
 	return $dbh;
 }

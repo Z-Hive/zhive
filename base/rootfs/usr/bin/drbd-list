@@ -57,7 +57,12 @@ if (! @ARGV) {
 
 push(@{ $filter_opts{name} }, @ARGV);
 
-my @drbds = ZHive::Device::Disk::DRBD->list({ validate_filters => 1 }, %filter_opts);
+my %list_opts;
+if (! $opts{quiet}) {
+	$list_opts{validate_filters} = 1;
+}
+
+my @drbds = ZHive::Device::Disk::DRBD->list(\%list_opts, %filter_opts);
 
 if (!@drbds) {
 	exit 1;

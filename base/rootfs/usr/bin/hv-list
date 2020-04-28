@@ -53,7 +53,12 @@ if (!defined($ARGV[0])) {
 
 push(@{ $filter_opts{name} }, @ARGV);
 
-my @hvs = ZHive::HV->list({ validate_filters => 1 }, %filter_opts);
+my %list_opts;
+if (! $opts{quiet}) {
+	$list_opts{validate_filters} = 1;
+}
+
+my @hvs = ZHive::HV->list(\%list_opts, %filter_opts);
 
 if (!@hvs) {
 	exit 1;

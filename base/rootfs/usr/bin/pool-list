@@ -30,12 +30,13 @@ use JSON;
 
 my (%opts, %filter_opts);
 GetOptions(
-	"json"			=> \$opts{json},
+	"json"		=> \$opts{json},
+	"quiet|q"	=> \$opts{quiet},
 
 	"vg|g=s"	=> \@{ $filter_opts{vg_name} },
 
-	"help|h"		=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
-	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
+	"help|h"	=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
+	"debug|D"	=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if (! @ARGV) {
@@ -47,11 +48,23 @@ my $num_vg_names = scalar(@{ $filter_opts{vg_name} });
 
 push(@{ $filter_opts{name} }, @ARGV);
 
-my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list({ validate_filters => 1 }, %filter_opts);
+my %list_opts;
+if (! $opts{quiet}) {
+	$list_opts{validate_filters} = 1;
+}
+
+my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(\%list_opts, %filter_opts);
 
 if ($num_vg_names == 0) {
 	delete($filter_opts{vg_name});
-	push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list({ validate_filters => 1 }, %filter_opts));
+	push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list(\%list_opts, %filter_opts));
+}
+
+if (!@pools) {
+	exit 1;
+}
+elsif ($opts{quiet}) {
+	exit 0;
 }
 
 if ($opts{json}) {
@@ -119,6 +132,7 @@ defined here:
                 ZVM thinpools since VGs are not applicable to ZVM.
 
   --json        List all pools as json.
+  --quiet|-q    Omits output
 
   --help|-h     Print this help menu.
 

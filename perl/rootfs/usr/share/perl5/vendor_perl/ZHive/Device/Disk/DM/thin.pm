@@ -64,7 +64,7 @@ sub activate
 
 	my $pool = $self->get_pool();
 
-	return ZHive::Device::Disk::DM::dm_create($self->get_name(),
+	return ZHive::Device::Disk::DM::dm_create($self->get_dm_name(),
 		[ 0, $self->get_size() >> 9,
 		'thin', $pool->get_path(), $self->get_dev_id() ]);
 }

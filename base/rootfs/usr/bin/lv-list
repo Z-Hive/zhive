@@ -71,8 +71,18 @@ if ($exclude_newest &&
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-$list_opts{lv_name} = \@ARGV;
-my @lvs = ZHive::Device::Disk::DM::LVM::LV->list({ validate_filters => 1 }, %list_opts);
+push(@{ $list_opts{lv_name} }, @ARGV);
+
+my %filter_opts;
+if (! $quiet) {
+	$filter_opts{validate_filters} = 1;
+}
+
+my @lvs = ZHive::Device::Disk::DM::LVM::LV->list(\%filter_opts, %list_opts);
+
+if (! @lvs) {
+	exit 1;
+}
 
 if ($orphans) {
 	@lvs = get_orphans(@lvs);

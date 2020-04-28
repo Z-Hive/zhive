@@ -98,30 +98,17 @@ sub semaphore_init
 
 sub get_pools
 {
-	my ($self, $pool_name) = @_;
+	my ($self, $pool_path) = @_;
 
-	my %args;
-	if (defined($pool_name)) {
-		if ($pool_name =~ m!/!) {
-			$args{lv_full_name} = [ $pool_name ];
-			$pool_name =~ s!^[^/]+/!!;
-		}
-		else {
-			$args{lv_name} = [ $pool_name ];
-		}
-	}
-	else {
-		$args{lv_name} = ['@all'];
-		$pool_name = '@all';
-	}
+	$pool_path //= '@all';
 
 	my @pools = (
-		ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(%args),
-		ZHive::Device::Disk::ZVM::ThinPool->list(name => [$pool_name])
+		ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(path => [$pool_path]),
+		ZHive::Device::Disk::ZVM::ThinPool->list(path => [$pool_path])
 	);
 
 	if (! @pools) {
-		$self->throw("Failed to find any thinpool.");
+		$self->throw("Failed to find any thinpool for '$pool_path'.");
 	}
 
 	return @pools;
@@ -129,13 +116,13 @@ sub get_pools
 
 sub get_pool
 {
-	my ($self, $pool_name) = @_;
+	my ($self, $pool_path) = @_;
 
-	$pool_name //= ZHive::Config->lvm->pool_default;
+	$pool_path //= ZHive::Config->pool->default;
 
-	my @pools = $self->get_pools($pool_name);
+	my @pools = $self->get_pools($pool_path);
 	if (@pools > 1) {
-		$self->throw("More than one pool found. You must pass \$pool_name or configure lvm:pool_default in /etc/zhive/zhive.conf", data => \@pools);
+		$self->throw("More than one pool found. You must pass \$pool_name or configure pool:default in /etc/zhive/zhive.conf", data => \@pools);
 	}
 
 	return $pools[0];
