@@ -55,6 +55,14 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+backports:
+	drbd delay start while remote primary
+	drbd-add drbd->waitfor fix
+
+* Add to spec:
+	%changelog
+	%(git log --format="* %cd %aN%n- (%h) %s%d%n" --date=local | sed -r 's/[0-9]+:[0-9]+:[0-9]+ //')
+
 * zvm bash script
 
 add
@@ -82,6 +90,13 @@ add
 	--target 'linear /dev/sda 256'
 
 	length can be omitted if only one disk exists in the table, or it can be specified by /dev/foo or like 1G
+
+zv bash script
+	zv pool add --parent /dev/vg --name pool0 --size 1t --meta-size 1g --volume-manager zvm
+	zv pool add --parent /dev/vg --name pool0 --size 1t --meta-size 1g --volume-manager lvm
+	zv pool add --parent /dev/zvm/pool1 --name pool0 --size 1t --meta-size 1g --volume-manager zvm
+
+	Add detect support for VGs, --parent will call detect on path
 
 
 * Refactor try/catch
@@ -410,6 +425,9 @@ ocf:
 
 
 ===== Future =====
+	* Use nbdkit to pass nbd ISOs to a guest over HTTP:
+		* implement w/ mojo and track sessions? 
+		* https://github.com/libguestfs/nbdkit/blob/master/plugins/perl/example.pl
 	* Write GPG a pinentry that can take the password from an alternate source and proxy it to the agent for things like entering a password through a web UI.
 		* exec socat -v STDIO exec:/usr/bin/pinentry-curses.bin 2> /tmp/trace.log
 	* On migrate, balloon the machines evenly if they are above a memory over-commit threshold
