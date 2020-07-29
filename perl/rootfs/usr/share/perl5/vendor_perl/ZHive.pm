@@ -130,6 +130,107 @@ sub get_pool
 
 
 ################################################################################
+### LV Methods #################################################################
+################################################################################
+
+sub lv_list
+{
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my $type = delete($opts->{type});
+	$type //= 'all';
+	$type = lc($type);
+	_validate_list_type($type);
+
+	my %filters = @args;
+	_validate_list_filters(%filters);
+
+	my @lvs;
+
+	if ($type eq 'all' || $type eq 'lvm') {
+		push(@lvs, ZHive::Device::Disk::DM::LVM::LV->list($opts, %filters));
+	}
+
+	if ($type eq 'all' || $type eq 'zvm') {
+		push(@lvs, ZHive::Device::Disk::ZVM::Thin->list($opts, %filters));
+	}
+
+	return @lvs;
+}
+
+sub lv_add
+{
+	my ($self, @lvs) = @_;
+
+	my $opts = {};
+	if (ref($lvs[0]) eq 'HASH') {
+		$opts = shift(@lvs);
+	}
+
+	return () if ! @lvs;
+
+	my $type = delete($opts->{type});
+
+	if ($type eq 'lvm') {
+	}
+	elsif ($type eq 'lvm-thin') {
+	}
+	elsif ($type = 'zvm') {
+	}
+	else {
+		$self->throw("Unsupported type '$type'");
+	}
+
+	return 1;
+}
+
+sub _validate_list_filters
+{
+	my %filters = @_;
+
+	my %valid_filters = (
+		name => 1,
+		path => 1,
+		snap_date => 1,
+		snap_date_max => 1,
+		snap_date_min => 1,
+		snap_name => 1,
+		snap_tag => 1
+	);
+
+	foreach my $key (keys(%filters)) {
+		if (! $valid_filters{$key}) {
+			throw("Invalid list filter '$key'");
+		}
+	}
+
+	return 1;
+}
+
+sub _validate_list_type
+{
+	my $type = shift;
+
+	my %valid_types = (
+		all => 1,
+		lvm => 1,
+		zvm => 1
+	);
+
+	if (! $valid_types{$type}) {
+		throw("Invalid LV type '$type'");
+	}
+
+	return 1;
+}
+
+
+################################################################################
 ### Libvirt Methods ############################################################
 ################################################################################
 
@@ -169,7 +270,7 @@ sub drbd_add
 		$opts = shift(@drbds);
 	}
 
-	return () if !@drbds;
+	return () if ! @drbds;
 
 	if ($opts->{local_only} && $opts->{remote_host}) {
 		$self->throw("You cannot specify remote_host with local_only.");

@@ -19,26 +19,27 @@
 use strict;
 use warnings;
 
+use ZHive;
 use ZHive::Date::Partial;
 use ZHive::Device::Disk;
-use ZHive::Device::Disk::DM::LVM::LV;
 use ZHive::VM::Snapshot;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 use Sys::Hostname;
 
-my %list_opts;
+my (%filter_opts, %list_opts);
 my ($quiet, $exclude_newest, $show_all, $orphans);
+
 GetOptions(
+	"type=s"			=> \$filter_opts{type},
+	"path|p=s"			=> \@{ $list_opts{path} },
 	"snap-name|n=s"		=> \$list_opts{snap_name},
 	"snap-tag|t=s"		=> \$list_opts{snap_tag},
 	"snap-date|d=s"		=> sub { $list_opts{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
 	"snap-date-min|m=s"	=> sub { $list_opts{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
 	"snap-date-max|M=s"	=> sub { $list_opts{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
 	"within|w=s"		=> sub { $list_opts{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
-
-	"vg|v=s"			=> \@{ $list_opts{vg_name} },
 
 	"exclude-newest|e=i"	=> \$exclude_newest,
 	"orphans|o"			=> \$orphans,
@@ -71,14 +72,13 @@ if ($exclude_newest &&
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-push(@{ $list_opts{lv_name} }, @ARGV);
+push(@{ $list_opts{name} }, @ARGV);
 
-my %filter_opts;
 if (! $quiet) {
 	$filter_opts{validate_filters} = 1;
 }
 
-my @lvs = ZHive::Device::Disk::DM::LVM::LV->list(\%filter_opts, %list_opts);
+my @lvs = ZHive->lv_list(\%filter_opts, %list_opts);
 
 if (! @lvs) {
 	exit 1;
@@ -100,7 +100,7 @@ if ($exclude_newest) {
 			pop(@{ $h{$name} });
 		}
 	}
-	@lvs = sort { $a->get_name() cmp $b->get_name() } map { @$_ } values(%h);
+	@lvs = map { @$_ } values(%h);
 }
 
 if (! @lvs) {
@@ -110,8 +110,10 @@ elsif ($quiet) {
 	exit 0;
 }
 
+@lvs = sort { $a->get_path() cmp $b->get_path() } @lvs;
+
 foreach my $lv (@lvs) {
-	print $lv->get_vg()->get_name() . "/" . $lv->get_name() . "\n";
+	print $lv->get_path() . "\n";
 }
 
 exit 0;
@@ -200,13 +202,16 @@ groups are defined here:
 
 =head2 Optional:
 
+  --type             <type>  Type of LV to list.
+  --path|-p          <path>  Path of LV to list. Can be specified multiple
+                             times.
+
   --snap-name|-n     <name>  List the snapshots for the LV <name>.
   --snap-tag|-t       <tag>  Tag of snapshots to list.
   --snap-date|-d     <date>  Date of snapshots to list.
-  --snap-date-min|-m <date>  Minimum date of snapshots to list.
-  --snap-date-max|-M <date>  Maximum date of snapshots to list.
+  --snap-date-min|-m <date>  Minimum date of snapshots to include for list.
+  --snap-date-max|-M <date>  Maximum date of snapshots to include for list.
   --within|-w     <seconds>  Sets --date-min to <seconds> ago.
-  --vg|-v              <vg>  List all LVs in the volume group <vg>.
   --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
   --orphans|-o               Only list LVs that are not in a VM snapshot.
   --quiet|-q                 Supress output on success.

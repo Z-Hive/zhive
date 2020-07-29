@@ -450,8 +450,8 @@ sub _name_filter
 		if ($i ne '@all' && $i =~ m!^@(\w+)$!) {
 			_name_filter($1, $groupdir, $_list, $_seen, @_stack, $i);
 		}
-		# Recurse negated groups and add negated members to the list
-		elsif ($i =~ m!^\^@(\w+)$!) {
+		# Recurse negated groups except for ^@all and add negated members to the list
+		elsif ($i ne '^@all' && $i =~ m!^\^@(\w+)$!) {
 			foreach my $m (_name_filter($1, $groupdir, {}, $_seen, @_stack, $i)) {
 				# If the group is being negated and it includes a negated member,
 				# then treat the member as if it was never part of that group.

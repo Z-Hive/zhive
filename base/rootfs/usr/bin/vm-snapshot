@@ -194,8 +194,8 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
                              deletion to continue without --tag.
   --name|-n           <name> Name of the VM for which to list/delete
                              snapshots.
-  --date-min|-m       <date> Early snapshot date to list/delete.
-  --date-max|-M       <date> Latest snapshot date to list/delete.
+  --date-min|-m       <date> Early snapshot date to include for list/delete.
+  --date-max|-M       <date> Latest snapshot date to include for list/delete.
   --exclude-newest|-e  <num> List/delete all but the newest <num> snapshots.
   --orphans|-o               List/delete snapshots that are missing one or
                              more LV snapshots on this host.

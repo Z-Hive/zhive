@@ -457,6 +457,132 @@ sub sh_status
 	return $drbds;
 }
 
+sub reconnect
+{
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my (%drbds, @drbds, %connect_tries, %up_start_time, %upped, %start_time);
+
+	# Defaults
+	$opts->{parallel}	//= ZHive::Config->limits->drbd_reconnect->parallel();
+	$opts->{max_tries}	//= ZHive::Config->limits->drbd_reconnect->max_tries();
+	$opts->{timeout}	//= ZHive::Config->limits->drbd_reconnect->timeout();
+	$opts->{up_timeout}	//= ZHive::Config->limits->drbd_reconnect->up_timeout();
+
+	local *remove = sub {
+		my $name = shift;
+
+		delete($connect_tries{$name});
+		if ($drbds{outdated}->{$name}) {
+			delete($drbds{outdated}->{$name});
+		}
+		if ($drbds{other}->{$name}) {
+			delete($drbds{other}->{$name});
+		}
+	};
+
+	my $z = ZHive->new();
+
+	$drbds{outdated} = {
+		map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
+					name	=> \@args,
+					cstate	=> ['^/connect/'],
+					disk	=> ['Outdated']
+			)
+	};
+	$drbds{other} = {
+		map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
+					name	=> \@args,
+					cstate	=> ['^/connect/'],
+					disk	=> ['^Outdated']
+				)
+	};
+
+	open(my $event, "drbdsetup events |");
+	my $s = IO::Select->new();
+	$s->add($event);
+
+	while (1) {
+		@drbds = ();
+		push(@drbds, values(%{ $drbds{outdated} }));
+		push(@drbds, values(%{ $drbds{other} }));
+		last if (!@drbds);
+
+		while ($s->can_read(0)) {
+			<$event>;
+		}
+
+		foreach my $drbd (@drbds) {
+			my $name = $drbd->{name};
+			my $status = $drbd->status();
+
+			# If there is no status, the DRBD was probably deleted while this script was running.
+			if (! $status) {
+				remove($name);
+				next;
+			}
+
+			# Wait for the ll_dev to become available and give up after $opts->{up_timeout} seconds.
+			$up_start_time{$name} //= time();
+			if (! defined($upped{$name}) && $status->{cstate} eq 'Unconfigured') {
+				if ((time() - $up_start_time{$name}) > $opts->{up_timeout}) {
+					print STDERR "Failed to up $name after $opts->{up_timeout} seconds.\n";
+					remove($name);
+					next;
+				}
+
+				# If the lower level device exists, up the DRBD.
+				if ($drbd->ll_dev_exists()) {
+					$drbd->up_noconnect();
+					$upped{$name} = 1;
+				}
+
+				next;
+			}
+
+			if ($status->{disk} eq 'Diskless') {
+				$drbd->attach();
+			}
+
+			$start_time{$name} //= time();
+			if ($status->{cstate} eq 'StandAlone') {
+				if (defined($connect_tries{$name}) && $connect_tries{$name} >= $opts->{max_tries}) {
+					warn("Attempted to connect $name $opts->{max_tries} times without success.");
+					remove($name);
+				}
+				elsif (scalar(keys(%connect_tries)) < $opts->{parallel}) {
+					$connect_tries{$name}++;
+					$drbd->connect();
+					$start_time{$name} = time();
+				}
+			}
+			elsif ($status->{cstate} eq 'Connected' && "$status->{disk}/$status->{pdsk}" eq 'UpToDate/UpToDate') {
+				remove($name);
+			}
+			elsif ($status->{cstate} eq 'WFConnection' && (time - $start_time{$name}) > $opts->{timeout}) {
+				warn("$name timed out after $opts->{timeout} seconds (no peer connection)");
+				remove($name);
+			}
+			elsif ($status->{disk} eq 'Diskless' && (time - $start_time{$name}) > $opts->{timeout}) {
+				warn("$name timed out after $opts->{timeout} seconds (diskless)");
+				remove($name);
+			}
+		}
+
+		if (keys(%connect_tries)) {
+			IO::Select::select($s, undef, undef, 1);
+		}
+	}
+
+	$s->remove($event);
+	close($event);
+}
+
 sub get_xml_hash
 {
 	my $xml = ZHive::Object::XML->new(xml => _drbdadm('dump-xml'));

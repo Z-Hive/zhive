@@ -111,9 +111,14 @@ sub list
 	my %fields = map { $_ => 1 } (qw(lv_name vg_name lv_layout data_percent lv_size));
 	my @select = ('(lv_layout=linear||lv_layout=sparse)');
 
-	if ($filters{name}) {
+	if (defined($filters{name})) {
 		$filters{lv_name} = $filters{name};
 		delete($filters{name});
+	}
+
+	if (defined($filters{path})) {
+		$filters{lv_path} = $filters{path};
+		delete($filters{path});
 	}
 
 	$fields{$_} = 1 foreach keys(%filters);
@@ -428,9 +433,6 @@ sub get_path
 	my $self = shift;
 
 	my $path = $self->SUPER::get_path();
-	if (! -b $path) {
-		$path = $self->get_mapper_path();
-	}
 
 	return $path;
 }

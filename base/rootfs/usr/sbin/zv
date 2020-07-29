@@ -1,0 +1,874 @@
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of ZHive.
+#
+# ZHive is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# ZHive is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use ZHive;
+use ZHive::Cmd;
+use ZHive::API::Request;
+use ZHive::Common;
+use ZHive::Exception;
+
+use Getopt::Long qw(:config bundling);
+use IO::Select;
+use JSON;
+use Sys::Hostname;
+
+my ($opts, $filter_opts);
+
+# If the script is called from a symlink, resolve the script name and
+# prepend it to ARGV. (e.g. the symlink drbd-list should call zv drbd list)
+my $cmd = $0;
+if ($cmd ne 'zv') {
+	$cmd =~ s!.*/!!;
+	unshift(@ARGV, split(/-/, $cmd));
+}
+
+my $cmds = {
+	help => {
+		section => 'zv',
+	},
+	pool => {
+		add => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+		delete => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+		list => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+	},
+	lv => {
+		add => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+		delete => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+		list => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+		resize => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+		snapshot => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+		revert => {
+			help => {
+				usage	=> [ '' ],
+				args	=> [ '' ],
+				options => {
+					required => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+					optional => [
+						{
+							opt		=> "",
+							arg		=> "",
+							desc	=> ""
+						},
+					],
+				},
+				notes => [
+				],
+			},
+			opts => {
+			},
+			sub => {
+			}
+		},
+	},
+	drbd => {
+		help => {
+			section => 'zv-drbd'
+		},
+		add => {
+			help => {
+				section => 'zv-drbd-add'
+			},
+			opts => {
+				"from-snapshot|S"   => \$opts->{from_snapshot},
+				"size|s=s"          => \$opts->{size},
+				"local-pool|p=s"    => \$opts->{local_pool},
+				"remote-pool|P=s"   => \$opts->{remote_pool},
+				"remote|r=s"        => \$opts->{remote_host},
+				"luks|L"            => sub { throw("--luks not yet implemented"); },
+				"local-only|l"      => \$opts->{local_only}
+			},
+			sub => sub {
+				my $z = ZHive->new();
+				return $z->drbd_add($opts, @ARGV);
+			}
+		},
+		delete => {
+			help => {
+				section => 'zv-drbd-delete',
+			},
+			opts => {
+				"local-only|l" => \$opts->{local},
+			},
+			sub => sub {
+				my $z = ZHive->new();
+				return $z->drbd_delete($opts, @ARGV);
+			}
+		},
+		resize => {
+			help => {
+				section => 'zv-drbd-resize'
+			},
+			opts => {
+				"size|s=s" => \$opts->{size},
+			},
+			sub => sub {
+				my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($ARGV[0]);
+				if (! $drbd) {
+					print STDERR "No DRBD found of the given name.\n";
+					return 0;
+				}
+
+				$drbd->resize($opts->{size});
+
+				my $z = ZHive->new();
+				my @vms = $z->drbd_get_vms($drbd);
+				@vms = ZHive::VM->list(name => [ map { $_->get_name() } @vms ], active => ['true']);
+				my $vm_status = ZHive::VM::status();
+
+				my %reqs;
+				foreach my $vm (@vms) {
+					my $loc = $vm_status->{$vm->get_name()}->{node};
+
+					if ($loc eq hostname()) {
+						$vm->refresh_disks();
+					}
+					else {
+						$reqs{$loc} //= ZHive::API::Request->new(host => $loc);
+						$reqs{$loc}->add($vm)->refresh_disks();
+					}
+				}
+
+				async_send_requests(values(%reqs));
+
+				return 1;
+			}
+		},
+		snapshot => {
+			help => {
+				section => 'zv-drbd-snapshot'
+			},
+			opts => {
+				# $z->drbd_snapshot() options
+				"disconnect"	=> \$opts->{disconnect},
+				"no-reconnect"  => \$opts->{no_reconnect},
+
+				# $drbd->snapshot() options
+				"local|l"       => \$opts->{snap_local},
+				"remote|r"      => \$opts->{snap_remote},
+
+				# $lv->snapshot() options
+				"date|d=s"              => sub { $opts->{date} = ZHive::Date->new(date => $_[1]) },
+				"tag|t=s"               => \$opts->{tag},
+				"name|n=s"              => \$opts->{name},
+				"setactivationskip|k=s" => \$opts->{setactivationskip},
+
+				# DRBD->_list() options
+				"role=s"        => \@{ $filter_opts->{role} },
+				"peer=s"        => \@{ $filter_opts->{peer} },
+				"peer-role=s"   => \@{ $filter_opts->{peer} },
+				"dstate=s"      => \@{ $filter_opts->{disk} },
+				"pdsk=s"        => \@{ $filter_opts->{pdsk} },
+				"peer-dstate=s" => \@{ $filter_opts->{pdsk} },
+				"cstate=s"      => \@{ $filter_opts->{cstate} },
+				"ll-dev=s"      => \@{ $filter_opts->{ll_dev} },
+				"primary"       => sub { push(@{ $filter_opts->{role} }, 'Primary') },
+				"secondary"     => sub { push(@{ $filter_opts->{role} }, 'Secondary') },
+			},
+			sub => sub {
+				push(@{ $filter_opts->{name} }, @ARGV);
+
+				my @drbds = ZHive::Device::Disk::DRBD->list(%$filter_opts);
+
+				my $z = ZHive->new();
+				return $z->drbd_ll_dev_snapshot($opts, @drbds);
+			}
+		},
+		revert => {
+			help => {
+				section => 'zv-drbd-revert'
+			},
+			opts => {
+				"date|d=s"      => sub { $opts->{date} = ZHive::Date->new(date => $_[1]) },
+				"tag|t=s"       => \$opts->{tag},
+				"local-only|l"  => \$opts->{local_only},
+				"resync-peer|r" => \$opts->{resync_peer},
+			},
+			sub => sub {
+				my @drbds = ZHive::Device::Disk::DRBD->list(name => \@ARGV);
+
+				my $z = ZHive->new();
+				return $z->drbd_revert($opts, @drbds);
+			}
+		},
+		clone => {
+			help => {
+				section => 'zv-drbd-clone'
+			},
+			opts => {
+				"no-disconnect"	=> sub { $opts->{disconnect} = 0 },
+				"local-only|l"	=> \$opts->{snap_local},
+				"tag|t=s"		=> \$opts->{tag},
+				"date|d=s"		=> sub { $opts->{date} = ZHive::Date->new(date => $_[1]) },
+			},
+			sub => sub {
+				my $z = ZHive->new();
+				return $z->drbd_clone($opts, @ARGV);
+			}
+		},
+		reconnect => {
+			help => {
+				section => 'zv-drbd-reconnect'
+			},
+			opts => {
+				"parallel|p=s"		=> \$opts->{parallel},
+				"max-tries|m=i"		=> \$opts->{max_tries},
+				"up-timeout|u=i"	=> \$opts->{up_timeout},
+				"timeout|t=i"		=> \$opts->{timeout},
+			},
+			sub => sub {
+				return ZHive::Device::Disk::DRBD->reconnect($opts, @ARGV);
+			}
+		},
+		list => {
+			help => {
+				section => 'zv-drbd-list'
+			},
+			opts => {
+				"json"          => \$opts->{json},
+				"order|o=s"     => \$opts->{order},
+				"delimiter|d=s" => \$opts->{delimiter},
+				"quiet|q"       => \$opts->{quiet},
+
+				"role=s"        => \@{ $filter_opts->{role} },
+				"peer=s"        => \@{ $filter_opts->{peer} },
+				"peer-role=s"   => \@{ $filter_opts->{peer} },
+				"dstate=s"      => \@{ $filter_opts->{disk} },
+				"pdsk=s"        => \@{ $filter_opts->{pdsk} },
+				"peer-dstate=s" => \@{ $filter_opts->{pdsk} },
+				"cstate=s"      => \@{ $filter_opts->{cstate} },
+				"ll-dev=s"      => \@{ $filter_opts->{ll_dev} },
+				"primary"       => sub { push(@{ $filter_opts->{role} }, 'Primary') },
+				"secondary"     => sub { push(@{ $filter_opts->{role} }, 'Secondary') },
+			},
+			sub => sub {
+				my @args = @_;
+
+				push(@{ $filter_opts->{name} }, @args);
+				$opts->{delimiter} //= "\t";
+
+				my $list_opts;
+				if (! $opts->{quiet}) {
+					$list_opts->{validate_filters} = 1;
+				}
+
+				my @drbds = ZHive::Device::Disk::DRBD->list($list_opts, %$filter_opts);
+
+				if (! @drbds) {
+					return 0;
+				}
+				elsif($opts->{quiet}) {
+					return 1;
+				}
+
+				if ($opts->{json}) {
+					print to_json([ @drbds ], { pretty => 1, convert_blessed => 1 });
+					return 1;
+				}
+
+				my @order = ( "name" );
+				if (defined($opts->{order})) {
+					@order = split(/,/, $opts->{order});
+				}
+
+				foreach my $drbd (@drbds) {
+					print join($opts->{delimiter},
+						map { defined($drbd->{$_}) ? $drbd->{$_} : "" } @order)
+						. "\n";
+				}
+
+				return 1;
+			}
+		},
+	},
+};
+
+if (ZHive::Cmd::process_command($cmds, $opts, $filter_opts, @ARGV)) {
+	exit 0;
+}
+
+exit 1;
+
+__END__
+
+=head1 zv
+
+=head2 SYNOPSIS
+
+zv [command] ...
+
+=head2 DESCRIPTION
+
+Manage various volumes in ZHive. For additional information about any
+of the below commands, call help on them (e.g. `zv drbd --help`)
+
+=head2 COMMANDS
+
+=head3 pool
+
+Manage thinpool objects
+
+=head3 lv
+
+Manage logical volumes
+
+=head3 drbd
+
+Manage DRBD volumes
+
+
+=head1 zv-drbd
+
+=head2 SYNOPSIS
+
+zv drbd [command] ...
+
+=head2 DESCRIPTION
+
+Manage DRBD volumes. For additional information about any of the below
+commands, call help on them (e.g. `zv drbd add --help`)
+
+=head2 COMMANDS
+
+=head3 add
+
+Add a DRBD
+
+=head3 delete
+
+Delete a DRBD
+
+=head3 resize
+
+Resize a DRBD
+
+=head3 snapshot
+
+Create a snapshot of the lower level device(s) for a DRBD
+
+=head3 revert
+
+Revert a DRBD to an earlier lower level snapshot
+
+=head3 clone
+
+Create a new DRBD as a clone of another DRBD
+
+=head3 reconnect
+
+Reconnect disconnected or downed DRBD(s)
+
+=head3 list
+
+List the DRBDs on the system
+
+
+=head1 zv-drbd-add
+
+=head2 SYNOPSIS
+
+zv drbd add [options] drbdname1 [...]
+
+=head2 DESCRIPTION
+
+Add a DRBD volume to ZHive.
+
+=head2 ARGUMENTS
+
+drbdname1 [...]
+
+=head2 OPTIONS
+
+=head3 Required:
+
+  --size|-s   size[BSKMGTPE]  The size of the DRBD(s). Default is M.
+
+=head3 Optional:
+
+  --remote|-r      host       The remote host to which to add the DRBD(s).
+  --local-pool|-p  [vg/]pool  Name of the local pool or vg_name/pool_name.
+  --remote-pool|-P [vg/]pool  Name of the remote pool or vg_name/pool_name.
+  --luks|-L                   Format LUKS on top of DRBD(s).
+  --local-only|-l             Only create the DRBD(s) locally.
+  --from-snapshot|-S          Add DRBD volume(s) from a snapshot.
+
+  --help|-h                   Print this help menu.
+  --debug|-d                  Add additional debugging information for errors.
+
+Note: When using --from-snapshot, the format for drbdname changes to
+<date>_<tag>_<name>[:drbdname]. If drbdname is omitted, then <name>
+is used as the new DRBD name.
+
+
+=head1 zv-drbd-delete
+
+=head2 SYNOPSIS
+
+drbd-delete [options] [^](drbd|/regex/|@drbd_group) [...]
+
+=head2 DESCRIPTION
+
+Delete the specified DRBD(s). See <drbd-list(8)> for more information on
+listing DRBDs and  @groups.
+
+Logical volumes will be renamed to <date>_deleted_<name>.
+
+=head2 ARGUMENTS
+
+[^](drbd|/regex/|@drbd_group) [...]
+
+See drbd-list(8) for more information about these arguments.
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --local-only|-l  Delete locally only.
+
+  --debug|-D       Add additional debugging information for errors.
+
+
+=head1 zv-drbd-resize
+
+=head2 SYNOPSIS
+
+drbd-resize [options] drbd_name
+
+=head2 DESCRIPTION
+
+Resize a DRBD volume. If --size is excluded, issues a resize to drbd_name
+without resizing the lower level devices.
+
+=head2 ARGUMENTS
+
+drbd_name
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --size|-s <size>  Format is [+]<size>[bskmgtpe], default is m.
+
+  --debug|-D        Add additional debugging information for errors.
+
+
+=head1 zv-drbd-snapshot
+
+=head2 SYNOPSIS
+
+drbd-snapshot [options] (drbd|/regex/|@drbd_group) [...]
+
+=head2 DESCRIPTION
+
+Snapshot each specified DRBD. If no name is passed, each snapshot will
+be named <date>_<tag>_<drbd_name>.
+
+=head2 ARGUMENTS
+
+(drbd|/regex/|@drbd_group) [...]
+
+See drbd-list(8) for more information about these arguments.
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --date|-d <YYYY-mm-dd_HH-MM-SS>  Snapshot date (default is `date +%F_%H-%M-%S`)
+  --tag|-t  <tag>                  Snapshot tag (default is 'manual').
+  --name|-n <name>                 The name of the snapshot. Cannot use unless a
+                                   single DRBD is passed. (implies -k y)
+  --disconnect                     Disconnect before snapshot.
+  --no-reconnect                   Do not reconnect (Assumes --disconnect).
+  --local|-l                       Snapshot local only.
+  --remote|-r                      Snapshot remote only.
+  --setactivationskip|-k <y|n>     Do (not) activate snapshot.
+ 
+  --debug|-D                       Add additional debugging information for errors.
+
+You may also use filter options available in L<drbd-list(8)>.
+
+
+=head1 zv-drbd-revert
+
+=head2 SYNOPSIS
+
+zv drbd revert [options] drbd_name [...]
+
+=head2 DESCRIPTION
+
+Revert a DRBD from a snapshot of the specified date and tag.
+
+=head2 ARGUMENTS
+
+drbd_name [...]
+
+=head2 OPTIONS
+
+=head3 Required:
+
+  --date|-d <date>  Date of the snapshot from which to revert.
+  --tag|-t  <tag>   Tag of the snapshot from which to revert.
+
+=head2 Optional:
+
+  --local-only|-l   Only revert the DRBD(s) locally.
+  --resync-peer|-r  Resync the peer after reverting.
+
+  --help|-h         Print this help menu.
+  --debug|-d        Add additional debugging information for errors.
+
+
+=head1 zv-drbd-clone
+
+=head2 SYNOPSIS
+
+drbd-clone [options] source_drbd [dest_drbd1] [...]
+
+=head2 DESCRIPTION
+
+Clone source_drbd into dest_drbdN.
+
+If no destination is specified, you may use --tag and --date to
+automatically name as <date>_<tag>_<src>
+
+=head2 ARGUMENTS
+
+source_drbd [dest_drbd1] [...]
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --no-disconnect                Do not disconnect source_drbd before snapshot.
+  --local-only|-l                Only clone locally.
+  --tag|-t  <tag>
+  --date|-d <YY-mm-dd_HH-MM-SS>  Snapshot date (default is `date +%F_%H-%M-%S`)";
+
+  --debug|-D                     Add additional debugging information.
+
+
+=head1 zv-drbd-reconnect
+
+=head2 SYNOPSIS
+
+drbd-reconnect [options] (drbd|@drbd_group|%vm|%@vm_group) [...]
+
+=head2 DESCRIPTION
+
+Reconnect the specified DRBD(s).
+
+=head2 ARGUMENTS
+
+(drbd|@drbd_group|%vm|%@vm_group) [...]
+
+See L<drbd-list(8)> for more information about these arguments.
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --parallel|-p   [num]  Number of DRBDs to connect in parallel (default: 3).
+  --max-tries|-m  [num]  Number of connection attempts to be made before giving
+                         up (default: 3)
+  --up-timeout|-u [num]  How long (in seconds) to attempt to up each DRBD
+                         volume. (default: 900)
+  --timeout|-t    [num]  How long (in seconds) to wait for the peer to connect
+                         before giving up (default: 30)
+
+  --debug|-D             Add additional debugging information for errors.
+
+
+=head1 zv-drbd-list
+
+=head2 SYNOPSIS
+
+drbd-list [options] (drbd|/regex/|@drbd_group) [...]
+
+=head2 DESCRIPTION
+
+List all DRBDs filtered by the given arguments and options.
+
+If calling this in a script and you need to pass the empty set without
+getting usage, pass '' as one of the arguments.
+
+=head2 ARGUMENTS
+
+(drbd|/regex/|@drbd_group) [...]
+
+Arguments can be listed as DRBD names or DRBD groups (@drbd_group). @all
+implicitly lists all DRBDs. You can negate an argument with '^' preceding
+the name or group. All groups are defined here:
+/var/lib/zhive/shared/groups
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --role        <role>    Local Role
+  --peer-role   <role>    Peer role
+  --peer        <role>    Peer role
+  --dstate      <dstate>  Local disk state
+  --peer-dstate <dstate>  Peer disk state
+  --pdsk        <dstate>  Peer disk state
+  --cstate      <cstate>  Local connection state
+  --primary               Locally primary
+  --secondary             Locally secondary
+  --ll-dev      <ll-dev>  Local lower level device
+
+  --json                  Outputs as JSON
+  --order|-o              Changes column order
+  --delimiter|-d          Changes column delimiter
+  --quiet|-q              Omits output
+
+  --debug|-D              Add additional debugging information for errors.
+
+  Valid roles:   Primary, Secondary, Unknown
+  Valid dstates: UpToDate, Outdated, Inconsistent, Diskless, DUnknown
+                 Consistent
+  Valid cstates: Connected, StandAlone, WFConnection, SyncSource, SyncTarget,
+                 PausedSyncS, PausedSyncT, VerifyS, VerifyT, Unconfigured
+
+The above options can also be negated by using '^' (e.g. ^UpToDate). Also
+note that arguments are not case sensitive (i.e. uptodate will match
+UpToDate). This is not true for DRBD names, which matches case sensitively.
+
+
