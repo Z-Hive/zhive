@@ -116,7 +116,11 @@ echo '%attr(0770, zhive, zhive) /var/lib/zhive/.unison'
 echo '/var/log/zhive'
 echo '%attr(0755, zhive, zhive) /var/log/zhive/unison'
 for SCRIPT in $SCRIPTS; do
+if [ -L "usr/bin/$SCRIPT" ]; then
+echo "/usr/bin/$SCRIPT"
+else
 echo "%attr(0755, root, root) /usr/bin/$SCRIPT"
+fi
 done
 for MAN_DOC in $MAN_DOCS; do
 echo "$MAN_DOC"
