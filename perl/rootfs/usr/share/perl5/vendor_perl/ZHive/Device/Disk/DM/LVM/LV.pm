@@ -310,10 +310,6 @@ sub delete
 		$self->throw($txt);
 	}
 
-	# Do our best to invalidate this object since it was deleted:
-	delete($self->{$_}) foreach keys %$self;
-	bless($self, 'LV_DELETED_OBJECT');
-
 	return 1;
 }
 

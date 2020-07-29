@@ -268,10 +268,6 @@ sub delete
 
 	rmdir($dir);
 
-	# Do our best to invalidate this object since it was deleted:
-	delete($self->{$_}) foreach keys %$self;
-	bless($self, 'VM::SNAPSHOT_DELETED_OBJECT');
-
 	return 1;
 }
 

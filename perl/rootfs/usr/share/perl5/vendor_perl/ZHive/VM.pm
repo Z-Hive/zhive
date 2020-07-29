@@ -1574,10 +1574,6 @@ sub delete
 
 	my $ret = _pcs_resource($args{cib}, 'delete', $self->get_name());
 
-	# Do our best to invalidate this object since it was deleted:
-	delete($self->{$_}) foreach keys %$self;
-	bless($self, 'VM_DELETED_OBJECT');
-
 	return $ret;
 }
 

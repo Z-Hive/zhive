@@ -375,9 +375,6 @@ sub delete
 	my $zvm = ZHive::Device::Disk::ZVM->new();
 	$zvm->delete_device($self->get_name);
 
-	delete($self->{$_}) foreach keys %$self;
-	bless($self, 'ZVM_DELETED_OBJECT');
-
 	return 1;
 }
 

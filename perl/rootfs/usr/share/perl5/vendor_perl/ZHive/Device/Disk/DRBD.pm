@@ -211,10 +211,6 @@ sub delete
 
 	async_send_requests(values(%reqs));
 
-	# Do our best to invalidate this object since it was deleted:
-	delete($self->{$_}) foreach keys %$self;
-	bless($self, 'DRBD_DELETED_OBJECT');
-
 	return 1;
 }
 
