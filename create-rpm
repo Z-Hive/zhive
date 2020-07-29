@@ -105,6 +105,7 @@ if [ $PACKAGE != 'zhive-repo' ] || [ $PACKAGE != 'zhive-perl' ]; then
 			RET=$?
 			if [ 0$RET -eq 0 ]; then
 				MAN_DOC="/usr/share/man/man8/${SCRIPT}.8.gz"
+				mkdir -p "$TAR_PATH/$(dirname $MAN_DOC)"
 				echo "$MAN" | gzip > $TAR_PATH/$MAN_DOC
 				MAN_DOCS="$MAN_DOCS $MAN_DOC"
 			fi
