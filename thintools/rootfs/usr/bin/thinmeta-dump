@@ -40,6 +40,8 @@ if (
 	exit 1;
 }
 
+mkdir("$dir/tmp");
+
 my $vol_grp_mapper = $vol_grp;
 $vol_grp_mapper =~ s/-/--/g;
 
@@ -99,22 +101,32 @@ if ($metadata_snap ne "-") {
 	system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 release_metadata_snap");
 }
 
+system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 reserve_metadata_snap");
+my $tmeta_path = "/dev/mapper/$vol_grp_mapper-${thin_pool_mapper}_tmeta";
+my $tmeta_size = `blockdev --getsz $tmeta_path`;
+chomp($tmeta_size);
+system(qw!dmsetup create --table!, "0 $tmeta_size linear $tmeta_path 0", "$thin_pool-tmp");
+
 END {
 	if (defined($vol_grp_mapper) && defined($thin_pool_mapper) && -e "/dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool") {
 		my $metadata_snap = popen("dmsetup status |grep $vol_grp_mapper-$thin_pool_mapper-tpool |cut -d ' ' -f8");
 		chomp($metadata_snap);
 		if ($metadata_snap ne "-") {
 			system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 release_metadata_snap");
+			system("dmsetup remove $thin_pool-tmp");
 		}
 	}
 }
 
-system("dmsetup message /dev/mapper/$vol_grp_mapper-$thin_pool_mapper-tpool 0 reserve_metadata_snap");
-
 foreach my $id (keys %$id_to_dev) {
+	my $vol = $id_to_dev->{$id};
+	if ($vols->{$vol}->{segment1}->{thin_pool} ne $thin_pool) {
+		next;
+	}
+
 	my $gz_file = "$dir/".$id_to_dev->{$id}.".gz";
 	if (! -e $gz_file) {
-		system("thin_dump -f custom=/usr/lib64/ewheeler_emitter.so --dev-id $id -m /dev/mapper/$vol_grp_mapper-${thin_pool_mapper}_tmeta |sort -n |gzip > $gz_file");
+		system("thin_dump --repair -f custom=/usr/lib64/ewheeler_emitter.so --dev-id $id -m /dev/mapper/$thin_pool-tmp |sort -T $dir/tmp -n |gzip > $gz_file");
 	}
 }
 
