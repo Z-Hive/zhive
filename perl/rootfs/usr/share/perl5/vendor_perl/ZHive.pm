@@ -163,32 +163,6 @@ sub lv_list
 	return @lvs;
 }
 
-sub lv_add
-{
-	my ($self, @lvs) = @_;
-
-	my $opts = {};
-	if (ref($lvs[0]) eq 'HASH') {
-		$opts = shift(@lvs);
-	}
-
-	return () if ! @lvs;
-
-	my $type = delete($opts->{type});
-
-	if ($type eq 'lvm') {
-	}
-	elsif ($type eq 'lvm-thin') {
-	}
-	elsif ($type = 'zvm') {
-	}
-	else {
-		$self->throw("Unsupported type '$type'");
-	}
-
-	return 1;
-}
-
 sub _validate_list_filters
 {
 	my %filters = @_;
