@@ -38,11 +38,12 @@ BEGIN {
 	@ISA = ( @ISA, qw(Exporter) );
 	@EXPORT = qw(
 		atoi26
-		itoa26
-		convert_to_bytes
 		convert_from_bytes
+		convert_to_bytes
 		Error
 		gc_prefix
+		grandchild_wait_exit
+		itoa26
 		name_filter
 		option_filter
 		pid_find
@@ -817,6 +818,79 @@ sub pid_find
 	}
 
 	return @ret;
+}
+
+# OCF scripts invoked by Pacemaker will be killed by Pacemaker with
+# a SIGKILL if the scripts exceeds the configured resource timeout. In
+# addition to killing the script, Pacemaker also kills all of the children
+# invoked by that script. Because it is a kill, the scripts cannot trap
+# the signal and clean up; because all of the children are killed as well,
+# we cannot simply fork and have the parent wait on the child. In order
+# to work around that, we need the child not to have a parent proccess
+# of the OCF script---and the only way to do that is to grandchild the
+# process. However, we still want the parent to wait for the grandchild
+# process to exit so that the OCF script exits when the grandchild is
+# done and not before. This is done by leaking the write file descriptor
+# from pipe() into the grandchild and then the parent reads the read file
+# descriptor, thus blocking until it gets IO or the grandchild exits. Since
+# the file descriptor is never written to by the grandchild, the parent
+# blocks until the child exits.
+sub grandchild_wait_exit
+{
+	# We use "our" instead of "my" for the write side of the pipe. If
+	# we did not, then when the sub exits and $w goes out of scope,
+	# the file descriptor will close and the parent will exit.
+	pipe(my $r, our $w);
+
+	# Enable leaking the file descriptor into the children
+	my $flags = fcntl($w, F_GETFD, 0) or warn $!;
+	fcntl($w, F_SETFD, $flags & (~FD_CLOEXEC)) or die "Can't set flags: $!\n";
+
+	# Fork the child
+	my $child = fork();
+	if ($child) {
+		# We are the parent, waitpid for the child and
+		# then read to wait for the grandchild's response
+		# of the great-grandchild's exit.
+		close($w);
+		while (waitpid($child, 0) < 0) {}
+		my $ggc_exit = <$r>;
+		print "ggc: $ggc_exit\n";
+
+		# Try to preserve the signal status from the great-grandchild
+		if ($ggc_exit & 0xff) {
+			delete($SIG{$_}) foreach keys(%SIG);
+			kill($ggc_exit & 0xff, $$);
+			exit(($ggc_exit & 0xff) + 128);
+		}
+		exit($ggc_exit >> 8);
+	}
+
+	# Otherwise we are the child, so close the read side of the pipe.
+	close($r);
+
+	POSIX::setsid();
+
+	# Fork a grandchild, exit the child.
+	if (fork()) {
+		exit;
+	}
+
+	# Turn off leaking of the file descriptor in the grandchild so
+	# that no other process can write to the open file descriptor
+	# that would prematurely exit the parent.
+	$flags = fcntl($w, F_GETFD, 0) or warn $!;
+	fcntl($w, F_SETFD, $flags | FD_CLOEXEC) or die "Can't set flags: $!\n";
+
+	# Launch a great-grandchild and wait on it so that we can report its
+	# exit status to the parent.
+	my $ggc = fork();
+	if ($ggc) {
+		while (waitpid($ggc, 0) < 0) {}
+		print $w "$?";
+		close($w);
+		exit($? >> 8);
+	}
 }
 
 1;

@@ -191,10 +191,11 @@ use strict;
 use warnings;
 
 use ZHive;
+use ZHive::API::Request;
+use ZHive::Common;
+use ZHive::Exception;
 use ZHive::Lock;
 use ZHive::Pacemaker;
-use ZHive::Exception;
-use ZHive::API::Request;
 
 use POSIX;
 use Switch;
@@ -312,7 +313,8 @@ if (defined($debug)) {
 }
 
 my $z = ZHive->new();
-my $vm = ZHive::VM->list(name => [$ocf->instance()]);
+my $vm_name = $ocf->instance();
+my $vm = ZHive::VM->list(name => [$vm_name]);
 
 # if $vm is not defined, assume it needs its configuration synced.
 if (! $vm->is_defined()) {
@@ -321,49 +323,31 @@ if (! $vm->is_defined()) {
 
 my @drbds = $vm->get_drbd_disks();
 
-my $exit;
-try {
-	switch ($action) {
-		case 'start'		{ $exit = start() }
-		case 'stop'			{ $exit = stop() }
-		case 'migrate_to'	{
-			my $target_node = meta("migrate_target");
-
-			my $remote_hv = ZHive::HV->list(name => [$target_node]);
-			if ($ocf->is_true($remote_hv->get_attribute('disable_migration'))) {
-				$ocf->exit_reason("Migration is disabled by node attribute on $target_node during shutdown.");
-				$exit = OCF::ERR_GENERIC;
-				last;
-			}
-
-			my $s = ZHive::Lock::Semaphore->new(name => 'concurrent_migrations');
-			my $rs = ZHive::API::Client->new(host => $target_node)->api_set_obj($s);
-
-			# We down the remote first in case it throws to prevent incorrect
-			# local semaphore value. Reverse order below.
-			$rs->down();
-			$s->down();
-
-			try {
-				$exit = migrate_to($target_node);
-			};
-			catch {
-				$ocf->exit_reason($@);
-				$exit = OCF::ERR_GENERIC;
-			};
-
-			$s->up();
-			$rs->up();
-		}
-		case 'migrate_from'	{ $exit = migrate_from() }
-		case 'validate-all'	{ $exit = validate_all() }
-		case 'status'		{ $exit = status() }
-		case 'monitor'		{ $exit = monitor() }
-		else {
-			print "usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}\n";
-			$exit = OCF::ERR_ARGS;
-		}
+my ($sub, $exit);
+switch ($action) {
+	case 'start'		{ $sub = \&start }
+	case 'stop'			{ $sub = \&stop }
+	case 'migrate_to'	{ $sub = \&migrate_to }
+	case 'migrate_from'	{ $sub = \&migrate_from }
+	case 'validate-all'	{ $sub = \&validate_all }
+	case 'status'		{ $sub = \&status }
+	case 'monitor'		{ $sub = \&monitor }
+	else {
+		print "usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}\n";
+		exit OCF::ERR_ARGS;
 	}
+}
+
+if ($action eq 'migrate_to' || $action eq 'stop') {
+	# Run as a grandchild to prevent Pacemaker from killing the process to
+	# ensure proper cleanup
+	grandchild_wait_exit();
+}
+
+$0 = "vm-drbd[$vm_name:$action]";
+
+try {
+	$exit = $sub->();
 };
 catch {
 	$ocf->exit_reason($@);
@@ -504,6 +488,39 @@ sub stop
 }
 
 sub migrate_to
+{
+	my $target_node = meta("migrate_target");
+
+	my $remote_hv = ZHive::HV->list(name => [$target_node]);
+	if ($ocf->is_true($remote_hv->get_attribute('disable_migration'))) {
+		$ocf->exit_reason("Migration is disabled by node attribute on $target_node during shutdown.");
+		return OCF::ERR_GENERIC;
+	}
+
+	my $s = ZHive::Lock::Semaphore->new(name => 'concurrent_migrations');
+	my $rs = ZHive::API::Client->new(host => $target_node)->api_set_obj($s);
+
+	# We down the remote first in case it throws to prevent incorrect
+	# local semaphore value. Reverse order below.
+	$rs->down();
+	$s->down();
+
+	my $exit;
+	try {
+		$exit = __migrate_to($target_node);
+	};
+	catch {
+		$ocf->exit_reason($@);
+		$exit = OCF::ERR_GENERIC;
+	};
+
+	$s->up();
+	$rs->up();
+
+	return $exit;
+}
+
+sub __migrate_to
 {
 	my $target_node = shift;
 
