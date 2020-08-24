@@ -214,7 +214,9 @@ sub libvirt
 
 	my $uri = "qemu:///system";
 	if (! defined($libvirt_connection)
-			|| ! eval { $libvirt_connection->get_library_version() }
+			# Try calling something over the connection to verify that it
+			# is alive. Note that is_alive() caches and cannot be trusted.
+			|| ! eval { $libvirt_connection->get_node_security_model() }
 			|| $reset) {
 		# This is necessary if we want to check $@ from a
 		# Sys::Virt->new() failure since the eval above may have
