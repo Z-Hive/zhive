@@ -1789,7 +1789,11 @@ sub _sysvirt_dom
 {
 	my $self = shift;
 
-	return $self->{_dom} if defined $self->{_dom};
+	if ($self->{_dom} && eval { $self->{_dom}->is_alive() }) {
+		return $self->{_dom};
+	}
+
+	undef($@);
 
 	my $virt = ZHive::libvirt();
 

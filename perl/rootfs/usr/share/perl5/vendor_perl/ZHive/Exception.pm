@@ -29,6 +29,7 @@ use overload
 	'""' => \&stringify;
 
 use Sys::Hostname;
+use Sys::Syslog;
 use Data::Dumper;
 
 # 0 - silent
@@ -179,6 +180,13 @@ sub backtrace
 	foreach my $l (reverse @{ $msg }) {
 		print $fh "$l\n";
 	}
+}
+
+sub log
+{
+	my ($serverity, $string) = @_;
+
+
 }
 
 ################################################################################

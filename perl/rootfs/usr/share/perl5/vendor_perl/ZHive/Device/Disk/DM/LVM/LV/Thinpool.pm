@@ -137,13 +137,31 @@ sub lvcreate
 	my $self = shift;
 	my %args = @_;
 
-	my $txt;
+	$args{activate} //= 1;
 
+	my @activation;
+	if ($args{activate}) {
+		push(@activation, '--activate', 'y');
+	}
+	else {
+		push(@activation,
+			'--activate', 'n',
+			'--setactivationskip', 'y');
+	}
+
+	delete($args{activate});
+
+	my $thinpool = $self->{vg}->get_name() . '/' . $self->{name};
+
+	my $txt;
 	popen3(
-		[ 'lvcreate', '-An',
-			'-n', $args{name},
-			'-T', $self->{vg}->get_name() . '/' . $self->{name},
-			'-V', $args{size} ],
+		[ 'lvcreate',
+			'--autobackup', 'n',
+			'--name', $args{name},
+			'--thinpool', $thinpool,
+			'--virtualsize', $args{size},
+			@activation
+ 		],
 		undef, \$txt, \$txt
 	);
 

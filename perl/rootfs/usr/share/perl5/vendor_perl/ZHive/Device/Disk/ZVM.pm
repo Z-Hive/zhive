@@ -349,6 +349,10 @@ sub detect_class
 			throw("Missing name and path");
 		}
 
+		if ($args{path} !~ m!^/dev/zvm/!) {
+			return undef;
+		}
+
 		$args{name} //= $args{path};
 		$args{name} =~ s!.*/!!g;
 	}

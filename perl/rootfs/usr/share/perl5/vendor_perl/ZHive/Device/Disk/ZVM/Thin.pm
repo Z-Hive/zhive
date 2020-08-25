@@ -106,21 +106,6 @@ sub list
 		throw("Missing filters");
 	}
 
-	if (defined($filters{path})) {
-		foreach my $path (@{ $filters{path} }) {
-			if ($path =~ m!^/dev/zvm/([^/]+)$!) {
-				push(@{ $filters{name} }, $1);
-			}
-		}
-
-		# If none of the paths specified were for a valid ZVM object, we should
-		# return no results, so push '^@all' onto name.
-		if (scalar(@{ $filters{path} }) && (! defined($filters{name}) || ! scalar(@{ $filters{name} }))) {
-			push(@{ $filters{name} }, '^@all');
-		}
-		delete($filters{path});
-	}
-
 	my $snap_date = delete($filters{snap_date});
 	my $snap_tag = delete($filters{snap_tag});
 	my $snap_name = delete($filters{snap_name});
@@ -142,8 +127,12 @@ sub list
 
 	my $thins;
 	foreach my $thin (@thins) {
+		$thin->{path} = '/dev/zvm/' . $thin->{name};
+
 		my $name = $thin->{name};
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
+		undef($@);
+
 		if ($check_snap) {
 			if (scalar(@snapshot) == 3) {
 				my $match = ZHive::Device::Disk::_snapshot_name_match({

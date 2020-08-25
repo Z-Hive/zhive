@@ -285,7 +285,8 @@ sub map_key {
 		}
 	}
 	else {
-		throw("No such end path '$p'", data => { hash => $h, key => $key, path => [ $p, @path ] });
+		# TODO: log debug here, do not throw
+		#throw("No such end path '$p'", data => { hash => $h, key => $key, path => [ $p, @path ] });
 	}
 
 	return $h;

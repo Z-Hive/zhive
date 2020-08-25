@@ -141,6 +141,7 @@ sub list
 	foreach my $lv (@lvs) {
 		my $name = $lv->{lv_name};
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
+		undef($@);
 		if ($check_snap) {
 			if (scalar(@snapshot) == 3) {
 				my $match = ZHive::Device::Disk::_snapshot_name_match({

@@ -35,6 +35,7 @@ my ($opts, $filter_opts);
 # If the script is called from a symlink, resolve the script name and
 # prepend it to ARGV. (e.g. the symlink drbd-list should call zv drbd list)
 my $cmd = $0;
+$cmd =~ s!.*/!!;
 if ($cmd ne 'zv') {
 	$cmd =~ s!.*/!!;
 	unshift(@ARGV, split(/-/, $cmd));
@@ -45,258 +46,176 @@ my $cmds = {
 		section => 'zv',
 	},
 	pool => {
+		help => {
+			section => 'zv-pool'
+		},
 		add => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-pool-add'
 			},
 			opts => {
 			},
-			sub => {
+			sub => sub {
 			}
 		},
 		delete => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-pool-delete'
 			},
 			opts => {
 			},
-			sub => {
+			sub => sub {
 			}
 		},
 		list => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-pool-list'
 			},
 			opts => {
+				"json"    => \$opts->{json},
+				"quiet|q" => \$opts->{quiet},
+
+				"vg|g=s"  => \@{ $filter_opts->{vg_name} }
 			},
-			sub => {
+			sub => sub {
+				my @args = @_;
+
+				my $num_vg_names = 0;
+				if (defined($filter_opts->{vg_name})) {
+					$num_vg_names = scalar(@{ $filter_opts->{vg_name} });
+				}
+
+				push(@{ $filter_opts->{name} }, @args);
+
+				my %list_opts;
+				if (! $opts->{quiet}) {
+					 $list_opts{validate_filters} = 1;
+				}
+
+				my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(\%list_opts, %$filter_opts);
+
+				if ($num_vg_names == 0) {
+					delete($filter_opts->{vg_name});
+					push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list(\%list_opts, %$filter_opts));
+				}
+
+				if (!@pools) {
+					return 0;
+				}
+				elsif ($opts->{quiet}) {
+					return 1;
+				}
+
+				if ($opts->{json}) {
+					print to_json([ @pools ], { pretty => 1, convert_blessed => 1 });
+				}
+				else {
+					printf("%-25s  %-4s  %-9s  %-6s   %-9s  %-6s\n",
+						'Pool', 'Type', 'Data Size', 'Data %', 'Meta Size', 'Meta %') if @pools;
+					foreach my $pool (@pools) {
+						my $type = "unknown";
+						if (ref($pool) =~ m!::LVM::!) {
+							$type = "LVM";
+						}
+						elsif (ref($pool) =~ m!::ZVM::!) {
+							$type = "ZVM";
+						}
+
+						my $status = $pool->status();
+						printf("%-25s  %-4s  %9s  %6s   %9s  %6s\n",
+							$pool->get_path(), $type,
+							$status->{lv_size}, $status->{data_percent},
+							$status->{lv_metadata_size}, $status->{metadata_percent}
+						);
+					}
+				}
+
+				return 1;
 			}
 		},
 	},
 	lv => {
+		help => {
+			section => 'zv-lv'
+		},
 		add => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-lv-add'
 			},
 			opts => {
+				"parent|p=s"    => \$opts->{parent},
+				"size|s=s"		=> \$opts->{size}
 			},
-			sub => {
+			sub => sub {
+				my @names = @_;
+
+				my $p = ZHive::Device::Disk->detect(path => $opts->{parent});
+				if (! $p) {
+					print STDERR "Could not find parent device $opts->{parent}\n";
+					return 0;
+				}
+
+				delete($opts->{parent});
+
+				foreach my $name (@names) {
+					$p->lvcreate(%$opts, name => $name);
+				}
+
+				return 1;
 			}
 		},
 		delete => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-lv-delete'
 			},
 			opts => {
 			},
-			sub => {
+			sub => sub {
+				my @paths = @_;
+
+				my $z = ZHive->new();
+				my @lvs = $z->lv_list({ validate_filters => 1 }, path => \@paths);
+				foreach my $lv (@lvs) {
+					$lv->delete();
+				}
+
+				return 1;
 			}
 		},
 		list => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-lv-list'
 			},
 			opts => {
 			},
-			sub => {
+			sub => sub {
 			}
 		},
 		resize => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-lv-resize'
 			},
 			opts => {
 			},
-			sub => {
+			sub => sub {
 			}
 		},
 		snapshot => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-lv-snapshot'
 			},
 			opts => {
 			},
-			sub => {
+			sub => sub {
 			}
 		},
 		revert => {
 			help => {
-				usage	=> [ '' ],
-				args	=> [ '' ],
-				options => {
-					required => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-					optional => [
-						{
-							opt		=> "",
-							arg		=> "",
-							desc	=> ""
-						},
-					],
-				},
-				notes => [
-				],
+				section => 'zv-lv-revert'
 			},
 			opts => {
 			},
-			sub => {
+			sub => sub {
 			}
 		},
 	},
@@ -318,8 +237,10 @@ my $cmds = {
 				"local-only|l"      => \$opts->{local_only}
 			},
 			sub => sub {
+				my @args = @_;
+
 				my $z = ZHive->new();
-				return $z->drbd_add($opts, @ARGV);
+				return $z->drbd_add($opts, @args);
 			}
 		},
 		delete => {
@@ -330,8 +251,10 @@ my $cmds = {
 				"local-only|l" => \$opts->{local},
 			},
 			sub => sub {
+				my @args = @_;
+
 				my $z = ZHive->new();
-				return $z->drbd_delete($opts, @ARGV);
+				return $z->drbd_delete($opts, @args);
 			}
 		},
 		resize => {
@@ -342,7 +265,9 @@ my $cmds = {
 				"size|s=s" => \$opts->{size},
 			},
 			sub => sub {
-				my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($ARGV[0]);
+				my @args = @_;
+
+				my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($args[0]);
 				if (! $drbd) {
 					print STDERR "No DRBD found of the given name.\n";
 					return 0;
@@ -405,7 +330,9 @@ my $cmds = {
 				"secondary"     => sub { push(@{ $filter_opts->{role} }, 'Secondary') },
 			},
 			sub => sub {
-				push(@{ $filter_opts->{name} }, @ARGV);
+				my @args = @_;
+
+				push(@{ $filter_opts->{name} }, @args);
 
 				my @drbds = ZHive::Device::Disk::DRBD->list(%$filter_opts);
 
@@ -424,7 +351,9 @@ my $cmds = {
 				"resync-peer|r" => \$opts->{resync_peer},
 			},
 			sub => sub {
-				my @drbds = ZHive::Device::Disk::DRBD->list(name => \@ARGV);
+				my @args = @_;
+
+				my @drbds = ZHive::Device::Disk::DRBD->list(name => \@args);
 
 				my $z = ZHive->new();
 				return $z->drbd_revert($opts, @drbds);
@@ -441,8 +370,10 @@ my $cmds = {
 				"date|d=s"		=> sub { $opts->{date} = ZHive::Date->new(date => $_[1]) },
 			},
 			sub => sub {
+				my @args = @_;
+
 				my $z = ZHive->new();
-				return $z->drbd_clone($opts, @ARGV);
+				return $z->drbd_clone($opts, @args);
 			}
 		},
 		reconnect => {
@@ -456,7 +387,9 @@ my $cmds = {
 				"timeout|t=i"		=> \$opts->{timeout},
 			},
 			sub => sub {
-				return ZHive::Device::Disk::DRBD->reconnect($opts, @ARGV);
+				my @args = @_;
+
+				return ZHive::Device::Disk::DRBD->reconnect($opts, @args);
 			}
 		},
 		list => {
@@ -545,18 +478,161 @@ of the below commands, call help on them (e.g. `zv drbd --help`)
 
 =head3 pool
 
-Manage thinpool objects
+Managed ZHive pool objects
 
 =head3 lv
 
-Manage logical volumes
+Manage ZHive LV objects
 
 =head3 drbd
 
-Manage DRBD volumes
+Manage ZHive DRBD objects
+
+
+=head1 zv-pool
+
+=head2 SYNOPSIS
+
+zv pool [command] ...
+
+=head2 DESCRIPTION
+
+Manage pool objects. For additional information about any of the below
+commands, call help on them (e.g. `zv pool add --help`)
+
+=head2 COMMANDS
+
+=head3 add
+
+Add a pool
+
+=head3 delete
+
+Delete a pool
+
+=head3 list
+
+List pool objects
+
+
+=head1 zv-pool-add
+
+
+=head1 zv-pool-delete
+
+
+=head1 zv-pool-list
+
+=head2 SYNOPSIS
+
+zv pool list [options] (thinpool|/regex/|@thinpool_group) [...]
+
+=head2 DESCRIPTION
+
+List all thinpools filtered by the given arguments and options.
+
+If calling this in a script and you need to pass the empty set without
+getting usage, pass '' as one of the arguments.
+
+=head2 ARGUMENTS
+
+(thinpool|/regex/|@thinpool_group) [...]
+
+Arguments can be listed as thinpool names or thinpool groups
+(@thinpool_group). @all implicitly lists all thinpools. You can negate
+an argument with '^' preceding the name or group. All groups are
+defined here:
+/var/lib/zhive/shared/groups
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --vg|-g <vg>  List all pools in the VG <vg>. This implicitly returns no
+                ZVM thinpools since VGs are not applicable to ZVM.
+
+  --json        List all pools as json.
+  --quiet|-q    Omits output
+
+  --help|-h     Print this help menu.
+
+  --debug|-D    Add additional debugging information for errors.
+
+
+=head1 zv-lv
+
+Manage logical volumes
+
+=head2 SYNOPSIS
+
+zv lv [command] ...
+
+=head2 DESCRIPTION
+
+Manage LVM and ZVM volumes. For additional information about any of the
+below commands, call help on them (e.g. `zv lv add --help`)
+
+=head2 COMMANDS
+
+=head3 add
+
+Add an LVM or ZVM volume
+
+=head3 delete
+
+Remove an LVM or ZVM volume
+
+=head3 list
+
+List LVM and ZVM volumes
+
+=head3 resize
+
+Resize an LVM or ZVM volume
+
+=head3 snapshot
+
+Snapshot an LVM or ZVM volume
+
+=head3 revert
+
+Revert an LVM or ZVM volume to a snapshot
+
+
+=head1 zv-lv-add
+
+=head2 SYNOPSIS
+
+zv lv add [options] name1 [name2 ...]
+
+=head2 DESCRIPTION
+
+Create LVM or ZVM volumes
+
+=head2 ARGUMENTS
+
+name1 [name2 ...]
+
+=head2 OPTIONS
+
+=head3 Required:
+
+  --parent|-p <parent>          The path to the parent volume (e.g. a thinpool)
+  --size|-s   <size>[BSKMGTPE]  The size of the volume(s). Default is M.
+
+=head1 zv-lv-delete
+
+=head1 zv-lv-list
+
+=head1 zv-lv-resize
+
+=head1 zv-lv-snapshot
+
+=head1 zv-lv-revert
 
 
 =head1 zv-drbd
+
 
 =head2 SYNOPSIS
 
@@ -872,3 +948,27 @@ note that arguments are not case sensitive (i.e. uptodate will match
 UpToDate). This is not true for DRBD names, which matches case sensitively.
 
 
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of ZHive.
+
+ZHive is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+ZHive is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with ZHive. If not, see <http://www.gnu.org/licenses/>.
