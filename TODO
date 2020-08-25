@@ -55,10 +55,6 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
-backports:
-	drbd delay start while remote primary
-	drbd-add drbd->waitfor fix
-
 * Add to spec:
 	%changelog
 	%(git log --format="* %cd %aN%n- (%h) %s%d%n" --date=local | sed -r 's/[0-9]+:[0-9]+:[0-9]+ //')
