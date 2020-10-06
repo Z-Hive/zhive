@@ -1,13 +1,15 @@
 #!/bin/bash
 # Note that the following are hard coded, this should be re-written in Perl:
 # --thinpool pool0
-# /root/bin/last_dump
+# $LAST_DUMP_FILE
 # Also, we should delete the intermediate snapshots and let this take
 # a number of iterations to do
 
 set -e
 
 HASHSYNC="hashsync-md4"
+LAST_DUMP_FILE="/root/last_dump"
+POOL="pool0"
 
 SRC=$1
 DEST=$2
@@ -29,17 +31,17 @@ SNAPVOL=$(lv-snapshot -t hsync $SRC)
 SNAPNAME=$(basename $SNAPVOL)
 TMPDIR=$(mktemp -d)
 
-if ! [ -e /root/bin/last_dump ]; then
-	echo /dev/null > /root/bin/last_dump
+if ! [ -e $LAST_DUMP_FILE ]; then
+	echo /dev/null > $LAST_DUMP_FILE
 fi
 
-LAST_DUMP=$(cat /root/bin/last_dump)
+LAST_DUMP=$(cat $LAST_DUMP_FILE)
 
 thinmeta-dump \
 	--regex $SNAPNAME \
 	--metadir $TMPDIR \
 	--volgroup $(lvs --noheading -o vg_name $SNAPVOL) \
-	--thinpool pool0
+	--thinpool $POOL
 
 if ! [ -e "$TMPDIR/${SNAPNAME}.gz" ]; then
 	echo "$TMPDIR/${SNAPNAME}.gz not found."
@@ -52,4 +54,4 @@ thinmeta-diff "$LAST_DUMP" "$TMPDIR/${SNAPNAME}.gz" | \
 	$HASHSYNC --check $SNAPVOL | \
 	ssh $DEST_HOST "$HASHSYNC --write $DEST_VOL ; sync"
 
-echo "$TMPDIR/${SNAPNAME}.gz" > /root/bin/last_dump
+echo "$TMPDIR/${SNAPNAME}.gz" > $LAST_DUMP_FILE
