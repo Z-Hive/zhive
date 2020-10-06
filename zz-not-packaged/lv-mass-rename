@@ -1,0 +1,228 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use POSIX;
+use File::Temp qw/tempfile/;
+
+my $tmp_vg = shift;
+
+if (! defined($tmp_vg)) {
+	print STDERR "Usage: $0 vg\n";
+	exit 1;
+}
+
+my $vg = popen(qw/vgs -o vg_name --noheading/, $tmp_vg);
+chomp($vg);
+
+$vg =~ s/ //g;
+
+if (! defined($vg)) {
+	print STDERR "No volume group $vg.\n";
+	exit 1;
+}
+
+exit 0;
+
+my $o = '';
+my $line;
+my ($fh, $file) = tempfile();
+close($fh);
+
+system("vgcfgbackup $vg --quiet --file $file");
+
+open($fh, '<', $file)
+	or die "Couldn't open $file: $!";
+
+while (defined($line = <$fh>)) {
+	chomp($line);
+	next if not $line;
+	$line =~ s/\s*#.*$//;
+	$line =~ s/([^{\[])$/$1,/;
+	$line =~ s/=/=>/;
+	$line =~ s/(\S+) {/"$1" => {/;
+
+	$o .= $line;
+}
+
+close($fh);
+unlink($file);
+
+my $vol_meta = eval("{$o}") or die $@;
+
+#print hash_to_lv_meta($vol_meta);
+#exit;
+
+($fh, $file) = tempfile();
+
+my $output = hash_to_lv_meta($vol_meta);
+print $fh $output;
+
+close($fh);
+
+system("vgcfgrestore --file $file $vg");
+if (($? >> 8) != 0) {
+	print STDERR "vgcfgrestore failed.\n";
+	exit 1;
+}
+
+unlink($file);
+
+exit 0;
+
+############################################
+
+sub sort_keys
+{
+	my $h = shift;
+
+	my @keys = keys(%$h);
+
+	return () if ! @keys;
+
+	my $key_order = {
+		contents => 1,
+		version => 2,
+		description => 3,
+		$vg => 8,
+
+		id => 1,
+		seqno => 2,
+		format => 3,
+		status => 4,
+		flags => 5,
+		extent_size => 6,
+		max_lv => 7,
+		max_pv => 8,
+		metadata_copies => 9,
+		physical_volumes => 10,
+		logical_volumes => 11,
+
+		device => 2,
+		dev_size => 6,
+		pe_start => 7,
+		pe_count => 8,
+
+		creation_host => 6,
+		creation_time => 7,
+		segment_count => 8,
+		segment1 => 9,
+		segment2 => 10,
+		segment3 => 11,
+		segment4 => 12,
+		segment5 => 13,
+
+		start_extent => 1,
+		extent_count => 2,
+		type => 3,
+		stripe_count => 4,
+		stripes => 5
+	};
+
+	my $first = $keys[0];
+
+	if (ref($h) eq 'HASH' && ref($h->{$first}) eq 'HASH' && defined($h->{$first}->{creation_time})) {
+		return sort { $h->{$a}->{creation_time} <=> $h->{$b}->{creation_time} } @keys;
+	}
+	else {
+		return sort {
+			# Keys matching segment\d+ must have a sort order starting at 9, see above.
+			if ($a =~ m!segment(\d+)!) {
+				$key_order->{$a} = 8+$1;
+			}
+			if ($b =~ m!segment(\d+)!) {
+				$key_order->{$b} = 8+$1;
+			}
+
+			($key_order->{$a} // 100) <=> ($key_order->{$b} // 100)
+			} @keys;
+	}
+}
+
+sub hash_to_lv_meta
+{
+	my $h = shift;
+	our $tabs;
+	$tabs //= '';
+
+	my $ret = '';
+
+	if (!ref($h)) {
+		if ($h =~ m!^\d+$!) {
+			$ret .= "$h\n";
+		}
+		else {
+			$ret .= "\"$h\"\n";
+		}
+	}
+	elsif (ref($h) eq 'HASH') {
+		foreach my $key (sort_keys($h)) {
+			if (ref($h->{$key}) eq 'HASH') {
+				$ret .= "$tabs$key {\n";
+			}
+			else {
+				$ret .= "$tabs$key = ";
+			}
+			$tabs = "$tabs\t";
+			$ret .= hash_to_lv_meta($h->{$key});
+			if (ref($h->{$key}) eq 'HASH') {
+				$ret .= "$tabs}\n";
+			}
+		}
+	}
+	elsif (ref($h) eq 'ARRAY') {
+		$ret .= '[' . join(',', map { if ($_ =~ m!^\d+$!) { $_ } else { "\"$_\"" } } @$h) . "]\n";
+	}
+	else {
+		print STDERR "Unsupported: " . ref($h) . "\n";
+		exit 1;
+	}
+
+	$tabs =~ s/\t//;
+
+	return $ret;
+}
+
+sub get_partition_start
+{
+	my ($dev, $part) = @_;
+
+	my $table = popen(qw/sfdisk -d/, $dev);
+	chomp($table);
+
+	foreach my $line (split("\n", $table)) {
+		if ($line =~ m!^$dev$part : start=\s*(\d+)!) {
+			return $1;
+		}
+	}
+
+	return 0;
+}
+
+sub popen
+{
+	my @args = @_;
+	my $output = "";
+
+	my $child_pid = open(O, "-|");
+
+	if (!defined $child_pid) {
+		Error("Could not fork: $!(" . join(" ", @args) . ")");
+		return undef;
+	}
+
+	if ($child_pid) {
+		while (<O>) {
+			$output .= $_;
+		}
+		close(O);
+	}
+	else {
+		open STDERR, ">&", STDOUT;
+		close STDIN;
+		exec @args;
+	}
+
+	return $output;
+}
