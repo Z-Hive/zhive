@@ -81,7 +81,6 @@ echo '/usr/bin/checkmodule -M -m -o /usr/share/doc/zhive/zhive.mod /usr/share/do
 echo '/usr/bin/semodule_package -o /usr/share/doc/zhive/zhive.pp -m /usr/share/doc/zhive/zhive.mod > /dev/null'
 echo '/usr/sbin/semodule -s targeted -i /usr/share/doc/zhive/zhive.pp > /dev/null'
 echo 'systemctl daemon-reload'
-echo 'perl -MZHive::Config -e "print ZHive::Config->_json_defaults()" > /etc/zhive/zhive.conf.example'
 echo ''
 cd $TAR_PATH
 echo '%files'

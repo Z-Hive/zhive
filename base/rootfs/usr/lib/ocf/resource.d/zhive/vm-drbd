@@ -202,6 +202,10 @@ use Switch;
 use Sys::Hostname;
 use Sys::Virt;
 
+# Log to Syslog since output to the OCF script is otherwise delayed
+# until vm-drbd finishes executing.
+$ZHive::Exception::LOG_TO_SYSLOG = 1;
+
 # Useful constants
 use constant TRUE  => 1;
 use constant FALSE => 0;

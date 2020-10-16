@@ -21,17 +21,17 @@ Documentation=man:ZHive
 
 ConditionKernelCommandLine=!zhive=0
 
-Wants=zhive-pcs-alertd.service
+Wants=zhive-apid.service
 Wants=zhive-configd.service
+Wants=zhive-pcs-alertd.service
 
 After=pacemaker.service
 After=zhive-apid.service
 After=libvirt-guests.service
 After=sshd.service
 
-Requires=pacemaker.service
-Requires=zhive-apid.service
 Requires=libvirt-guests.service
+Requires=pacemaker.service
 
 [Install]
 WantedBy=multi-user.target

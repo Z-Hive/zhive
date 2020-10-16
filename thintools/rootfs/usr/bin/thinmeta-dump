@@ -118,7 +118,7 @@ END {
 	}
 }
 
-foreach my $id (sort(keys(%$id_to_dev))) {
+foreach my $id (sort { $b <=> $a } keys(%$id_to_dev)) {
 	my $vol = $id_to_dev->{$id};
 	if ($vols->{$vol}->{segment1}->{thin_pool} ne $thin_pool) {
 		next;

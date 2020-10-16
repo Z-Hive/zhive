@@ -28,15 +28,12 @@ use overload
 	'eq' => sub { return 0 },
 	'""' => \&stringify;
 
-use Sys::Hostname;
-use Sys::Syslog;
 use Data::Dumper;
+use Sys::Hostname;
+use Sys::Syslog qw(:standard :macros);
 
-# 0 - silent
-# 1 - message
-# 2 - stack trace
-# 3 - tainted object
-our $DEBUG = 1 if not defined $DEBUG;
+our $DEBUG;
+our $LOG_TO_SYSLOG;
 
 BEGIN {
 	use Exporter ();
@@ -45,30 +42,63 @@ BEGIN {
 
 	$VERSION = 1.00;
 	@ISA = ( @ISA, qw(Exporter) );
-	@EXPORT = qw(try catch throw);
+	@EXPORT = qw(
+		try
+		catch
+		throw
+		Log
+		Warn
+		LOG_EMERG
+		LOG_ALERT
+		LOG_CRIT
+		LOG_ERR
+		LOG_WARNING
+		LOG_NOTICE
+		LOG_INFO
+		LOG_DEBUG
+	);
+
+	# 0 - silent
+	# 1 - message
+	# 2 - stack trace
+	# 3 - tainted object
+	our $DEBUG //= 1;
+	our $LOG_TO_SYSLOG = 0;
+}
+
+END {
+	closelog() if $LOG_TO_SYSLOG;
 }
 
 $SIG{__DIE__} //=
 	sub
 	{
-		if (ref($_[0])) {
-			if (ref($_[0]) eq 'ZHive::Exception') {
-				die $_[0];
+		# In eval
+		if ($^S) {
+			if (ref($_[0])) {
+				if (ref($_[0]) eq 'ZHive::Exception') {
+					die $_[0];
+				}
+				else {
+					# This is a ref, let is stringify
+					die _log(message => "$_[0]", obj => $_[0], severity => LOG_DEBUG);
+				}
 			}
 			else {
-				# This is a ref, let is stringify
-				throw("$_[0]");
+				# This is a string, just throw as a string
+				die _log(message => "$_[0]", severity => LOG_DEBUG);
 			}
 		}
 		else {
-			# This is a string, just throw as a string
-			throw($_[0]);
+			_log(message => "$_[0]", obj => $_[0], severity => LOG_ERR);
+			exit 1;
 		}
 	};
 
+$SIG{__WARN__} //= sub { Warn($_[0], data => \@_) };
+
 $SIG{USR2} = sub { print STDERR "Backtrace trigged by SIGUSR2:\n"; backtrace() };
 
-#$SIG{__WARN__} //= $SIG{__DIE__};
 
 ################################################################################
 ### ZHive Internal Methods #################################################
@@ -81,6 +111,7 @@ sub _class_vars_serializable
 		obj				=> 'any_t',			# The object with information about what was thrown, could be undef.
 		message			=> 'freetext_t',
 		stack			=> 'ARRAY',
+		severity		=> 'int_t',
 		hostname		=> 'hostname_t',
 		exception		=> 'ZHive::Exception',	# Chained exception, automatically populated if within a catch block
 		errno				=> 'int_t',		# POSIX errno at time of throw
@@ -126,51 +157,25 @@ sub catch(&) {
 	return $ret;
 }
 
-# 1. If called as a ZHive::Exception object, just throw.
-# 2. If called as some other object, then package the message as the fist argument;
-#    all other arguments are passed to the ZHive::Exception constructor. "data"
-#    is assigned as the object ($o) that called $o->throw().
-# 3. If called without a class, message is the first argument; all other arguments
-#    are passed to the ZHive::Exception constructor.
+# Throw is basically just die but with some prep for formatting purposes
 sub throw
 {
-	# $arg1 should be considered $self if this is called classfully.
-	my ($arg1, @args) = @_;
-
-	if (ref($arg1) eq __PACKAGE__) {
-		# Exception objects should never be called with an
-		# argument to throw(), since it is simply intended to throw
-		# the exception. However, ZHive::Object must do this
-		# during sanitization, so include any passed arguments in
-		# the die if they exist.
-		$arg1->{errno} = int($!);
-		if (@args) {
-			die $arg1 . join ("\n", @args);
-		}
-		else {
-			die $arg1;
-		}
-	}
-
-	if (! ref($arg1)) {
-		die ZHive::Exception->new(
-				message => $arg1,
-				errno => int($!),
-				(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
-				@args
-			);
-	}
-
-	my $message = shift @args;
-	die ZHive::Exception->new(
-			message => $message,
-			obj => $arg1,
-			errno => int($!),
-			(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
-			@args
-		);
+	die _log(_prep_to_log(@_), severity => LOG_DEBUG);
 }
 
+# Prepare and log message
+sub Log
+{
+	return _log(_prep_to_log_severity(@_));
+}
+
+# Prepare and log message with a log level of LOG_WARNING
+sub Warn
+{
+	return _log(_prep_to_log(@_), severity => LOG_WARNING);
+}
+
+# Create a backtrace; useful for debugging
 sub backtrace
 {
 	my $fh = shift || \*STDERR;
@@ -182,17 +187,172 @@ sub backtrace
 	}
 }
 
-sub log
+# Determine and return the configured loglevel
+sub loglevel
 {
-	my ($serverity, $string) = @_;
+	require ZHive::Config;
 
+	our $loglevel //= ZHive::Config->log->level();
 
+	if ($loglevel >= LOG_DEBUG) {
+		# LOG_DEBUG = 7, which is equivalent to $DEBUG = 2,
+		# so to convert $loglevel to $DEBUG, subtract 5
+		my $debug_level = $loglevel - 5;
+
+		# Only override $DEBUG with the configured loglevel if it is
+		# greater than the user specified loglevel
+		if ($DEBUG < $debug_level) {
+			$DEBUG = $debug_level;
+		}
+
+		if ($loglevel > LOG_DEBUG) {
+			$loglevel = LOG_DEBUG;
+		}
+	}
+
+	return $loglevel;
 }
 
 ################################################################################
 ### Class Internal Methods #####################################################
 ################################################################################
 
+# 1. If called as a ZHive::Exception object, just return.
+# 2. If called as some other object, then package the message as the fist argument;
+#    all other arguments are passed to the ZHive::Exception constructor. "data"
+#    is assigned as the object ($o) that called $o->throw().
+# 3. If called without a class, message is the first argument; all other arguments
+#    are passed to the ZHive::Exception constructor.
+sub _prepare_exception
+{
+	my %args = @_;
+
+	my $class;
+	if (defined($args{obj})) {
+		$class = ref($args{obj});
+	}
+
+	$args{msg_args} //= [];
+
+	if (defined($class)) {
+		if ($class eq __PACKAGE__) {
+			# Exception objects should never be called with an
+			# argument to throw(), since it is simply intended to throw
+			# the exception. However, ZHive::Object must do this
+			# during sanitization, so include any passed arguments in
+			# the die if they exist.
+			$args{obj}->{errno} = int($!);
+			if (scalar(@{ $args{msg_args} })) {
+				return $args{obj} . join ("\n", @{ $args{msg_args} });
+			}
+			else {
+				return $args{obj};
+			}
+		}
+		else {
+			return ZHive::Exception->new(
+					message => $args{message},
+					obj => $args{obj},
+					errno => int($!),
+					severity => $args{severity},
+					(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
+					# If throw(severity => foo) is called,
+					# then $args{msg_args}->{severity} will
+					# override the severity above
+					@{ $args{msg_args} }
+				);
+		}
+	}
+	else {
+		return ZHive::Exception->new(
+				message => $args{message},
+				errno => int($!),
+				severity => $args{severity},
+				(ref($@) eq __PACKAGE__) ? (exception => $@) : (),
+				# If throw(severity => foo) is called,
+				# then $args{msg_args}->{severity} will
+				# override the severity above
+				@{ $args{msg_args} }
+			);
+	}
+}
+
+sub _log
+{
+	my %args = @_;
+	my $exception = _prepare_exception(%args);
+
+	if ($args{severity} <= loglevel()) {
+		if ($LOG_TO_SYSLOG) {
+			our $open_log;
+			if (! defined($open_log) || $open_log != $$) {
+				# If we forked then the connection is lost, so reconnect
+				if (defined($open_log) && $open_log != $$) {
+					closelog();
+				}
+
+				openlog("zhive", "ndelay,pid", LOG_USER);
+				$open_log = $$;
+			}
+
+			my $severity = $args{severity};
+			$severity = 7 if $severity > 7;
+
+			# This loop is necessary for readability as newline
+			# characters are not respected in syslog
+			foreach my $line (split("\n", "$exception")) {
+				syslog($severity, $line);
+			}
+		}
+		else {
+			print $exception;
+		}
+	}
+
+	return $exception;
+}
+
+# Determine if @args contains an object and shift it off
+sub _obj_shift
+{
+	my @args = @_;
+
+	my $self;
+	if (ref($args[0])) {
+		$self = shift(@args);
+	}
+
+	return (obj => $self, args => \@args);
+}
+
+# Parse the arguments and break them up into their parts
+sub _prep_to_log
+{
+	my %args = _obj_shift(@_);
+
+	my @args = @{ $args{args} };
+	my $message = shift(@args);
+	my @msg_args = @args;
+
+	return (obj => $args{obj}, message => $message, msg_args => \@msg_args);
+}
+
+# Same as above, except that there is a log severity that needs to be
+# shifted off the arguments
+sub _prep_to_log_severity
+{
+	my %args = _obj_shift(@_);
+
+	my @args = @{ $args{args} };
+
+	my $severity = shift(@args);
+	my $message = shift(@args);
+	my @msg_args = @args;
+
+	return (obj => $args{obj}, severity => $severity, message => $message, msg_args => \@msg_args);
+}
+
+# Build a stacktrace
 sub _build_stack
 {
 	my $i = 0;
@@ -238,6 +398,21 @@ sub stringify
 	my $self = shift;
 
 	my $ret = '';
+	my %prefix = (
+		0 => 'Emergency',
+		1 => 'Alert',
+		2 => 'Critical',
+		3 => 'Error',
+		4 => 'Warning',
+		5 => 'Notice',
+		6 => 'Info',
+		7 => 'Debug'
+	);
+
+	$self->{severity} //= -1;
+
+	my $prefix = $prefix{$self->{severity}};
+	$prefix //= "Unknown[$self->{severity}]";
 
 	if (defined($self->{exception})) {
 		$ret .= "$self->{exception}\n";
@@ -275,10 +450,10 @@ sub stringify
 			$host = " [from $self->{hostname}] ";
 		}
 
-		$ret .= "Error:$host$self->{message}\n";
+		$ret .= "$prefix:$host$self->{message}\n";
 	}
 	elsif ($DEBUG >= 2) {
-		$ret .= "Exception: [$self->{hostname}] $self->{message}\n";
+		$ret .= "$prefix: [$self->{hostname}] $self->{message}\n";
 	}
 
 	if ($DEBUG >= 3) {

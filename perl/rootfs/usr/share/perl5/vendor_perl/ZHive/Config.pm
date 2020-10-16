@@ -21,6 +21,11 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
+use Sys::Syslog qw(:macros);
+
+# If any use statement also loads ZHive::Config, then it must
+# "require ZHive::Config" where it is used to defer loading so
+# that there is not a cycle.
 use ZHive::Common qw(read_json);
 use ZHive::Exception;
 
@@ -107,6 +112,9 @@ our $global_config = {
 			timeout				=> 30,
 			up_timeout			=> 900,
 		},
+	},
+	log =>  {
+		level => LOG_INFO
 	},
 	paths => {
 		etc						=> '/etc/zhive/',
@@ -444,6 +452,9 @@ that JSON requires escaping '\' as '\\'):
 			timeout				=> 30,
 			up_timeout			=> 900,
 		},
+	},
+	log =>  {
+		level => LOG_INFO
 	},
 	paths => {
 		etc						=> '/etc/zhive/',
