@@ -55,6 +55,11 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Add --delete and --list to drbd-snapshot
+
+* Add at build time instead of %post
+	echo 'perl -MZHive::Config -e "print ZHive::Config->_json_defaults()" > /etc/zhive/zhive.conf.example'
+
 * Add to spec:
 	%changelog
 	%(git log --format="* %cd %aN%n- (%h) %s%d%n" --date=local | sed -r 's/[0-9]+:[0-9]+:[0-9]+ //')
