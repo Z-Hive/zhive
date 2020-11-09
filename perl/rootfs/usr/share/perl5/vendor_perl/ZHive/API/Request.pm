@@ -220,15 +220,20 @@ sub async_send_requests
 	foreach my $req (@requests) {
 		next unless defined $req;
 
-		my $api = ZHive::API::Client->new(host => $req->{host});
+		try {
+			my $api = ZHive::API::Client->new(host => $req->{host});
 
-		$api->_json_send($req->_build_json(%args));
+			$api->_json_send($req->_build_json(%args));
 
-		my $fd = $api->_get_fd();
-		$s->add($fd);
+			my $fd = $api->_get_fd();
+			$s->add($fd);
 
-		$request_fds{$fd} = $req;
-		$request_apis{$fd} = $api;
+			$request_fds{$fd} = $req;
+			$request_apis{$fd} = $api;
+		};
+		catch {
+			Warn("Failed to send JSON to $req->{host}");
+		};
 	}
 
 	my @results;
@@ -241,7 +246,7 @@ sub async_send_requests
 			my $api = $request_apis{$fd};
 			my $json = $api->_json_receive();
 
-			push @results, { req => $req, api => $api, json => $json };
+			push(@results, { req => $req, api => $api, json => $json });
 
 			delete $request_fds{$fd};
 			delete $request_apis{$fd};
@@ -276,7 +281,7 @@ sub result
 {
 	my ($class, $part) = @_;
 
-	if (!exists($part->{request_ref}->{_result})) {
+	if (! exists($part->{request_ref}->{_result})) {
 		$part->throw("Request has no result! Did you call async_send_requests?");
 	}
 

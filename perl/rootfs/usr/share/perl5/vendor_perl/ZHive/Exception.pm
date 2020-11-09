@@ -395,6 +395,8 @@ sub print
 
 sub stringify
 {
+	our $depth++;
+
 	my $self = shift;
 
 	my $ret = '';
@@ -415,7 +417,10 @@ sub stringify
 	$prefix //= "Unknown[$self->{severity}]";
 
 	if (defined($self->{exception})) {
-		$ret .= "$self->{exception}\n";
+		$ret .= $self->{exception};
+		if (! ref($self->{exception})) {
+			$ret .= "\n";
+		}
 	}
 
 	if (defined($self->{exception_list})) {
@@ -429,15 +434,15 @@ sub stringify
 	$d_obj->Indent(1);
 	$d_obj->Terse(1);
 	$d_obj->Sortkeys(sub {
-		my $h = $_[0];
-		if ($DEBUG < 4 && ref($h) eq 'XML::Twig::Elt') {
-			$h->{_excluded_} = 'Set $ZHive::Exception::DEBUG >= 4 to dump this object';
-			return [ '_excluded_' ];
-		}
-		else {
-			return [ sort(keys(%$h)) ]
-		}
-	});
+			my $h = $_[0];
+			if ($DEBUG < 4 && ref($h) eq 'XML::Twig::Elt') {
+				$h->{_excluded_} = 'Set $ZHive::Exception::DEBUG >= 4 to dump this object';
+				return [ '_excluded_' ];
+			}
+			else {
+				return [ sort(keys(%$h)) ]
+			}
+		});
 
 	my $d_data = Data::Dumper->new([ $self->{data} ]);
 	$d_data->Indent(1);
@@ -461,6 +466,10 @@ sub stringify
 		$ret .= (defined($self->{data}) ? "data: " . $d_data->Dump() : '');
 	}
 	$ret .= "Stack trace:\n" . join("\n", reverse @{$self->{stack}}) . "\n" if $DEBUG >= 2;
+
+	$depth--;
+
+	$ret =~ s/\n/("  " x $depth) . "\n"/seg;
 
 	return $ret;
 }
