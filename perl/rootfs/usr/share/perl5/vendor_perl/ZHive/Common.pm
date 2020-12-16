@@ -339,7 +339,7 @@ sub name_filter
 			$m =~ s/^\^//;
 			$m = lc($m) if ! $opts{case_sensitive};
 			if (! defined($input->{$m})) {
-				throw("No $opts{noun} matched filter $opts{filter_name}=$f.\n");
+				throw("No $opts{noun} matched filter $opts{filter_name}=$f.");
 			}
 		}
 	}

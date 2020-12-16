@@ -260,15 +260,17 @@ sub lvcreate
 
 			# If create_thin failed, we need to insert an orphan
 			catch {
-				if ($@ =~ "failed: File exists") {
+				my $error = $@;
+				$zvm->rollback();
+
+				if ($error =~ "failed: File exists") {
 					$@ = '';
-					$zvm->rollback();
 					$zvm->insert_device($self->setup_orphan(\%device));
 					$count++;
 					$failed = 1;
 				}
 				else {
-					throw("Failed to create thin: $@");
+					throw("Failed to create thin: $error");
 				}
 			};
 

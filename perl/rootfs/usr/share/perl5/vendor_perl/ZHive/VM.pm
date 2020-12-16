@@ -1514,7 +1514,57 @@ sub status
 		grep { $status->{$_}->{resource_agent} ne 'ocf::zhive:vm-drbd' } keys(%$status);
 
 	if (defined($self) && ref($self)) {
-		return $status->{$self->get_name()};
+		$status = $status->{$self->get_name()};
+		return _fix_status_if_failed($status);
+	}
+
+	foreach my $key (keys(%$status)) {
+		$status->{$key} = _fix_status_if_failed($status->{$key});
+	}
+
+	return $status;
+}
+
+# If a VM is failed, we cannot trust its running state. As such,
+# we need to query its state on each hypervisor using libvirt.
+sub _fix_status_if_failed
+{
+	my $status = shift;
+
+	if ($status->{failed} eq 'false') {
+		return $status;
+	}
+
+	$status->{active} = 'false';
+	$status->{role} = 'Stopped';
+	$status->{node} = '';
+	$status->{nodes_running_on} = 0;
+
+	my $is_active;
+
+	my $vm = ZHive::VM->new(name => $status->{id});
+	my @hvs = ZHive::HV->list(name => ['@all']);
+
+	foreach my $hv (@hvs) {
+		my $hv_name = $hv->get_name();
+
+		if ($hv_name eq hostname()) {
+			$is_active = $vm->is_active();
+		}
+		else {
+			my $req = ZHive::API::Request->new(host => $hv_name);
+			my $r_vm = $req->add($vm);
+			$is_active = $r_vm->is_active();
+			async_send_requests($req);
+			$is_active = $req->result($is_active);
+		}
+
+		if ($is_active) {
+			$status->{active} = 'true';
+			$status->{role} = 'Started';
+			$status->{node} = $hv_name;
+			$status->{nodes_running_on} += 1;
+		}
 	}
 
 	return $status;
