@@ -55,6 +55,8 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* In all scripts that print a list of items, only print a final carriage return if the list is not empty
+
 * Add --delete and --list to drbd-snapshot
 
 * Add at build time instead of %post
