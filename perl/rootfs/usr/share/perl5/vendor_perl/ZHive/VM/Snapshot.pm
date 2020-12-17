@@ -21,6 +21,8 @@ use parent 'ZHive::VM';
 use strict;
 use warnings;
 
+use ZHive;
+use ZHive::Common;
 use ZHive::Config;
 use ZHive::Exception;
 
@@ -153,37 +155,87 @@ sub get_snapshot
 
 sub list
 {
-	my ($class, %args) = @_;
+	my ($class, @args) = @_;
 
-	if ($args{exclude_newest} && !$args{tag}) {
-		throw("tag is required when using exclude_newest");
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
 	}
 
-	if (defined($args{name}) && $args{name} =~ m!^\@!) {
-		throw("Groups are not supported: $args{name}");
+	my %filters = @args;
+
+	if (! keys(%filters)) {
+		throw("Missing filters");
 	}
+
+	my $get_orphans = delete($filters{orphans});
+	my $snap_date = delete($filters{snap_date});
+	my $snap_date_min = delete($filters{snap_date_min});
+	my $snap_date_max = delete($filters{snap_date_max});
+	my $exclude_newest = delete($filters{exclude_newest});
+
+	my $base_groupdir = ZHive::Config->paths->groups() . 'vm';
 
 	my $dir = ZHive::Config->paths->snapshots();
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
-	my @snapshot_hashes = ZHive::Device::Disk::_snapshot_name_match_hashref(\%args, readdir($dh));
+	# We only want to match the date for each snapshot since name and tag can
+	# be specified multiple times, which we need option_filter to process
+	my @snapshot_hashes = ZHive::Device::Disk::_snapshot_name_match_hashref({
+			date => $snap_date,
+			date_min => $snap_date_min,
+			date_max => $snap_date_max
+		}, grep { /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}_[^_]+_.*$/ } readdir($dh));
 
 	closedir($dh);
 
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		if ($filter eq 'name') {
+			$h->{$filter} = {
+				input => [ keys(%{ { map { $_->{$filter} => 1 } @snapshot_hashes } }) ],
+				filter => $filters{$filter},
+				groupdir => $base_groupdir,
+				noun => 'VM::Snapshot',
+				case_sensitive => 1,
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+			};
+		}
+		else {
+			$h->{$filter} = {
+				input => [ keys(%{ { map { $_->{$filter} => 1 } @snapshot_hashes } }) ],
+				filter => $filters{$filter},
+				groupdir => $base_groupdir,
+				noun => 'VM::Snapshot',
+				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+			};
+		}
+	}
+
+	# Hash by name so that exclude_newest can be run for each VM independently
 	my %snapshots;
 	foreach my $h (@snapshot_hashes) {
 		push(@{ $snapshots{$h->{name}} },
 			ZHive::VM::Snapshot->new(date => $h->{date}, tag => $h->{tag}, name => $h->{name}));
 	}
 
+	# If $exclude_newest, sort the snapshots for each VM and remove the latest $exclude_newest
+	# snapshots
 	my @ret;
-	foreach my $snap_name (keys %snapshots) {
-		my $exclude_newest = $args{exclude_newest};
+	foreach my $snap_name (keys(%snapshots)) {
+		my $temp_exclude = $exclude_newest;
 		@{ $snapshots{$snap_name} } = sort(@{ $snapshots{$snap_name} });
-		while (defined($exclude_newest) && $exclude_newest--) {
+		while (defined($temp_exclude) && $temp_exclude--) {
 			pop(@{ $snapshots{$snap_name} });
 		}
 		push(@ret, @{ $snapshots{$snap_name} });
+	}
+
+	@ret = option_filter($h, @ret);
+
+	if ($get_orphans) {
+		my @lvs = ZHive->lv_list(name => ['@all']);
+		@ret = ZHive::get_orphans({ vm_snapshot_orphans => 1 }, \@lvs, \@ret);
 	}
 
 	return sort(@ret);
@@ -191,7 +243,7 @@ sub list
 
 sub get_snapshots_as_hash
 {
-	my @snapshots = ZHive::VM::Snapshot->list();
+	my @snapshots = ZHive::VM::Snapshot->list(name => ['@all']);
 
 	my $h;
 	foreach my $s (@snapshots) {

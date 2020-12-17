@@ -28,22 +28,21 @@ use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 use Sys::Hostname;
 
-my (%opts, %list_opts, $delete, $list, $orphans, $quiet, $force);
+my (%opts, %list_opts, $delete, $list, $quiet, $force);
 GetOptions(
-	"date|d=s"				=> sub { $opts{date} = ZHive::Date->new(date => $_[1]) },
-	"tag|t=s"				=> \$opts{tag},
+	"date|d=s"				=> sub { my $date = ZHive::Date->new(date => $_[1]); $opts{date} = $date; push(@{ $list_opts{snap_date} }, $date) },
+	"tag|t=s"				=> sub { $opts{tag} = $_[1]; push(@{ $list_opts{tag} }, $_[1]) },
 	"pause|p"				=> \$opts{pause},
 	"deadline=i"			=> \$opts{deadline},
 
-	# These options are intended for ZHive::VM::Snapshot->list() only.
+	# These options are intended for list only.
 	# Note that date and tag are also used with list.
-	"date-min|m=s"			=> sub { $list_opts{date_min} = ZHive::Date::Partial->new(date => $_[1]) },
-	"date-max|M=s"			=> sub { $list_opts{date_max} = ZHive::Date::Partial->new(date => $_[1]) },
-	"exclude-newest|k=s"	=> \$list_opts{exclude_newest},
-	"name|n=s"				=> \$list_opts{name},
+	"date-min|m=s"			=> sub { $list_opts{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
+	"date-max|M=s"			=> sub { $list_opts{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
+	"exclude-newest|e=s"	=> \$list_opts{exclude_newest},
 
+	"orphans|o"				=> \$list_opts{orphans},
 	"list|l"				=> \$list,
-	"orphans|o"				=> \$orphans,
 	"quiet|q"				=> \$quiet,
 	"delete"				=> \$delete,
 	"force"					=> \$force,
@@ -53,22 +52,17 @@ GetOptions(
 	"debug|D"	=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (! @ARGV && ! $list && ! $delete) {
+if (! @ARGV) {
 	pod2usage(-verbose => 1, -output => \*STDERR) unless $quiet;
 	exit 1;
 }
 
-if (@ARGV && $list_opts{name} && ($list || $delete)) {
-	print STDERR "--list and --delete do not take additional arguments when --name is specified: " . join(", ", @ARGV) . "\n" unless $quiet;
+if ($delete && ! $list_opts{tag} && ! ($list_opts{orphans} || $force)) {
+	print STDERR "You must specify --force or --orphan if you want to use delete without --tag.\n" unless $quiet;
 	exit 1;
 }
 
-if ($delete && !$opts{tag} && !$force) {
-	print STDERR "You must specify --force if you want to use delete without --tag.\n" unless $quiet;
-	exit 1;
-}
-
-if ($orphans && !($list || $delete)) {
+if ($list_opts{orphans} && ! ($list || $delete)) {
 	print STDERR "The option --orphans is only valid in conjunction with --list or --delete\n";
 	exit 1;
 }
@@ -78,22 +72,10 @@ my $exit = 0;
 my $z = ZHive->new();
 
 if ($list || $delete) {
-	my @snapshots;
-	if (@ARGV) {
-		foreach my $name (@ARGV) {
-			push(@snapshots, ZHive::VM::Snapshot->list(%list_opts, %opts, name => $name));
-		}
-	}
-	else {
-		@snapshots = ZHive::VM::Snapshot->list(%list_opts, %opts);
-	}
-
-	if ($orphans) {
-		@snapshots = get_orphans(@snapshots);
-	}
+	my @snapshots = ZHive::VM::Snapshot->list(%list_opts, name => \@ARGV);
 
 	if ($list) {
-		print join ("\n", @snapshots) . "\n";
+		print join ("\n", @snapshots) . "\n" if @snapshots;
 	}
 	elsif ($delete) {
 		if (!$z->vm_snapshot_delete(@snapshots)) {
@@ -116,45 +98,6 @@ else {
 }
 
 exit $exit;
-
-sub get_orphans
-{
-	my @snapshots = @_;
-
-	my $hostname = hostname();
-	my @lvs = ZHive::Device::Disk::DM::LVM::LV->list(name => ['@all']);
-
-	my @orphans;
-	my $h;
-	foreach my $lv (@lvs) {
-		my ($date, $tag, $lv_name) = eval { ZHive::Device::Disk::_snapshot_name_parse($lv->get_name()) };
-		if (! $date) {
-			next;
-		}
-
-		$h->{$date}->{$tag}->{$lv_name} = 1;
-	}
-
-	foreach my $snap (@snapshots) {
-		my $orphan = 0;
-		my $date = $snap->snapshot_date();
-		my $tag = $snap->snapshot_tag();
-		my $disks = $snap->get_disk_hosts();
-
-		foreach my $disk (keys($disks)) {
-			if (grep(/^$hostname$/, @{ $disks->{$disk} }) && ! $h->{$date}->{$tag}->{$disk}) {
-				$orphan = 1;
-				last;
-			}
-		}
-
-		if ($orphan) {
-			push(@orphans, $snap);
-		}
-	}
-
-	return @orphans;
-}
 
 __END__
 
@@ -192,20 +135,18 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
   --delete                   Delete snapshots rather than create them.
   --force                    Used in conjunction with --delete to force
                              deletion to continue without --tag.
-  --name|-n           <name> Name of the VM for which to list/delete
-                             snapshots.
   --date-min|-m       <date> Early snapshot date to include for list/delete.
   --date-max|-M       <date> Latest snapshot date to include for list/delete.
   --exclude-newest|-e  <num> List/delete all but the newest <num> snapshots.
   --orphans|-o               List/delete snapshots that are missing one or
                              more LV snapshots on this host.
+  --quiet                    Do not print output to terminal.
 
   Notes:
     --date must be a full date in the format of YYYY-MM-DD_HH-MM-SS
     --date-min and --date-max can be partial dates (e.g. 2017-07-21
       is acceptable).
-    --delete and --exclude-newest require --tag unless --force is
-      specified.
+    --delete requires --tag unless --force or --orphan is specified.
 
   --help|-h                  Print this help menu.
 

@@ -1395,16 +1395,21 @@ sub vm_snapshot_delete
 	my %requests;
 	foreach my $host (keys %lv_names_by_host) {
 		$requests{$host} = ZHive::API::Request->new(host => $host);
-		$lvs_results{$host} = $requests{$host}->add('ZHive::Device::Disk::DM::LVM::LV')->list(lv_name => [$lv_names_by_host{$host}]);
+		$lvs_results{$host} = $requests{$host}->add('ZHive')->lv_list(name => [$lv_names_by_host{$host}]);
 	}
-	async_send_requests(values(%requests));
+	async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, values(%requests));
 
 	# Delete the LVs for each Snapshot object on each host
 	foreach my $host (keys %lv_names_by_host) {
-		my @lvs = $requests{$host}->result($lvs_results{$host});
-		foreach my $lv (@lvs) {
-			$requests{$host}->add($lv)->delete();
-		}
+		try {
+			my @lvs = $requests{$host}->result($lvs_results{$host});
+			foreach my $lv (@lvs) {
+				$requests{$host}->add($lv)->delete();
+			}
+		};
+		catch {
+			Warn("No results for $host");
+		};
 	}
 	async_send_requests(values(%requests));
 
@@ -2113,6 +2118,69 @@ sub vm_cleanup
 	eval { $opts->{cib}->commit() };
 
 	return 1;
+}
+
+
+sub get_orphans
+{
+	my ($opts, $lvs, $vm_snapshots) = @_;
+
+	if ($opts->{lv_snapshot_orphans}) {
+		return _get_lv_snapshot_orphans($lvs, $vm_snapshots);
+	}
+	elsif ($opts->{vm_snapshot_orphans}) {
+		return _get_vm_snapshot_orphans($lvs, $vm_snapshots);
+	}
+	else {
+		throw("You must specify either lv_snapshot_orphans or vm_snapshot_orphans");
+	}
+}
+
+sub _get_lv_snapshot_orphans
+{
+	my ($lvs, $vm_snapshots) = @_;
+
+	my @orphans;
+
+	foreach my $snap (@$vm_snapshots) {
+		my $date = $snap->snapshot_date();
+		my $tag = $snap->snapshot_tag();
+		my $disks = $snap->get_disk_hosts();
+
+		my %disks = map { +"${date}_${tag}_$_" => 1 } keys(%$disks);
+
+		foreach my $lv (@$lvs) {
+			if (! $disks{$lv->get_name()}) {
+				push(@orphans, $lv);
+			}
+		}
+	}
+
+	return @orphans;
+}
+
+sub _get_vm_snapshot_orphans
+{
+	my ($lvs, $vm_snapshots) = @_;
+
+	my @orphans;
+
+	my %lvs = map { $_->get_name() => 1 } @$lvs;
+	foreach my $snap (@$vm_snapshots) {
+		my $date = $snap->snapshot_date();
+		my $tag = $snap->snapshot_tag();
+		my $disks = $snap->get_disk_hosts();
+		my @disks = map { "${date}_${tag}_$_" } keys(%$disks);
+
+		foreach my $disk (@disks) {
+			if (! $lvs{$disk}) {
+				push(@orphans, $snap);
+				last;
+			}
+		}
+	}
+
+	return @orphans;
 }
 
 

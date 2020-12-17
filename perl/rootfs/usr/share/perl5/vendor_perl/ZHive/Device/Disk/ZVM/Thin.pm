@@ -27,6 +27,7 @@ use ZHive::Config;
 use ZHive::Common;
 use ZHive::Device::Disk;
 use ZHive::Device::Disk::ZVM;
+use ZHive::Device::Disk::ZVM::ThinPool;
 use ZHive::Exception;
 
 ################################################################################
@@ -106,6 +107,7 @@ sub list
 		throw("Missing filters");
 	}
 
+	my $get_orphans = delete($filters{orphans});
 	my $snap_date = delete($filters{snap_date});
 	my $snap_tag = delete($filters{snap_tag});
 	my $snap_name = delete($filters{snap_name});
@@ -175,6 +177,11 @@ sub list
 	foreach my $hash (option_filter($h, (values(%$thins)))) {
 		my $thin = ZHive::Device::Disk::ZVM::Thin->new(name => $hash->{name});
 		push(@ret, $thin);
+	}
+
+	if ($get_orphans) {
+		my @vm_snapshots = ZHive::VM::Snapshot->list(name => ['@all']);
+		@ret = ZHive::get_orphans({ lv_snapshot_orphans => 1 }, \@ret, \@vm_snapshots);
 	}
 
 	if (wantarray) {

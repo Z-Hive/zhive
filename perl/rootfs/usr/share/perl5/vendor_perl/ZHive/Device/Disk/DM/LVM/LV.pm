@@ -93,6 +93,7 @@ sub list
 		throw("Missing filters");
 	}
 
+	my $get_orphans = delete($filters{orphans});
 	my $snap_date = delete($filters{snap_date});
 	my $snap_tag = delete($filters{snap_tag});
 	my $snap_name = delete($filters{snap_name});
@@ -191,6 +192,11 @@ sub list
 		$lv->{_status} = $lvs->{$lv->get_name()};
 
 		push(@ret, $lv);
+	}
+
+	if ($get_orphans) {
+		my @vm_snapshots = ZHive::VM::Snapshot->list(name => ['@all']);
+		@ret = ZHive::get_orphans({ lv_snapshot_orphans => 1 }, \@ret, \@vm_snapshots);
 	}
 
 	if (wantarray) {
