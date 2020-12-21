@@ -29,7 +29,7 @@ use Pod::Usage;
 use Sys::Hostname;
 
 my (%filter_opts, %list_opts);
-my ($quiet, $exclude_newest, $show_all, $orphans);
+my ($quiet, $exclude_newest, $show_all);
 
 GetOptions(
 	"type=s"			=> \$filter_opts{type},
@@ -42,7 +42,7 @@ GetOptions(
 	"within|w=s"		=> sub { $list_opts{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
 
 	"exclude-newest|e=i"	=> \$exclude_newest,
-	"orphans|o"			=> \$orphans,
+	"orphans|o"			=> \$list_opts{orphans},
 	"quiet|q"			=> \$quiet,
 
 	"debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
@@ -58,7 +58,7 @@ if ($list_opts{snap_tag} && $list_opts{snap_tag} =~ m/_/) {
 }
 
 if ($exclude_newest && ! $list_opts{snap_tag}) {
-	print STDERR "--tag is required when using --exclude-newest.\n";
+	print STDERR "--snap-tag is required when using --exclude-newest.\n";
 	exit 1;
 }
 
@@ -161,6 +161,8 @@ groups are defined here:
   --within|-w     <seconds>  Sets --date-min to <seconds> ago.
   --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
   --orphans|-o               Only list LVs that are not in a VM snapshot.
+                               This option only lists volumes that are in
+                               the format YYYY-mm-dd_HH-MM-SS_tag_name.
   --quiet|-q                 Supress output on success.
 
   --debug|-D                 Add additional debugging information for errors.

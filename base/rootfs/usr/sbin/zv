@@ -21,6 +21,7 @@ use warnings;
 
 use ZHive;
 use ZHive::Cmd;
+use ZHive::Date::Partial;
 use ZHive::API::Request;
 use ZHive::Common;
 use ZHive::Exception;
@@ -30,7 +31,7 @@ use IO::Select;
 use JSON;
 use Sys::Hostname;
 
-my ($opts, $filter_opts);
+my ($opts, $list_opts, $filter_opts);
 
 # If the script is called from a symlink, resolve the script name and
 # prepend it to ARGV. (e.g. the symlink drbd-list should call zv drbd list)
@@ -87,19 +88,18 @@ my $cmds = {
 
 				push(@{ $filter_opts->{name} }, @args);
 
-				my %list_opts;
 				if (! $opts->{quiet}) {
-					 $list_opts{validate_filters} = 1;
+					 $list_opts->{validate_filters} = 1;
 				}
 
-				my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(\%list_opts, %$filter_opts);
+				my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list($list_opts, %$filter_opts);
 
 				if ($num_vg_names == 0) {
 					delete($filter_opts->{vg_name});
-					push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list(\%list_opts, %$filter_opts));
+					push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list($list_opts, %$filter_opts));
 				}
 
-				if (!@pools) {
+				if (! @pools) {
 					return 0;
 				}
 				elsif ($opts->{quiet}) {
@@ -110,7 +110,7 @@ my $cmds = {
 					print to_json([ @pools ], { pretty => 1, convert_blessed => 1 });
 				}
 				else {
-					printf("%-25s  %-4s  %-9s  %-6s   %-9s  %-6s\n",
+					printf("%-30s  %-4s  %-9s  %-6s   %-9s  %-6s\n",
 						'Pool', 'Type', 'Data Size', 'Data %', 'Meta Size', 'Meta %') if @pools;
 					foreach my $pool (@pools) {
 						my $type = "unknown";
@@ -122,7 +122,7 @@ my $cmds = {
 						}
 
 						my $status = $pool->status();
-						printf("%-25s  %-4s  %9s  %6s   %9s  %6s\n",
+						printf("%-30s  %-4s  %9s  %6s   %9s  %6s\n",
 							$pool->get_path(), $type,
 							$status->{lv_size}, $status->{data_percent},
 							$status->{lv_metadata_size}, $status->{metadata_percent}
@@ -169,12 +169,31 @@ my $cmds = {
 				section => 'zv-lv-delete'
 			},
 			opts => {
+				"force|f"   => \$opts->{force},
 			},
 			sub => sub {
 				my @paths = @_;
 
 				my $z = ZHive->new();
 				my @lvs = $z->lv_list({ validate_filters => 1 }, path => \@paths);
+
+				if (! @lvs) {
+					print "None of the LVs you passed exist.\n";
+					return 0;
+				}
+
+				if (! $opts->{force}) {
+					print "You are about to delete the following volume(s) : "
+						. join(' ', map { $_->get_path() } @lvs) . "\n";
+					print "Are you sure? [y/N]: ";
+					my $ok = 'n';
+					read(STDIN, $ok, 1);
+
+					if (lc($ok) ne 'y') {
+						return 0;
+					}
+				}
+
 				foreach my $lv (@lvs) {
 					$lv->delete();
 				}
@@ -187,8 +206,55 @@ my $cmds = {
 				section => 'zv-lv-list'
 			},
 			opts => {
+				"type=s"            => \$filter_opts->{type},
+				"path|p=s"          => \@{ $list_opts->{path} },
+				"snap-name|n=s"     => \$list_opts->{snap_name},
+				"snap-tag|t=s"      => \$list_opts->{snap_tag},
+				"snap-date|d=s"     => sub { $list_opts->{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
+				"snap-date-min|m=s" => sub { $list_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
+				"snap-date-max|M=s" => sub { $list_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
+				"within|w=s"        => sub { $list_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
+				"exclude-newest|e=i"    => \$opts->{exclude_newest},
+				"orphans|o"         => \$opts->{orphans},
+				"quiet|q"			=> \$opts->{quiet},
+
 			},
 			sub => sub {
+				my @names = @_;
+
+				if ($list_opts->{snap_tag} && $list_opts->{snap_tag} =~ m/_/) {
+					print STDERR "Tags are not allowed to contain underscores.\n";
+					return 0;
+				}
+
+				if ($opts->{exclude_newest} && ! $list_opts->{snap_tag}) {
+					print STDERR "--tag is required when using --exclude-newest.\n";
+					return 0;
+				}
+
+				if ($opts->{exclude_newest} &&
+						! ($list_opts->{snap_tag}
+						|| $list_opts->{snap_name}
+						|| $list_opts->{snap_date}
+						|| $list_opts->{snap_date_min}
+						|| $list_opts->{snap_date_max})) {
+					print STDERR "--exclude-newest can only be used if another list option is used as well.\n";
+					return 0;
+				}
+
+				push(@{ $list_opts->{name} }, @names);
+
+				if (! $opts->{quiet}) {
+					$filter_opts->{validate_filters} = 1;
+				}
+
+				my @lvs = ZHive->lv_list($filter_opts, %$list_opts);
+
+				if (! @lvs) {
+					return 0;
+				}
+
+
 			}
 		},
 		resize => {
@@ -621,6 +687,24 @@ name1 [name2 ...]
   --size|-s   <size>[BSKMGTPE]  The size of the volume(s). Default is M.
 
 =head1 zv-lv-delete
+
+=head2 SYNOPSIS
+
+zv lv delete [options] path1 [path2 ...]
+
+=head2 DESCRIPTION
+
+Delete LVM and/or ZVM volumes
+
+=head2 ARGUMENTS
+
+path1 [path2 ...]
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --force|-f   Skip prompt prior to deletion.
 
 =head1 zv-lv-list
 

@@ -169,6 +169,7 @@ sub _validate_list_filters
 
 	my %valid_filters = (
 		name => 1,
+		orphans => 1,
 		path => 1,
 		snap_date => 1,
 		snap_date_max => 1,
@@ -2142,6 +2143,8 @@ sub _get_lv_snapshot_orphans
 
 	my @orphans;
 
+	my %lvs = map { $_ => $_ } grep { $_->get_name() =~ m!^\d{4}(-\d{2}){2}! } @$lvs;
+
 	foreach my $snap (@$vm_snapshots) {
 		my $date = $snap->snapshot_date();
 		my $tag = $snap->snapshot_tag();
@@ -2149,9 +2152,10 @@ sub _get_lv_snapshot_orphans
 
 		my %disks = map { +"${date}_${tag}_$_" => 1 } keys(%$disks);
 
-		foreach my $lv (@$lvs) {
+		foreach my $lv (values(%lvs)) {
 			if (! $disks{$lv->get_name()}) {
 				push(@orphans, $lv);
+				delete($lvs{$lv});
 			}
 		}
 	}

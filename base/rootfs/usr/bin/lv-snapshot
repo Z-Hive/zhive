@@ -19,85 +19,152 @@
 use strict;
 use warnings;
 
-use ZHive::Date;
+use ZHive;
+use ZHive::Date::Partial;
 use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Device::Disk::ZVM::Thin;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
-my %opts;
-my %snap_opts = (
-		setactivationskip => 'n',
-	);
+my (%filter_opts, %list_opts);
+my (%opts, $delete, $list, $quiet, $force, $exclude_newest);
+$opts{setactivationskip} = 'n';
 
 GetOptions(
-	"quiet|q"				=> \$opts{quiet},
+	"date|d=s"				=> sub { my $date = ZHive::Date->new(date => $_[1]); $opts{date} = $date; push(@{ $list_opts{snap_date} }, $date) },
+	"tag|t=s"				=> sub { my $tag = $_[1]; $opts{tag} = $tag; $list_opts{snap_tag} = $tag },
+	"setactivationskip|k"	=> sub { $opts{setactivationskip} = 'y' },
+	"noudevsync"			=> sub { $opts{noudevsync} = undef },
+	"name|n=s"				=> sub { $opts{name} = $_[1] },
 
-	"setactivationskip|k"	=> sub { $snap_opts{setactivationskip} = 'y' },
-	"noudevsync"			=> sub { $snap_opts{noudevsync} = undef },
-	"name|n=s"				=> sub { $snap_opts{name} = $_[1] },
-	"tag|t=s"				=> sub { $snap_opts{tag} = $_[1] },
-	"date|d=s"				=> sub { $snap_opts{date} = ZHive::Date->new(date => $_[1]) },
+	# These options are intended for list only.
+	# Note that date and tag are also used with list.
+	"date-min|m=s"			=> sub { $list_opts{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
+	"date-max|M=s"			=> sub { $list_opts{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
+	"within|w=s"			=> sub { $list_opts{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
+	"exclude-newest|e=s"	=> \$exclude_newest,
+
+	"orphans|o"				=> \$list_opts{orphans},
+	"list|l"				=> \$list,
+	"quiet|q"				=> \$quiet,
+	"delete"				=> \$delete,
+	"force"					=> \$force,
+
+	"help|h"				=> sub { pod2usage(-verbose => 1, -output => \*STDERR) && exit 0 },
 
 	"debug|D"				=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-if (!defined($ARGV[0])) {
-	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
-}
-
-if (defined($snap_opts{name}) && (defined($snap_opts{tag}) || defined($snap_opts{date}))) {
-	print STDERR "--name is mutally exclusive with --tag and --date.\n";
+if (! @ARGV) {
+	pod2usage(-verbose => 1, -output => \*STDERR) unless $quiet;
 	exit 1;
 }
 
-if (defined($snap_opts{name}) && @ARGV > 1) {
-	print STDERR "--name can only be used if a single logical volume is passed.\n";
-	exit 1;
-}
-
-if ($snap_opts{tag} && $snap_opts{tag} =~ m/_/) {
+if ($opts{tag} && $opts{tag} =~ m/_/) {
 	print STDERR "Tags are not allowed to contain underscores.\n";
 	exit 1;
 }
 
-foreach my $vol (@ARGV) {
-	my ($vg, $name);
-	if ($vol =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
-		$vg = $2;
-		$name = $3;
-	}
-	else {
-		print STDERR "Malformed volume \"$vol\".\n";
+if ($list) {
+	if ($exclude_newest && ! $opts{tag}) {
+		print STDERR "--tag is required when using --exclude-newest.\n";
 		exit 1;
 	}
 
-	my $lv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
-	my $snapshot = $lv->snapshot(%snap_opts);
+	if (defined($opts{name})) {
+		print STDERR "--name is not intended for list. Enter the list of names after all other arguments.\n";
+		exit 1;
+	}
 
-	if (! $opts{quiet} && $snap_opts{setactivationskip} ne 'y') {
-		print $snapshot->get_path() . "\n";
+	push(@{ $list_opts{name} }, @ARGV);
+
+	if (! $quiet) {
+		$filter_opts{validate_filters} = 1;
+	}
+
+	my @lvs = ZHive->lv_list(\%filter_opts, %list_opts);
+
+	if (! @lvs) {
+		exit 1;
+	}
+
+	if ($exclude_newest) {
+		my %h;
+		foreach my $lv (@lvs) {
+			my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($lv->get_name());
+			push(@{ $h{$name} }, $lv);
+		}
+		foreach my $name (keys %h) {
+			my $x = $exclude_newest;
+			while (@{ $h{$name} } && $x--) {
+				 pop(@{ $h{$name} });
+			}
+		}
+		@lvs = map { @$_ } values(%h);
+	}
+
+	if (! @lvs) {
+		exit 1;
+	}
+	elsif ($quiet) {
+		exit 0;
+	}
+
+	@lvs = sort { $a->get_path() cmp $b->get_path() } @lvs;
+
+	foreach my $lv (@lvs) {
+		print $lv->get_path() . "\n";
+	}
+}
+else {
+	if (defined($opts{name}) && (defined($opts{tag}) || defined($opts{date}))) {
+		print STDERR "--name is mutally exclusive with --tag and --date.\n";
+		exit 1;
+	}
+
+	if (defined($opts{name}) && @ARGV > 1) {
+		print STDERR "--name can only be used if a single logical volume is passed.\n";
+		exit 1;
+	}
+
+	foreach my $vol (@ARGV) {
+		my ($vg, $name);
+		if ($vol =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
+			$vg = $2;
+			$name = $3;
+		}
+		else {
+			print STDERR "Malformed volume \"$vol\".\n";
+			exit 1;
+		}
+
+		my $lv;
+		if ($vg eq 'zvm') {
+			if ($opts{setactivationskip} eq 'y') {
+				$opts{activate} = 0;
+			}
+			else {
+				$opts{activate} = 1;
+			}
+			delete($opts{setactivationskip});
+			delete($opts{noudevsync});
+
+			$lv = ZHive::Device::Disk::ZVM::Thin->new(name => $name);
+		}
+		else {
+			$lv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
+		}
+
+		my $snapshot = $lv->snapshot(%opts);
+
+		if (! $quiet && $opts{setactivationskip} ne 'y') {
+			print $snapshot->get_path() . "\n";
+		}
 	}
 }
 
 exit 0;
-
-sub usage
-{
-	print STDERR "Usage: $0 [options] [/dev]/<vg>/<volume> [[/dev]/<vg>/<volume> ...]\n";
-	print STDERR "  --setactivationskip|-k  Skip volume activation.\n";
-	print STDERR "  --name|-n <name>        Name of the snapshot.\n";
-	print STDERR "  --tag|-t  <tag>         Tag for the snapshot. Default is 'manual'.\n";
-	print STDERR "  --date|-d <date>        Date for the snapshot.\n";
-	print STDERR "  --quiet|-q              Suppress output.\n";
-	print STDERR "  --debug|-D              Add additional debugging information for errors.\n";
-	print STDERR "\n";
-	print STDERR "  --name can only be used if a single logical volume is passed.\n";
-	print STDERR "  --name is mutally exclusive with --tag and --date.\n";
-	print STDERR "  Default snapshot format is <date>_<tag>_<volume>\n";
-	print STDERR "  The name of the snapshot will be printed upon success unless --quiet|-q or\n";
-	print STDERR "  --setactivationskip|-k is specified.\n";
-}
 
 __END__
 
@@ -125,13 +192,25 @@ Snapshot each logical volume.
 
 =head2 Optional:
 
-  --setactivationskip|-k  Skip volume activation.
-  --name|-n <name>        Name of the snapshot.
-  --date|-d <date>        Date for the snapshot.
-  --tag|-t  <tag>         Tag for the snapshot. Default is 'manual'.
-  --quiet|-q              Suppress output.
+  --setactivationskip|-k     Skip volume activation.
+  --name|-n <name>           Name of the snapshot.
+  --date|-d <date>           Date for the snapshot.
+  --tag|-t  <tag>            Tag for the snapshot. Default is 'manual'.
+  --quiet|-q                 Suppress output.
+  --list|-l                  List snapshots instead of creating them.
 
-  --debug|-D              Add additional debugging information for errors.
+  --debug|-D                 Add additional debugging information for errors.
+
+=head2 List Options:
+
+  --name, --date, --tag
+  --snap-date-min|-m <date>  Minimum date of snapshots to include for list.
+  --snap-date-max|-M <date>  Maximum date of snapshots to include for list.
+  --within|-w     <seconds>  Sets --date-min to <seconds> ago.
+  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
+  --orphans|-o               Only list LVs that are not in a VM snapshot.
+                               This option only lists volumes that are in
+                               the format YYYY-mm-dd_HH-MM-SS_tag_name.
 
 Note: The option --name can only be used if a single logical volume is
 passed and is mutually exclusive with --tag and --date. Default snapshot
