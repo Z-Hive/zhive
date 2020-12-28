@@ -15,8 +15,8 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::LVM::LV::Thin;
-use parent 'ZHive::Device::Disk::DM::LVM::LV';
+package ZHive::Device::Disk::LVM::LV::Thin;
+use parent 'ZHive::Device::Disk::LVM::LV';
 
 use strict;
 use warnings;
@@ -85,7 +85,7 @@ sub snapshot
 		$self->throw($txt);
 	}
 
-	my $newlv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
+	my $newlv = ZHive::Device::Disk::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
 
 	return $newlv;
 }
@@ -94,7 +94,7 @@ sub get_snapshots
 {
 	my ($self, %opts) = @_;
 
-	return ZHive::Device::Disk::DM::LVM::LV->list(%opts, snap_name => $self->get_name());
+	return ZHive::Device::Disk::LVM::LV->list(%opts, snap_name => $self->get_name());
 }
 
 1;
@@ -102,19 +102,19 @@ __END__
 
 =head1 NAME
 
-ZHive::Device::Disk::DM::LVM::LV::Thin - Manage LVM Thin volumes
+ZHive::Device::Disk::LVM::LV::Thin - Manage LVM Thin volumes
 
 
 =head1 SYNOPSIS
 
-    use ZHive::Device::Disk::DM::LVM::LV::Thin;
+    use ZHive::Device::Disk::LVM::LV::Thin;
 
-    $lv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
+    $lv = ZHive::Device::Disk::LVM::LV::Thin->new(name => $name, vg => $vg);
 
 
 =head2 Parent
 
-L<ZHive::Device::Disk::DM::LVM::LV>
+L<ZHive::Device::Disk::LVM::LV>
 
 
 =head2 Methods

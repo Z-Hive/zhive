@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::LVM::PV;
+package ZHive::Device::Disk::LVM::PV;
 use parent 'ZHive::Device::Disk';
 
 use strict;
@@ -32,14 +32,14 @@ __END__
 
 =head1 NAME
 
-ZHive::Device::Disk::DM::LVM::PV - manage LVM physical volume
+ZHive::Device::Disk::LVM::PV - manage LVM physical volume
 
 
 =head1 SYNOPSIS
 
-    use ZHive::Device::Disk::DM::LVM::PV;
+    use ZHive::Device::Disk::LVM::PV;
 
-    $pv = ZHive::Device::Disk::DM::LVM::PV->new(path => $path);
+    $pv = ZHive::Device::Disk::LVM::PV->new(path => $path);
 
 
 =head2 Parent

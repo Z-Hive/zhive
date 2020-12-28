@@ -21,7 +21,7 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
-use ZHive::Device::Disk::DM::LVM::VG;
+use ZHive::Device::Disk::LVM::VG;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -82,7 +82,7 @@ elsif ($opts{metasize} !~ m/$size_regex/) {
 }
 
 if (! defined($opts{poolname})) {
-	my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(
+	my @pools = ZHive::Device::Disk::LVM::LV::Thinpool->list(
 		vg_name => [$vgname]);
 
 	my %taken;
@@ -112,7 +112,7 @@ if ($opts{chunksize} !~ m/$size_regex/) {
 	exit 1;
 }
 
-my $vg = ZHive::Device::Disk::DM::LVM::VG->new(name => $vgname);
+my $vg = ZHive::Device::Disk::LVM::VG->new(name => $vgname);
 
 assert_chunk_size($opts{poolsize}, $opts{chunksize});
 
@@ -234,7 +234,7 @@ sub pv_move
 {
 	my ($vg, $pool, $dest_pv) = @_;
 
-	my $vg_obj = ZHive::Device::Disk::DM::LVM::VG->new(name => $vg);
+	my $vg_obj = ZHive::Device::Disk::LVM::VG->new(name => $vg);
 
 	my @pvs = map { $_->get_path() } $vg_obj->get_pvs();
 	if (! grep { $_ eq $dest_pv } @pvs) {

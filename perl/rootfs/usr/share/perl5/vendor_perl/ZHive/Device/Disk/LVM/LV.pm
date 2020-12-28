@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::LVM::LV;
+package ZHive::Device::Disk::LVM::LV;
 use parent 'ZHive::Device::Disk::DM';
 
 use strict;
@@ -23,8 +23,8 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
-use ZHive::Device::Disk::DM::LVM;
-use ZHive::Device::Disk::DM::LVM::VG;
+use ZHive::Device::Disk::LVM;
+use ZHive::Device::Disk::LVM::VG;
 
 ################################################################################
 ### ZHive Internal Methods #####################################################
@@ -37,7 +37,7 @@ sub _class_vars_serializable
 	return {
 		%{ $self->SUPER::_class_vars_serializable() },
 		name	=> 'name_t',
-		vg		=> 'ZHive::Device::Disk::DM::LVM::VG',
+		vg		=> 'ZHive::Device::Disk::LVM::VG',
 	};
 }
 
@@ -71,7 +71,7 @@ sub new
 			$args{name} =~ s!/!-!g;
 		}
 
-		$args{vg} = ZHive::Device::Disk::DM::LVM::VG->new(name => $args{vg});
+		$args{vg} = ZHive::Device::Disk::LVM::VG->new(name => $args{vg});
 	}
 	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
 
@@ -127,7 +127,7 @@ sub list
 	my @lvs;
 	
 	try {
-		@lvs = ZHive::Device::Disk::DM::LVM::_lvs(
+		@lvs = ZHive::Device::Disk::LVM::_lvs(
 			'--select', join('&&', @select),
 			'--options', join(',', keys(%fields)));
 	};
@@ -179,10 +179,10 @@ sub list
 	foreach my $hash (option_filter($h, (values(%$lvs)))) {
 		my $class;
 		if ($hash->{lv_layout} eq 'linear') {
-			$class = 'ZHive::Device::Disk::DM::LVM::LV';
+			$class = 'ZHive::Device::Disk::LVM::LV';
 		}
 		elsif ($hash->{lv_layout} eq 'thin,sparse') {
-			$class = 'ZHive::Device::Disk::DM::LVM::LV::Thin';
+			$class = 'ZHive::Device::Disk::LVM::LV::Thin';
 		}
 		else {
 			throw("Unknown layout '$hash->{lv_layout}' for LV $hash->{lv_name}.", data => $hash);
@@ -372,7 +372,7 @@ sub status
 		return $self->{_status};
 	}
 
-	my @hash = ZHive::Device::Disk::DM::LVM::_lvs(
+	my @hash = ZHive::Device::Disk::LVM::_lvs(
 		'--select', 'lv_name=' . $self->get_name() . '&&vg_name=' . $self->get_vg()->get_name(),
 		'--options', 'lv_all');
 
@@ -445,14 +445,14 @@ __END__
 
 =head1 NAME
 
-ZHive::Device::Disk::DM::LVM::LV - Manage LVM volumes
+ZHive::Device::Disk::LVM::LV - Manage LVM volumes
 
 
 =head1 SYNOPSIS
 
-    use ZHive::Device::Disk::DM::LVM::LV;
+    use ZHive::Device::Disk::LVM::LV;
 
-    $lv = ZHive::Device::Disk::DM::LVM::LV->new(name => $name, vg => $vg);
+    $lv = ZHive::Device::Disk::LVM::LV->new(name => $name, vg => $vg);
 
     $lv->rename(name => $newname);
 
@@ -525,7 +525,7 @@ Return the name of $lv.
 
 =item my $vg = $lv->get_vg();
 
-Return the volume group of $lv. $vg is a L<ZHive::Device::Disk::DM::LVM::VG> object.
+Return the volume group of $lv. $vg is a L<ZHive::Device::Disk::LVM::VG> object.
 
 
 =item $lv->activate();

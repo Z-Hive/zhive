@@ -15,8 +15,8 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::LVM::LV::Thinpool;
-use parent 'ZHive::Device::Disk::DM::LVM::LV';
+package ZHive::Device::Disk::LVM::LV::Thinpool;
+use parent 'ZHive::Device::Disk::LVM::LV';
 
 use strict;
 use warnings;
@@ -90,7 +90,7 @@ sub list
 	my @lvs;
 	
 	try {
-		@lvs = ZHive::Device::Disk::DM::LVM::_lvs(
+		@lvs = ZHive::Device::Disk::LVM::_lvs(
 			'--select', join('&&', @select),
 			'--options', join(',', keys(%fields)));
 	};
@@ -116,7 +116,7 @@ sub list
 
 	my @ret;
 	foreach my $hash (option_filter($h, (values(%$lvs)))) {
-		my $pool = ZHive::Device::Disk::DM::LVM::LV::Thinpool->new(name => $hash->{lv_name}, vg => $hash->{vg_name});
+		my $pool = ZHive::Device::Disk::LVM::LV::Thinpool->new(name => $hash->{lv_name}, vg => $hash->{vg_name});
 		$pool->{_status} = $lvs->{$pool->get_name()};
 		push(@ret, $pool);
 	}
@@ -171,14 +171,14 @@ sub lvcreate
 
 	delete $args{size};
 
-	return ZHive::Device::Disk::DM::LVM::LV::Thin->new(%args, vg => $self->{vg});
+	return ZHive::Device::Disk::LVM::LV::Thin->new(%args, vg => $self->{vg});
 }
 
 sub get_lv_by_name
 {
 	my ($self, $name) = @_;
 
-	return ZHive::Device::Disk::DM::LVM::LV::Thin->list(
+	return ZHive::Device::Disk::LVM::LV::Thin->list(
 		lv_name => [ $name ],
 		pool_lv => [ $self->get_name() ]
 	);
@@ -205,20 +205,20 @@ __END__
 
 =head1 NAME
 
-ZHive::Device::Disk::DM::LVM::LV::Thinpool - Manage an LVM thinpool
+ZHive::Device::Disk::LVM::LV::Thinpool - Manage an LVM thinpool
 
 
 =head1 SYNOPSIS
 
-    use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+    use ZHive::Device::Disk::LVM::LV::Thinpool;
 
-    $thinpool = ZHive::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $vg, name => $name);
+    $thinpool = ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $vg, name => $name);
     $lvthin = $thinpool->lvcreate(name => $name, size => $size);
 
 
 =head2 Parent
 
-L<ZHive::Device::Disk::DM::LVM::LV>
+L<ZHive::Device::Disk::LVM::LV>
 
 
 =head2 Methods
@@ -227,7 +227,7 @@ L<ZHive::Device::Disk::DM::LVM::LV>
 
 =item my $lvthin = $thinpool->lvcreate(%opts);
 
-Creates and returns a L<ZHive::Device::Disk::DM::LVM::LV::Thin> object. Allowed arguments are:
+Creates and returns a L<ZHive::Device::Disk::LVM::LV::Thin> object. Allowed arguments are:
 
 =over 4
 
@@ -250,7 +250,7 @@ Returns the chunksize (in bytes) of $thinpool.
 =item my $tmeta = $thinpool->get_tmeta();
 
 Returns the tmeta of $thinpool as a
-L<ZHive::Device::Disk::DM::LVM::LV> object.
+L<ZHive::Device::Disk::LVM::LV> object.
 
 
 =back

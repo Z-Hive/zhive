@@ -88,7 +88,7 @@ dd72b9f Rename from Redmirror to ZHive part 1: references within files * REDMIRR
 d41ce61 rpmbuild redmirror-luks-1.5-2.el7
 d1cb7f2 rpmbuild redmirror-perl-1.5-3
 fbf8262 rpmbuild redmirror-1.5-3.el7
-b6538d3 Redmirror::Device::Disk::DM::LVM * Added field_data option to lv_list to populate a hashref field specified   from the 'fields' option
+b6538d3 Redmirror::Device::Disk::LVM * Added field_data option to lv_list to populate a hashref field specified   from the 'fields' option
 67ef723 Updated TODO
 0c653dc rpmbuild redmirror-perl-1.5-2.el7
 719c121 rpmbuild redmirror-1.5-2.el7
@@ -109,7 +109,7 @@ b246793 rpmbuild redmirror-1.5-1.el7
 695433c Added drbd module checking in _drbdadm
 a5f97d7 Redmirror::Config * Fixed broken comment in _json_defaults()
 d38b774 Updated TODO
-b23290e Redmirror::Device::Disk::DM::LVM::LV * Fix bug in new()
+b23290e Redmirror::Device::Disk::LVM::LV * Fix bug in new()
 a549e7b rpmbuild redmirror-1.4-20
 81ab058 rpmbuild redmirror-perl-1.4-17
 f2de165 Updated TODO
@@ -117,7 +117,7 @@ b11c666 /usr/bin/pool-add /usr/bin/pool-list * Made executable
 84c4802 /usr/bin/pool-list * Added script
 289a0ac Updated TODO
 5cc5049 Fixed formatting issue in perl scripts pod2man
-6604ecb Redmirror::Device::Disk::DM::LVM::LV * Removed @args at the end of lvconvert call * Changed poolmetadata argument to be an LV object instead of a path
+6604ecb Redmirror::Device::Disk::LVM::LV * Removed @args at the end of lvconvert call * Changed poolmetadata argument to be an LV object instead of a path
 0a6b5b0 Updated TODO
 c9bc2da /usr/bin/pool-add * Wrote pool-add
 fe5a284 Updated TODO
@@ -167,7 +167,7 @@ f4b45ec /usr/bin/drbd-clone /usr/bin/drbd-delete * Updated option local to be lo
 8e7337a rpmbuild redmirror-perl-1.4-12
 83247bc Redmirror::Device::Disk::DRBD * Updated exception handling in ll_dev_snapshot to give more meaningful   error messages.
 d1b38d7 Updated TODO
-69ef077 Redmirror::Device::Disk::DM::LVM::LV * Wrote activate and deactivate methods
+69ef077 Redmirror::Device::Disk::LVM::LV * Wrote activate and deactivate methods
 2bc968c Re-organizing methods within class files
 801d659 Updated TODO
 811f744 Redmirror::Config * Fixed THINDUMP_REGEX regex and updated documentation for JSON in   redmirror.conf
@@ -378,7 +378,7 @@ ef20ee8 Removed drbd-snapshot-all
 6b23025 Updated TODO
 f268634 /usr/lib/ocf/resource.d/redmirror/vm-drbd * Added logic for power cycling when stop is issued
 bbd102f Updated TODO
-5d80764 Redmirror::Device::Disk::DM::LVM * updated lv_list perldoc documentation
+5d80764 Redmirror::Device::Disk::LVM * updated lv_list perldoc documentation
 208018e Updated TODO
 2f60c40 /usr/bin/vm-snapshot * Added support for --delete
 4f6ef8c Updated perldoc documentation

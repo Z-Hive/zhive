@@ -26,7 +26,7 @@ use ZHive::Common qw/popen popen3 randbytes_base64 option_filter/;
 use ZHive::Config;
 use ZHive::Corosync;
 use ZHive::Date;
-use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Device::Disk::LVM::LV::Thin;
 use ZHive::Exception;
 use ZHive::Object::XML;
 use ZHive::Template;
@@ -1502,7 +1502,7 @@ date and name.
 =back
 
 All non-drbd options are passed to $ll_dev->snapshot. For example,
-see L<ZHive::Device::Disk::DM::LVM::LV::Thin>
+see L<ZHive::Device::Disk::LVM::LV::Thin>
 
 
 =item my $snapshot = $drbd->snapshot(%opts);

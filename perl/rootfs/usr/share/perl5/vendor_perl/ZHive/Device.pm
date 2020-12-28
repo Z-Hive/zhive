@@ -189,7 +189,7 @@ Returns a device object from I<$xml>. This method detects the appropriate
 child class from the XML and its contents and returns it. For
 example, if the XML is of a LVM thin device, it will use the device
 path in I<$xml> determine that it is an LVM thin device and return a
-L<ZHive::Device::Disk::DM::LVM::LV::Thin> object.
+L<ZHive::Device::Disk::LVM::LV::Thin> object.
 
 
 =item my $dev = ZHive::Device->from_twig(I<$twig>);
@@ -198,7 +198,7 @@ Returns a device object from I<$twig>. This method detects the appropriate
 child class from the I<$twig> and its contents and returns it. For
 example, if the I<$twig> is of a LVM thin device, it will use the device
 path in I<$twig> determine that it is an LVM thin device and return a
-L<ZHive::Device::Disk::DM::LVM::LV::Thin> object.
+L<ZHive::Device::Disk::LVM::LV::Thin> object.
 
 
 =item $dev->load_template(I<%vars>);

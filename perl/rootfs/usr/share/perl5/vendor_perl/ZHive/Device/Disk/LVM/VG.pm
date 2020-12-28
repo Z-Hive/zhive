@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::LVM::VG;
+package ZHive::Device::Disk::LVM::VG;
 use parent 'ZHive::Object';
 
 use strict;
@@ -23,10 +23,10 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
-use ZHive::Device::Disk::DM::LVM;
-use ZHive::Device::Disk::DM::LVM::PV;
-use ZHive::Device::Disk::DM::LVM::LV;
-use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Device::Disk::LVM;
+use ZHive::Device::Disk::LVM::PV;
+use ZHive::Device::Disk::LVM::LV;
+use ZHive::Device::Disk::LVM::LV::Thin;
 
 ################################################################################
 ### ZHive Internal Methods #################################################
@@ -82,7 +82,7 @@ sub lvcreate
 	delete($args{size});
 	delete($args{pvs});
 
-	return ZHive::Device::Disk::DM::LVM::LV->new(%args, vg => $self);
+	return ZHive::Device::Disk::LVM::LV->new(%args, vg => $self);
 }
 
 sub pool_add
@@ -107,7 +107,7 @@ sub pool_add
 		}
 	);
 
-	return ZHive::Device::Disk::DM::LVM::LV::Thinpool->new(vg => $self, name => $args{poolname});
+	return ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $self, name => $args{poolname});
 }
 
 sub get_name
@@ -140,7 +140,7 @@ sub get_lv_by_name
 		$lv_name = $2;
 	}
 
-	my $lv_class = ZHive::Device::Disk::DM::LVM::detect_class("$vg_name/$lv_name");
+	my $lv_class = ZHive::Device::Disk::LVM::detect_class("$vg_name/$lv_name");
 	my $lv = $lv_class->new(name => $lv_name, vg => $self);
 
 	return $lv;
@@ -191,7 +191,7 @@ sub get_pvs
 	my @ret;
 	foreach my $pv (@pvs) {
 		if ($pv->{vg_name} eq $self->{name}) {
-			push(@ret, ZHive::Device::Disk::DM::LVM::PV->new(path => $pv->{pv_name}));
+			push(@ret, ZHive::Device::Disk::LVM::PV->new(path => $pv->{pv_name}));
 		}
 	}
 
@@ -203,14 +203,14 @@ __END__
 
 =head1 NAME
 
-ZHive::Device::Disk::DM::LVM::VG - manage LVM volume group
+ZHive::Device::Disk::LVM::VG - manage LVM volume group
 
 
 =head1 SYNOPSIS
 
-    use ZHive::Device::Disk::DM::LVM::VG;
+    use ZHive::Device::Disk::LVM::VG;
 
-    $vg = ZHive::Device::Disk::DM::LVM::VG->new(name => $name);
+    $vg = ZHive::Device::Disk::LVM::VG->new(name => $name);
 
 
 =head2 Parent
@@ -224,7 +224,7 @@ L<ZHive::Object>
 
 =item my $lv = $vg->lvcreate(%args);
 
-Create a new L<ZHive::Device::Disk::DM::LVM::LV> object and returns it.
+Create a new L<ZHive::Device::Disk::LVM::LV> object and returns it.
 
 Currently allowed arguments are:
 
@@ -240,7 +240,7 @@ Size of the logcal volume
 
 =item I<pvs>
 
-An arrayref of L<ZHive::Device::Disk::DM::LVM::PV> objects to put the
+An arrayref of L<ZHive::Device::Disk::LVM::PV> objects to put the
 LV extents on.
 
 =back
@@ -249,7 +249,7 @@ LV extents on.
 =item my $thinpool = $vg->pool_add(%args);
 
 Create a thinpool on $vg. Returns a
-L<ZHive::Device::Disk::DM::LVM::LV::Thinpool> object.
+L<ZHive::Device::Disk::LVM::LV::Thinpool> object.
 
 Allowed aguments are:
 
@@ -273,7 +273,7 @@ Chunksize of the thinpool
 
 =item I<pvs>
 
-Array ref of L<ZHive::Device::Disk::DM::LVM::PV> objects to use for
+Array ref of L<ZHive::Device::Disk::LVM::PV> objects to use for
 the thinpool
 
 =item I<meta_pv>
@@ -304,7 +304,7 @@ Returns the extend size in kb
 
 =item my @pvs = $vg->get_pvs();
 
-Returns an array of L<ZHive::Device::Disk::DM::LVM::PV> objects.
+Returns an array of L<ZHive::Device::Disk::LVM::PV> objects.
 
 
 =back

@@ -21,7 +21,7 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
-use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::Device::Disk::LVM::LV::Thinpool;
 use ZHive::Device::Disk::ZVM::ThinPool;
 
 use Getopt::Long qw(:config bundling);
@@ -53,7 +53,7 @@ if (! $opts{quiet}) {
 	$list_opts{validate_filters} = 1;
 }
 
-my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(\%list_opts, %filter_opts);
+my @pools = ZHive::Device::Disk::LVM::LV::Thinpool->list(\%list_opts, %filter_opts);
 
 if ($num_vg_names == 0) {
 	delete($filter_opts{vg_name});

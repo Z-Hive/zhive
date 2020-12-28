@@ -92,7 +92,7 @@ my $cmds = {
 					 $list_opts->{validate_filters} = 1;
 				}
 
-				my @pools = ZHive::Device::Disk::DM::LVM::LV::Thinpool->list($list_opts, %$filter_opts);
+				my @pools = ZHive::Device::Disk::LVM::LV::Thinpool->list($list_opts, %$filter_opts);
 
 				if ($num_vg_names == 0) {
 					delete($filter_opts->{vg_name});

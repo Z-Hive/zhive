@@ -21,7 +21,7 @@ use warnings;
 
 use ZHive;
 use ZHive::Date::Partial;
-use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Device::Disk::LVM::LV::Thin;
 use ZHive::Device::Disk::ZVM::Thin;
 
 use Getopt::Long qw(:config bundling);
@@ -153,7 +153,7 @@ else {
 			$lv = ZHive::Device::Disk::ZVM::Thin->new(name => $name);
 		}
 		else {
-			$lv = ZHive::Device::Disk::DM::LVM::LV::Thin->new(name => $name, vg => $vg);
+			$lv = ZHive::Device::Disk::LVM::LV::Thin->new(name => $name, vg => $vg);
 		}
 
 		my $snapshot = $lv->snapshot(%opts);
@@ -220,7 +220,7 @@ upon success unless --quiet|-q or --setactivationskip|-k is specified.
 =head1 SEE ALSO
 
 L<zhive(8)>, L<lv-list(8)>, L<ZHive(3)>, L<ZHive::Date(3)>,
-L<ZHive::Device::Disk::DM::LVM::LV::Thin(3)>
+L<ZHive::Device::Disk::LVM::LV::Thin(3)>
 
 
 =head1 AUTHOR

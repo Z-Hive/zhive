@@ -21,7 +21,7 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
-use ZHive::Device::Disk::DM::LVM::VG;
+use ZHive::Device::Disk::LVM::VG;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
@@ -42,7 +42,7 @@ if (!@ARGV) {
 
 my @pools = map { s!/+!/!g; s!^/dev/!!; ZHive::Device::Disk->detect(path => "/dev/$_") } @ARGV;
 foreach my $pool (@pools) {
-	if (ref($pool) ne 'ZHive::Device::Disk::DM::LVM::LV::Thinpool') {
+	if (ref($pool) ne 'ZHive::Device::Disk::LVM::LV::Thinpool') {
 		print STDERR $pool->get_path() . " is not a thinpool, skipping.\n";
 		next;
 	}

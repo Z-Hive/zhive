@@ -30,10 +30,10 @@ use ZHive::Device::Disk::DRBD;
 use ZHive::Device::Disk::DM::LUKS;
 #use ZHive::Device::Disk::ZVM::Thin qw(_get_record);
 use ZHive::Device::Disk::ZVM;
-use ZHive::Device::Disk::DM::LVM::PV;
-use ZHive::Device::Disk::DM::LVM::VG;
-use ZHive::Device::Disk::DM::LVM::LV;
-use ZHive::Device::Disk::DM::LVM::LV::Thin;
+use ZHive::Device::Disk::LVM::PV;
+use ZHive::Device::Disk::LVM::VG;
+use ZHive::Device::Disk::LVM::LV;
+use ZHive::Device::Disk::LVM::LV::Thin;
 
 use Sys::Hostname;
 use POSIX;
@@ -277,7 +277,7 @@ sub _detect_class
 
 		$class //= ZHive::Device::Disk::ZVM->detect_class(%args);
 		# Move out of DM
-		$class //= ZHive::Device::Disk::DM::LVM->detect_class(%args);
+		$class //= ZHive::Device::Disk::LVM->detect_class(%args);
 		$class //= ZHive::Device::Disk::DM->detect_class(%args);
 	}
 

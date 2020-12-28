@@ -30,8 +30,8 @@ use ZHive::API::Client;
 use ZHive::Date;
 use ZHive::Device::Disk;
 use ZHive::Device::Disk::DRBD;
-use ZHive::Device::Disk::DM::LVM;
-use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::Device::Disk::LVM;
+use ZHive::Device::Disk::LVM::LV::Thinpool;
 use ZHive::Device::Disk::ZVM::Thin;
 use ZHive::Device::Disk::ZVM::ThinPool;
 use ZHive::HV;
@@ -103,7 +103,7 @@ sub get_pools
 	$pool_path //= '@all';
 
 	my @pools = (
-		ZHive::Device::Disk::DM::LVM::LV::Thinpool->list(path => [$pool_path]),
+		ZHive::Device::Disk::LVM::LV::Thinpool->list(path => [$pool_path]),
 		ZHive::Device::Disk::ZVM::ThinPool->list(path => [$pool_path])
 	);
 
@@ -153,7 +153,7 @@ sub lv_list
 	my @lvs;
 
 	if ($type eq 'all' || $type eq 'lvm') {
-		push(@lvs, ZHive::Device::Disk::DM::LVM::LV->list($opts, %filters));
+		push(@lvs, ZHive::Device::Disk::LVM::LV->list($opts, %filters));
 	}
 
 	if ($type eq 'all' || $type eq 'zvm') {
@@ -2282,7 +2282,7 @@ L<ZHive::Object>
 
 =item my @pools = $z->get_pools(I<$pool_name>);
 
-Returns an array of L<ZHive::Device::Disk::DM::LVM::LV::Thinpool>
+Returns an array of L<ZHive::Device::Disk::LVM::LV::Thinpool>
 objects.
 
 
@@ -2292,7 +2292,7 @@ vg_name/pool_name. Either way, it must define a unique pool.
 
 =item my $pool = $z->get_pool(I<$pool_name>);
 
-Returns a L<ZHive::Device::Disk::DM::LVM::LV::Thinpool> object. Throws
+Returns a L<ZHive::Device::Disk::LVM::LV::Thinpool> object. Throws
 if more than one pool is found. You may define a default pool in
 /etc/zhive/zhive.conf.
 

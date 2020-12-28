@@ -176,7 +176,7 @@ date or tag option is given, all snapshots for <volume> will be listed.
 
 L<zhive(8)>, L<lv-snapshot(8)>, L<ZHive(3)>,
 L<ZHive::Date::Partial(3)>, L<ZHive::Device::Disk(3)>,
-L<ZHive::Device::Disk::DM::LVM(3)>
+L<ZHive::Device::Disk::LVM(3)>
 
 
 =head1 AUTHOR

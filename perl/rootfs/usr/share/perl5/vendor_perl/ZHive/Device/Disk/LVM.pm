@@ -15,16 +15,16 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::LVM;
+package ZHive::Device::Disk::LVM;
 
 use strict;
 use warnings;
 
 use ZHive::Common qw/popen3/;
 use ZHive::Exception;
-use ZHive::Device::Disk::DM::LVM::LV;
-use ZHive::Device::Disk::DM::LVM::LV::Thin;
-use ZHive::Device::Disk::DM::LVM::LV::Thinpool;
+use ZHive::Device::Disk::LVM::LV;
+use ZHive::Device::Disk::LVM::LV::Thin;
+use ZHive::Device::Disk::LVM::LV::Thinpool;
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -59,9 +59,9 @@ sub detect_class
 	my $layout = $lv->{lv_layout};
 
 	$class = undef;
-	$class = 'ZHive::Device::Disk::DM::LVM::LV' if defined($lv);
-	$class = 'ZHive::Device::Disk::DM::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
-	$class = 'ZHive::Device::Disk::DM::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
+	$class = 'ZHive::Device::Disk::LVM::LV' if defined($lv);
+	$class = 'ZHive::Device::Disk::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
+	$class = 'ZHive::Device::Disk::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
 
 	return $class;
 }
@@ -91,7 +91,7 @@ sub pvcreate
 		throw("pvcreate returned error: $txt", data => [ $opts, $disk ]);
 	}
 
-	return ZHive::Device::Disk::DM::LVM::PV->new(path => $path);
+	return ZHive::Device::Disk::LVM::PV->new(path => $path);
 }
 
 sub vgcreate
@@ -119,7 +119,7 @@ sub vgcreate
 		throw("pvcreate returned error: $txt", data => [ $opts, \@disks ]);
 	}
 
-	return ZHive::Device::Disk::DM::LVM::VG->new(name => $opts->{name});
+	return ZHive::Device::Disk::LVM::VG->new(name => $opts->{name});
 }
 
 ################################################################################
@@ -156,21 +156,21 @@ __END__
 
 =head1 NAME
 
-ZHive::Device::Disk::DM::LVM - Manage LVM logical volumes
+ZHive::Device::Disk::LVM - Manage LVM logical volumes
 
 
 =head1 SYNOPSIS
 
-    use ZHive::Device::Disk::DM::LVM;
+    use ZHive::Device::Disk::LVM;
 
-    $lv = ZHive::Device::Disk::DM::LVM->detect_class(path => $path);
+    $lv = ZHive::Device::Disk::LVM->detect_class(path => $path);
 
 
 =head2 Methods
 
 =over 4
 
-=item my $class = ZHive::Device::Disk::DM::LVM->detect_class(path => $path);
+=item my $class = ZHive::Device::Disk::LVM->detect_class(path => $path);
 
 Returns the class of the logical volume $path.
 
@@ -178,11 +178,11 @@ Currently supported classes are:
 
 =over 4
 
-=item L<ZHive::Device::Disk::DM::LVM::LV>
+=item L<ZHive::Device::Disk::LVM::LV>
 
-=item L<ZHive::Device::Disk::DM::LVM::LV::Thin>
+=item L<ZHive::Device::Disk::LVM::LV::Thin>
 
-=item L<ZHive::Device::Disk::DM::LVM::LV::Thinpool>
+=item L<ZHive::Device::Disk::LVM::LV::Thinpool>
 
 =back
 
