@@ -30,10 +30,10 @@ Release:
 			* ZHive --- Not up to date!  Read the top section, examples are missing...
 			* what is qcow-import(8) referenced in zhive?
 		* Perldoc up to date:
-			* ZHive::Device::Disk::DM::LVM::LV::Thinpool
-			* ZHive::Device::Disk::DM::LVM::LV::Thin
-			* ZHive::Device::Disk::DM::LVM::LV
-			* ZHive::Device::Disk::DM::LVM
+			* ZHive::Device::Disk::LVM::LV::Thinpool
+			* ZHive::Device::Disk::LVM::LV::Thin
+			* ZHive::Device::Disk::LVM::LV
+			* ZHive::Device::Disk::LVM
 			* ZHive::Device::Disk::DM::LUKS
 			* ZHive::Device::Disk::DM
 			* ZHive::Device::Disk::Removable
@@ -139,7 +139,6 @@ zv bash script
 
 * ZVM refactor
 	* Pull out _get_record from ::Disk. Instead call ZVM->detect
-	* Move DM::LVM to Disk::LVM and rename
 	* Write ->detect functions for each disk class and return an instantiated object
 		* use major if available to short circuit
 		* if 253, call dmsetup table and pass table as array ref
