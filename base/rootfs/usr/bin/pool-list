@@ -19,6 +19,7 @@
 use strict;
 use warnings;
 
+use ZHive;
 use ZHive::Common;
 use ZHive::Exception;
 use ZHive::Device::Disk::LVM::LV::Thinpool;
@@ -31,6 +32,7 @@ use JSON;
 my (%opts, %filter_opts);
 GetOptions(
 	"json"		=> \$opts{json},
+	"summary|s"	=> \$opts{summary},
 	"quiet|q"	=> \$opts{quiet},
 
 	"vg|g=s"	=> \@{ $filter_opts{vg_name} },
@@ -82,12 +84,31 @@ else {
 			$type = "ZVM";
 		}
 
+		my @lvs;
+		if ($opts{summary}) {
+			@lvs = ZHive->lv_list({ type => lc($type) },
+				pool => [$pool->get_name()],
+				name => ['@all']);
+
+			@lvs = grep { $_->get_name() !~ /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}/ } @lvs;
+		}
+
 		my $status = $pool->status();
 		printf("%-25s  %-4s  %9s  %6s   %9s  %6s\n",
 			$pool->get_path(), $type,
 			$status->{lv_size},	$status->{data_percent},
 			$status->{lv_metadata_size}, $status->{metadata_percent}
 		);
+
+		if ($opts{summary}) {
+			foreach my $lv (@lvs) {
+				printf("  %-23s  %-4s  %9s  %6s   %9s  %6s\n",
+					$lv->get_name(), $type,
+					$lv->{_status}->{lv_size},	$lv->{_status}->{data_percent},
+					'','' 
+				);
+			}
+		}
 	}
 }
 
@@ -132,6 +153,7 @@ defined here:
                 ZVM thinpools since VGs are not applicable to ZVM.
 
   --json        List all pools as json.
+  --summary|-s  List non-dated snapshots in pool(s). Does not work with --json.
   --quiet|-q    Omits output
 
   --help|-h     Print this help menu.

@@ -176,6 +176,7 @@ sub list
 	my @ret;
 	foreach my $hash (option_filter($h, (values(%$thins)))) {
 		my $thin = ZHive::Device::Disk::ZVM::Thin->new(name => $hash->{name});
+		$thin->status();
 		push(@ret, $thin);
 	}
 
@@ -405,6 +406,7 @@ sub status
 	};
 
 	$status{lv_size} = eval { convert_from_bytes($self->getsize64()) };
+	$status{lv_size} //= eval { convert_from_bytes($self->get_size()) };
 
 	$status{lv_size} //= '';
 	$status{data_percent} //= '';
