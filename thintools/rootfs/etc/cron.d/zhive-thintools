@@ -31,11 +31,12 @@ MAILTO=root
 ###
 ### NOTICE: This file is local to this server only, so modifications should
 ###         be distributed to other hypervisors. Notably, `vm-snapshot --delete`
-###         is important to be the same on both sides because the host configured
-###         to delete the most snapshots will do so.
+###         is important to be the same on both sides as the cron configuration
+###         on the host the VM is running on will determine actual behavior.
 
-# Thinmeta dumps
-30  3  *  *  * root /usr/libexec/thinmeta-dump-all; thinmeta-stats > /var/log/zhive/thinmeta/`date +\%F`-stats
+# Thinmeta dumps (swap comments to enable thinmeta-stats)
+30  3  *  *  * root /usr/libexec/thinmeta-dump-all
+#30  3  *  *  * root /usr/libexec/thinmeta-dump-all; thinmeta-stats > /var/log/zhive/thinmeta/`date +\%F`-stats
 
 # Clean up old thin meta
 30  0  *  *  6 root /usr/libexec/thinmeta-cleanup
