@@ -59,7 +59,7 @@ if ($opts{force} && !$opts{destroy}) {
 }
 elsif ($opts{destroy} || $opts{reset}) {
 	my $action;
-	$action = 'destroy' if $opts{destroy};
+	$action = 'destroy (force-shutdown)' if $opts{destroy};
 	$action = 'reset' if $opts{reset};
 
 	my @vms = ZHive::VM->list(name => \@vm_names, active => ['true']);
