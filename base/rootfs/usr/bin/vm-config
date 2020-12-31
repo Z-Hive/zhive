@@ -51,6 +51,11 @@ if (! $vm_name) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
+# If no option is specified, default to show.
+if (! grep { defined($_) } values(%opts)) {
+	$opts{show} = 1;
+}
+
 my $z = ZHive->new();
 # If any of the show options are set, then show. Otherwise call vm_config.
 if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
