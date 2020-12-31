@@ -208,6 +208,7 @@ my $cmds = {
 			opts => {
 				"type=s"            => \$filter_opts->{type},
 				"path|p=s"          => \@{ $list_opts->{path} },
+				"pool|P=s"			=> \@{ $list_opts->{pool} },
 				"snap-name|n=s"     => \$list_opts->{snap_name},
 				"snap-tag|t=s"      => \$list_opts->{snap_tag},
 				"snap-date|d=s"     => sub { $list_opts->{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
@@ -702,9 +703,7 @@ path1 [path2 ...]
 
 =head2 OPTIONS
 
-=head3 Optional:
-
-  --force|-f   Skip prompt prior to deletion.
+--force|-f   Skip prompt prior to deletion.
 
 =head1 zv-lv-list
 

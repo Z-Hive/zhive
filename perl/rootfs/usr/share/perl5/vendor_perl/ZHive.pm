@@ -149,6 +149,7 @@ sub lv_list
 
 	my %filters = @args;
 	_validate_list_filters(%filters);
+	$opts->{validate_filters} = 0;
 
 	my @lvs;
 
@@ -175,7 +176,8 @@ sub _validate_list_filters
 		snap_date_max => 1,
 		snap_date_min => 1,
 		snap_name => 1,
-		snap_tag => 1
+		snap_tag => 1,
+		pool => 1
 	);
 
 	foreach my $key (keys(%filters)) {

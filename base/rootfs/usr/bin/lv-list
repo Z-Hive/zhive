@@ -41,6 +41,8 @@ GetOptions(
 	"snap-date-max|M=s"	=> sub { $list_opts{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
 	"within|w=s"		=> sub { $list_opts{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
 
+	"pool|P=s"			=> \@{ $list_opts{pool} },
+
 	"exclude-newest|e=i"	=> \$exclude_newest,
 	"orphans|o"			=> \$list_opts{orphans},
 	"quiet|q"			=> \$quiet,
@@ -152,6 +154,8 @@ groups are defined here:
   --type             <type>  Type of LV to list.
   --path|-p          <path>  Path of LV to list. Can be specified multiple
                              times.
+  --pool|-P          <pool>  Specify the thinpool(s) for which you wish to
+                             list the volumes.
 
   --snap-name|-n     <name>  List the snapshots for the LV <name>.
   --snap-tag|-t       <tag>  Tag of snapshots to list.

@@ -109,17 +109,19 @@ sub list
 	);
 
 	my $base_groupdir = ZHive::Config->paths->groups() . '/lv';
-	my %fields = map { $_ => 1 } (qw(lv_name vg_name lv_layout data_percent lv_size));
+	my %fields = map { $_ => 1 } (qw(lv_name vg_name lv_layout data_percent lv_size pool_lv));
 	my @select = ('(lv_layout=linear||lv_layout=sparse)');
 
 	if (defined($filters{name})) {
-		$filters{lv_name} = $filters{name};
-		delete($filters{name});
+		$filters{lv_name} = delete($filters{name});
 	}
 
 	if (defined($filters{path})) {
-		$filters{lv_path} = $filters{path};
-		delete($filters{path});
+		$filters{lv_path} = delete($filters{path});
+	}
+
+	if (defined($filters{pool})) {
+		$filters{pool_lv} = delete($filters{pool});
 	}
 
 	$fields{$_} = 1 foreach keys(%filters);
@@ -166,6 +168,7 @@ sub list
 
 	my $h;
 	foreach my $filter (keys(%filters)) {
+		next unless @{ $filters{$filter} };
 		$h->{$filter} = {
 			input => [ keys(%{ { map { $lvs->{$_}->{$filter} => 1 } keys(%$lvs) } }) ],
 			filter => $filters{$filter},
