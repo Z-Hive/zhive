@@ -53,12 +53,17 @@ GetOptions(
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if ($opts{check}) {
-	exit (!check());
+	exit (! check());
 }
 
-if (!defined($opts{init}) && !defined($opts{client_init})
-		&& !defined($opts{add}) && !defined($opts{remove})) {
+if (! defined($opts{init}) && ! defined($opts{client_init})
+		&& ! defined($opts{add}) && ! defined($opts{remove})) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
+}
+
+if (defined($opts{add}) && ! gethostbyname($opts{add})) {
+	print STDERR "The host $opts{add} is not resolvable. Please check the name or add it to /etc/hosts or DNS.\n";
+	exit 1;
 }
 
 my ($pubkey, $pubkey_zhive, $password);
@@ -66,7 +71,7 @@ if (defined($opts{init}) || defined($opts{client_init}) || defined($opts{add})) 
 	$pubkey = zhive_api('get_pubkey');
 	chomp($pubkey);
 
-	if (!defined($opts{client_init})) {
+	if (! defined($opts{client_init})) {
 		$pubkey_zhive = zhive_api('get_pubkey_zhive');
 		chomp($pubkey_zhive);
 	}
@@ -89,7 +94,7 @@ if (defined($opts{init})) {
 	ZHive::Corosync::init(cluster_name => $opts{name}, node => $node);
 
 	zhive_api({ nofail => 1 }, qw/systemctl is-active firewalld/);
-	my $firewalld_started = !($? >> 8);
+	my $firewalld_started = ! ($? >> 8);
 
 	if ($firewalld_started) {
 		zhive_api(qw/firewalld enable_ha/);
@@ -191,7 +196,7 @@ if (defined($opts{add})) {
 		) || exit 1;
 
 	zhive_api({ nofail => 1 }, '--host', $host, qw/systemctl is-active firewalld/);
-	my $firewalld_started = !($? >> 8);
+	my $firewalld_started = ! ($? >> 8);
 
 	if ($firewalld_started) {
 		zhive_api('--host', $host, qw/firewalld enable_ha/);
@@ -323,7 +328,7 @@ sub zhive_api
 
 	my ($out, $err);
 	popen3([ 'zhive-api', @args ], undef, \$out, \$err);
-	if (!$opts->{nofail} && ($? >> 8) != 0) {
+	if (! $opts->{nofail} && ($? >> 8) != 0) {
 		$out //= '';
 		$err //= '';
 		print STDERR "Call to zhive-api " . join(' ', @args) . ":\n$out $err\n";
@@ -342,7 +347,7 @@ sub authorize_ssh_key
 	my $authorized_keys = (getpwnam($user))[7] . '/.ssh/authorized_keys';
 	if (open(my $fh, '<', $authorized_keys)) {
 		my ($type, $key, $comment) = split(/\s+/, $pubkey);
-		if (!$type || !$key) {
+		if (! $type || ! $key) {
 			print STDERR "You must specify a full ssh public key as a single quoted argument.\n";
 			return 0;
 		}
@@ -430,7 +435,7 @@ sub check
 		$reserved_memory = undef;
 	}
 
-	if (!defined($reserved_memory) || (defined($reserved_memory) && $reserved_memory != 131072)) {
+	if (! defined($reserved_memory) || (defined($reserved_memory) && $reserved_memory != 131072)) {
 		$reserved_memory //= 'not defined';
 		print STDERR "WARNING: reserved_memory in /etc/lvm/lvm.conf is $reserved_memory but we recommend you use 131072.\n";
 		$return = 0;
