@@ -18,8 +18,12 @@
 
 . /etc/zhive/functions
 
+CRYPTSETUP_OPTS_TMP="--allow-discards --perf-same_cpu_crypt --perf-submit_from_crypt_cpus"
+
 if [ -z "$1" ]; then
-	echo "Usage: `basename $0` [--remote REMOTE_HOST] [--key-file /path/to/keyfile.gpg] VOL1 [VOL2 ...]"
+	echo "Usage: `basename $0` [--remote REMOTE_HOST] [--key-file /path/to/keyfile.gpg] [--CRYPTSETUP_OPTS \"--opt1 [--opt2]\"] VOL1 [VOL2 ...]"
+	echo "  Default --CRYPTSETUP_OPTS is \"$CRYPTSETUP_OPTS_TMP\"."
+	echo "  Pass \"\" if you want no options passed to cryptsetup."
 	exit 1
 fi
 
@@ -30,6 +34,8 @@ if [ -z "$GPG_AGENT_INFO" ]; then
 	exit 1
 fi
 
+DEFAULT_CRYPTSETUP=true
+
 while [[ "$1" =~ ^-- ]]; do
 	if [ "$1" = "--key-file" ]; then
 		KEY_FILE="$2"
@@ -37,14 +43,21 @@ while [[ "$1" =~ ^-- ]]; do
 	elif [ "$1" = "--remote" ]; then
 		REMOTE="ssh $2"
 		shift
+	elif [ "$1" = "--CRYPTSETUP_OPTS" ]; then
+		DEFAULT_CRYPTSETUP=false
+		CRYPTSETUP_OPTS_TMP="$2"
+		shift
 	fi
 	shift
 done
 
-for i in '--allow-discards' '--perf-same_cpu_crypt' '--perf-submit_from_crypt_cpus'; do
+for i in $CRYPTSETUP_OPTS_TMP; do
 	HELP=$($REMOTE cryptsetup --help)
 	if echo "$HELP" |grep -q -- $i; then
 		CRYPTSETUP_OPTS="$i $CRYPTSETUP_OPTS"
+	elif ! $DEFAULT_CRYPTSETUP; then
+		echo "Unsupported cryptsetup option '$i'"
+		exit 1
 	fi
 done
 
