@@ -43,6 +43,7 @@ BEGIN {
 		Error
 		gc_prefix
 		grandchild_wait_exit
+		is_filehandle
 		itoa26
 		name_filter
 		option_filter
@@ -63,6 +64,13 @@ BEGIN {
 sub Error
 {
 	print STDERR "Error: " . join(' ', @_) . "\n";
+}
+
+sub is_filehandle
+{
+	my $fh = shift;
+
+	return defined(eval { fileno($fh) });
 }
 
 sub convert_to_bytes
@@ -482,7 +490,7 @@ sub option_filter
 
 	my $total_filters = scalar(keys(%$opts));
 	my (%filters, @ret);
-	
+
 	foreach my $key (keys(%$opts)) {
 		$filters{$key}->{$_} = 1 foreach (name_filter(%{ $opts->{$key} }, filter_name => $key));
 	}
@@ -515,14 +523,14 @@ sub pipeline_exec
 	my $p;
 	my %fds;
 	foreach $p (@pipe) {
-		my @fds = grep { defined(eval { fileno($_) }) } @$p;
+		my @fds = grep { is_filehandle($_) } @$p;
 		$fds{$p} = \@fds;
 		foreach my $fd (@fds) {
 			my $flags = fcntl($fd, F_GETFD, 0) or warn $!;
 			fcntl($fd, F_SETFD, $flags & (~FD_CLOEXEC)) or die "Can't set flags: $!\n";
 		}
 
-		@$p = map { defined(eval { fileno($_) }) ? "/proc/self/fd/" . fileno($_) : $_ } @$p;
+		@$p = map { is_filehandle($_) ? "/proc/self/fd/" . fileno($_) : $_ } @$p;
 	}
 
 	my ($r_prev, $w_prev);
@@ -620,8 +628,8 @@ sub popen3
 		throw("popen3: First argument must be an array or code ref.");
 	}
 
-	throw('$stdout must be a scalar or glob ref') if defined($stdout) && (!ref($stdout) || (ref($stdout) ne 'SCALAR' && ref($stdout) ne 'GLOB'));
-	throw('$stderr must be a scalar or glob ref') if defined($stderr) && (!ref($stderr) || (ref($stderr) ne 'SCALAR' && ref($stderr) ne 'GLOB'));
+	throw('$stdout must be a scalar or glob ref') if defined($stdout) && (!ref($stdout) || (ref($stdout) ne 'SCALAR' && ! is_filehandle($stdout)));
+	throw('$stderr must be a scalar or glob ref') if defined($stderr) && (!ref($stderr) || (ref($stderr) ne 'SCALAR' && ! is_filehandle($stderr)));
 
 	# Avoid being interrupted by some other SIGCHLD handler.
 	my $old_sigchld;
@@ -645,13 +653,13 @@ sub popen3
 	pipe(my $out_from_child, my $out_to_parent);
 	pipe(my $err_from_child, my $err_to_parent);
 
-	my @leak_fd = grep { defined(eval { fileno($_) }) } @$cmd;
+	my @leak_fd = grep { is_filehandle($_) } @$cmd;
 	foreach my $fd (@leak_fd) {
 		my $flags = fcntl($fd, F_GETFD, 0) or warn $!;
 		fcntl($fd, F_SETFD, $flags & (~FD_CLOEXEC)) or die "Can't set flags: $!\n";
 	}
 
-	my @cmd = map { defined(eval { fileno($_) }) ? "/proc/self/fd/" . fileno($_) : $_ } @$cmd;
+	my @cmd = map { is_filehandle($_) ? "/proc/self/fd/" . fileno($_) : $_ } @$cmd;
 	#print join(" ", @cmd) . "\n";
 
 	my $pid = fork();
@@ -716,8 +724,11 @@ sub popen3
 						$$stdout = '' if ! defined($$stdout);
 						$$stdout .= $data;
 					}
-					elsif (ref($stdout) eq 'GLOB') {
+					elsif (is_filehandle($stdout)) {
 						print $stdout $data;
+					}
+					else {
+						throw("Unknown reference for \$stdout: " . ref($stdout));
 					}
 				}
 				else {
@@ -734,8 +745,11 @@ sub popen3
 						$$stderr = '' if ! defined($$stderr);
 						$$stderr .= $data;
 					}
-					elsif (ref($stderr) eq 'GLOB') {
+					elsif (is_filehandle($stderr)) {
 						print $stderr $data;
+					}
+					else {
+						throw("Unknown reference for \$stderr: " . ref($stderr));
 					}
 				}
 				else {
