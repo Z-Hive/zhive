@@ -1839,13 +1839,7 @@ sub _sysvirt_dom
 {
 	my $self = shift;
 
-	if ($self->{_dom} && eval { $self->{_dom}->is_alive() }) {
-		return $self->{_dom};
-	}
-
-	undef($@);
-
-	my $virt = ZHive::libvirt();
+	my $virt = ZHive::libvirt(1);
 
 	try {
 		$self->{_dom} = $virt->get_domain_by_name($self->get_name());
