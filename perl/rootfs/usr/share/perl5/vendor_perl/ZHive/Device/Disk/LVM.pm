@@ -151,6 +151,31 @@ sub _lvs
 	return @{ $json_out->{report}[0]->{lv} };
 }
 
+sub _vgs
+{
+	require JSON;
+
+	my @args = @_;
+
+	my ($json, $err);
+	popen3([ qw/vgs --reportformat json/, @args ],
+			undef, \$json, \$err);
+	if ($? >> 8) {
+		throw("vgs returned error: $err", data => \@args);
+	}
+
+	my $json_out;
+
+	try {
+		$json_out = JSON::from_json($json);
+	};
+	catch {
+		throw("Invalid JSON from vgs: $json: $@", data => \@args);
+	};
+
+	return @{ $json_out->{report}[0]->{vg} };
+}
+
 1;
 __END__
 
