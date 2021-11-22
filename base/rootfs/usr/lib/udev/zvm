@@ -1,5 +1,6 @@
 #!/usr/bin/perl
 
+use ZHive::Config;
 use ZHive::Exception;
 use ZHive::Device::Disk::DM;
 use ZHive::Device::Disk::ZVM;

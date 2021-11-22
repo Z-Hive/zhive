@@ -132,6 +132,42 @@ sub list
 	}
 }
 
+sub lv_list
+{
+	my ($self, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	$opts->{type} = 'lvm';
+
+	my %filters = @args;
+
+	my $include_ids = delete($opts->{include_ids});
+
+	my @vols = ZHive->lv_list($opts, %filters, pool => [ $self->get_name() ]);
+
+	if ($include_ids) {
+		my $vg = $self->get_vg();
+		my $vgbackup = $vg->get_vgbackup_hash();
+
+		foreach my $vol (@vols) {
+			$vol->get_dev_id($vgbackup);
+		}
+	}
+
+	return @vols;
+}
+
+sub thindump
+{
+	# ZHive::Device::Disk::LVM::LV needs to be the parent class, but
+	# we also need to call thindump classfully for it to work properly
+	ZHive::Device::Disk::DM::thinpool::thindump(@_);
+}
+
 sub lvcreate
 {
 	my $self = shift;
@@ -174,6 +210,19 @@ sub lvcreate
 	return ZHive::Device::Disk::LVM::LV::Thin->new(%args, vg => $self->{vg});
 }
 
+sub resize_meta
+{
+	my ($self, $size) = @_;
+	
+	my $txt;
+	popen3([ 'lvextend', '--poolmetadatasize', $size, $self->{vg}->get_name() . '/' . $self->{name} ],
+		undef, \$txt, \$txt);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+}
+
 sub get_lv_by_name
 {
 	my ($self, $name) = @_;
@@ -193,11 +242,25 @@ sub get_chunk_size
 	return $table[0]->[5] << 9;
 }
 
-sub get_tmeta
+sub get_meta_vol
 {
 	my $self = shift;
 
-	return ZHive::Device::Disk->detect(path => $self->get_path() . '_tmeta');
+	return ZHive::Device::Disk::DM->new(path => $self->get_mapper_path() . '_tmeta');
+}
+
+sub get_data_vol
+{
+	my $self = shift;
+
+	return ZHive::Device::Disk::DM->new(path => $self->get_mapper_path() . '_tdata');
+}
+
+
+sub get_pool_vol {
+	my $self = shift;
+
+	return ZHive::Device::Disk::DM::thinpool->new(path => $self->get_mapper_path() . '-tpool');
 }
 
 1;
@@ -247,7 +310,7 @@ Size of thin volume. Default unit is M.
 Returns the chunksize (in bytes) of $thinpool.
 
 
-=item my $tmeta = $thinpool->get_tmeta();
+=item my $tmeta = $thinpool->get_meta_vol();
 
 Returns the tmeta of $thinpool as a
 L<ZHive::Device::Disk::LVM::LV> object.

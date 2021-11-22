@@ -48,7 +48,7 @@ our $global_config = {
 		default					=> undef,
 	},
 	dm => {
-		sqlite					=> '/var/lib/zhive/dm-thin.sqlite',
+		sqlite					=> '/etc/zhive/dm-thin.sqlite',
 	},
 	libvirt => {
 		migration => {
@@ -113,8 +113,11 @@ our $global_config = {
 			up_timeout			=> 900,
 		},
 	},
-	log =>  {
-		level => LOG_INFO
+	log => {
+		level					=> LOG_INFO
+	},
+	thinmeta => {
+		regex					=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
 	},
 	paths => {
 		etc						=> '/etc/zhive/',
@@ -127,6 +130,7 @@ our $global_config = {
 		shared					=> '/var/lib/zhive/shared/',
 		groups					=> '/var/lib/zhive/shared/groups/',
 		templates				=> '/var/lib/zhive/shared/templates/',
+		thinmeta				=> '/var/lib/zhive/thinmeta/',
 		snapshots				=> '/var/lib/zhive/shared/snapshots/',
 		logs					=> '/var/log/zhive/',
 		varrun					=> '/var/run/zhive/',
@@ -390,7 +394,7 @@ that JSON requires escaping '\' as '\\'):
 		default					=> undef,
 	},
 	dm => {
-		sqlite					=> '/var/lib/zhive/dm-thin.sqlite',
+		sqlite					=> '/etc/zhive/dm-thin.sqlite',
 	},
 	libvirt => {
 		migration => {
@@ -456,6 +460,9 @@ that JSON requires escaping '\' as '\\'):
 	log =>  {
 		level => LOG_INFO
 	},
+	thinmeta => {
+		regex					=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
+	},
 	paths => {
 		etc						=> '/etc/zhive/',
 		gpg	=> {
@@ -467,6 +474,7 @@ that JSON requires escaping '\' as '\\'):
 		shared					=> '/var/lib/zhive/shared/',
 		groups					=> '/var/lib/zhive/shared/groups/',
 		templates				=> '/var/lib/zhive/shared/templates/',
+		thinmeta				=> '/var/lib/zhive/thinmeta/',
 		snapshots				=> '/var/lib/zhive/shared/snapshots/',
 		logs					=> '/var/log/zhive/',
 		varrun					=> '/var/run/zhive/',

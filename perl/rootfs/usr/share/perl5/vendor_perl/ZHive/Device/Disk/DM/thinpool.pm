@@ -18,6 +18,8 @@
 package ZHive::Device::Disk::DM::thinpool;
 use parent 'ZHive::Device::Disk::DM';
 
+use ZHive::Common;
+
 use strict;
 use warnings;
 
@@ -62,8 +64,15 @@ sub new
 			throw("$args{name} is not a thin-pool object (" . $table[0]->[2] . ")");
 		}
 
-		$args{meta_vol}       = ZHive::Device::Disk->detect(major_minor => $table[0]->[3]);
-		$args{data_vol}       = ZHive::Device::Disk->detect(major_minor => $table[0]->[4]);
+		my ($major, $minor, $mapper_name);
+		($major, $minor) = split(':', $table[0]->[3]);
+		$mapper_name = ZHive::Device::Disk::DM::get_mapper_name($major, $minor);
+		$args{meta_vol}       = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
+
+		($major, $minor) = split(':', $table[0]->[4]);
+		$mapper_name = ZHive::Device::Disk::DM::get_mapper_name($major, $minor);
+		$args{data_vol}       = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
+
 		$args{blocksize}      = $table[0]->[5];
 		$args{low_water_mark} = $table[0]->[6];
 		if ($table[0]->[7] > 0) {
@@ -76,7 +85,11 @@ sub new
 		$args{low_water_mark} //= 0;
 	}
 
-	return $class->SUPER::new(%args);
+	my $o = $class->SUPER::new(%args);
+	$o->get_meta_vol();
+	$o->get_data_vol();
+
+	return $o;
 }
 
 sub activate
@@ -188,6 +201,8 @@ sub reserve_metadata_snap
 {
 	my $self = shift;
 
+	$self->{_reserved_metadata} = 1;
+
 	return $self->dm_message(0, 'reserve_metadata_snap');
 }
 
@@ -195,7 +210,102 @@ sub release_metadata_snap
 {
 	my $self = shift;
 
+	delete($self->{_reserved_metadata});
+
 	return $self->dm_message(0, 'release_metadata_snap');
+}
+
+sub held_metadata
+{
+	my $self = shift;
+
+	my $status = $self->dm_status();
+	my @status = split(' ', $status);
+
+	return $status[6];
+}
+
+sub thindump
+{
+	my ($self, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %args = @args;
+
+	my $thinmeta_dir = delete($args{thinmeta_dir});
+
+	my $tmp_dir = "/tmp";
+	if (! $thinmeta_dir) {
+		$thinmeta_dir = ZHive::Config->paths->thinmeta();
+		$tmp_dir = "$thinmeta_dir/tmp";
+		mkdir($tmp_dir);
+	}
+
+	if (! $args{name}) {
+		$args{name} = ['@all'];
+		$args{name_regex} //= ZHive::Config->thinmeta->regex();
+	}
+
+	my $data_vol = $self->get_data_vol();
+	my $meta_vol = $self->get_meta_vol();
+	my $pool_vol = $self->get_pool_vol();
+
+	my $data_path = $data_vol->get_path();
+	if (! -e $data_path) {
+		$self->throw("$data_path does not exist. Is $self->{name} active?");
+	}
+
+	my $held_metadata = $pool_vol->held_metadata();
+	if ($held_metadata ne '-') {
+		$pool_vol->dm_suspend();
+		$pool_vol->release_metadata_snap();
+		$pool_vol->dm_resume();
+	}
+
+	$pool_vol->dm_suspend();
+	$pool_vol->reserve_metadata_snap();
+	$pool_vol->dm_resume();
+
+	my $tmeta_tmp;
+	my $dump_path = $meta_vol->get_mapper_path() . "-thindump";
+	if (-e $dump_path) {
+		$tmeta_tmp = ZHive::Device::Disk::DM->new(path => $dump_path);
+	}
+	else {
+		my $meta_size = $meta_vol->getsz();
+		$tmeta_tmp = ZHive::Device::Disk::DM::dm_create($meta_vol->get_mapper_name() . "-thindump",
+			[0, $meta_size, 'linear', $meta_vol->get_path(), 0]);
+	}
+
+	my @vols = $self->lv_list({ include_ids => 1 }, %args);
+	foreach my $vol (sort { $b->{dev_id} <=> $a->{dev_id} } @vols) {
+		my $gz_file = "$thinmeta_dir/" . $vol->get_name() . ".gz";
+
+		if (! -e $gz_file) {
+			open(my $fh, '>', "$gz_file.tmp");
+
+			my ($out, $err);
+
+			popen3([ [ qw(thin_dump -f custom=/usr/lib64/ewheeler_emitter.so --dev-id), $vol->{dev_id},
+				'-m', $tmeta_tmp->get_path() ],
+				[ qw(sort -n -T), $tmp_dir ], [ 'gzip ' ] ],
+				undef, $fh, \$err);
+
+			close($fh);
+
+			if (($? >> 8) != 0) {
+				$self->throw("Failed to dump " . $vol->get_name() . ": $err");
+			}
+
+			rename("$gz_file.tmp", $gz_file);
+		}
+	}
+
+	$tmeta_tmp->dm_remove();
 }
 
 sub get_meta_vol
@@ -206,12 +316,12 @@ sub get_meta_vol
 		return $self->{meta_vol};
 	}
 
-	my %args;
 	my @table = $self->dm_table();
+	my ($major, $minor) = split(':', $table[0]->[3]);
 
-	($args{major}, $args{minor}) = split(':', $table[0]->[3]);
+	my $mapper_name = ZHive::Device::Disk::DM::get_mapper_name($major, $minor);
 
-	return ZHive::Device::Disk->detect(%args);
+	return $self->{meta_vol} = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
 }
 
 sub get_data_vol
@@ -222,12 +332,19 @@ sub get_data_vol
 		return $self->{data_vol};
 	}
 
-	my %args;
 	my @table = $self->dm_table();
+	my ($major, $minor) = split(':', $table[0]->[4]);
 
-	($args{major}, $args{minor}) = split(':', $table[0]->[4]);
+	my $mapper_name = ZHive::Device::Disk::DM::get_mapper_name($major, $minor);
 
-	return ZHive::Device::Disk->detect(%args);
+	return $self->{data_vol} = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
+}
+
+sub get_pool_vol
+{
+	my $self = shift;
+
+	return $self;
 }
 
 sub get_blocksize
@@ -266,6 +383,17 @@ sub get_features
 	}
 
 	return @{ $self->{features} };
+}
+
+sub DESTROY
+{
+	my $self = shift;
+
+	if ($self->{_reserved_metadata}) {
+		$self->dm_suspend();
+		$self->release_metadata_snap();
+		$self->dm_resume();
+	}
 }
 
 1;

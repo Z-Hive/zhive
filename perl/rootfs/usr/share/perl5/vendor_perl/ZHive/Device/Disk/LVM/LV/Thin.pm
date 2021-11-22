@@ -90,6 +90,24 @@ sub snapshot
 	return $newlv;
 }
 
+sub get_dev_id
+{
+	my ($self, $vgbackup) = @_;
+
+	my $vg = $self->get_vg();
+	my $vg_name = $vg->get_name();
+	$vgbackup //= $vg->get_vgbackup_hash();
+
+	my $vols = $vgbackup->{$vg_name}->{logical_volumes};
+	foreach my $vol (keys(%$vols)) {
+		if ($vol eq $self->get_name()) {
+			return $self->{dev_id} = $vols->{$vol}->{segment1}->{device_id};
+		}
+	}
+
+	$self->throw("Failed to find device ID");
+}
+
 sub get_snapshots
 {
 	my ($self, %opts) = @_;

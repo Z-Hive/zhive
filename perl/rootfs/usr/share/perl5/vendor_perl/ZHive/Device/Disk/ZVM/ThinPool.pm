@@ -367,13 +367,20 @@ sub list
 	}
 
 	if (defined($filters{path})) {
+		my $trimmed_paths = 0;
+
 		foreach my $path (@{ $filters{path} }) {
-			next unless $path =~ m!^/dev/zvm/!;
+			next unless $path =~ m!^(/dev/zvm/|\@all)!;
 			my $name = $path;
 			$name =~ s!.*/!!;
 			push(@{ $filters{name} }, $name);
+			$trimmed_paths++;
 		}
 		delete($filters{path});
+
+		if (! $trimmed_paths) {
+			return ();
+		}
 	}
 
 	my $base_groupdir = ZHive::Config->paths->groups() . 'thinpool';
@@ -408,6 +415,22 @@ sub list
 	else {
 		return $ret[0];
 	}
+}
+
+sub lv_list
+{
+	my ($self, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	$opts->{type} = 'zvm';
+
+	my %filters = @args;
+
+	return ZHive->lv_list($opts, %filters, pool => [ $self->get_name() ]);
 }
 
 # 0 2097152 thin-pool 0 47/262144 20/16384 - rw no_discard_passdown queue_if_no_space
@@ -487,20 +510,6 @@ sub get_dm_name
 	my $self = shift;
 
 	return 'zvm-' . $self->get_name();
-}
-
-sub get_data_vol
-{
-	my $self = shift;
-
-	return $self->{data_vol};
-}
-
-sub get_meta_vol
-{
-	my $self = shift;
-
-	return $self->{meta_vol};
 }
 
 sub activate

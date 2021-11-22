@@ -56,7 +56,7 @@ foreach my $pool (@pools) {
 			" is as large as it can be for its chunksize ($chunk_size).\n";
 	}
 
-	my $tmeta = $pool->get_tmeta();
+	my $tmeta = $pool->get_meta_vol();
 	my $meta_size_g = convert_units($tmeta->getsize64() . 'b', 'g');
 
 	if ($meta_size_g == 16) {
@@ -85,7 +85,7 @@ foreach my $pool (@pools) {
 		$new_meta_size_g = 16;
 	}
 
-	$tmeta->resize($new_meta_size_g . 'g');
+	$pool->resize_meta($new_meta_size_g . 'g');
 }
 
 exit 0;

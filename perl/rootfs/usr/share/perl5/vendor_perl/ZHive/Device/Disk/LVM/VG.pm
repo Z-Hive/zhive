@@ -168,6 +168,44 @@ sub get_extent_size_kb
 	return $ext_size;
 }
 
+sub get_vgbackup_hash
+{
+	require File::Temp;
+
+	my $self = shift;
+
+	my ($fh, $tmp) = File::Temp::tempfile();
+	close($fh);
+
+	popen3(['vgcfgbackup', '--file', $tmp, $self->get_name()]);
+	if (($? >> 8) != 0) {
+		$self->throw("Failed to get vgbackup: $!");
+	}
+
+	open($fh, '<', $tmp)
+		or $self->throw("Failed to open vgbackup: $!");
+
+	my $line;
+	my $o = '';
+	while (defined($line = <$fh>)) {
+		chomp($line);
+		next if not $line;
+		$line =~ s/\s*#.*$//;
+		$line =~ s/([^{\[])$/$1,/;
+		$line =~ s/=/=>/;
+		$line =~ s/(\S+) {/"$1" => {/;
+		$o .= $line;
+	}
+
+	close($fh);
+	unlink($tmp);
+
+	my $ret = eval("{$o}")
+		or $self->throw("Failed to create hash from vgbackup: $!");
+
+	return $self->{_vgbackup} = $ret;
+}
+
 sub get_pvs
 {
 	require JSON;

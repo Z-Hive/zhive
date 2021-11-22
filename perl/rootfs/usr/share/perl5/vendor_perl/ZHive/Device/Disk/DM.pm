@@ -85,6 +85,13 @@ sub get_path
 	return $self->{path} //= '/dev/mapper/' . $self->get_dm_name();
 }
 
+sub get_mapper_path
+{
+	my $self = shift;
+
+	return $self->get_path();
+}
+
 sub get_options
 {
 	my $self = shift;
@@ -100,6 +107,32 @@ sub get_options
 	shift(@table);
 
 	return @table;
+}
+
+sub get_mapper_name
+{
+	my @args = @_;
+
+	if (ref($args[0]) eq __PACKAGE__) {
+		my $self = shift(@args);
+		return $self->get_name();
+	}
+	elsif (ref($args[0])) {
+		throw(ref($args[0]) . " is not a DM object", data => \@args);
+	}
+
+	my ($major, $minor) = @args;
+
+	my $mapper_name = popen(qw!dmsetup info --noheading -c -o name!,
+		"-j", $major, "-m", $minor);
+	my $ret = ($? >> 8);
+	chomp($mapper_name);
+
+	if ($ret != 0) {
+		throw("Could not determine a path for major:minor $major:$minor: $mapper_name\n");
+	}
+
+	return $mapper_name;
 }
 
 sub dm_create
@@ -130,11 +163,7 @@ sub dm_create
 		throw("Failed to call `dmsetup create $name` with table:\n$table\n $out $err");
 	}
 
-	if (defined($out)) {
-		return $out;
-	}
-
-	return 1;
+	return ZHive::Device::Disk::DM->new(path => "/dev/mapper/$name");
 }
 
 sub dm_reload

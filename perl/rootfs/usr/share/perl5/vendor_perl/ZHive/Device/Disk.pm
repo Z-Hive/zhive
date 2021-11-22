@@ -27,6 +27,7 @@ use ZHive::Date;
 use ZHive::Device::Disk::Partition;
 use ZHive::Device::Disk::Removable;
 use ZHive::Device::Disk::DRBD;
+use ZHive::Device::Disk::DM;
 use ZHive::Device::Disk::DM::LUKS;
 #use ZHive::Device::Disk::ZVM::Thin qw(_get_record);
 use ZHive::Device::Disk::ZVM;
@@ -217,14 +218,7 @@ sub _detect_path
 			throw("You must specific both a major and a minor");
 		}
 
-		my $mapper_name = popen(qw!dmsetup info --noheading -c -o name!,
-			"-j", $args{major}, "-m", $args{minor});
-		my $ret = ($? >> 8);
-		chomp($mapper_name);
-
-		if ($ret != 0) {
-			throw("Could not determine a path for major:minor $args{major}:$args{minor}: $mapper_name\n");
-		}
+		my $mapper_name = ZHive::Device::Disk::DM::get_mapper_name($args{major}, $args{minor});
 
 		return "/dev/mapper/$mapper_name";
 	}

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/perl
 # Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
 #
 # This file is part of ZHive.
@@ -16,14 +16,13 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-. /etc/zhive/functions
+use ZHive;
 
-POOLS=$(perl -MZHive -le '$z = ZHive->new(); print $_->get_path() foreach ($z->get_pools())')
-for POOL in $POOLS; do
-	VG=$(lvs -o vg_name --noheading $POOL |tr -d ' ')
-	THINPOOL=$(lvs -o lv_name --noheading $POOL |tr -d ' ')
+my $z = ZHive->new();
 
-	thinmeta-dump --regex "$THINDUMP_REGEX" --metadir "$LOCAL_THINMETA_DIR" --volgroup "$VG" --thinpool "$THINPOOL"
-done
+my @pools = $z->get_pools();
+foreach my $pool (@pools) {
+	$pool->thindump();
+}
 
-exit 0
+exit 0;

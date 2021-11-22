@@ -73,6 +73,7 @@ sub new
 
 		$args{vg} = ZHive::Device::Disk::LVM::VG->new(name => $args{vg});
 	}
+
 	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
 
 	return $class->SUPER::new(%args, major => 253);
@@ -99,6 +100,7 @@ sub list
 	my $snap_name = delete($filters{snap_name});
 	my $snap_date_min = delete($filters{snap_date_min});
 	my $snap_date_max = delete($filters{snap_date_max});
+	my $name_regex = delete($filters{name_regex});
 
 	my $check_snap = (
 		defined($snap_date) ||
@@ -143,6 +145,10 @@ sub list
 	my $lvs;
 	foreach my $lv (@lvs) {
 		my $name = $lv->{lv_name};
+		if ($name_regex && $name !~ $name_regex) {
+			next;
+		}
+
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
 		undef($@);
 		if ($check_snap) {
@@ -342,7 +348,7 @@ sub get_attrs
 	return split('', $attrs);
 }
 
-sub get_mapper_path
+sub get_mapper_name
 {
 	my $self = shift;
 
@@ -352,7 +358,14 @@ sub get_mapper_path
 	$name =~ s/-/--/g;
 	$vg_name =~ s/-/--/g;
 
-	return "/dev/mapper/$vg_name-$name";
+	return "$vg_name-$name"
+}
+
+sub get_mapper_path
+{
+	my $self = shift;
+
+	return "/dev/mapper/" . $self->get_mapper_name();
 }
 
 sub is_active
