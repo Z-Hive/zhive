@@ -103,17 +103,12 @@ sub list
 
 	my %filters = @args;
 
-	if (! keys(%filters)) {
-		throw("Missing filters");
-	}
-
 	my $get_orphans = delete($filters{orphans});
 	my $snap_date = delete($filters{snap_date});
 	my $snap_tag = delete($filters{snap_tag});
 	my $snap_name = delete($filters{snap_name});
 	my $snap_date_min = delete($filters{snap_date_min});
 	my $snap_date_max = delete($filters{snap_date_max});
-	my $name_regex = delete($filters{name_regex});
 
 	my $check_snap = (
 		defined($snap_date) ||
@@ -133,9 +128,6 @@ sub list
 		$thin->{path} = '/dev/zvm/' . $thin->{name};
 
 		my $name = $thin->{name};
-		if ($name_regex && $name !~ $name_regex) {
-			next;
-		}
 
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
 		undef($@);

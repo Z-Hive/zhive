@@ -27,6 +27,23 @@ use ZHive::Common;
 ### Class Methods ##############################################################
 ################################################################################
 
+sub delete
+{
+	my $self = shift;
+
+	my $txt;
+	popen3(
+		[ qw/pvremove/, $self->get_path() ],
+		undef, \$txt, \$txt
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
 1;
 __END__
 
@@ -51,5 +68,8 @@ L<ZHive::Device::Disk>
 
 =over 4
 
+=item $pv->delete();
+
+Delete $pv
 
 =back

@@ -90,17 +90,12 @@ sub list
 
 	my %filters = @args;
 
-	if (! keys(%filters)) {
-		throw("Missing filters");
-	}
-
 	my $get_orphans = delete($filters{orphans});
 	my $snap_date = delete($filters{snap_date});
 	my $snap_tag = delete($filters{snap_tag});
 	my $snap_name = delete($filters{snap_name});
 	my $snap_date_min = delete($filters{snap_date_min});
 	my $snap_date_max = delete($filters{snap_date_max});
-	my $name_regex = delete($filters{name_regex});
 
 	my $check_snap = (
 		defined($snap_date) ||
@@ -145,9 +140,6 @@ sub list
 	my $lvs;
 	foreach my $lv (@lvs) {
 		my $name = $lv->{lv_name};
-		if ($name_regex && $name !~ $name_regex) {
-			next;
-		}
 
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
 		undef($@);
@@ -271,6 +263,7 @@ sub rename
 	}
 
 	$self->{name} = $name;
+	$self->{path} = '/dev/' . $self->{vg}->get_name() . "/$name"; 
 
 	return 1;
 }
@@ -341,11 +334,17 @@ sub get_attrs
 {
 	my $self = shift;
 
-	my $attrs = popen(qw/lvs -o lv_attr --noheading/, $self->get_path());
-	chomp($attrs);
-	$attrs =~ s/ //g;
+	my ($out, $err);
+	popen3([ qw/lvs -o lv_attr --noheading/, $self->get_path() ], undef, \$out, \$err);
 
-	return split('', $attrs);
+	if ($? >> 8) {
+		$self->throw("Failed to get attributes", data => { ouput => $out, error => $err });
+	}
+
+	chomp($out);
+	$out =~ s/ //g;
+
+	return split('', $out);
 }
 
 sub get_mapper_name
@@ -447,15 +446,6 @@ sub _lvchange
 ### Overloaded Methods #########################################################
 ################################################################################
 
-sub get_path
-{
-	my $self = shift;
-
-	my $path = $self->SUPER::get_path();
-
-	return $path;
-}
-
 1;
 __END__
 
@@ -482,42 +472,101 @@ L<ZHive::Device::Disk::DM>
 
 =over 4
 
-=item $lv->lvconvert(\%opts);
+=item my @list = ZHive::Device::Disk::LVM::LV->list(%filters);
 
-Convert $lv. Currently allowed options are:
+Returns a list of LVM::LV and LVM::LV::Thin objects
+
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+
+Filters:
 
 =over 4
 
-=item I<type>
+=item B<name> [ 'I<name1>'[, 'I<name2>', ...] ]
 
-Type of conversion. Currently only supports 'thin-pool'.
+Filters snapshots on the array of names. Supports groups
 
-=item I<poolmetadata>
+=item B<path> [ 'I<path1>'[, 'I<path2>', ...] ]
 
-Path to the LV for thinpool's metadata.
+Filters snapshots on the array of paths
 
-=item I<chunkasize>
+=item B<pool> [ 'I<pool1>'[, 'I<pool2>', ...] ]
 
-Chunksize for the thinpool.
+Filters snapshots on the array of pools
+
+=item B<orphans> I<0>|I<1>
+
+Returns snapshots that are not in any VM snapshots. Defaults to I<0>
+
+=item B<snap_date> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_min> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_max> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_tag> I<tag>
+
+Returns only snapshots with the provided tag
+
+=item B<snap_name> I<name>
+
+This is the name of a volume without the date and tag
+
+=back
+
+
+=item $lv->lvconvert({ %opts });
+
+Convert $lv
+
+Options:
+
+=over 4
+
+=item B<type> I<type>
+
+Type of conversion. Currently only supports C<thin-pool>
+
+=item B<poolmetadata>
+
+Path to the LV for thinpool's metadata
+
+=item B<chunksize> I<size>[k|UNIT]
+
+Chunksize for the thinpool
 
 =back
 
 
 =item $lv->rename(%args);
 
-Rename $lv. Allowed arguments are:
+Rename $lv
+
+Arguments:
 
 =over 4
 
-=item I<date>
+=item B<date> I<date>
 
-Override the date with a L<ZHive::Date> object.
+Override the date with a L<ZHive::Date> object
 
-=item I<tag>
+=item B<tag> I<tag>
 
 The tag of the snapshot. Defaults to C<manual>
 
-=item I<name>
+=item B<name> I<name>
 
 New name for $lv. Mutually exclusive with C<date> and C<tag>
 
@@ -526,58 +575,60 @@ New name for $lv. Mutually exclusive with C<date> and C<tag>
 
 =item $lv->resize($size);
 
-Resize the $lv. $size format is I<size>[BKMGTPE]. Default is M.
-
-
-=item my $path = $lv->get_path();
-
-Return the path of the $lv.
-
-
-=item my $name = $lv->get_name();
-
-Return the name of $lv.
-
-
-=item my $vg = $lv->get_vg();
-
-Return the volume group of $lv. $vg is a L<ZHive::Device::Disk::LVM::VG> object.
+Resize the $lv. $size format is [+]I<size>[m|UNIT]
 
 
 =item $lv->activate();
 
-Activate $lv.
+Activate $lv
 
 
 =item $lv->deactivate();
 
-Deactivate $lv.
+Deactivate $lv
 
 
 =item $lv->delete();
 
-Delete $lv and invalidate the object.
+Delete $lv and invalidate the object
+
+
+=item my $vg = $lv->get_vg();
+
+Return the L<ZHive::Device::Disk::LVM::VG> object of $lv
 
 
 =item my @attrs = $lv->get_attrs();
 
-Returns the list of attributes of $lv. see L<lvs(8)> for more information.
+Returns the list of attributes of $lv. see L<lvs(8)> for more information
+
+
+=item my $mapper_name = $lv->get_mapper_name();
+
+Returns the <vg>-<lv> mapper name for $lv
 
 
 =item my $mapper_path = $lv->get_mapper_path();
 
-Returns the /dev/mapper/<vg>-<lv> path for $lv.
+Returns the /dev/mapper/<vg>-<lv> path for $lv
+
+
+=item my $active = $lv->is_active();
+
+Returns 1 if active, 0 if not
+
+
+=item my $status = $lv->status();
+
+Returns hash of basic information obtainable through L<lvs>
 
 
 =item my $path = $lv->get_path();
 
 Returns the path of $lv. If the path does not exist (e.g. an inactive
 logical volume or thinpool meta volume), returns $lv->get_mapper_path()
-instead.
-
-
-=item my $active = $lv->is_active();
-
-Returns 1 if $lv is active, otherwise returns 0.
+instead
 
 =back
+
+See L<ZHive::Device::Disk::DM> for more methods

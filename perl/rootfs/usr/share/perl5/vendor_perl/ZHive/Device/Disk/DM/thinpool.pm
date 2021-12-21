@@ -245,10 +245,7 @@ sub thindump
 		mkdir($tmp_dir);
 	}
 
-	if (! $args{name}) {
-		$args{name} = ['@all'];
-		$args{name_regex} //= ZHive::Config->thinmeta->regex();
-	}
+	$args{name} //= ['@all'];
 
 	my $data_vol = $self->get_data_vol();
 	my $meta_vol = $self->get_meta_vol();
@@ -306,6 +303,8 @@ sub thindump
 	}
 
 	$tmeta_tmp->dm_remove();
+
+	return 1;
 }
 
 sub get_meta_vol
@@ -345,6 +344,13 @@ sub get_pool_vol
 	my $self = shift;
 
 	return $self;
+}
+
+sub get_mapper_name
+{
+	my $self = shift;
+
+	return $self->get_name();
 }
 
 sub get_blocksize
@@ -398,3 +404,43 @@ sub DESTROY
 
 1;
 __END__
+
+=head1 NAME
+
+ZHive::Device::Disk::DM::thinpool - Manage DM thinpool
+
+
+=head1 SYNOPSIS
+
+	use ZHive::Device::Disk::DM::thinpool;
+
+	$thinpool = ZHive::Device::Disk::DM::thinpool->new(path => $path);
+	$thinpool->thindump(name => ['@all']);
+
+
+=head2 Parent
+
+L<ZHive::Device::Disk::DM>
+
+
+=head2 Methods
+
+=over 4
+
+=item $thinpool->thindump(%opts);
+
+Dumps the metadata of the thin volumes in $thinpool
+
+Takes the same options as L<ZHive>->lv_list() in addition to the
+following:
+
+=over 4
+
+=item I<thinmeta_dir>
+
+The directory to which to dump the thinmeta. Defaults to
+L<ZHive::Config>->paths->thinmeta()
+
+=back
+
+=back

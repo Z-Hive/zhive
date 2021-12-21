@@ -96,13 +96,13 @@ sub pvcreate
 
 sub vgcreate
 {
-	my ($class, $opts, @disks) = @_;
+	my ($class, $opts, @pvs) = @_;
 
 	if (! defined($opts->{name})) {
 		throw("Missing required argument name.");
 	}
 
-	my @paths = map { ref($_) ? $_->get_path() : $_ } @disks;
+	my @paths = map { ref($_) ? $_->get_path() : $_ } @pvs;
 
 	my $txt;
 	popen3(
@@ -116,7 +116,7 @@ sub vgcreate
 		undef, \$txt, \$txt
 	);
 	if ($? >> 8) {
-		throw("pvcreate returned error: $txt", data => [ $opts, \@disks ]);
+		throw("vgcreate returned error: $txt", data => [ $opts, \@pvs ]);
 	}
 
 	return ZHive::Device::Disk::LVM::VG->new(name => $opts->{name});
@@ -197,9 +197,9 @@ ZHive::Device::Disk::LVM - Manage LVM logical volumes
 
 =item my $class = ZHive::Device::Disk::LVM->detect_class(path => $path);
 
-Returns the class of the logical volume $path.
+Returns the class of the logical volume $path
 
-Currently supported classes are:
+Supported classes:
 
 =over 4
 
@@ -208,6 +208,69 @@ Currently supported classes are:
 =item L<ZHive::Device::Disk::LVM::LV::Thin>
 
 =item L<ZHive::Device::Disk::LVM::LV::Thinpool>
+
+=back
+
+=item my $pv = ZHive::Device::Disk::LVM->pvcreate({ %opts }, $disk_path);
+
+Returns a ZHive::Device::Disk::LVM::PV object
+
+Options:
+
+=over 4
+
+=item B<dataalignment> I<size>[k|UNIT]
+
+Align the start of the data to a multiple of this number
+
+=item B<dataalignmentoffset> I<size>[k|UNIT]
+
+Shift the start of the data area by this additional offset
+
+=item B<metadatasize> I<size>[m|UNIT]
+
+The approximate amount of space used for each VG metadata area. The size
+may be rounded
+
+=back
+
+=item my $vg = ZHive::Device::Disk::LVM->vgcreate({ %opts }, $pv1[, $pv2, ...]);
+
+Returns a ZHive::Device::Disk::LVM::VG object
+
+$pvN can be either a PV path or PV object
+
+Required options:
+
+=over 4
+
+=item B<name> I<name>
+
+The name of $vg
+
+=back
+
+Optional:
+
+=over 4
+
+=item B<autobackup> I<y>|I<n>
+
+Specifies if metadata should be backed up automatically after a
+change. Default is I<y>
+
+=item B<dataalignment> I<size>[k|UNIT]
+
+Align the start of the data to a multiple of this number
+
+=item B<dataalignmentoffset> I<size>[k|UNIT]
+
+Shift the start of the data area by this additional offset
+
+=item B<metadatasize> I<size>[m|UNIT]
+
+The approximate amount of space used for each VG metadata area. The size
+may be rounded
 
 =back
 

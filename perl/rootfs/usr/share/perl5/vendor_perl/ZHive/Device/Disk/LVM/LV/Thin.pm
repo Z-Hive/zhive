@@ -139,30 +139,46 @@ L<ZHive::Device::Disk::LVM::LV>
 
 =over 4
 
-=item my $lvsnap = $lvthin->snapshot(%args);
+=item my $snap = $thin->snapshot(%args);
 
-Create a snapshot of $lvthin. Allowed arguments are:
+Create a snapshot of $thin
+
+Arguments:
 
 =over 4
 
-=item I<date>
+=item B<date> I<date>
 
-Override the date with a L<ZHive::Date> object.
+Override the date with a L<ZHive::Date> object
 
-=item I<tag>
+=item B<tag> I<tag>
 
 The tag of the snapshot. Defaults to C<manual>
 
-=item I<name>
+=item B<name> I<name>
 
-The name to give the snapshot. This option is mutually exclusive with date and name.
+The name to give the snapshot. This option is mutually exclusive with date and name
 
-=item setactivationskip I<y>|I<n>
+=item B<setactivationskip> I<y>|I<n>
 
 Flag LVM to skip activation of the snapshot. Defaults to C<n>
 
 =back
 
-See L<lvcreate(8)> for more options.
+See L<lvcreate(8)> for more options
+
+=item my $dev_id = $thin->get_dev_id($vgbackup);
+
+Returns DM device ID from vgcfgbackup for $thin. You can optionally
+pass it $vgbackup if you already have a vgbackup_hash. See
+get_vgbackup_hash() in L<ZHive::Device::Disk::LVM::VG> for more
+information
+
+=item my @snapshots = $thin->get_snapshots(%filters);
+
+Returns a list of all snapshots for $thin. %filters are the same as
+L<ZHive::Device::Disk::LVM::LV>->list()
 
 =back
+
+See L<ZHive::Device::Disk::LVM::LV> for more methods

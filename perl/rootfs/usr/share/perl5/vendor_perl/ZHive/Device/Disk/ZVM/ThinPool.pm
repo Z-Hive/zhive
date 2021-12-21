@@ -362,10 +362,6 @@ sub list
 
 	my %filters = @args;
 
-	if (! keys(%filters)) {
-		throw("Missing filters");
-	}
-
 	if (defined($filters{path})) {
 		my $trimmed_paths = 0;
 

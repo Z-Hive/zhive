@@ -78,10 +78,6 @@ sub list
 
 	my %filters = @args;
 
-	if (! keys(%filters)) {
-		throw("Missing filters");
-	}
-
 	my $valid_filters = _valid_filters();
 	my $base_groupdir = ZHive::Config->paths->groups() . '/hv';
 

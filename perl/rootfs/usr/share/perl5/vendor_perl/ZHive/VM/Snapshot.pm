@@ -164,10 +164,6 @@ sub list
 
 	my %filters = @args;
 
-	if (! keys(%filters)) {
-		throw("Missing filters");
-	}
-
 	my $get_orphans = delete($filters{orphans});
 	my $snap_date = delete($filters{snap_date});
 	my $snap_date_min = delete($filters{snap_date_min});

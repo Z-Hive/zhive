@@ -238,18 +238,18 @@ sub dm_table
 {
 	my $self = shift;
 
-	my $path;
+	my $table_arg;
 	if (ref($self)) {
-		$path = $self->get_path();
+		$table_arg = $self->get_mapper_name();
 		if (! $self->is_active()) {
 			$self->throw("Cannot get table of inactive DM target " . $self->get_name());
 		}
 	}
 	else {
-		$path = $self;
+		$table_arg = $self;
 	}
 
-	my $table = _dmsetup('table', $path);
+	my $table = _dmsetup('table', $table_arg);
 	chomp($table);
 
 	my @ret = split(/\n/, $table);

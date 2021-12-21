@@ -110,6 +110,26 @@ sub pool_add
 	return ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $self, name => $args{poolname});
 }
 
+sub delete
+{
+	my ($self, %args) = @_;
+
+	my $txt;
+	popen3(
+		[ qw/vgremove/,
+			$args{force} ? ('--force') : ('-qq'),
+			$self->{name}
+		],
+		undef, \$txt, \$txt
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($txt);
+	}
+
+	return 1;
+}
+
 sub get_name
 {
 	my $self = shift;
@@ -140,10 +160,16 @@ sub get_lv_by_name
 		$lv_name = $2;
 	}
 
-	my $lv_class = ZHive::Device::Disk::LVM::detect_class("$vg_name/$lv_name");
-	my $lv = $lv_class->new(name => $lv_name, vg => $self);
+	my $lv_class = eval { ZHive::Device::Disk::LVM->detect_class(path => "$vg_name/$lv_name") };
+	undef $@;
+	
+	if (defined($lv_class)) {
+		my $lv = $lv_class->new(name => $lv_name, vg => $self);
 
-	return $lv;
+		return $lv;
+	}
+
+	return undef;
 }
 
 sub get_extent_size_kb
@@ -166,6 +192,36 @@ sub get_extent_size_kb
 	$ext_size =~ s/^\s+//;
 
 	return $ext_size;
+}
+
+sub get_pvs
+{
+	require JSON;
+
+	my $self = shift;
+
+	my $err;
+	my $json = popen3([ 'pvs', '-o', 'pv_name,vg_name', qw/--reportformat json/ ],
+		undef,
+		undef,
+		\$err
+	);
+
+	if (($? >> 8) != 0) {
+		$self->throw($err);
+	}
+
+	my $h = JSON::from_json($json);
+	my @pvs = @{ $h->{report}[0]->{pv} };
+
+	my @ret;
+	foreach my $pv (@pvs) {
+		if ($pv->{vg_name} eq $self->{name}) {
+			push(@ret, ZHive::Device::Disk::LVM::PV->new(path => $pv->{pv_name}));
+		}
+	}
+
+	return @ret;
 }
 
 sub get_vgbackup_hash
@@ -206,36 +262,6 @@ sub get_vgbackup_hash
 	return $self->{_vgbackup} = $ret;
 }
 
-sub get_pvs
-{
-	require JSON;
-
-	my $self = shift;
-
-	my $err;
-	my $json = popen3([ 'pvs', '-o', 'pv_name,vg_name', qw/--reportformat json/ ],
-		undef,
-		undef,
-		\$err
-	);
-
-	if (($? >> 8) != 0) {
-		$self->throw($err);
-	}
-
-	my $h = JSON::from_json($json);
-	my @pvs = @{ $h->{report}[0]->{pv} };
-
-	my @ret;
-	foreach my $pv (@pvs) {
-		if ($pv->{vg_name} eq $self->{name}) {
-			push(@ret, ZHive::Device::Disk::LVM::PV->new(path => $pv->{pv_name}));
-		}
-	}
-
-	return @ret;
-}
-
 1;
 __END__
 
@@ -262,24 +288,24 @@ L<ZHive::Object>
 
 =item my $lv = $vg->lvcreate(%args);
 
-Create a new L<ZHive::Device::Disk::LVM::LV> object and returns it.
+Create a new L<ZHive::Device::Disk::LVM::LV> object and returns it
 
-Currently allowed arguments are:
+Arguments:
 
 =over 4
 
-=item I<name>
+=item B<name> I<name>
 
 Name of the logical volume
 
-=item I<size>
+=item B<size> I<size>[m|UNIT]
 
 Size of the logcal volume
 
-=item I<pvs>
+=item B<pvs> I<$arrayref>
 
 An arrayref of L<ZHive::Device::Disk::LVM::PV> objects to put the
-LV extents on.
+LV extents on
 
 =back
 
@@ -287,38 +313,57 @@ LV extents on.
 =item my $thinpool = $vg->pool_add(%args);
 
 Create a thinpool on $vg. Returns a
-L<ZHive::Device::Disk::LVM::LV::Thinpool> object.
+L<ZHive::Device::Disk::LVM::LV::Thinpool> object
 
-Allowed aguments are:
+Aguments:
 
 =over 4
 
-=item I<poolname>
+=item B<poolname> I<name>
 
 Name of the thinpool
 
-=item I<poolsize>
+=item B<poolsize> I<size>[m|UNIT]
 
 Size of the thinpool
 
-=item I<metasize>
+=item B<metasize> I<size>[m|UNIT]
 
 Size of the metadata
 
-=item I<chunksize>
+=item B<chunksize> I<size>[k|UNIT]
 
 Chunksize of the thinpool
 
-=item I<pvs>
+=item B<pvs> I<$arrayref>
 
 Array ref of L<ZHive::Device::Disk::LVM::PV> objects to use for
 the thinpool
 
-=item I<meta_pv>
+=item B<meta_pv> I<$arrayref>
 
-Physical volume to put the metadata extents on.
+Array ref of L<ZHive::Device::Disk::LVM::PV> objects to use for the meta
+volume. Defaults to B<pvs>
 
 =back
+
+
+=item $vg->delete(%args);
+
+Deletes $vg
+
+Arguments:
+
+=over 4
+
+=item B<force> I<1>|I<0>
+
+Force deletion of $vg. This is usefull if the VG contains volumes and
+you want to delete $vg and all volumes under it. Will fail if any volumes
+are active and in use
+
+=back
+
 
 =item my $name = $vg->get_name();
 
@@ -332,7 +377,7 @@ Returns the path of $vg
 
 =item my $lv = $vg->get_lv_by_name($name);
 
-Returns an LV object of the name $name
+Returns an LV object of the name B<$name>
 
 
 =item my $ext_size = $vg->get_extent_size_kb();
@@ -342,7 +387,11 @@ Returns the extend size in kb
 
 =item my @pvs = $vg->get_pvs();
 
-Returns an array of L<ZHive::Device::Disk::LVM::PV> objects.
+Returns an array of L<ZHive::Device::Disk::LVM::PV> objects
 
+
+=item my $vg_backup = $vg->get_vgbackup_hash()
+
+Returns a hash of a vgcfgbackup for $vg
 
 =back

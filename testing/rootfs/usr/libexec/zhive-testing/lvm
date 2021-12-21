@@ -1,0 +1,112 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Test::Simple tests => 54;
+use File::Temp qw/tempfile/;
+
+use ZHive;
+use ZHive::Device::Disk::LVM::VG;
+use ZHive::Device::Disk::LVM::LV::Thin;
+use ZHive::Device::Disk::LVM::LV::Thinpool;
+use ZHive::Exception;
+
+$ZHive::Exception::DEBUG = 9;
+
+my ($fh, $randname) = tempfile();
+close($fh);
+unlink($randname);
+$randname =~ s!.+/!!g;
+$randname = 'a' . $randname;
+
+my (@pools, $pool, $tp, $pv, @vgs, $vg, $vg_name, @lvs, $lv, $snap);
+
+# ZHive::Device::Disk::LVM
+ok($pv = ZHive::Device::Disk::LVM->pvcreate({ metadatasize => '16MiB' }, '/dev/data/lvmtest'), "pvcreate()");
+ok($vg = ZHive::Device::Disk::LVM->vgcreate({ name => 'lvmtest' }, $pv), 'vgcreate()');
+
+# ZHive::Device::Disk::LVM::LV::Thinpool
+ok($pool = $vg->pool_add(poolname => 'lvmtestpool', metasize => '16m', poolsize => '1g', pvs => [$pv]), "pool_add()");
+ok($pool->resize_meta('32m'), "\$pool->resize_meta()");
+ok(@pools = ZHive::Device::Disk::LVM::LV::Thinpool->list(name => ['lvmtestpool']), "Thinpool->list()");
+
+# ZHive::Device::Disk::LVM::LV
+ok($vg = $pools[0]->get_vg(), "\$pool->get_vg()");
+
+# ZHive::Device::Disk::LVM::VG
+ok($vg_name = $vg->get_name(), "\$vg->get_name()");
+
+my %thinpool_opts = (name => $pools[0]->get_name(), vg => $vg_name);
+
+# ZHive::Device::Disk::LVM::LV::Thinpool
+ok($tp = ZHive::Device::Disk::LVM::LV::Thinpool->new(%thinpool_opts), "Thinpool->new()");
+ok($tp->lvcreate(name => $randname, size => '256m'), "\$pool->lvcreate()");
+ok($lv = $tp->get_lv_by_name($randname), "\$pool->get_lv_by_name()");
+
+ok(@lvs = $tp->lv_list(name => ['@all']), "\$pool->lv_list()");
+ok($tp->thindump(), "\$pool->thindump()");
+ok($tp->get_chunk_size(), "\$pool->get_chunk_size()");
+ok($tp->get_meta_vol(), "\$pool->get_meta_vol()");
+ok($tp->get_data_vol(), "\$pool->get_data_vol()");
+ok($tp->get_pool_vol(), "\$pool->get_pool_vol()");
+
+# ZHive::Device::Disk
+ok($lv->get_path(), "\$lv->get_path()");
+ok($lv->get_name(), "\$lv->get_name()");
+ok($lv->getsize64(), "\$lv->getsize64()");
+ok($lv->get_minor(), "\$lv->get_minor()");
+ok($lv->get_hosts(), "\$lv->get_hosts()");
+
+# ZHive::Device::Disk::LVM::LV
+ok($lv = ZHive::Device::Disk::LVM::LV::Thin->new(vg => $vg_name, name => $randname),
+	"Thin->new()");
+ok($lv->get_attrs(), "\$lv->get_attrs()");
+ok($lv->is_active(), "\$lv->is_active()");
+ok($lv->rename(name => "b$randname"), "\$lv->lv_rename(name => 'b$randname')");
+ok(! eval { $lv->rename(name => "b$randname", tag => 'test') }, "\$lv->rename(name => 'b$randname', tag => 'test')");
+ok($lv->rename(tag => 'test'), "\$lv->rename(tag => 'test')");
+ok($lv->resize("+64m"), "\$lv->resize()");
+ok($lv->get_vg(), "\$lv->get_vg()");
+ok($lv->dm_table(), "\$lv->dm_table()");
+ok($lv->deactivate(), "\$lv->deactivate()");
+ok($lv->activate(), "\$lv->activate()");
+ok($lv->get_mapper_name(), "\$lv->get_mapper_name()");
+ok($lv->get_mapper_path(), "\$lv->get_mapper_path()");
+ok($lv->status(), "\$lv->status()");
+
+# ZHive::Device::Disk::LVM::LV::Thin
+ok($snap = $lv->snapshot(), "\$thin->snapshot()");
+ok($lv->get_snapshots(), "\$thin->get_snapshots()");
+ok($snap->delete(), "\$snapshot->delete()");
+ok($lv->get_dev_id(), "\$thin->get_dev_id()");
+
+# ZHive::Device::Disk::LVM::VG
+ok($vg = ZHive::Device::Disk::LVM::VG->new(name => $vg_name), "VG->new()");
+ok($vg->get_path(), "\$vg->get_path()");
+ok($vg->get_lv_by_name($lv->get_name()), "\$vg->get_lv_by_name()");
+ok($vg->get_extent_size_kb(), "\$vg->get_extent_size_kb()");
+ok($vg->get_name(), "\$vg->get_name()");
+ok($vg->get_path(), "\$vg->get_path()");
+ok($vg->get_vgbackup_hash(), "\$vg->get_vgbackup_hash()");
+ok($vg->get_pvs(), "\$vg->get_pvs()");
+
+# ZHive::Device::Disk::LVM::LV
+ok($lv->delete(), "\$lv->delete()");
+
+ok($lv = $vg->lvcreate(name => $randname, size => '256m'), "\$vg->lvcreate()");
+
+# ZHive::Device::Disk::LVM
+ok(ZHive::Device::Disk::LVM->detect_class(path => $lv->get_path()), "ZHive::Device::Disk::LVM->detect_class()");
+ok(ZHive::Device::Disk::LVM::_vgs(), "ZHive::Device::Disk::LVM::_vgs");
+
+$lv->delete();
+
+# ZHive::Device::Disk::LVM::LV::Thinpool
+ok($pool->delete(), "\$pool->delete()");
+
+# ZHive::Device::Disk::LVM::VG
+ok($vg->delete(), "\$vg->delete()");
+
+# ZHive::Device::Disk::LVM::PV
+ok($pv->delete(), "\$pv->delete()");

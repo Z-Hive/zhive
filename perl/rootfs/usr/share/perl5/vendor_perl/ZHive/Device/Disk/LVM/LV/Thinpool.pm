@@ -60,13 +60,9 @@ sub list
 
 	my %filters = @args;
 
-	if (! keys(%filters)) {
-		throw("Missing filters");
-	}
-
 	if (defined($filters{path})) {
 		# For some reason, lv_path is empty in the JSON returned
-		# by LVS, so we need to conver to lv_full_name instead.
+		# by LVS, so we need to convert to lv_full_name instead.
 		foreach my $path (@{ $filters{path} }) {
 			my $full_name = $path;
 			$full_name =~ s!^/dev/!!;
@@ -161,13 +157,6 @@ sub lv_list
 	return @vols;
 }
 
-sub thindump
-{
-	# ZHive::Device::Disk::LVM::LV needs to be the parent class, but
-	# we also need to call thindump classfully for it to work properly
-	ZHive::Device::Disk::DM::thinpool::thindump(@_);
-}
-
 sub lvcreate
 {
 	my $self = shift;
@@ -221,6 +210,15 @@ sub resize_meta
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	return 1;
+}
+
+sub thindump
+{
+	# ZHive::Device::Disk::LVM::LV needs to be the parent class, but
+	# we also need to call thindump classfully for it to work properly
+	return ZHive::Device::Disk::DM::thinpool::thindump(@_);
 }
 
 sub get_lv_by_name
@@ -237,7 +235,8 @@ sub get_chunk_size
 {
 	my $self = shift;
 
-	my @table = $self->dm_table();
+	my $pool = $self->get_pool_vol();
+	my @table = $pool->dm_table();
 
 	return $table[0]->[5] << 9;
 }
@@ -257,7 +256,8 @@ sub get_data_vol
 }
 
 
-sub get_pool_vol {
+sub get_pool_vol
+{
 	my $self = shift;
 
 	return ZHive::Device::Disk::DM::thinpool->new(path => $self->get_mapper_path() . '-tpool');
@@ -288,32 +288,112 @@ L<ZHive::Device::Disk::LVM::LV>
 
 =over 4
 
-=item my $lvthin = $thinpool->lvcreate(%opts);
+=item my @pools = ZHive::Device::Disk::LVM::LV::Thinpool->list(%filters);
 
-Creates and returns a L<ZHive::Device::Disk::LVM::LV::Thin> object. Allowed arguments are:
+Returns a list of L<ZHive::Device::Disk::LVM::LV::Thinpool> objects
+
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filter:
 
 =over 4
 
-=item name => I<name>
+=item B<name> => [ 'I<name1>'[, 'I<name2>', ...] ]
 
-Name of thin volume
+Filters pools based on the array of names. Supports groups
 
-=item size => I<size>[BSKMGTPE]
+=item B<path> => ['I</dev/vg/pool1>'[, 'I</dev/vg/pool2>', ...] ]
 
-Size of thin volume. Default unit is M.
+Filters pools based on the array of paths.
+
+=item B<vg_name> => [ 'I<vg1>'[, 'I<vg2>', ...] ]
+
+Filters pools based on the array of vgs 
 
 =back
 
 
+=item my @lvs = $thinpool->lv_list(%filters);
+
+Returns a list of L<ZHive::Device::Disk::LVM::LV::Thin> objects
+
+%filters are the same as L<ZHive>->lv_list() with the addition of the
+following filter option:
+
+=over 4
+
+=item I<include_ids> 1|0
+
+Include the DM device ID for each returned thin volume. Defaults to 0
+
+=back
+
+
+=item my $lvthin = $thinpool->lvcreate(%opts);
+
+Creates and returns a L<ZHive::Device::Disk::LVM::LV::Thin>
+object. Allowed arguments are:
+
+=over 4
+
+=item B<name> I<name>
+
+Name of thin volume
+
+=item B<size> I<size>[m|UNIT]
+
+Size of thin volume
+
+=item B<activate> I<1>|I<0>
+
+Whether or not to active the volume on creation. Defaults to 1
+
+=back
+
+
+=item $thinpool->resize_meta($size);
+
+Resize the metadata of $thinpool. Format for $size is [+]I<size>[m|UNIT]
+
+
+=item $thinpool->thindump(%opts);
+
+Dumps the metadata of the thin volumes in $thinpool
+
+See thindump() in L<ZHive::Device::Disk::DM::thinpool> for options
+
+
+=item my $thin = $thinpool->get_lv_by_name($name);
+
+Returns the L<ZHive::Device::Disk::LVM::LV::Thin> object for $name if
+one exists
+
+
 =item my $chunk_size = $thinpool->get_chunk_size();
 
-Returns the chunksize (in bytes) of $thinpool.
+Returns the chunk size of $thinpool
 
 
-=item my $tmeta = $thinpool->get_meta_vol();
+=item my $metavol = $thinpool->get_meta_vol();
 
-Returns the tmeta of $thinpool as a
-L<ZHive::Device::Disk::LVM::LV> object.
+Returns the L<ZHive::Device::Disk::DM> object of the metadata volume
+for $thinpool
 
+
+=item my $datavol = $thinpool->get_data_vol();
+
+Returns the L<ZHive::Device::Disk::DM> object of the data volume
+for $thinpool
+
+
+=item my $poolvol = $thinpool->get_pool_vol();
+
+Returns the L<ZHive::Device::Disk::DM::thinpool> object of the pool volume
+for $thinpool
 
 =back

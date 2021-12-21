@@ -177,8 +177,7 @@ sub _validate_list_filters
 		snap_date_min => 1,
 		snap_name => 1,
 		snap_tag => 1,
-		pool => 1,
-		name_regex => 1
+		pool => 1
 	);
 
 	foreach my $key (keys(%filters)) {
