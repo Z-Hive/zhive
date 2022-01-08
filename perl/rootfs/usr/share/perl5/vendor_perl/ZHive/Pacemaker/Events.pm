@@ -151,7 +151,7 @@ __END__
 
 =head1 NAME
 
-ZHive::Pacemaker::Events - Manage Pacemaker events.
+ZHive::Pacemaker::Events - Manage Pacemaker events
 
 
 =head1 SYNOPSIS
@@ -160,6 +160,11 @@ ZHive::Pacemaker::Events - Manage Pacemaker events.
 
     my $events = ZHive::Pacemaker::Events->new();
     my $event = $events->waitfor(alert_rsc => { virtual_machine_1 }, alert_task => 'stop');
+
+
+=head2 Parent
+
+L<ZHive::Object>
 
 
 =head2 Methods
@@ -173,34 +178,34 @@ operations that you will be waiting for so that they are not missed in
 a race. The C<new> method does this.
 
 
-=item my $event = $events->waitfor([I<\%opts>, ]I<%args>);
+=item my $event = $events->waitfor([I<$opts>, ]I<%args>);
 
 Waits for an event given the specified arguments. As soon as any event
 specified is found, this method returns the output from that event.
 
-Allowed options:
+Options:
 
 =over 4
 
-=item timeout => I<timeout>
+=item B<timeout> I<timeout>
 
 Specify how long (in seconds) to wait for an event.
 
 =back
 
-Allowed arguments:
+Arguments:
 
 =over 4
 
-=item alert_rsc => { res1 => 1[, res2 => 1[, ...]] }
+=item B<alert_rsc> => { I<res1> => I<1>[, I<res2> => I<1>[, ...]] }
 
 A map of the resources you wish to wait for events to happen to.
 
-=item alert_task => I<alert_regex>
+=item B<alert_task> I<regex>
 
 A regular expression of events to wait for. For example,
-(migrate_(to_from)|stop) will wait for either a migrate_to, migrate_from
-or stop event to happen.
+(migrate_(to|from)|stop) will wait for either a migrate_to, migrate_from
+or stop event to occur.
 
 =back
 

@@ -62,8 +62,10 @@ ZHive::Date
 
 =item my $date = ZHive::Date->new([ date => C<YYYY[-mm-dd_HH-MM-SS]> ]);
 
-Creates a new date object. if C<date> is not specified, the date of
-object instantiation will be used. Note that the date can be partial. Partial dates cannot have partial fields (i.e. C<YY-mm> is not acceptable since the year field is not complete).
+Creates a new date object. if C<date> is not specified, the date of object
+instantiation will be used. Note that the date can be partial. Partial
+dates cannot have partial fields (i.e. C<YY-mm> is not acceptable since
+the year field is not complete).
 
 See L<ZHive::Date> for other valid methods.
 

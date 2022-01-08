@@ -186,13 +186,37 @@ ZHive::Object
 =item my $date = ZHive::Date->new([ date => C<YYYY-mm-dd_HH-MM-SS> ]);
 
 Creates a new date object. if C<date> is not specified, the date of
-object instantiation will be used.
+object instantiation will be used
 
 
 =item my $bool = $date->begins_with(I<$date2>);
 
 Compares $date with I<$date2> and returns if $date begins with
 I<$date2>. I<$date2> is a L<ZHive::Date::Partial> object. See
-L<ZHive::Date::Partial> for more information.
+L<ZHive::Date::Partial> for more information
+
+=back
+
+=head2 Comparators
+
+All standard comparators are implemented for L<ZHive::Date> and allows
+comparison between two L<Zhive::Date> objects. These comparators also
+work for L<ZHive::Date::Partial> objects
+
+These are the implemented comparators:
+
+=over 4
+
+=item eq|==
+
+=item ne|!=
+
+=item gt|>
+
+=item ge|>=
+
+=item lt|<
+
+=item le|<=
 
 =back

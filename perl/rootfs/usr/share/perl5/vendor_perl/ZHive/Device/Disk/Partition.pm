@@ -135,6 +135,34 @@ L<ZHive::Device::Disk>
 
 =over 4
 
+=item my $offset = $part->get_start_offset();
+
+Get the starting offset of $part
+
+
+=item my $offset = $part->get_end_offset();
+
+Get the ending offset of $part
+
+
+=item my $size = $part->get_size();
+
+Get the size of $part in MiB
+
+
+=item my $info = $part->get_info();
+
+Get a hashref of partition information for $part
+
+
+=item my $partnum = $part->get_part_num();
+
+Get the partition number of $part
+
+
+=item my $ll_dev = $part->get_ll_dev();
+
+Get the disk ZHive object on which the partition exists
 
 =back
 

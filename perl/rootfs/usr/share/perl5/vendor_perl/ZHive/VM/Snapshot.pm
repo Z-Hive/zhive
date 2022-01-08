@@ -479,28 +479,28 @@ L<ZHive::VM>
 
 Create a new snapshot object.
 
-Allowed arguments are:
+Arguments:
 
 =over 4
 
-=item name => I<name>
+=item B<name> I<name>
 
 Name of the VM from which the snapshot was created. Required unless C<xml>
 is specified.
 
 
-=item xml => I<xml>
+=item B<xml> I<xml>
 
-The XML of a VM from which the snapshot was crated. Required unless
+The XML of a VM from which the snapshot was created. Required unless
 C<name> is specified.
 
 
-=item date => I<date>
+=item B<date> I<date>
 
 A L<ZHive::Date> object with the date of the snapshot.
 
 
-=item tag => I<tag>
+=item B<tag> I<tag>
 
 The tag of the snapshot.
 
@@ -521,45 +521,58 @@ Returns a ZHive::VM::Snapshot object given a snapshot name in the
 format <date>_<tag>_<name>.
 
 
-=item my @snapshot_list = ZHive::VM::Snapshot->list(I<%args>);
+=item my @snapshot_list = ZHive::VM::Snapshot->list(I<%filters>);
 
-Returns an list of L<ZHive::VM::Snapshot> objects filtered by the arguments in I<%args>.
+Returns an list of L<ZHive::VM::Snapshot> objects.
 
-Allowed arguments are:
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
 
 =over 4
 
-=item date => I<date>
+=item B<name> I<@names>
 
-A specific date to filter snapshots with. I<date> is a L<ZHive::Date>
-object.
+An array of names to filter snapshots against. Note that this is the VM
+name, not snapshot name. Supports groups.
 
-=item date_min => I<date>
+=item B<tag> I<@tags>
 
-A minimum date to filter snapshots with. I<date> is a
-L<ZHive::Date::Partial> object.
+An array of tags to filter snapshots against.
 
-=item date_max => I<date>
+=item B<orphans> I<0>|I<1>
 
-A maximum date to filter snapshots with. I<date> is a
-L<ZHive::Date::Partial> object.
+Returns snapshots that have missing disk snapshots. Defaults to I<0>
 
-=item tag => I<tag>
+=item B<snap_date> I<date>
 
-The tag to filter snapshots with.
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
 
-=item name => I<name>
+=item B<snap_date_min> I<date>
 
-The name to filter snapshots with. Note that this is the VM name, not
-snapshot name.
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
 
-=item exclude_newest => I<num>
+=item B<snap_date_max> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<exclude_newest> I<num>
 
 The number of newest snapshots to exclude. Note that this option works
 on a per-name basis. In other words, this option will exclude the newest
-I<num> snapshots per I<name>. Requires that you specify I<tag>.
+I<num> snapshots per I<name>. Requires that you specify B<tag>.
 
 =back
+
+
+=item my $hashref = ZHive>>VM::Snapshot::get_snapshots_as_hash();
+
+Returns a hashref of all snapshots
 
 
 =item $snapshot->set_name(I<$name>);
@@ -570,13 +583,6 @@ Set the name within the XML of $snapshot to I<$name>
 =item $snapshot->delete_uuid();
 
 Delete the UUID from the XML of $snapshot.
-
-
-=item $snapshot->delete();
-
-Delete the XML file and JSON metadata file from the filesystem. This
-will also delete $snapshot since the snapshot object is meaningless
-without its XML and JSON.
 
 
 =item my $snapshot_name = $snapshot->snapshot_name();
@@ -592,6 +598,13 @@ Returns the L<ZHive::Date> object of $snapshot.
 =item my $snapshot_name = $snapshot->snapshot_tag();
 
 Returns the tag of $snapshot.
+
+
+=item $snapshot->delete();
+
+Delete the XML file and JSON metadata file from the filesystem. This
+will also delete $snapshot since the snapshot object is meaningless
+without its XML and JSON.
 
 
 =item my $disk_hosts = $snapshot->get_disk_hosts();

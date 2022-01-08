@@ -118,7 +118,7 @@ sub get_pool
 {
 	my ($self, $pool_path) = @_;
 
-	$pool_path //= ZHive::Config->pool->default;
+	$pool_path //= ZHive::Config->pool->default();
 
 	my @pools = $self->get_pools($pool_path);
 	if (@pools > 1) {
@@ -2269,7 +2269,6 @@ ZHive - Used to query and manage ZHive
 
     my $z = ZHive->new();
 
-    # get a list of ThinPools
     my @pools = $z->get_pools();
 
 
@@ -2278,28 +2277,109 @@ ZHive - Used to query and manage ZHive
 L<ZHive::Object>
 
 
-=head2 General Methods
+=head2 Pool Methods
 
 =over 4
 
-=item my @pools = $z->get_pools(I<$pool_name>);
+=item my @pools = $z->get_pools(I<$pool>);
 
 Returns an array of L<ZHive::Device::Disk::LVM::LV::Thinpool>
 objects.
 
+I<$pool> is optional can be a full path, <pool>/<name>, a regular
+expression, or a group. You can also negate the argument by prepending
+'^'.
 
-I<$pool_name> is optional and can be either the pool name, or
-vg_name/pool_name. Either way, it must define a unique pool.
 
-
-=item my $pool = $z->get_pool(I<$pool_name>);
+=item my $pool = $z->get_pool(I<$pool>);
 
 Returns a L<ZHive::Device::Disk::LVM::LV::Thinpool> object. Throws
 if more than one pool is found. You may define a default pool in
 /etc/zhive/zhive.conf.
 
-I<$pool_name> is optional and can be either the pool name, or
-vg_name/pool_name. Either way, it must define a unique pool.
+I<$pool> is optional can be a full path, <pool>/<name>, a regular
+expression, or a group. You can also negate the argument by prepending
+'^'.
+
+=back
+
+
+=head2 LV Methods
+
+=over 4
+
+=item my @lvs = ZHive->lv_list([I<$opts>,] I<%filters>);
+
+Returns a list of logical volumes. This includes both
+L<ZHive::Device::Disk::LVM::LV>* and L<ZHive::Device::Disk::ZVM::Thin>
+objects.
+
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Options:
+
+=over 4
+
+=item B<validate_filters> I<1>|I<0>
+
+Whether or not to validate filters. Defaults to 1.
+
+=back
+
+Filters:
+
+=over 4
+
+=back
+
+=item B<name> I<@names>
+
+Array of names to filter against. Supports groups.
+
+=item B<path> I<@paths>
+
+List of paths to filter against.
+
+=item B<pool> I<@pools>
+
+List of pools to filter against.
+
+=item B<orphans> I<0>|I<1>
+
+Returns snapshots that are not in any VM snapshots. Defaults to I<0>
+
+=item B<snap_date> I<date>
+
+Date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_min> I<date>
+
+Date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_max> I<date>
+
+Date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_tag> I<tag>
+
+Returns only snapshots with the provided tag
+
+=item B<snap_name> I<name>
+
+Returns only snapshots of volumes of the name I<name>. Note that I<name>
+does not include the date or tag.
+
+=back
+
+
+=head2 Libvirt Methods
+
+=over 4
 
 =item my $libvirt_connection = $z->libvirt(I<$reset>);
 
@@ -2321,22 +2401,22 @@ Creates a new DRBD for each DRBD name passed. Returns an array of
 L<ZHive::Device::Disk::DRBD> objects wrapped by L<ZHive::API::Client>
 objects.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item size => I<size>
+=item B<size> I<size>[m|UNIT]
 
 Size of the DRBD(s) to be added. This option is required.
 
-=item remote => I<host>
+=item B<remote> I<host>
 
 The remote I<host> to be used for the DRBD(s) to be added. Required unless
 local_only is specified.
 
-=item local_only => 1
+=item B<local_only> I<1>|I<0>
 
-Only added the DRBD(s) locally.
+Only added the DRBD(s) locally. Default is 0.
 
 =back
 
@@ -2346,22 +2426,22 @@ Only added the DRBD(s) locally.
 Import DRBD(s) from the specified remote host, updating host information
 on remote host as well.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item remote_host => I<host>
+=item B<remote_host> I<host>
 
-The remote I<host> to import the DRBD(s) from.
+The remote host from which to import the DRBD(s).
 
-=item connect => 1
+=item B<connect> I<1>|I<0>
 
-Connect the DRBD(s) after they are imported. See
+Connect the DRBD(s) after they are imported. Default is 0. See
 L<drbd-reconnect(8)> if you wish to throttle the connections.
 
-=item no-peer-connect => 1
+=item B<no-peer-connect> I<1>|I<0>
 
-Do not connect DRBD(s) on the peer after import.
+Do not connect DRBD(s) on the peer after import. Default is 0.
 
 =back
 
@@ -2370,44 +2450,46 @@ Do not connect DRBD(s) on the peer after import.
 
 Snapshots the lower level of device for all DRBDs passed.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item disconnect => 1
+=item B<disconnect> I<1>|I<0>
 
-Disconnect DRBD(s) before snapshotting, ensuring a consistent state.
+Disconnect DRBD(s) before snapshotting, ensuring a consistent
+state. Default is 0.
 
-=item no_reconnect => 1
+=item B<no_reconnect> I<1>|I<0>
 
-Do not reconnect DRBD(s) after disconnecting. Assuming { disconnect => 1 }
+Do not reconnect DRBD(s) after disconnecting. Does nothing unless
+B<disconnect> is specified. Default is 0.
 
-=item local => 1
+=item B<local> I<1>|I<0>
 
-Only snapshot locally.
+Only snapshot locally. Default is 0.
 
-=item remote => 1
+=item B<remote> I<1>|I<0>
 
-Only snapshot remotely.
+Only snapshot remotely. Default is 0.
 
 If both I<local> and I<remote> are specified, the effect is the same as
 neither being specified.
 
-=item setactivationskip => I<y>|I<n>
+=item B<setactivationskip> I<y>|I<n>
 
-Set the activation skip flag. Defaults to I<y>. See L<lvcreate(8)>
+Set the activation skip flag. Default is I<y>. See L<lvcreate(8)>
 for more information.
 
-=item name => I<name>
+=item B<name> I<name>
 
 Set the name of the snapshot to I<name>. This option can only be used
 if snapshotting a single DRBD's lower level device.
 
-=item date => I<date>
+=item B<date> I<date>
 
 Set the date of the snapshot(s) to I<date>, which is a L<ZHive::Date> object.
 
-=item tag => I<tag>
+=item B<tag> I<tag>
 
 Set the tag of the snapshot(s) to I<tag>.
 
@@ -2419,23 +2501,23 @@ Set the tag of the snapshot(s) to I<tag>.
 Clones the first DRBD in I<@drbd_names> as each subsequently passed
 DRBD.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item disconnect => 0|1
+=item B<disconnect> I<1>|I<0>
 
 Disconnect the DRBD prior to cloning it. Default is 1.
 
-=item snap_local => 0|1
+=item B<snap_local> I<1>|I<0>
 
 Only clone locally. Default is 0.
 
-=item date => I<date>
+=item B<date> I<date>
 
 Set the date of the clone(s) to I<date>, which is a L<ZHive::Date> object.
 
-=item tag => I<tag>
+=item B<tag> I<tag>
 
 Set the tag of the clone(s) to I<tag>.
 
@@ -2448,24 +2530,24 @@ Revert the DRBD(s) to the snapshots of the specified date and tag, if
 they exist. You can also specify the snapshots themselves, instead of
 the tag, date, and name.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item local_only => 1
+=item B<local_only> I<1>|I<0>
 
-Only revert the DRBD(s) locally.
+Only revert the DRBD(s) locally. Default is 0.
 
-=item rsync_peer => 1
+=item B<rsync_peer> I<1>|I<0>
 
 Resync the peer after reversion. This is useful when you are only
-reverting locally but need the DRBD(s) to be resynced.
+reverting locally but need the DRBD(s) to be resynced. Default is 0.
 
-=item date => I<date>
+=item B<date> I<date>
 
 Date of the snapshot(s) to revert from, which is a L<ZHive::Date> object.
 
-=item tag => I<tag>
+=item B<tag> I<tag>
 
 Tag of the snapshot(s) to revert from.
 
@@ -2479,9 +2561,9 @@ are renamed to I<date>_deleted_<name>. Allowed options are:
 
 =over 4
 
-=item local => 1
+=item B<local> I<1>|I<0>
 
-Only delete the DRBD(s) locally.
+Only delete the DRBD(s) locally. Default is 0.
 
 =back
 
@@ -2494,38 +2576,15 @@ L<ZHive::Device::Disk::DRBD> object.
 =back
 
 
-=head2 HV Methods
+=head2 Corosync Methods
 
 =over 4
 
-=item my @hvs = $z->hv_list(I<\%opts>, I<@hv_names>);
+=item $z->update_corosync_all(I<$hashref>);
 
-Returns a list of L<ZHive::HV> objects given filter options and a
-list of names or groups (e.g. @all) of HVs.
-
-Allowed options are:
-
-=over 4
-
-=item online => I<true>|I<false>
-
-Return HVs that are online if set to true, otherwise returns HVs that
-are offline.
-
-=item standby => I<true>|I<false>
-
-Returns HVs that are set to standby if set to true, otherwise returns HVs
-that are active.
-
-=item is_dc => I<true>|I<false>
-
-Returns HVs that are domain controllers, otherwise returns HVs that are not.
-
-=item id => I<id>
-
-Returns an HV object with the id I<id>
-
-=back
+Updates corosync with I<$hashref>, which you can get from
+L<ZHive::Corosync>->get_config_hash(). This function also makes sure
+all hypervisors have up-to-date SSH and API keys.
 
 =back
 
@@ -2538,13 +2597,14 @@ Returns an HV object with the id I<id>
 
 Start each VM in I<@vm_names>.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item nowait => 1
+=item B<nowait> I<1>|I<0>
 
-If specified, do not wait for each VM to start prior to returning.
+If specified, do not wait for each VM to start prior to returning. Default
+is 0.
 
 =back
 
@@ -2553,31 +2613,33 @@ If specified, do not wait for each VM to start prior to returning.
 
 Stop each VM in I<@vm_names>.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item reboot => 1
+=item B<reboot> I<1>|I<0>
 
-Instead of stopping I<$vm_name>, reboot it.
+Instead of stopping I<$vm_name>, reboot it. Default is 0.
 
-=item reset => 1
+=item B<reset> I<1>|I<0>
 
-Instead of stopping I<$vm_name>, reset it.
+Instead of stopping I<$vm_name>, reset it. Default is 0.
 
-=item power_cycle => 1
+=item B<power_cycle> I<1>|I<0>
 
 Instead of stopping I<$vm_name>, power cycle it. This is effectively a
 shutdown and start up. If used with C<destroy>, then I<$vm_name> will
-be destroyed and then started up.
+be destroyed and then started up. Default is 0.
 
-=item destroy => 1
+=item B<destroy> I<1>|I<0>
 
-If specified, destroy the VM instead of issuing a graceful shutdown.
+If specified, destroy the VM instead of issuing a graceful
+shutdown. Default is 0.
 
-=item nowait => 1
+=item B<nowait> I<1>|I<0>
 
-If specified, do not wait for each VM to start prior to returning.
+If specified, do not wait for each VM to start prior to returning. Default
+is 0.
 
 =back
 
@@ -2587,48 +2649,49 @@ If specified, do not wait for each VM to start prior to returning.
 Migrate each VM in I<@vm_names> to the specified host. If no host is
 specified, migrates each VM to its other host.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item host => I<$host>
+=item B<host> I<hostname>
 
-Assign each I<@vm_name> to I<$host>.
+Assign each I<@vm_name> to I<hostname>.
 
-=item nowait => 1
+=item B<nowait> I<1>|I<0>
 
-If specified, do not wait for each VM to migrate prior to returning.
+If specified, do not wait for each VM to migrate prior to
+returning. Default is 0.
 
 =back
 
 
 =item $z->vm_assign([I<\%opts>, ]I<@vm_names>);
 
-Assign each VM in I<@vm_names> to the specified I<$host> for
-I<$reason>. I<host> is mutually exclusive with I<clear> and I<clear-all>
-and one of these options is required.
+Assign each VM in I<@vm_names> to the specified I<hostname> for
+I<$reason>. I<hostname> is mutually exclusive with I<clear> and
+I<clear-all> and one of these options is required.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item host => I<$host>
+=item B<host> I<hostname>
 
-Assign each VM to I<$host> for I<$reason>.
+Assign each VM to I<hostname> for I<$reason>.
 
-=item clear => 1
+=item B<clear> I<1>|I<0>
 
-Clear the assignment of I<$reason> for each VM.
+Clear the assignment of I<$reason> for each VM. Default is 0.
 
-=item clear-all => 1
+=item B<clear-all> I<1>|I<0>
 
-Clear all assignments for each VM.
+Clear all assignments for each VM. Default is 0.
 
-=item reason => I<$reason>
+=item B<reason> I<reason>
 
-Specify the reason for the assignment. Defaults to C<migrate>.
+Specify the reason for the assignment. Default is C<migrate>.
 
-=item score => I<$score>
+=item B<score> [-]I<int>
 
 Specify the score of the assignment. The higher the absolute value of
 the score, the more weight it carries. Negative scores are effectively
@@ -2646,19 +2709,24 @@ running). The zhive-unison service (or some other service that
 replicates /var/lib/zhive/shared/) is responsible for transfering
 metadata on that host to other hypervisors.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item date => I<$date>
+=item B<date> I<date>
 
 Specify the date for the snapshots, which is a L<ZHive::Date> object.
 
-=item tag => I<$tag>
+=item B<tag> I<tag>
 
 Specify the tag for the snapshots. Default is C<manual>.
 
 =back
+
+
+=item $z->vm_snapshot_delete(I<@vm_snapshot_names>);
+
+Delete The VM snapshot defined by I<@vm_snapshot_names>.
 
 
 =item $z->vm_revert(I<\%opts>, I<@vm_names>);
@@ -2666,33 +2734,34 @@ Specify the tag for the snapshots. Default is C<manual>.
 Revert each VM in I<@vm_names> from a snapshot of the given I<tag>
 and I<date>.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item destroy => 1
+=item B<destroy> I<1>|I<0>
 
 Destroy the VM prior to reverting. If not specified and the VM is running,
-this method will throw.
+this method will throw. Default is 0.
 
-=item date => I<$date>
+=item B<date> I<date>
 
-Specify the date of the snapshot to revert from. I<$date> is a
+Specify the date of the snapshot to revert from. I<date> is a
 L<ZHive::Date> object.
 
-=item tag => I<$tag>
+=item B<tag> I<tag>
 
 Specify the tag for the snapshot to revert from.
 
-=item backup_date => I<$backup_date>
+=item B<backup_date> I<backup_date>
 
 Specify the date to use for the backup snapshot prior to
-reverting. I<$backup_date> is a L<ZHive::Date> object.
+reverting. I<$backup_date> is a L<ZHive::Date> object. Default is the
+current date and time.
 
-=item backup_tag => I<$backup_tag>
+=item B<backup_tag> I<backup_tag>
 
 Specify the tag to use for the backup snapshot prior to
-reverting. Defaults to C<reverted>.
+reverting. Default is C<reverted>.
 
 =back
 
@@ -2711,10 +2780,38 @@ I<$snapshot> is the exact name of a VM snapshot in the format C<YYYY-mm-dd_HH-MM
 
 =item my $vm = $z->vm_add(I<%opts>);
 
-Add a new VM from a template using the provided parameters. The format of
-I<%opts> is as follows: { type => I<type>, template => I<\%template_opts>,
-drbd_disks => [ I<\%drbd_opts>, ... ], devices => [ <I\%dev_opts>,
-... ] }.
+Add a new VM from a template using the provided parameters. For additional
+information on templates, see L<ZHive::Templates>.
+
+Options:
+
+=over 4
+
+=item B<type> I<type>
+
+The type of VM to add. Currently the only supported type is C<kvm>
+(C<kvm/default>), but you can create templates for your own.
+
+=item B<template> I<\%opts>
+
+Options for the chosen template.
+
+=item B<drbd_disks> I<@array>
+
+An array of hashrefs that define a DRBD disk. The hash keys depend on
+which template you use, but the default is disk/default.
+
+=item B<devices> I<@array>
+
+An array of hashrefs that define additional devices. The hash keys depend
+on which devices and which templates you use.
+
+=back
+
+
+=item $z->vm_import(I<@xml_files>);
+
+Import virtual machines from the provided XML files.
 
 
 =item $z->vm_delete(I<@vm_names>);
@@ -2748,19 +2845,19 @@ Insert or eject media from I<$vm_name>. Which device to insert into or
 eject from is determined by I<@match_list>. I<@match_list> takes the
 same format here as it does in vm_device_detach.
 
-Valid options are:
+Options:
 
 =over 4
 
-=item insert => C</path/to/device>
+=item B<insert> I<path>
 
-Insert the device specified by $opts-{insert} into I<$vm_name>. If
+Insert the device specified by B<insert> into I<$vm_name>. If
 I<@match_list> is not specified, insert into the first available device.
 
-=item eject => 1
+=item B<eject> I<1>|I<0>
 
 Eject media from I<$vm_name>. If only one device has media in it,
-I<@match_list> is not required.
+I<@match_list> is not required. Default is 0.
 
 =back
 
@@ -2770,32 +2867,32 @@ I<@match_list> is not required.
 Update the device (selected by I<@match_filter>) attached to I<$vm_name>
 using the information provided by I<$opts>.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item type => I<type>
+=item B<type> I<type>
 
 Type of device (e.g. disk or interface) being updated. This is used in
 conjunction with I<@match_filter> to determine the exact device to update.
 
-=item updated => I<\@update_strings>
+=item B<updated> I<\@update_strings>
 
-An array of dot.path=val strings used to updated a device.
+An arrayref of dot.path=val strings used to updated a device.
 
-=item delete => I<\@delete_strings>
+=item B<delete> I<\@delete_strings>
 
 An array of dot.path strings used to delete attributes of a device.
 
-=item get_xml_only => 1
+=item B<get_xml_only> I<1>|I<0>
 
 After making the changes to the devince's twig, return what would be
-updated rather than issuing the update.
+updated rather than issuing the update. Default is 0.
 
-=item config_only => 1
+=item B<config_only> I<1>|I<0>
 
 Update the startup config of I<$vm_name> rather than both its running
-and startup config.
+and startup config. Default is 0.
 
 =back
 
@@ -2804,36 +2901,36 @@ and startup config.
 
 Updated I<$vm_name>'s configuration.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item boot_order => I<boot_order>
+=item B<boot_order> I<boot_order>
 
 Update the boot order to I<boot_order>. I<boot_order> is a comma separated
 list of bootable devices. Any unique identifier in the dot.path=val format
-can be used. The keywords 'cdrom', 'net', and 'disk may also be used.
+can be used. The keywords 'cdrom', 'net', and 'disk' may also be used.
 
-=item vcpus_max => I<vcpus_max>
+=item B<vcpus_max> I<int>
 
-Updated the number of max VCPUS to I<vcpus_max>.
+Updated the number of max VCPUS to I<int>.
 
-=item vcpus => I<vcpus>
+=item B<vcpus> I<int>
 
-Updated the number of VCPUS to I<vcpus>.
+Updated the number of VCPUS to I<int>.
 
-=item memory_max => I<memory_max>
+=item B<memory_max> I<int>
 
-Updated the maximum amount of memory to I<memory_max> MiB.
+Updated the maximum amount of memory to I<int> MiB.
 
-=item memory => I<memory>
+=item B<memory> I<int>
 
-Updated the amount of memory to I<memory> MiB.
+Updated the amount of memory to I<int> MiB.
 
-=item config_only => 1
+=item B<config_only> I<1>|I<0>
 
 Update the startup config of I<$vm_name> rather than both its running
-and startup config.
+and startup config. Default is 0.
 
 =back
 
@@ -2852,6 +2949,31 @@ ZHive.
 =item $z->vm_cleanup(I<@vm_names>);
 
 For each VM in I<@vm_names>, clean up any failed states it may have.
+
+=back
+
+=head2 VM and LV Method
+
+=over 4
+
+=item my @orphans = ZHive::get_orphans(I<$opts>, I<$lvs>, I<$vm_snapshots>);
+
+Returns a list of orphans given an arrayref of I<$lvs> and an arrayref
+of I<$vm_snapshots>. The type of ophan depends on I<$opts>.
+
+Options:
+
+=over 4
+
+=item B<lv_snapshot_orphans> I<1>|I<0>
+
+Return LV orphans.
+
+=item B<vm_snapshot_orphans> I<1>|I<0>
+
+Return VM snapshot orphans.
+
+=back
 
 =back
 

@@ -179,7 +179,7 @@ __END__
 
 =head1 NAME
 
-ZHive::Pacemaker::CIB - Stage bulk pcs actions to be commited together
+ZHive::Pacemaker::CIB - Stage bulk pcs actions to be committed
 
 
 =head1 SYNOPSIS
@@ -201,12 +201,12 @@ L<ZHive::Object>
 
 =over 4
 
-=item $cib->add(@action);
+=item $cib->add(I<@action>);
 
 Stage @action to be commited
 
 
-=item $cib->pcs(@action);
+=item $cib->pcs(I<@action>);
 
 Alias for $cib->add(@action) to make call conventions the same between
 classful L<ZHive::Pacemaker::CIB> and classless L<ZHive::Pacemaker>
@@ -214,14 +214,12 @@ classful L<ZHive::Pacemaker::CIB> and classless L<ZHive::Pacemaker>
 
 =item $cib->commit();
 
-Commit all actions staged with $cib->add(@action)
+Commit all actions staged with $cib->add()
 
 
-=item $h = $cib->location_info();
+=item $hashref = $cib->location_info();
 
-Returns the hash $h->{vmname}->{nodename}->{ node => nodename, score => 100, id => constraint_id }
-
-The above hash is populated for each location constraint.
+Same as L<ZHive::Pacemaker>->location_info()
 
 Note: Unlike the call of ZHive::Pacemaker->location_info(), this
 call gives the location info from the file that was created. That data
@@ -230,26 +228,6 @@ may be stale.
 
 =item my $attr = $cib->resource_attr(I<%args>);
 
-Returns the attribute of a resource given the arguments.
-
-Allowed arguments:
-
-=over 4
-
-=item resource => I<resource>
-
-Name of the resource for which to obtain an attribute.
-
-=item type => I<instance>|I<meta>|I<util>|I<op>
-
-Type of attribute to obtain.
-
-=item key => I<key1>[,I<key2>[,...]]
-
-The name of the attribute or attribute chain to obtain. For example, if
-you have an I<op> called C<start> with an attribute called C<timeout>,
-then you would do the following: type => 'op', key => 'start,timeout'
-
-=back
+Same as L<ZHive::Pacemaker>->resource_attr(I<%args>)
 
 =back

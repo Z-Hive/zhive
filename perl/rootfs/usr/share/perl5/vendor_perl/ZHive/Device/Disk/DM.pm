@@ -329,10 +329,108 @@ L<ZHive::Device::Disk>
 
 =over 4
 
+=item my $class = ZHive::Device::Disk::DM->detect_class(I<%args>);
+
+Returns the class given I<%args>.
+
+Arguments:
+
+=over 4
+
+=item B<path> I<path>
+
+Path of the device.
+
+=back
+
+
+=item $disk->deactivate();
+
+Deactive $disk (dmsetup remove).
+
+
+=item $disk->rename(I<$new_name>);
+
+Rename $disk to I<$new_name>
+
+
+=item my $dm_name = $disk->get_dm_name();
+
+Returns the device mapper name of $disk
+
+
+=item my $name = $disk->get_mapper_name();
+
+Same as $disk->get_name();
+
+
+=item my $name = ZHive::Device::Disk::DM::get_mapper_name(I<$major>, I<$minor>);
+
+Returns the mapper name of the device with the provide I<$major>
+and I<$minor>
+
+
+=item my $path = $disk->get_path();
+
+Returns the path of $disk
+
+
+=item my $mapper_path = $disk->get_mapper_path();
+
+Same as get_path()
+
+
+=item my @options = $disk->get_options();
+
+Returns the DM options for $disk
+
+
+=item ZHive::Device::Disk::DM::dm_create(I<$name>, I<@table>);
+
+Creates a ZHive::Device::Disk::DM given the provided I<@table>. See
+L<dmsetup> for table format and options.
+
+
+=item $disk->dm_reload(I<$offset>, I<$length>, I<$table>);
+
+Reload the table for $disk with the provided options. See L<dmsetup>
+for reload options.
+
+
+=item $disk->dm_message(I<$sector>, I<$message>);
+
+Send I<$message> to $disk. If I<$sector> is not needed, pass 0.
+
+
+=item $disk->dm_remove();
+
+Remove (deactivate) $disk
+
+
+=item $disk->dm_resume();
+
+Resume $disk if it is suspended
+
+
+=item $disk->dm_suspend();
+
+Suspend $disk
+
+
+=item my $status = $disk->dm_status();
+
+Return the status table of $disk
+
+
 =item my @table = $disk->dm_table();
 
 Returns the dmsetup table of $disk. Each element of @table is an arrayref
 of a line of the table split on each word in the line.
+
+
+=item my $info = $disk->dm_info();
+
+Returns a hashref of the status of $disk
 
 =back
 

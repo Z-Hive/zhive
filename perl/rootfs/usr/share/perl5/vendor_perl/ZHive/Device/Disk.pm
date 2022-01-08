@@ -840,28 +840,38 @@ Allowed arguments are:
 
 =over 4
 
-=item major => I<major>
+=item B<major> I<major>
 
 Device major
 
-=item minor => I<minor>
+=item B<minor> I<minor>
 
 Device minor
 
-=item path => I<path>
+=item B<path> I<path>
 
 Device path
 
-=item twig => I<twig_ref>
+=item B<twig> I<twig_ref>
 
 If twig is passed, it must represent a libvirt disk XML definition. This
 is used to infer _disk_type if not passed.
 
-=item dm_table => I<$@table>
+=item B<dm_table> I<table>
 
-An array ref to the result of dm_table (optional)
+An array ref to the result of dm_table() (optional)
 
 =back
+
+
+=item my $size = $disk->getsize64();
+
+Returns the size of $disk in bytes.
+
+
+=item my $size = $disk->getsz();
+
+Returns the size of $disk in 512-byte sectors.
 
 
 =item my $path = $disk->get_path();
@@ -902,6 +912,75 @@ Returns lower level device of $disk. This function is only useful for
 disk objects that have a lower level device, such as DRBD and LUKS.
 
 
+=item my $is_in_use = $disk->in_use();
+
+Returns 1 if $disk is in use, otherwise returns 0.
+
+
+=item my @holders = $disk->holders();
+
+Returns a list of devices holding $disk.
+
+
+=item my @partitions = $disk->partition(I<$opts>, I<$partitions>);
+
+Creates partitions on $disk and returns an array of
+ZHive::Device::Disk::Partition objects. $partitions is an array ref
+of hashrefs.
+
+Options:
+
+=over 4
+
+=item B<type> I<type>
+
+Type of partition. Defaults to msdos.
+
+=item B<unit> I<unit>
+
+The units to be used when sizing each partition. Defaults to MiB.
+
+=item B<force> I<0>|I<1>
+
+Force creation of partitions even if $disk is currently
+partitioned. Defaults to 0.
+
+=back
+
+Partition Options:
+
+=over 4
+
+=item B<type> I<type>
+
+Type of the partition. Defaults to primary.
+
+=item B<start> I<start>
+
+Start offset of the partition
+
+=item B<size> I<size>
+
+Size of the partition
+
+=item B<end> I<end>
+
+End offset of the partition
+
+=item B<bootable> I<0>|I<1>
+
+Flag the partition as bootable. Defaults to 0.
+
+=back
+
+
+=item $disk->resize_part(I<$partnum>[, I<$offset>]);
+
+Resize partition I<$partnum>. If I<$offset> is not specified, all
+available space will be used. If I<$partnum> is not the last partition
+on $disk, resize_part() will throw.
+
+
 =item $disk->ll_dev_snapshot(I<@args>);
 
 Snapshots $disk's lower level device, if one can be found, otherwise
@@ -909,11 +988,48 @@ returns undef. For arguments, see the snapshot method in the class of
 $disk's lower level device.
 
 
+=item my @partitions = $disk->get_partitions();
+
+Returns the list of partitions as ZHive::Device::Disk::Partition objects.
+
+
+=item $disk->mkfs(I<%opts>);
+
+Format $disk given the provided options.
+
+Options:
+
+=over 4
+
+=item B<type> I<ext3>|I<ext4>|I<xfs>|I<btrfs>
+
+Filesystem type
+
+=item B<features> I<features>
+
+An arrayref of features to pass to mkfs. Currently on ext3 and ext4
+support this option. See documentation of the filesystem you wish to
+use for supported features.
+
+=back
+
+
+=item my $snapshot = $disk->snapshot(I<%args>);
+
+ZHive::Device::Disk does not support snapshotting, so this function
+calls snapshot() on its ll_dev and returns the result.
+
+
 =item my $clone = $disk->clone(I<@args>);
 
 Clone $disk into a new L<ZHive::Device::Disk>::* of the same
-time. For arguments, see the snapshot method in the class of
+type. For arguments, see the snapshot method in the class of
 $disk's lower level device.
+
+
+=item my $is_active = $disk->is_active();
+
+returns 1 if $disk is active, otherwise returns 0.
 
 
 =item $disk->activate();

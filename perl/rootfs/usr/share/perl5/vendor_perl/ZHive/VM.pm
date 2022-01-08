@@ -1871,104 +1871,121 @@ L<ZHive::Object::XML>
 
 =over 4
 
-=item ZHive::VM->list(%filters);
+=item ZHive::VM->list(I<%filters>);
 
-Returns an array of L<Zhive::VM> objects given the provided filters. Each
-filter must be an arrayref. All filters support groups (prefixed with @),
-negation (prefixed with ^), and regex (/regex/).
+Returns an array of L<Zhive::VM> objects given the provided filters.
 
-Supported filters are:
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
 
 =over 4
 
-=item name
+=item B<name> I<@names>
 
-Valid VM names or groups
+Filters based on VM names. Supports groups
 
-=item location
+=item B<location> I<@locations>
 
-If active, the hypervisor VMs are running on
+Filters based on the hypervisors on which VMs are running
 
-=item assignment
+=item B<assignment> I<@assignments>
 
-The hypervisor to which VMs are assigned
+Filters based on the hypervisor to which VMs are assigned
 
-=item active
+=item B<active> I<@bool>
 
-Whether or not VMs are active. true/false
+Whether or not VMs are active. Takes ['true'] or ['false']
 
-=item failed
+=item B<failed> I<@bool>
 
-Whether or not VMs are failed. true/false
+Whether or not VMs are failed. Takes ['true'] or ['false']
 
-=item managed
+=item B<managed> I<@bool>
 
-Whether or not VMs are managed. true/false
+Whether or not VMs are managed. Takes ['true'] or ['false']
 
-=item blocked
+=item B<blocked> I<@bool>
 
-Whether or not VMs are blocked. true/false
+Whether or not VMs are blocked. Takes ['true'] or ['false']
 
-=item orphaned
+=item B<orphaned> I<@bool>
 
-Whether or not VMs are orphaned. true/false
+Whether or not VMs are orphaned. Takes ['true'] or ['false']
 
-=item role
+=item B<role> I<@roles>
 
-The role of VMs. Started/Stopped/Migrating
+The role of VMs.
 
-=item failure_reason
+Roles:
 
-If VMs are failed, this is the reason
+=over 4
+
+=item I<Started>
+
+=item I<Stopped>
+
+=item I<Migrating>
+
+=back
+
+=item B<failure_reason> I<@reasons>
+
+Filter based on the failure reason for VMs. Only applicable if VM(s) are failed.
 
 =back
 
 
-=item $vm->assign(%opts);
+=item $vm->assign(I<%opts>);
 
 Assign $vm to a hypervisor.
 
-Options include:
+Options:
 
 =over 4
 
-=item host => I<host>
+=item B<host> I<host>
 
 Assign $vm to I<host>.
 
-=item reason => I<reason>
+=item B<reason> I<reason>
 
 Assign $vm to I<host> for I<reason>. Default is C<migrate>
 
-=item score => I<score>
+=item B<score> I<score>
 
 Set the integer score for the I<reason>. The higher the absolute value
 of the score, the more weight it carries. Negative values indicate that
 you do not wish the VM to run on I<host>. C<INFINITY> and C<-INFINITY>
-can also be used. Default is 100.
+can also be used. Default is 100
 
-=item clear => 1
+=item B<clear> I<1>|I<0>
 
-Clear the assignments for I<reason>.
+Clear the assignments for I<reason>. Default is 0
 
-=item 'clear-all' => 1
+=item B<clear-all> I<1>|I<0>
 
-Clear all assignments for $vm.
+Clear all assignments for $vm. Defaults is 0
 
 =back
 
-Returns 1 on success and throws on failure.
+Returns 1 on success and throws on failure
 
 
 =item $vm->enable(I<%opts>);
 
 Enable $vm, allowing it to start.
 
-Options include:
+Options:
 
 =over 4
 
-=item cib => I<$cib>
+=item B<cib> I<$cib>
 
 I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
@@ -1976,19 +1993,19 @@ $vm as part of a transaction.
 =back
 
 
-=item $vm->disable(%opts);
+=item $vm->disable(I<%opts)>;
 
 Disable $vm, resulting in ZHive issuing a shutdown.
 
-Options include:
+Options:
 
 =over 4
 
-=item destroy => 1
+=item B<destroy> I<1>|I<0>
 
-Disable and force-stop the VM instead of gracefully shutting it down.
+Disable and force-stop the VM instead of gracefully shutting it down. Default is 0
 
-=item cib => I<$cib>
+=item B<cib> I<$cib>
 
 I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to disable
 $vm as part of a transaction.
@@ -2016,11 +2033,11 @@ Reset $vm.
 
 Set $vm to be managed by Pacemaker.
 
-Options include:
+Options:
 
 =over 4
 
-=item cib => I<$cib>
+=item B<cib> I<$cib>
 
 I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to
 enable $vm as part of a transaction.
@@ -2032,11 +2049,11 @@ enable $vm as part of a transaction.
 
 Set $vm to not be managed by Pacemaker.
 
-Options include:
+Options:
 
 =over 4
 
-=item cib => I<$cib>
+=item B<cib> I<$cib>
 
 I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to
 enable $vm as part of a transaction.
@@ -2048,24 +2065,24 @@ enable $vm as part of a transaction.
 
 Cleans up $vm, clearing all failed states.
 
-Options include:
+Options:
 
 =over 4
 
-=item cib => I<$cib>
+=item B<cib> I<$cib>
 
 I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to enable
 $vm as part of a transaction.
 
 
-=item enable => 1
+=item B<enable> I<1>|I<0>
 
-Enable the VM when cleaning its state.
+Enable the VM when cleaning its state. Default is 0
 
 
-=item disable => 1
+=item B<disable> I<1>|I<0>
 
-Disable the VM when cleaning its state.
+Disable the VM when cleaning its state. Default is 0
 
 =back
 
@@ -2089,16 +2106,28 @@ In this sense, running means that it is loaded in libvirt sufficient to
 manipulate devices.
 
 
-=item my $state = $vm->state($text);
+=item my $state = $vm->state(I<$text>);
 
 Returns the state of $vm. If $text is set to 1, returns a more detailed
 description.
 
 
-=item my $state_reason = $vm->state_reason($text);
+=item my $state_reason = $vm->state_reason(I<$text>);
 
 Returns the textual enum reason for the state of $vm. If $text is set
 to 1, returns a detailed textual description.
+
+
+=item my $status = $vm->status();
+
+Returns a hashref of status information for $vm returned from
+ZHive::Pacemaker->crm_mon();
+
+
+=item $vm->config_sync();
+
+Determines which hypervisor contains the most up-to-date information
+and synchronizes the XML config of $vm to all other hypervisors.
 
 
 =item $vm->delete(I<%opts>);
@@ -2108,11 +2137,11 @@ Delete $vm. When a VM is deleted, its XML is back up to
 and each attached DRBD lower-level device is renamed to
 <date>_deleted_<name>.
 
-Options include:
+Options:
 
 =over 4
 
-=item cib => I<$cib>
+=item B<cib> I<$cib>
 
 I<$cib> is a L<ZHive::Pacemaker::CIB> object which can be passed to
 enable $vm as part of a transaction.
@@ -2184,12 +2213,21 @@ Define $vm with I<$xml>. Connects to libvirt directly. Returns 1 on
 success, otherwise throws.
 
 
-=item $vm->libvirt_update_device([{ config_only => 1 }, ]I<$device>);
+=item $vm->libvirt_update_device([I<$opts>, ]I<$device>);
 
 Update I<$device> attached to $vm. This method uses the modified XML
 of I<$device>. See the perldoc for the appropriate L<ZHive::Device>::*
-object for methods used to update device definitions. If config_only is
-set, only update the config.
+object for methods used to update device definitions.
+
+Options:
+
+=over 4
+
+=item B<config_only> I<1>|I<0>
+
+Only update the config.
+
+=back
 
 
 =item my $xml = $vm->libvirt_get_xml();
@@ -2203,16 +2241,39 @@ Get the UUID of $vm. Connects to libvirt directly. Returns the UUID on
 success, otherwise throws.
 
 
-=item $vm->libvirt_set_vcpus([{ config_only => 1 }, ]I<$vcpus>);
+=item $vm->libvirt_set_vcpus([I<$opts>, ]I<$vcpus>);
 
-Set the number of virtual CPUs to I<$vcpus>. If config_only is set,
-only update the config.
+Set the number of virtual CPUs to I<$vcpus>.
+
+Options:
+
+=over 4
+
+=item B<config_only> I<1>|I<0>
+
+Only update the config.
+
+=back
 
 
-=item $vm->libvirt_set_memory([{ config_only => 1 }, ]I<$memory>);
+=item $vm->libvirt_set_memory([I<$opts>, ]I<$memory>);
 
-Set the memory to I<$memory>. Units is MiB. If config_only is set,
-only update the config.
+Set the memory to I<$memory>. Units is MiB.
+
+Options:
+
+=over 4
+
+=item B<config_only> I<1>|I<0>
+
+Only update the config.
+
+=back
+
+
+=item $vm->libvirt_disconect();
+
+Disconnect $vm's handle to Libvirt.
 
 
 =item my $memory = $vm->get_memory();
@@ -2277,11 +2338,20 @@ interface. If you wish to find devices of all types, I<$type> can be
 set to undef. I<@filters> is in the format [I<dot_hash>=]I<value>.
 
 
-=item $vm->update_devices([{ config_only => 1 }, ]I<@devices>);
+=item $vm->update_devices([I<$opts>, ]I<@devices>);
 
 Update the entry of each device in I<@devices> in $vm. This calls
-libvirt_update_device on each device. If config_only is set, only update
-the config.
+libvirt_update_device on each device.
+
+Options:
+
+=over 4
+
+=item B<config_only> I<1>|I<0>
+
+Only update the config.
+
+=back
 
 
 =item $vm->update_device(I<@args>);
@@ -2322,21 +2392,21 @@ L<ZHive::Device>::* objects.
 
 Snapshot each disk attached to $vm.
 
-Allowed options are:
+Options:
 
 =over 4
 
-=item date => I<date>
+=item B<date> I<date>
 
 Date used for the snapshot, must be a L<ZHive::Date> object if defined.
 
-=item tag => I<tag>
+=item B<tag> I<tag>
 
 Tag to use for the snapshots. Default is C<manual>.
 
-=item pause => 0|1
+=item B<pause> I<1>|I<0>
 
-Pause the VM during snapshot. Default is 1.
+Pause the VM during snapshot. Default is 1
 
 =back
 
@@ -2391,6 +2461,17 @@ are disks attached to $vm that are not DRBDs but have a lower level device
 of a DRBD (Such as LUKS), the lower level DRBD device will be returned.
 
 
+=item my @hosts = $vm->get_disk_hosts();
+
+Returns the names of hosts on which $vm's disks reside.
+
+
+=item $bool = $vm->has_luks();
+
+Returns 1 if any disks are L<ZHive::Device::Disk::DM::LUKS> volumes,
+otherwise returns 0.
+
+
 =item my $xml = $vm->get_xml();
 
 Returns the cached libvirt XML definition of $vm. Use libvirt_get_xml()
@@ -2410,22 +2491,22 @@ L<XML::Twig::Elt>.
 
 Returns the value of a crm attribute of $vm given a type and key.
 
-Required arguments:
+Options:
 
 =over 4
 
-=item type => I<meta>|I<op>|I<util>|I<instance>
+=item B<type> I<meta>|I<op>|I<util>|I<instance>
 
 Type of attribute to obtain.
 
-=item key => I<key>
+=item B<key> I<key>
 
 The I<key> of the provided type. Available keys depend on the I<type>
 you choose.
 
 =back
 
-I<Example>: my $config = $vm->get_pcs_attr(type => instance, key => config);
+I<Example>: my $config = $vm->get_pcs_attr(type => 'instance', key => 'config');
 
 
 =item my $disk_letter = $vm->get_next_disk_letter(I<$bus>);
@@ -2438,10 +2519,5 @@ return C<sdb>.
 =item my @paths = $vm->get_disk_paths();
 
 Returns a list of the disk paths attached to $vm.
-
-
-=item $vm->libvirt_disconect();
-
-Disconnect $vm's handle to Libvirt.
 
 =back

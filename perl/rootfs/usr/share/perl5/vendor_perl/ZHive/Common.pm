@@ -840,7 +840,7 @@ sub pid_find
 # invoked by that script. Because it is a kill, the scripts cannot trap
 # the signal and clean up; because all of the children are killed as well,
 # we cannot simply fork and have the parent wait on the child. In order
-# to work around that, we need the child not to have a parent proccess
+# to work around that, we need the child not to have a parent process
 # of the OCF script---and the only way to do that is to grandchild the
 # process. However, we still want the parent to wait for the grandchild
 # process to exit so that the OCF script exits when the grandchild is
@@ -933,6 +933,21 @@ Prints an error message in the following format:
 print STDERR "Error: " . join(' ', @txt) . "\n";
 
 
+=item my $size = convert_to_bytes(I<$size>, I<$unit>);
+
+Returns the size in bytes given the provide I<$size> and I<$unit>.
+
+
+=item my $size = convert_from_bytes(I<$size>);
+
+Returns the size with attached unit given I<$size> in bytes. As long
+as I<$size> is greater than or equal to 1024, size will be converted to
+the next highest unit with precision of 2 decimal places. Largest
+supported unit is exabyte.
+
+For example, if I<$size> = 46103276, it will return 43.97m
+
+
 =item my $alpha = itoa26(I<$int>);
 
 Returns a base-26 string given an integer, where 1 = a, .., 26 = z, 27 =
@@ -958,7 +973,7 @@ Returns the least common multiple of I<$int1> and I<$int2>.
 =item my $gc_prefix = gc_prefix(I<@strings>);
 
 Takes an array of strings and returns the greatest common prefix. For
-example, the greatest common prefix of sda, C<sdb>, and C<sdc> is C<sd>.
+example, the greatest common prefix of C<sda>, C<sdb>, and C<sdc> is C<sd>.
 
 
 =item my $rand = randbytes_base64(I<$bytes>[, I<$eol>]);
@@ -970,8 +985,84 @@ behavior of $eol.
 
 =item my $hash = read_json(I<$json_file>);
 
-Reads the file I<$conf> returns a hash of its contents. If the file does
-not exist or the contents is not valid JSON, read_json() will throw.
+Reads the file I<$json_file> returns a hash of its contents. Throws if
+the file does not exist or the contents is not valid JSON.
+
+
+=item my $value = hashdive(I<$hashref>, I<@keys>);
+
+Decends I<hashref> using the given I<@keys> and returns the result.
+
+For example, if you pass the hashref that contains $h->{foo}->{bar} =
+baz and pass the keys ['foo','bar'], it will return baz.
+
+
+=item my $sysmem = get_sys_mem_kb();
+
+Returns the total system memory in kb.
+
+
+=item my @list = name_filter(I<%opts>);
+
+Returns a list of names filtered on provided options.
+
+Options:
+
+=over 4
+
+=item B<filter_name> I<name>
+
+The name of what is being filtered.
+
+=item B<input> I<input>
+
+An arrayref of strings to be filtered.
+
+=item B<case_sensitive> I<1>|I<0>
+
+Whether or not to filter with case sensitivity. Defaults to 0.
+
+=item B<validate_filters> I<1>|I<0>
+
+Whether or not to validate that all exact match filters exist in
+I<input>. Defaults to 0.
+
+=item B<filter> I<filter>
+
+An array of filters to apply to the input. Supports groups by prepending
+'@', negation by prepending '^', and regex by surrounding input with '/'.
+
+=item B<noun> I<noun>
+
+A description of what is being filtered. Defaults to C<input>.
+
+=item B<groupdir> I<groupdir>
+
+The directory where groups are defined for what you are filtering.
+
+=back
+
+
+=item my @list = option_filter(I<$opts>, I<@input>);
+
+Returns a list of inputs filtered on provided options.
+
+Arguments:
+
+=over 4
+
+=item B<opts> I<opts>
+
+A hashref of option hashes to be passed to name_filter().
+
+=item B<input> I<input>
+
+An array of hashes to be filtered. Each key in the input hashes that
+exist in the options hashref will be filtered against. If all keys in
+an input match the filters in I<opts>, that input will be pushed onto
+the return list.
+
+=back
 
 
 =item my $fh = pipeline_exec(I<@cmds>);

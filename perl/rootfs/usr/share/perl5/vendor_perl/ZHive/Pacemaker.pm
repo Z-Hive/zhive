@@ -339,7 +339,7 @@ __END__
 
 =head1 NAME
 
-ZHive::Pacemaker - Execute pcs actions such as 'status'.
+ZHive::Pacemaker - Execute pcs actions such as 'status'
 
 
 =head1 SYNOPSIS
@@ -349,11 +349,16 @@ ZHive::Pacemaker - Execute pcs actions such as 'status'.
     $status = ZHive::Pacemaker->pcs('status');
 
 
+=head2 Parent
+
+None
+
+
 =head2 Methods
 
 =over 4
 
-=item ZHive::Pacemaker->pcs(@action);
+=item ZHive::Pacemaker->pcs(I<@action>);
 
 Execute pcs @action and return its stdout
 
@@ -367,7 +372,7 @@ $h->{vmname}->{nodename}->{ node => nodename, score => 100, id => constraint_id 
 The above hash is populated for each location constraint.
 
 
-=item $location = ZHive::Pacemaker->locate($resource_name);
+=item $location = ZHive::Pacemaker->locate(I<$resource_name>);
 
 Returns the node where it is running or undef if stopped; throws on error.
 
@@ -380,15 +385,15 @@ Allowed arguments:
 
 =over 4
 
-=item resource => I<resource>
+=item B<resource> I<name>
 
 Name of the resource for which to obtain an attribute.
 
-=item type => I<instance>|I<meta>|I<util>|I<op>
+=item B<type> I<instance>|I<meta>|I<util>|I<op>
 
 Type of attribute to obtain.
 
-=item key => I<key1>[,I<key2>[,...]]
+=item B<key> I<key1>[,I<key2>[,...]]
 
 The name of the attribute or attribute chain to obtain. For example, if
 you have an I<op> called C<start> with an attribute called C<timeout>,

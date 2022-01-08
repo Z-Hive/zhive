@@ -222,7 +222,7 @@ sub held_metadata
 	my $status = $self->dm_status();
 	my @status = split(' ', $status);
 
-	return $status[6];
+	return $status[6] eq '-' ? 0 : 1;
 }
 
 sub thindump
@@ -256,8 +256,7 @@ sub thindump
 		$self->throw("$data_path does not exist. Is $self->{name} active?");
 	}
 
-	my $held_metadata = $pool_vol->held_metadata();
-	if ($held_metadata ne '-') {
+	if ($pool_vol->held_metadata()) {
 		$pool_vol->dm_suspend();
 		$pool_vol->release_metadata_snap();
 		$pool_vol->dm_resume();
@@ -346,13 +345,6 @@ sub get_pool_vol
 	return $self;
 }
 
-sub get_mapper_name
-{
-	my $self = shift;
-
-	return $self->get_name();
-}
-
 sub get_blocksize
 {
 	my $self = shift;
@@ -412,10 +404,10 @@ ZHive::Device::Disk::DM::thinpool - Manage DM thinpool
 
 =head1 SYNOPSIS
 
-	use ZHive::Device::Disk::DM::thinpool;
+    use ZHive::Device::Disk::DM::thinpool;
 
-	$thinpool = ZHive::Device::Disk::DM::thinpool->new(path => $path);
-	$thinpool->thindump(name => ['@all']);
+    $thinpool = ZHive::Device::Disk::DM::thinpool->new(path => I<$path>);
+    $thinpool->thindump(name => ['@all']);
 
 
 =head2 Parent
@@ -427,20 +419,111 @@ L<ZHive::Device::Disk::DM>
 
 =over 4
 
-=item $thinpool->thindump(%opts);
+=item $thinpool->activate();
+
+Activate $thinpool
+
+
+=item $thinpool->create();
+
+Same as $thinpool->activate();
+
+
+=item $thinpool->deactivate();
+
+Deactivate $thinpool
+
+
+=item $thinpool->resize(I<$size>);
+
+Resize $thinpool
+
+
+=item $thinpool->resize_meta(I<$size>);
+
+Resize the meta volume of $thinpool
+
+
+=item $thinpool->dm_reload();
+
+Reload the DM table of $thinpool
+
+
+=item $thinpool->create_thin(I<$dev_id>);
+
+Create DM thin volume of given I<$dev_id>
+
+
+=item $thinpool->create_snap(I<$dev_id>, I<$origin_id>);
+
+Create a snapshot of the DM thin volume of device ID I<$origin_id> as I<$dev_id>);
+
+
+=item $thinpool->delete_thin(I<$dev_id>);
+
+Delete the DM thin volume of device ID I<$dev_id>
+
+
+=item $thinpool->set_transaction_id(I<$curr_id>, I<$new_id>);
+
+Update the transaction ID from I<$curr_id> to I<$new_id>. Providing the
+current transaction ID prevents a race.
+
+
+=item $thinpool->reserve_metadata_snap();
+
+Reserve a copy of the data mapping btree for use by userland.
+
+
+=item $thinpool->release_metadata_snap();
+
+Release the previously reserved data mapping betree.
+
+
+=item $thinpool->held_metadata();
+
+Returns 1 if metadata_snap was reserved, otherwise returns 0.
+
+
+=item $thinpool->thindump(I<%args>);
 
 Dumps the metadata of the thin volumes in $thinpool
 
-Takes the same options as L<ZHive>->lv_list() in addition to the
+Takes the same arguments as L<ZHive>->lv_list() in addition to the
 following:
 
 =over 4
 
-=item I<thinmeta_dir>
+=item B<thinmeta_dir> I<directory>
 
 The directory to which to dump the thinmeta. Defaults to
 L<ZHive::Config>->paths->thinmeta()
 
 =back
+
+
+=item my $meta_vol = $thinpool->get_meta_vol();
+
+Returns the meta volume for $thinpool as a L<ZHive::Device::Disk::DM> device
+
+
+=item my $data_vol = $thinpool->get_data_vol();
+
+Returns the data volume for $thinpool as a L<ZHive::Device::Disk::DM> device
+
+
+=item my $blocksize = $thinpool->get_blocksize();
+
+Returns the blocksize of $thinpool
+
+
+=item my $low_water_mark = $thinpool->get_low_water_mark();
+
+Returns the low_water_mark of $thinpool
+
+
+=item my @features = $thinpool->get_features();
+
+Returns an array of the features of $thinpool
 
 =back

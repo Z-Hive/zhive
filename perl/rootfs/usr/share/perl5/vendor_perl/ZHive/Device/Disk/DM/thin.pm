@@ -146,3 +146,67 @@ sub discard
 
 1;
 __END__
+
+=head1 NAME
+
+ZHive::Device::Disk::DM::thin - Manage DM thin
+
+
+=head1 SYNOPSIS
+
+    use ZHive::Device::Disk::DM::thin;
+
+    $thin = ZHive::Device::Disk::DM::thin->new(name => I<$name>);
+    $thin->activate();
+
+
+=head2 Parent
+
+L<ZHive::Device::Disk::DM>
+
+
+=head2 Methods
+
+=over 4
+
+=item $thin->activate();
+
+Activate $thin
+
+
+=item $thin->create();
+
+Same as $thin->activate();
+
+
+=item $thin->deactivate();
+
+Deactivate $thin
+
+
+=item $thin->resize(I<$size>);
+
+Resize $thin
+
+
+=item my $pool = $thin->get_pool();
+
+Returns the pool as a L<ZHive::Device::Disk::DM::thinpool> object
+
+
+=item my $dev_id = $thin->get_dev_id();
+
+Returns the device ID for $thin
+
+
+=item my $size = $thin->get_size();
+
+Returns the size of $thin
+
+
+=item $thin->discard(I<$offset>);
+
+Runs a blkdiscard on $thin starting at I<$offset>. Defaults to discarding
+the entire disk.
+
+=back

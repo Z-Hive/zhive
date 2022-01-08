@@ -145,41 +145,6 @@ sub get_config_hash
 	return $hash;
 }
 
-sub hash_to_conf
-{
-	my ($hash, $tab_count) = @_;
-	$tab_count //= 0;
-
-	my $tabs = "";
-
-	my $t = 0;
-	while ($t < $tab_count) {
-		$t++;
-		$tabs .= "\t";
-	}
-
-	my $file_content = "";
-	foreach my $key (sort(keys(%$hash))) {
-		if (ref($hash->{$key}) eq 'HASH') {
-			$file_content .= "$tabs$key {\n";
-			$file_content .= hash_to_conf($hash->{$key}, $tab_count+1);
-			$file_content .= "$tabs}\n\n";
-		}
-		elsif (ref($hash->{$key}) eq 'ARRAY') {
-			foreach my $h (@{ $hash->{$key} }) {
-				$file_content .= "$tabs$key {\n";
-				$file_content .= hash_to_conf($h, $tab_count+1);
-				$file_content .= "$tabs}\n\n";
-			}
-		}
-		else {
-			$file_content .= "$tabs$key: $hash->{$key}\n";
-		}
-	}
-
-	return $file_content;
-}
-
 sub gen_authkey
 {
 	my $force = shift;
@@ -196,7 +161,7 @@ sub write_conf
 {
 	my $hash = shift;
 
-	my $file_content = hash_to_conf($hash);
+	my $file_content = _hash_to_conf($hash);
 
 	if (open(my $fh, '>', ZHive::Config->corosync->config())) {
 		print $fh $file_content;
@@ -355,6 +320,41 @@ sub _add_node_to_hash
 	return $hash;
 }
 
+sub _hash_to_conf
+{
+	my ($hash, $tab_count) = @_;
+	$tab_count //= 0;
+
+	my $tabs = "";
+
+	my $t = 0;
+	while ($t < $tab_count) {
+		$t++;
+		$tabs .= "\t";
+	}
+
+	my $file_content = "";
+	foreach my $key (sort(keys(%$hash))) {
+		if (ref($hash->{$key}) eq 'HASH') {
+			$file_content .= "$tabs$key {\n";
+			$file_content .= _hash_to_conf($hash->{$key}, $tab_count+1);
+			$file_content .= "$tabs}\n\n";
+		}
+		elsif (ref($hash->{$key}) eq 'ARRAY') {
+			foreach my $h (@{ $hash->{$key} }) {
+				$file_content .= "$tabs$key {\n";
+				$file_content .= _hash_to_conf($h, $tab_count+1);
+				$file_content .= "$tabs}\n\n";
+			}
+		}
+		else {
+			$file_content .= "$tabs$key: $hash->{$key}\n";
+		}
+	}
+
+	return $file_content;
+}
+
 sub _validate_node_keys
 {
 	my $node = shift;
@@ -382,9 +382,86 @@ the configuration file.
 
 =head1 SYNOPSIS
 
+    use ZHive::Corosync;
 
+    my $coro_hash = ZHive::Corosync->get_config_hash();
 
 =head2 Methods
 
+=over 4
+
+=item ZHive::Corosync::init(I<%opts>);
+
+Initialize a Corosync cluster on the specified node.
+
+Options:
+
+=over 4
+
+=item B<cluster_name> I<name>
+
+Name of the cluster
+
+=item B<node> I<hash>
+
+Hash of the following format:
+
+=over 4
+
+{ ring0_addr => $fqdn, ring1_addr => $ip }
+
+=back
+
+Note that ring1_addr is optional.
+
+=item B<authkey> I<authkey>
+
+Authorization key to be stored in ZHive::Config->corosync->authkey(). If
+not specified, one is generated.
+
+=back
+
+
+=item Corosync::config_add_node(I<$node>);
+
+Add a node to the Corosync cluster. I<$node> is in the same format as
+passed to ZHive::Corosync::init();
+
+
+=item Corosync::config_remove_node(I<$host>);
+
+Remove I<$host> from the Corosync cluster. I<$host> is the
+same as ring0_addr from the node in ZHive::Corosync::init() or
+Corosync::config_add_node().
+
+
+=item Corosync::get_config_hash();
+
+Return a hashref of the Corosync cluster configuration.
+
+
+=item Corosync::gen_authkey()
+
+Generates an authkey and saves it to ZHive::Config->corosync->authkey()
+
+
+=item Corosync::write_conf(I<$hash>)
+
+Reads the content of I<$hash> and saves it to
+ZHive::Config->corosync->config() in the expected format.
+
+
+=item Corosync::reload();
+
+Reloads Corosync to re-read the configuration file.
+
+
+=item my $online_status = Corosync::node_online(I<$hostname>)
+
+Returns 1 if I<$hostname> is online, otherwise returns 0.
+
+=item my $hashref = Corosync::query();
+
+Returns the result of corosync-cmapctl as a hashref.
 
 =back

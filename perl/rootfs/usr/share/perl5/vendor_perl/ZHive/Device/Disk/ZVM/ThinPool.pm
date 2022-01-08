@@ -240,7 +240,7 @@ sub lvcreate
 			]
 		);
 
-		my $from_snapshot = (ref($args{origin}) eq 'ZHive::Device::Disk::ZVM::Thin') ? 1 : 0;
+		my $from_snapshot = ($args{origin} && ref($args{origin}) eq 'ZHive::Device::Disk::ZVM::Thin') ? 1 : 0;
 		if ($from_snapshot) {
 			$device{meta}->{origin_id} = $args{origin}->get_dev_id();
 		}
@@ -265,7 +265,7 @@ sub lvcreate
 
 				if ($error =~ "failed: File exists") {
 					$@ = '';
-					$zvm->insert_device($self->setup_orphan(\%device));
+					$zvm->insert_device($self->_setup_orphan(\%device));
 					$count++;
 					$failed = 1;
 				}
@@ -309,19 +309,6 @@ sub lvsnapshot
 	}
 
 	return $self->lvcreate(%args);
-}
-
-sub setup_orphan 
-{
-	my ($self, $device) = @_;
-
-	my $dev_id = $device->{segments}[0]->{args}[1];
-	$device->{name} = strftime("%F_%H-%M-%S", localtime()) . "-orphan-$dev_id";
-	$device->{activate} = 0;
-	$device->{size} = 0;
-	$device->{segments}[0]->{sector_end} = 0;
-
-	return $device;
 }
 
 sub resize
@@ -543,6 +530,19 @@ sub deactivate
 	return 1;
 }
 
+sub _setup_orphan 
+{
+	my ($self, $device) = @_;
+
+	my $dev_id = $device->{segments}[0]->{args}[1];
+	$device->{name} = strftime("%F_%H-%M-%S", localtime()) . "-orphan-$dev_id";
+	$device->{activate} = 0;
+	$device->{size} = 0;
+	$device->{segments}[0]->{sector_end} = 0;
+
+	return $device;
+}
+
 
 1;
 __END__
@@ -556,16 +556,206 @@ ZHive::Device::Disk::ZVM::ThinPool - Manage device mapper thinpool objects.
 
     use ZHive::Device::Disk::ZVM::ThinPool;
 
+    my $pools = ZHive::Device::Disk::ZVM::ThinPool->list(path => [$path]);
 
 =head2 Parent
 
-L<ZHive::Device::Disk>
+L<ZHive::Device::Disk::DM::thinpool>
 
 
 =head2 Methods
 
 =over 4
 
+=item my $pool = ZHive::Device::Disk::ZVM::ThinPool->create(I<%args>);
+
+Create a L<ZHive::Device::Disk::ZVM::ThinPool> object based on the passed hash.
+
+Hash format:
+
+=over 4
+
+=item B<name> I<name>
+
+Name of I<$pool>
+
+=item B<data_vol> I<object>
+
+ZHive::Device::Disk* object to be used as the data disk for I<$pool>
+
+=item B<meta_vol> I<object>
+
+ZHive::Device::Disk* object to be used as the meta disk for I<$pool>
+
+=item B<blocksize> I<int>
+
+Blocksize of I<$pool>. Defaults to 128.
+
+=item B<low_water_mark> I<int>
+
+Lower water mark for I<$pool>. Defaults to 0.
+
+=item B<activate> I<1>|I<0>
+
+Whether or not I<$pool> should be activated. Defaults to 1.
+
 =back
 
-See L<ZHive::Device::Disk::DM> for more available methods
+
+=item my $lv = $pool->lvcreate(I<%args>);
+
+Create a L<ZHive::Device::Disk::ZVM::Thin> object.
+
+Arguments:
+
+=over 4
+
+=item B<name> I<name>
+
+Name of I<$lv>
+
+=item B<size> I<size>[b|UNIT]
+
+Size of I<$lv>. Unit defaults to b. The size in bytes must be divisibly
+by 512.
+
+=item B<activate> I<1>|I<0>
+
+Whether or not I<$lv> should be activated. Defaults to 1.
+
+=item B<origin> I<object>
+
+If creating a snapshot, I<origin> is the L<ZHive::Device::Disk::ZVM::Thin>
+from which to snapshot.
+
+=back
+
+
+=item my $lv = $pool->lvsnapshot(I<%args>);
+
+Create a snapshot of a  L<ZHive::Device::Disk::ZVM::Thin> object.
+
+Arguments:
+
+=over 4
+
+=item B<name> I<name>
+
+Name of the snapshot
+
+=item B<origin> I<object>
+
+L<ZHive::Device::Disk::ZVM::Thin> object from which to snapshot
+
+=item B<tag> I<tag>
+
+If you do not specify name, you can instead specify a I<tag>. This will
+create a snapshot in the format YYYY-mm-dd_HH-MM-SS_I<tag>_I<origin_name>
+
+=item B<activate> I<1>|I<0>
+
+Whether or not I<$lv> should be activated. Defaults to 1.
+
+=back
+
+
+=item $pool->resize(I<$size>);
+
+Resize $pool to I<$size>. Unit defaults to bytes, format is
+I<int>[bBsSkKmMgGtTpPeE]. $I<size> in bytes needs to be divisible by 512.
+
+
+=item my @pools = ZHive::Device::Disk::ZVM::ThinPool->list(I<%filters>);
+
+Returns a list of L<ZHive::Device::Disk::ZVM::ThinPool>  objects
+
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
+
+=over 4
+
+=item B<name> => [ 'I<name1>'[, 'I<name2>', ...] ]
+
+Filters pools based on the array of names. Supports groups
+
+=item B<path> => [ 'I</dev/zvm/name1>'[, 'I</dev/zvm/name2>', ...] ]
+
+Filters pools based on the array of paths.
+
+=back
+
+
+=item my @lvs = $pool->lv_list(I<%filters>);
+
+Returns a list of L<ZHive::Device::Disk::LVM::LV::Thin> objects that
+belong to $pool
+
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
+
+=over 4
+
+=item B<name> => [ 'I<name1>'[, 'I<name2>', ...] ]
+
+Filters thin volumes based on the array of names. Supports groups
+
+=item B<path> => [ 'I</dev/zvm/name1>'[, 'I</dev/zvm/name2>', ...] ]
+
+Filters thin volumes based on the array of paths.
+
+=back
+
+
+=item my $status = $pool->status();
+
+Returns a hashref of status information, including data and meta usage.
+
+
+=item my $path = $pool->get_path();
+
+Returns the path of $pool
+
+
+=item my $lv = $pool->get_lv_by_name(I<$name>);
+
+Returns the L<ZHive::Device::Disk::LVM::LV::Thin> for I<$name> if it
+exists, otherwise returns undef.
+
+
+=item my $id = $pool->get_next_dev_id();
+
+Returns the next available device ID
+
+
+=item my $mapper_name = $pool->get_dm_name();
+
+Returns the device mapper name of $pool
+
+
+=item $pool->activate();
+
+Activate $pool, including L<ZHive::Device::Disk::LVM::LV::Thin> volumes
+that have their activate flag set.
+
+
+=item $pool->deactivate();
+
+Deactivate all L<ZHive::Device::Disk::LVM::LV::Thin> in $pool and then
+deactivate $pool. Fails if any L<ZHive::Device::Disk::LVM::LV::Thin>
+objects are in use.
+
+=back
+
+See L<ZHive::Device::Disk::DM::thinpool> for more available methods

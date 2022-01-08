@@ -52,7 +52,8 @@ sub new
 	return $zvm;
 }
 
-sub insert_device {
+sub insert_device
+{
 	my ($self, $device) = @_;
 
 	my $statement;
@@ -187,6 +188,8 @@ sub update_device
 			$idx++;
 		}
 	}
+
+	return 1;
 }
 
 sub delete_device
@@ -322,7 +325,7 @@ sub get_dependant_devices
 sub get_device_args
 {
 	my ($self, $name) = @_;
-	my ($statement, $sth, @paths);
+	my ($statement, $sth, @args);
 
 	my $dbh = $self->dbi();
 
@@ -334,10 +337,10 @@ sub get_device_args
 	$sth->execute($name);
 
 	while (my $row = $sth->fetchrow_hashref()) {
-		push(@paths, $row->{value});
+		push(@args, $row->{value});
 	}
 
-	return @paths;
+	return @args;
 }
 
 sub detect_class
@@ -416,6 +419,7 @@ sub get_device_id
 	my $row = $sth->fetchrow_hashref();
 	$sth->finish();
 
+	return undef unless defined($row);
 	return $row->{id};
 }
 
@@ -606,6 +610,9 @@ ZHive::Device::Disk::ZVM - ZHive Volume Manager
 
     use ZHive::Device::Disk::ZVM;
 
+    my $zvm = ZHive::Device::Disk::ZVM->new();
+    my @devices = $zvm->get_devices_by_segment_type('thin-pool');
+
 
 =head2 Parent
 
@@ -615,5 +622,186 @@ L<ZHive::Device::Disk::DM>
 =head2 Methods
 
 =over 4
+
+=item $zvm->insert_device(I<$device>);
+
+Insert a new device in the database based on the passed hashref.
+
+Hashref format:
+
+=over 4
+
+=item B<name> I<name>
+
+Device name
+
+=item B<size> I<size>
+
+Device size in bytes
+
+=item B<type> I<dm>|I<bcache>
+
+Device type. Currently supports dm and bcache.
+
+=item B<activate> I<1>|I<0>
+
+Whether or not the device should be activated. Defaults to 1.
+
+=item B<meta> I<hashref>
+
+A hashref of metadata values. For ZVM::Thin objects, this would include
+the origin_id, and for ZVM::ThinPool objects, this would include
+next_dev_id.
+
+=item B<segments> I<arrayref>
+
+An arrayref of segements for the device.
+
+Segment format:
+
+=over 4
+
+=item B<sector_start> I<int>
+
+Segment sector start
+
+=item B<sector_end> I<int>
+
+Segment sector end
+
+=item B<dm_target> I<thin>|I<thin-pool>
+
+Segment DM target. Currently supports thin-pool and thin.
+
+=item B<args> I<arrayref>
+
+An arrayref of segment arguments. See documentation for the selected
+dm_target for details.
+
+=back
+
+=back
+
+
+=item my $device = $zvm->get_device(I<$name>);
+
+Returns the device of the given name if it exists, otherwise returns
+undef.
+
+
+=item $zvm->update_device(I<$device>);
+
+Update device given the provided hashref. Format of I<$device> is the
+same as insert_device();
+
+
+=item $zvm->delete_device(I<$name>);
+
+Delete the device of the given name. Throws if I<$name> does not exist.
+
+
+=item my $meta = $zvm->get_device_meta(I<$name>);
+
+Returns the device meta of the device with the given name. Returns undef
+if I<$name> does not exist.
+
+
+=item $zvm->update_device_meta_value(I<$name>, I<$key>, I<$value>);
+
+Updates the meta key I<$key> to I<$value> of the device I<$name>. Has
+no effect if I<$name> does not exist.
+
+
+=item $zvm->increment_device_meta_value(I<$name>, I<$key>);
+
+Increments the meta value of I<$key> by 1 for the device I<$name>. Has
+no effect if I<$name> does not exist.
+
+
+=item my @devices = $zvm->get_devices_by_segment_type(I<$type>);
+
+Returns an array of devices of the given segment type.
+
+
+=item my @devices = $zvm->get_dependant_devices(I<$path>);
+
+Returns an array of devices that depend on the device I<$path>. For
+example, if I<$path> is a thin-pool, it will return all thin devices
+that belong to that thin-pool.
+
+
+=item my @args = $zvm->get_device_args(I<$name>);
+
+Returns an array of arguments for the device I<$name>. Returns an empty
+array if I<$name> does not exist.
+
+
+=item my $class = $zvm->detect_class(I<%args>);
+
+Detect class of the device defined by the provided argument(s).
+
+Arguments:
+
+=over 4
+
+=item B<name> I<name>
+
+Name of the device
+
+=item B<path> I<path>
+
+Path of the device
+
+=back
+
+
+=item my @table = $zvm->generate_dm_table(I<$device>);
+
+Create a device mapper table of the provided device hashref and returns
+it as an array.
+
+
+=item my $id = $zvm->get_device_id(I<$name>);
+
+Returns the device ID of the device I<$name>. Returns undef if I<$name>
+does not exist.
+
+
+=item my $type = $zvm->get_device_type(I<$name>);
+
+Returns the device type of the device I<$name>. Returns undef if I<$name>
+does not exist.
+
+
+=item my $id = $zvm->get_device_type_id(I<$type>);
+
+Returns the ID of I<$type>. Returns undef if I<$type> does not exist.
+
+
+=item my $target = $zvm->get_dm_target(I<$target_id>);
+
+Returns the target name of the target with ID I<$target_id>. Returns
+undef if I<$target_id> does not exist.
+
+
+=item my $id = $zvm->get_dm_target_id(I<$target>);
+
+Returns the target ID of the target with name I<$target>. Returns undef
+if I<$target> does not exist.
+
+
+=item $zvm->begin();
+
+Begin and SQL transaction
+
+
+=item $zvm->commit();
+
+Commit an SQL transaction
+
+
+=item $zvm->rollback();
+
+Rollback an SQL transaction
 
 =back

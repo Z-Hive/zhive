@@ -24,7 +24,7 @@ use warnings;
 use Fcntl qw(:flock);
 
 ################################################################################
-### ZHive Internal Methods #################################################
+### ZHive Internal Methods #####################################################
 ################################################################################
 
 sub _class_vars
@@ -44,6 +44,9 @@ sub _class_vars_required
 }
 
 ################################################################################
+### Class Methods ##############################################################
+################################################################################
+
 sub open
 {
 	my $self = shift;
@@ -111,7 +114,8 @@ __END__
 
 =head1 NAME
 
-ZHive::Lock - Manage lockfiles for the purpose of synchronizing processes and exclusive file use.
+ZHive::Lock - Manage lockfiles for the purpose of synchronizing processes
+and exclusive file use
 
 
 =head1 SYNOPSIS
@@ -132,26 +136,26 @@ L<ZHive::Object>
 
 =item my $l = ZHive::Lock->new(file => '>$lockfile');
 
-Returns a ZHive::Lock with a file descriptor to the provided file.
+Returns a ZHive::Lock with a file descriptor to the provided file
 
 =over 4
 
-=item file => ">$lockfile"
+=item B<file> "I<MODE>$lockfile"
 
-Lockfile to be used for locking, including mode. Supported modes are '>',
-'>>', and '<'.
+Lockfile to be used for locking using given I<MODE>. Supported modes are '>',
+'>>', and '<'
 
 =back
 
 
 =item $l->open();
 
-Open the lockfile provided in new();
+Open lockfile
 
 
 =item $l->close();
 
-Close the lockfile provided in new();
+Close lockfile
 
 
 =item $l->lock(MODE);
@@ -161,24 +165,24 @@ LOCK_EX. Allowed modes:
 
 =over 4
 
-=item LOCK_SH
+=item B<LOCK_SH>
 
 Shared lock
 
-=item LOCK_EX
+=item B<LOCK_EX>
 
 Exclusive lock
 
-=item LOCK_NB | (LOCK_SH|LOCK_EX)
+=item B<LOCK_NB> | B<(LOCK_SH|LOCK_EX)>
 
 If Bitwise-or'd with LOCK_SH or LOCK_EX, returns immediately rather than
-blocking waiting for the lock. $? >> 8 will have the result of the lock.
+blocking waiting for the lock. $? >> 8 will have the result of the lock
 
 =back
 
 
 =item $l->unlock();
 
-Release the lock on the lockfile.
+Release lock
 
 =back

@@ -211,7 +211,8 @@ sub match_dots
 	return 0;
 }
 
-sub map_keys {
+sub map_keys
+{
 	my ($hash, %keys) = @_;
 
 	# We want to call map_key depth-first, so sort by longest number of dots
@@ -225,7 +226,8 @@ sub map_keys {
 }
 
 # This function modifies $h in place and returns the result as a convenience
-sub map_key {
+sub map_key
+{
 	my ($h, $key, @path) = @_;
 
 	my ($key_name, $key_value_name) = split('=', $key);
@@ -630,7 +632,7 @@ $obj->{twig}. For example, one hash entry for a SCSI disk would be
 $hashref->{'disk.target.bus'} == 'scsi'.
 
 
-=item my $hashref = $obj->get_hash(%maps);
+=item my $hashref = $obj->get_hash(I<%maps>);
 
 Returns a hashref of the attributes extracted from $obj->{twig}. Using
 the same example above in get_dot_hash, the entry would be
@@ -638,7 +640,7 @@ $hashref->{disk}->{target}->{bus} == 'scsi'.
 
 =over 4
 
-=item %maps
+=item I<%maps>
 
 get_hash() optionally takes a hash of mappings. See map_keys() for
 details.

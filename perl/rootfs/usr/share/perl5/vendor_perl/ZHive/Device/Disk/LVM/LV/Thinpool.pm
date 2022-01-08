@@ -299,7 +299,7 @@ they support groups. You can also negate an argument to a filter by
 prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
 '^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
 
-Filter:
+Filters:
 
 =over 4
 
@@ -307,7 +307,7 @@ Filter:
 
 Filters pools based on the array of names. Supports groups
 
-=item B<path> => ['I</dev/vg/pool1>'[, 'I</dev/vg/pool2>', ...] ]
+=item B<path> => [ 'I</dev/vg/pool1>'[, 'I</dev/vg/pool2>', ...] ]
 
 Filters pools based on the array of paths.
 

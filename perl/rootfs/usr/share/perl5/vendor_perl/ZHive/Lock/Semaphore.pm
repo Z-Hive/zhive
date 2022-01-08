@@ -38,6 +38,8 @@ sub _class_vars_required
 }
 
 ################################################################################
+### Class Methods ##############################################################
+################################################################################
 
 sub init
 {
@@ -156,17 +158,19 @@ __END__
 
 =head1 NAME
 
-ZHive::Lock::Semaphore - Manage semaphores for the purpose of synchronizing processes and exclusive file use.
+ZHive::Lock::Semaphore - Manage semaphores for the purpose of
+synchronizing processes and exclusive file use
 
 
 =head1 SYNOPSIS
 
     use ZHive::Lock::Semaphore;
-    $s = ZHive::Lock::Semaphore->new(name => '$sem_name');
-	$s->init(4);
+
+    $s = ZHive::Lock::Semaphore->new(name => $sem_name);
+    $s->init(4);
     $s->down();
-	// do something
-	$s->up();
+    // do something
+    $s->up();
 
 
 =head2 Parent
@@ -178,16 +182,16 @@ L<ZHive::Lock>
 
 =over 4
 
-=item $s->init($n);
+=item $s->init(I<N>);
 
-Initialize the the semaphore with the value of $n.
+Initialize the the semaphore with the value of I<N>
 
 =item $s->down();
 
-Down the semaphore by one
+Decrement the semaphore by one
 
 =item $s->up();
 
-Up the semaphore by one
+Increment the semaphore by one
 
 =back

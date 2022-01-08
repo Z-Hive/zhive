@@ -201,7 +201,7 @@ None
 
 =item my $xml = ZHive::Template::parse_template(I<$type>, I<$filename>, I<%vars>);
 
-Parse an XML template and do variable replacement using I<%vars>.
+Parse an XML template and do variable replacement using I<%vars>
 
 Options:
 
@@ -221,11 +221,13 @@ will be used.
 
 =item I<%vars>
 
-Variables within the template to replace. The names and expected values of the variables depends on which template you use. See /etc/zhive/templates/ to view current templates or to make your own.
+Variables within the template to replace. The names and expected values of
+the variables depends on which template you use. See /etc/zhive/templates/
+to view current templates or to make your own.
 
 =item Template Features
 
-Templates have features that allow for flexibility.
+Templates have features that allow for flexibility
 
 Current features:
 
@@ -259,7 +261,7 @@ the variable names when using commandline tools that parse templates
 in the correct order.
 
 
-=item Optional Varaibles
+=item Optional Variables
 
 If a line in your template should only exist if a specific variable is
 specified, then you can do the following:
@@ -278,13 +280,13 @@ was passed.
 
 Parses a string in the format of foo:var1=val1[,var2=val2[,...]] and
 stores the results in a hash ({ type => 'foo', var1 => 'val1', var2 =>
-'val2' }). Returns a reference to a hash.
+'val2' }). Returns a hashref.
 
 
 =item my $vars = parse_options(I<$string>);
 
 Parses a string in the format var1=val1[,var2=val2[,...]] and stores
 the results in a hash ({ var1 => 'val1', var2 => 'val2' }). Returns a
-reference to a hash.
+hashref.
 
 =back

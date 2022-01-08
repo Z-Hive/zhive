@@ -477,16 +477,175 @@ ZHive::Device::Disk::ZVM::Thin - Manage device mapper thin objects.
 
     use ZHive::Device::Disk::ZVM::Thin;
 
+    my $thin = ZHive::Device::Disk::ZVM::Thin->(name => [$name]);
+    $thin->activate();
+
 
 =head2 Parent
 
-L<ZHive::Device::Disk>
+L<ZHive::Device::Disk::DM::thin>
 
 
 =head2 Methods
 
 =over 4
 
+=item my @thins = ZHive::Device::Disk::ZVM::Thin->list(I<%filters>);
+
+Returns a list of L<ZHive::Device::Disk::ZVM::Thin> objects.
+
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
+
+=over 4
+
+=item B<name> => [ 'I<name1>'[, 'I<name2>', ...] ]
+
+Filters volumes based on the array of names. Supports groups
+
+=item B<path> => [ 'I</dev/zvm/name1>'[, 'I</dev/zvm/name2>', ...] ]
+
+Filters volumes based on the array of paths.
+
+=item B<pool> [ 'I<pool1>'[, 'I<pool2>', ...] ]
+
+Filters volumes based on the array of pools
+
+=item B<orphans> I<0>|I<1>
+
+Returns snapshots that are not in any VM snapshots. Defaults to I<0>
+
+=item B<snap_date> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_min> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_max> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_tag> I<tag>
+
+Returns only snapshots with the provided tag
+
+=item B<snap_name> I<name>
+
+This is the name of a volume without the date and tag
+
 =back
 
-See L<ZHive::Device::Disk::DM> for more available methods
+
+=item $thin->activate(I<%opts>);
+
+Activate $thin
+
+Options:
+
+=over 4
+
+=item B<skip_update> I<1>|I<0>
+
+Do not update the ZVM database. Defaults to 0.
+
+=back
+
+
+=item $thin->deactivate(I<%opts>);
+
+Deactivate $thin
+
+Options:
+
+=over 4
+
+=item B<skip_update> I<1>|I<0>
+
+Do not update the ZVM database. Defaults to 0.
+
+=back
+
+
+=item $thin->resize(I<$size>);
+
+Resize $thin. Format for I<$size> is [+-]I<float>[bBsSkKmMgGtTpPeE]. Unit
+defaults to bytes.
+
+
+=item $thin->rename(I<%args>);
+
+Rename $thin
+
+Arguments:
+
+=over 4
+
+=item B<name> I<name>
+
+New name for $thin. If not specified, a snapshot name will be
+provided. Default tag is 'manual'.
+
+=item B<tag> I<tag>
+
+Tag for the snapshot name format
+
+=item B<date> I<date>
+
+Date for the snapshot format. I<date> must be a L<Zhive::Date> object.
+
+=back
+
+
+=item my $snapshot = $thin->snapshot(I<%args>);
+
+Creates a snapshot of $thin given I<%args>. See lvsnapshot() in
+L<ZHive::Device::Disk::ZVM::ThinPool> for details.
+
+
+=item $thin->delete();
+
+Delete $thin
+
+
+=item my $status = $thin->status();
+
+Returns a hashref of status information, including disk usage.
+
+
+=item my $id = $thin->get_dev_id();
+
+Returns the device ID of $thin
+
+
+=item my $mapper_name = $thin->get_dm_name();
+
+Returns the device mapper name of $thin
+
+
+=item my $pool = $thin->get_pool();
+
+Returns the L<ZHive::Device::Disk::ZVM::ThinPool> object of $thin
+
+
+=item my $path = $thin->get_path();
+
+Returns the path of $thin
+
+
+=item my @snapshots = $thin->get_snapshots(I<%opts>);
+
+Returns a list of snapshots of $thin. This calls
+ZHive::Device::Disk::ZVM::Thin->list(I<%opts>, snap_name =>
+$self->get_name());
+
+=back
+
+See L<ZHive::Device::Disk::DM::thin> for more available methods

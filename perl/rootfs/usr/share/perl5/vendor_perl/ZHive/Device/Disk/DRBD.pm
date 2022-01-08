@@ -1339,7 +1339,6 @@ ZHive::Device::Disk::DRBD - Manage DRBD volumes
     use ZHive::Device::Disk::DRBD;
 
     $drbd = ZHive::Device::Disk::DRBD->new(name => $name);
-
     $drbd->up();
 
 
@@ -1352,20 +1351,63 @@ L<ZHive::Device::Disk>
 
 =over 4
 
-=item my $drbd = ZHive::Device::Disk::DRBD->add_res(%opts);
+=item my $drbd = ZHive::Device::Disk::DRBD->add_res(I<%opts>);
 
-Create a resource file for a new DRBD. Allowed arguments are:
+Create a resource file for a new DRBD.
+
+Options:
 
 =over 4
 
-=item name => I<name>
+=item B<name> I<name>
 
 Name of the DRBD
 
-=item hosts => { I<host1> => I<ll_dev>, I<host2> => I<ll_dev> }
+=item B<hosts> I<hashref>
 
 Hash of hosts to be configured. Requires one host, optionally taking a
-second in the format $hostname => $ll_dev
+second. Format if B<hosts> is { I<$host1> => I<$ll_dev1>, I<$host2> =>
+I<$ll_dev2> }
+
+=item B<overwrite> I<1>|I<0>
+
+Overwrite the DRBD volume of the given B<name> if it already
+exists. Defaults to 0.
+
+=back
+
+
+=item ZHive::Device::Disk::DRBD->reconnect([I<$opts>], I<@args>);
+
+Reconnect DRBD volumes. I<@args> is an array passed to
+ZHive::Device::Disk::DRBD->list() as a list of the names of
+DRBDs. As such, it takes the same format as the B<name> filter in
+ZHive::Device::Disk::DRBD->list()
+
+Options:
+
+=over 4
+
+=item B<parallel> I<num>
+
+How many DRBDs to connect at the same time. Defaults to
+ZHive::Config->limits->drbd_reconnect->parallel()
+
+=item B<max_tries> I<num>
+
+The number of times to attempt to reconnect a DRBD
+volume before giving up and skipping it. Defaults to
+ZHive::Config->limits->drbd_reconnect->max_tries()
+
+=item B<timeout> I<num>
+
+How long to wait before retrying a connection. Defaults to
+ZHive::Config->limits->drbd_reconnect->timeout()
+
+=item B<up_timeout> I<num>
+
+How long to wait before trying an up command. Defaults to
+ZHive::Config->limits->drbd_reconnect->up_timeout()
 
 =back
 
@@ -1376,13 +1418,13 @@ Delete a DRBD. Allowed arguments are:
 
 =over 4
 
-=item local => 1
+=item B<local> I<1>|I<0>
 
-Delete locally only
+Delete locally only. Defaults to 0
 
-=item tag => I<tag>
+=item B<tag> I<tag>
 
-Tag of the renamed logical volume after $drbd is deleted. Defaults
+Tag of the renamed lower level device after $drbd is deleted. Defaults
 to C<deleted>.
 
 =back
@@ -1390,55 +1432,192 @@ to C<deleted>.
 
 =item $drbd->init();
 
-Initialize the DRBD
+Initialize the DRBD by creating the metadata.
 
 
-=item $drbd->resize($size);
+=item $drbd->resize(I<$size>);
 
-Resize $drbd's lower level devices and then itself. Only send resize
-request to $drbd if $size is not passed.
+Resize $drbd's lower level devices and then itself. If I<$size> is not
+specified, will only send a resize request to $drbd and not its lower
+level devices.
 
 
-=item my @drbds = Zhive::Device::Disk::DRBD->list(%filters);
+=item my @drbds = Zhive::Device::Disk::DRBD->list(I<%filters>);
 
-Returns an array of L<Zhive::Device::Disk::DRBD> objects given the
-provided filters. Each filter must be an arrayref. All filters support
-groups (prefixed with @), negation (prefixed with ^), and regex (/regex/).
+Returns an list of L<Zhive::Device::Disk::DRBD> objects
 
-Supported filters are:
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
 
 =over 4
 
-=item name
+=item B<name> => [ 'I<name1>'[, 'I<name2>', ...] ]
 
-Valid DRBD names or groups
+Filters DRBDs based on the array of names. Supports groups
 
-=item ll_dev
+=item B<ll_dev> => [ I<$ll_dev1>[, I<$ll_dev2>, ...] ]
 
-Valid DRBD lower level device or groups
+Filters DRBDs based on the array of lower level devices
 
-=item role
+=item B<role> => [ I<$role1>[, I<$role2>, ...] ]
 
-Primary Secondary Unknown
+Filters DRBDs based on the array of roles.
 
-=item peer
+Supported roles:
 
-Same as role
+=over 4
 
-=item disk
+=item Primary
 
-UpToDate Outdated Inconsistent Diskless DUnknown Consistent
+=item Secondary
 
-=item pdsk
-
-Same as disk
-
-=item cstate
-
-Connected StandAlone WFConnection SyncSource SyncTarget PausedSyncS
-PausedSyncT VerifyS VerifyT Unconfigured
+=item Unknown
 
 =back
+
+=item B<peer> => [ I<$role1>[, I<$role2>, ...] ]
+
+Filters DRBDs based on peer role given the array of roles. Same supported
+roles as above.
+
+=item B<disk> => [ I<$status1>[, I<$status2>, ...] ]
+
+Filters DRBDs based on the disk status given the array of statuses.
+
+Supported statuses:
+
+=over 4
+
+=item UpToDate
+
+=item Outdated
+
+=item Inconsistent
+
+=item Diskless
+
+=item DUnknown
+
+=item Consistent
+
+=back
+
+=item B<pdsk>
+
+Filters DRBDs based on the peer disk status given the array of
+statuses. Same supported statuses as above.
+
+=item B<cstate>
+
+Filters DRBDs based on the connection state given the array of states.
+
+Supported states:
+
+=over 4
+
+=item Connected
+
+=item StandAlone
+
+=item WFConnection
+
+=item SyncSource
+
+=item SyncTarget
+
+=item PausedSyncS
+
+=item PausedSyncT
+
+=item VerifyS
+
+=item VerifyT
+
+=item Unconfigured
+
+=back
+
+=back
+
+
+=item my $status = $drbd->status();
+
+Returns a hash of status flags return from `drbdadm sh-status $drbdname`.
+
+
+=item my $cstate = $drbd->cstate();
+
+Returns the connection state of $drbd
+
+
+=item my $dstate = $drbd->dstate();
+
+Returns the disk state of $drbd
+
+
+=item my $conn_status = $drbd->is_connected();
+
+Returns 1 if connected, otherwise returns 0
+
+
+=item $drbd->up()
+
+Up and connect $drbd
+
+
+=item $drbd->up_noconnect()
+
+Same as $drbd->up, but will not connect the volume
+
+
+=item $drbd->down()
+
+Down $drbd
+
+
+=item $drbd->connect(I<%opts>);
+
+Connect $drbd
+
+Options:
+
+=over 4
+
+=item B<ping-timeout> I<num>
+
+Define the timeout for replies to keep-alive packets. See L<drbdsetup>
+for more details.
+
+=item B<ping-int> I<num>
+
+When the TCP/IP connection to a peer is idle for more than ping-int
+seconds, DRBD will send a keep-alive packet to make sure that a failed
+peer or network connection is detected reasonably soon. See L<drbdsetup>
+for more details.
+
+=item B<discard-my-data> I<1>
+
+Discard the local data and resynchronize with the peer that has the most
+up-to-data data. Use this option to manually recover from a split-brain
+situation.
+
+=back
+
+
+=item $drbd->disconnect();
+
+Disconnect $drbd
+
+
+=item $drbd->primary();
+
+Set $drbd to primary
 
 
 =item $drbd->activate();
@@ -1446,9 +1625,45 @@ PausedSyncT VerifyS VerifyT Unconfigured
 Same as $drbd->primary()
 
 
+=item $drbd->secondary()
+
+Set $drbd secondary
+
+
 =item $drbd->deactivate();
 
 Same as $drbd->secondary()
+
+
+=item $drbd->attach();
+
+Attach the lower level device of $drbd
+
+
+=item $drbd->detach();
+
+Detach the lower level device of $drbd
+
+
+=item $drbd->adjust();
+
+Adjust $drbd, re-reading and applying configuration. Adjust also
+connects $drbd
+
+
+=item $drbd->new_current_uuid();
+
+Generate a new currend UUID. See L<drbdsetup> for details.
+
+
+=item $state = $drbd->ll_dev_is_active();
+
+Returns 1 if the lower level device is active, otherwise returns 0.
+
+
+=item $state = $drbd->ll_dev_exists();
+
+Returns 1 if the lower level device exists, otherwise returns 0.
 
 
 =item $drbd->pre_attach(I<$vm>);
@@ -1667,67 +1882,73 @@ Returns 1 if $drbd's lower level device is active, otherwise returns 0.
 Returns 1 if $drbd's lower level device exists, otherwise returns 0.
 
 
-=item $drbd->waitfor();
+=item $drbd->waitfor(I<%opts>);
 
-Wait for $drbd's statuses to change to the values provided. Allowed
-arguments are:
+Wait for $drbd's statuses to change to the values provided.
+
+Options:
 
 =over 4
 
-=item disk => I<value>
+=item B<timeout> I<num>
 
-Valid values are UpToDate, Outdated, Inconsistent, Diskless, DUnknown
-and Consistent.
+How long to wait
 
-=item pdsk => I<value>
+=item B<disk> I<state>
 
-Valid values are the same as for disk
+Valid states: UpToDate, Outdated, Inconsistent, Diskless, DUnknown
+and Consistent
 
-=item cstate => I<value>
+=item B<pdsk> I<state>
 
-Valid values are Connected, StandAlone, WFConnection, SyncSource,
-SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, and Unconfigured.
+Valid states are the same as for disk
 
-=item role => I<value>
+=item B<cstate> I<state>
 
-Valid values are Primary, Secondary, and Unknown
+Valid states: Connected, StandAlone, WFConnection, SyncSource,
+SyncTarget, PausedSyncS, PausedSyncT, VerifyS, VerifyT, and Unconfigured
 
-=item peer => I<value>
+=item B<role> I<role>
 
-Valid values are the same as for role
+Valid roles: Primary, Secondary, and Unknown
+
+=item B<peer> I<role>
+
+Valid roles are the same as for role
 
 =back
 
 
-=item $drbd->disk_options(%opts);
+=item $drbd->disk_options(I<%opts>);
 
 Change the disk options of $drbd. Format is I<option> => I<value>. See L<drbd.conf(5)>.
 
 
-=item $drbd->net_options(%opts);
+=item $drbd->net_options(I<%opts>);
 
-Change the net options of $drbd. Format is I<option> => I<value>. See L<drbd.conf(8)>.
-
-
-=item my $drbds = ZHive::Device::Disk::DRBD::sh_status($drbd_name);
-
-Returns a hashref of the status of all DRBDs in the format
-$drbds->{I<res>}->{I<var>} = I<val>. If $drbd_name is specified, only
-returns the status of $drbd_name.
+Change the net options of $drbd. Format is I<option> => I<value>. See L<drbd.conf(5)>.
 
 
-=item my $hash = ZHive::Device::Disk::DRBD::get_xml_hash()
+=item my $status = ZHive::Device::Disk::DRBD::sh_status(I<$drbdname>);
 
-Returns a hashref of the XML of /etc/drbd.d/global_common.conf as well
-as all DRBD resources.
-
-=item my $hash = ZHive::Device::Disk::DRBD::get_common_hash()
-
-Returns a hashref of the XML of /etc/drbd.d/global_common.conf
+Same as $drbd->status(), but takes a DRBD name rather than being called
+classfully.
 
 
-=item my $hash = ZHive::Device::Disk::DRBD::get_drbd_hash($drbd_name)
+=item my $hashref = ZHive::Device::Disk::DRBD::get_xml_hash();
 
-Returns a hashref of the XML of all DRBD resources. Optionally takes $drbd_name
+Returns a hashref of the result of `drbdadm dump-xml`
+
+
+=item my $hashref = ZHive::Device::Disk::DRBD::get_drbd_hash(I<$name>);
+
+Returns the hashref of the DRBD I<$name> as provided by
+ZHive::Device::Disk::DRBD::get_xml_hash()
+
+
+=item my $hashref = ZHive::Device::Disk::DRBD::get_common_hash();
+
+Returns the common section as provided by
+ZHive::Device::Disk::DRBD::get_xml_hash()
 
 =back

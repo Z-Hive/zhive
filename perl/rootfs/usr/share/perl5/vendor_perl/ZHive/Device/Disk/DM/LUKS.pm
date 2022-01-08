@@ -330,7 +330,7 @@ sub resize
 	my $old_size = $ll_dev->getsize64();
 	$ll_dev->resize($size);
 
-	while ($old_size <= $ll_dev->getsize64) {
+	while ($old_size <= $ll_dev->getsize64()) {
 		select(undef, undef, undef, .1);
 	}
 
@@ -357,13 +357,6 @@ sub snapshot
 
 	my $ll_dev = $self->get_ll_dev();
 	return $ll_dev->snapshot(%opts);
-}
-
-sub get_name
-{
-	my $self = shift;
-
-	return $self->{name};
 }
 
 sub get_mapper_name
@@ -461,6 +454,9 @@ ZHive::Device::Disk::DM::LUKS - Manage a DM LUKS object
 
     use ZHive::Device::Disk::DM::LUKS;
 
+    my $luks = ZHive::Device::Disk::DM::LUKS->new(path => I<$path>);
+    $luks->activate();
+
 
 =head2 Parent
 
@@ -480,15 +476,26 @@ Available options are:
 
 =over 4
 
-=item force => 1
+=item B<gpg_user> I<name>
+
+Passed to gpg as --local-user and --recipient. Defaults to
+ZHive::Config->gpg->default_user()
+
+=item B<force> I<1>|I<0>
 
 Force luksFormat, even if data is detected on I<$ll_dev> or it has been
-luksFormatted previously. All data on I<$ll_dev> will be lost.
+luksFormatted previously. All data on I<$ll_dev> will be lost. Defaults
+to 0.
 
 =back
 
-See L<ZHive::Config> under "luks" for cryptsetup options. See
+See L<ZHive::Config> under "luks" for additional cryptsetup options. See
 L<cryptsetup> for option details.
+
+
+=item $luks->add_password(I<$password>);
+
+Add the password I<$password> to $luks
 
 
 =item $luks->activate();
@@ -502,23 +509,23 @@ devices prior to unlocking the volume.
 Lock $luks and then deactivate the lower level devices.
 
 
-=item $luks->resize($size);
+=item $luks->resize(I<$size>);
 
-Resize the lower level device and then $luks.
+Resize the lower level device and then resize $luks.
 
 
-=item $luks->snapshot(%args);
+=item $luks->snapshot(I<%opts>);
 
 Snapshot the lower level device of $luks.
 
-Allowed arguments are:
+Options:
 
 =over 4
 
-=item clone => 1
+=item B<clone> I<1>|I<0>
 
 If specified, the key file is copied in addition to snapshotting the
-lower level device.
+lower level device. Defaults to 0.
 
 =back
 
@@ -526,14 +533,24 @@ Other options will vary depending on what lower level device you are
 working with. See perldoc for ZHive::Device::Disk::*
 
 
-=item my $name = $luks->get_name();
+=item my $mapper_name = $luks->get_mapper_name();
 
-Returns the name of $luks.
+Returns the DM name of $luks.
 
 
 =item my $ll_dev = $luks->get_ll_dev();
 
 Returns the lower level device of $luks.
+
+
+=item $luks->pre_attach(I<$vm>);
+
+Prepare $luks to be attached to I<$vm>
+
+
+=item $luks->post_detach();
+
+Deactivate $luks and run post_detach on the lower level device.
 
 
 =back

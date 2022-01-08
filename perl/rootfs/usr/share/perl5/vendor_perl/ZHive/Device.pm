@@ -177,7 +177,7 @@ Detect the ZHive::Device class and returns it. Since this method is
 in the base class, it will return a generic ZHive::Device object.
 
 
-=item my $dev = ZHive::Device->from_template(I<$type>, I<%vars>);
+=item my $dev = ZHive::Device->from_template(type => I<$type>, I<%vars>);
 
 Returns a device object of I<$type> from the template variables I<%vars>. See
 L<ZHive::Template> for more information.

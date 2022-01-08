@@ -383,6 +383,8 @@ method and can be chained to go deeper in the configuration tree. For
 example, to get { pool => { default => 'default_pool_name' } },
 you would issue ZHive::Config->pool->default().
 
+The default configuration file is /etc/zhive/zhive.conf
+
 Currently the configuration tree, including default values, looks likes
 this as a Perl hash, but zhive.conf is respresented in JSON (Note
 that JSON requires escaping '\' as '\\'):
@@ -390,6 +392,9 @@ that JSON requires escaping '\' as '\\'):
 =begin text
 
 {
+	api => {
+		hosts 					=> [],
+	},
 	pool =>  {
 		default					=> undef,
 	},
@@ -446,6 +451,8 @@ that JSON requires escaping '\' as '\\'):
 		},
 	},
 	semaphores => {
+#		concurrent_starts		=> 4, # Concurrent starts need guest integration to know
+#										when a VM is booted.
 		concurrent_shutdowns	=> 4,
 		concurrent_migrations	=> 4,
 	},
@@ -457,8 +464,8 @@ that JSON requires escaping '\' as '\\'):
 			up_timeout			=> 900,
 		},
 	},
-	log =>  {
-		level => LOG_INFO
+	log => {
+		level					=> LOG_INFO
 	},
 	thinmeta => {
 		regex					=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',

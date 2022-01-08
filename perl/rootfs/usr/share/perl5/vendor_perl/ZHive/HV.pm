@@ -226,43 +226,49 @@ L<ZHive::Object>
 
 Returns the name of $hv
 
-=item my @drbds = ZHive::HV->list(%filters);
 
-Returns an array of L<ZHive::HV> objects given the provided filters. Each
-filter must be an arrayref. All filters support groups (prefixed with @),
-negation (prefixed with ^), and regex (/regex/).
+=item my @drbds = ZHive::HV->list(I<%filters>);
 
+Returns an array of L<ZHive::HV> objects given the provided filters.
 
-Supported filters are:
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
 
 =over 4
 
-=item name
+=item B<name> I<@names>
 
-Valid VM names or groups
+Filters VMs based on the array of names. Supports groups
 
-=item id
+=item B<id> I<@ids>
 
-Corosync ID of HV. Takes a numerical value.
+Filters based on HV Corosync IDs
 
-=item is_dc
+=item B<is_dc> I<@bools>
 
-Indicator on whether or not an HV is the domain controller. Takes true
+Filters based on whether or not the HV is the domain controller. Takes
+'true' or 'false'.
+
+=item B<maintenance> I<@bools>
+
+Filters baesd on whether or not HV is in maintenance mode. Takes true
 or false.
 
-=item maintenance
+=item B<online> I<@bools>
 
-Whether or not HV is in maintenance mode. Takes true or false.
+Filters based on whether or not HV is online. Takes true or false.
 
-=item online
+=item B<standby> I<@bools>
 
-Whether or not HV is online. Takes true or false.
+Filters based on whether or not HV is in standby. Takes true or false.
 
-=item standby
-
-Whether or not HV is in standby. Takes true or false.
-
-=item reason_standby
+=item B<reason_standby> I<@reasons>
 
 If HV is in standby, it will have a reason (defaulting to
 administrative). You can filter on what the reason is.
@@ -280,47 +286,47 @@ Keys in the hashref for status are as follows:
 
 =over 4
 
-=item expected_up
+=item B<expected_up>
 
 true/false on whether or not the HV is expected to be up.
 
-=item is_dc
+=item B<is_dc>
 
 true/false on whether or not the HV is the domain controller.
 
-=item standby
+=item B<standby>
 
 true/false on whether or not the HV is in standby.
 
-=item unclean
+=item B<unclean>
 
 true/false on whether or not the HV is in an unclean state.
 
-=item name
+=item B<name>
 
 Name of the HV
 
-=item resources_running
+=item B<resources_running>
 
 The number of resources running on HV.
 
-=item online
+=item B<online>
 
 true/false on whether or not the HV is online.
 
-=item maintenance
+=item B<maintenance>
 
 true/false on whether or no the HV is in maintenance mode.
 
-=item shutdown
+=item B<shutdown>
 
 true/false on whether or not the HV is shutdown.
 
-=item id
+=item B<id>
 
 The Corosync ID of the HV.
 
-=item attributes
+=item B<attributes>
 
 A hashref of the attributes for the HV and their values.
 
@@ -331,7 +337,8 @@ A hashref of the attributes for the HV and their values.
 
 Returns a hashref of the attributes for $hv.
 
-=item my $attr = $hv->get_attribute($attribute);
+
+=item my $attr = $hv->get_attribute(I<$attribute>);
 
 Returns the value of $attribute for $hv.
 
