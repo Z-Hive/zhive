@@ -1,0 +1,15 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Test::Simple tests => 2;
+
+use ZHive::Template;
+
+$ZHive::Exception::DEBUG = 9;
+
+my ($xml, $vars);
+
+ok($vars = ZHive::Template::parse_type_options('disk:dev=sda,vol=/dev/disk'), "parse_type_options()");
+ok($xml = ZHive::Template::parse_template('devices', 'disk/scsi-unmap', %$vars), "parse_template()");

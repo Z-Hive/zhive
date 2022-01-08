@@ -3,15 +3,16 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 4;
+use Test::Simple tests => 8;
 use File::Temp qw/tempfile/;
 
 use ZHive::Lock;
+use ZHive::Lock::Semaphore;
 use ZHive::Exception;
 
 $ZHive::Exception::DEBUG = 9;
 
-my $l;
+my ($l, $s);
 my ($fh, $randfile) = tempfile();
 close($fh);
 
@@ -19,3 +20,8 @@ ok($l = ZHive::Lock->new(file => $randfile), "Get lock object");
 ok($l->lock(), "Lock");
 ok($l->unlock(), "Unlock");
 ok($l->close(), "Close");
+
+ok($s = ZHive::Lock::Semaphore->new(name => 'testsem'), "Get Semaphore");
+ok($s->init(3), "Initialize to 3");
+ok($s->down(), "Down semaphore");
+ok($s->up(), "Up semaphore");
