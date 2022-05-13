@@ -11,6 +11,7 @@ echo 'Prefix: /'
 echo 'BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)'
 echo 'Obsoletes: perl-Redmirror'
 echo "Requires: zhive >= $VERSION"
+echo 'Requires: cryptsetup'
 echo 'Requires: perl'
 echo 'Requires: perl(DBD::SQLite)'
 echo 'Requires: perl(JSON)'
