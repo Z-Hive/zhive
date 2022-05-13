@@ -413,7 +413,7 @@ sub reboot
 	my $self = shift;
 
 	my $location = $self->locate();
-	if ($location ne hostname()) {
+	if (defined($location) && $location ne hostname()) {
 		my $req = ZHive::API::Request->new(host => $location);
 		my $r_vm = $req->add($self);
 		my $result = $r_vm->reboot();
@@ -1511,6 +1511,8 @@ sub status
 
 	if (defined($self) && ref($self)) {
 		$status = $status->{$self->get_name()};
+		$self->{_status} = $status;
+
 		return _fix_status_if_failed($status);
 	}
 
@@ -2251,7 +2253,7 @@ Options:
 
 =item B<config_only> I<1>|I<0>
 
-Only update the config.
+Only update the config. Default is 0.
 
 =back
 
@@ -2266,7 +2268,7 @@ Options:
 
 =item B<config_only> I<1>|I<0>
 
-Only update the config.
+Only update the config. Default is 0.
 
 =back
 
@@ -2283,7 +2285,10 @@ Returns the currently set memory. Uses the inactive config.
 
 =item $vm->set_memory(I<$memory>);
 
-Set the memory to I<$memory>. Units is MiB. Updates the inactive config.
+Set the memory to I<$memory>. Units is MiB.
+
+Note: Only the Twig is updated; you must call $vm->commit_xml() to save
+changes. Updates the inactive config.
 
 
 =item my $memory_max = $vm->get_max_memory();
@@ -2293,8 +2298,10 @@ Returns the currently set maximum memory. Uses the inactive config.
 
 =item $vm->set_max_memory(I<$memory>);
 
-Set the maximum memory to I<$memory>. Units is MiB. Updates the inactive
-config.
+Set the maximum memory to I<$memory>. Units is MiB.
+
+Note: Only the Twig is updated; you must call $vm->commit_xml() to save
+changes. Updates the inactive config.
 
 
 =item my $vcpus = $vm->get_vcpus();
@@ -2304,7 +2311,10 @@ Returns the currently set vcpus. Uses the inactive config.
 
 =item $vm->set_vcpus(I<$memory>);
 
-Set the vcpus to I<$vcpus>. Updates the inactive config.
+Set the vcpus to I<$vcpus>.
+
+Note: Only the Twig is updated; you must call $vm->commit_xml() to save
+changes. Updates the inactive config.
 
 
 =item my $vcpus_max = $vm->get_max_vcpus();
@@ -2314,7 +2324,10 @@ Returns the currently set maximum vcpus. Uses the inactive config.
 
 =item $vm->set_max_vcpus(I<$vcpus>);
 
-Set the maximum vcpus to I<$vcpus>. Updates the inactive config.
+Set the maximum vcpus to I<$vcpus>.
+
+Note: Only the Twig is updated; you must call $vm->commit_xml() to save
+changes. Updates the inactive config.
 
 
 =item $vm->set_boot_order->(I<@devices>);
@@ -2322,6 +2335,9 @@ Set the maximum vcpus to I<$vcpus>. Updates the inactive config.
 Set the boot order for $vm using I<@devices>. Boot order is set in
 array order. I<@devices> is an array of L<ZHive::Device>::* objects.
 Devices that do not support a boot order will silently ignore the setting.
+
+Note: Only the Twig is updated; you must call $vm->commit_xml() to save
+changes. Updates the inactive config.
 
 
 =item $vm->commit_xml();

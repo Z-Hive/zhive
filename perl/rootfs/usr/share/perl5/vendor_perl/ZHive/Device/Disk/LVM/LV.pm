@@ -106,7 +106,7 @@ sub list
 	);
 
 	my $base_groupdir = ZHive::Config->paths->groups() . '/lv';
-	my %fields = map { $_ => 1 } (qw(lv_name vg_name lv_layout data_percent lv_size pool_lv));
+	my %fields = map { $_ => 1 } (qw(lv_name vg_name lv_layout lv_attr data_percent lv_size pool_lv origin));
 	my @select = ('(lv_layout=linear||lv_layout=sparse)');
 
 	if (defined($filters{name})) {
@@ -140,6 +140,9 @@ sub list
 	my $lvs;
 	foreach my $lv (@lvs) {
 		my $name = $lv->{lv_name};
+
+		my @attrs = split('', $lv->{lv_attr});
+		$lv->{active} = $attrs[4] eq 'a' ? 1 : 0;
 
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
 		undef($@);
@@ -490,15 +493,15 @@ Filters:
 
 =item B<name> [ 'I<name1>'[, 'I<name2>', ...] ]
 
-Filters snapshots on the array of names. Supports groups
+Filters LVs on the array of names. Supports groups
 
 =item B<path> [ 'I<path1>'[, 'I<path2>', ...] ]
 
-Filters snapshots on the array of paths
+Filters LVs on the array of paths
 
 =item B<pool> [ 'I<pool1>'[, 'I<pool2>', ...] ]
 
-Filters snapshots on the array of pools
+Filters LVs on the array of pools
 
 =item B<orphans> I<0>|I<1>
 

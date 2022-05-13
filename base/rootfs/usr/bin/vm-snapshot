@@ -30,7 +30,7 @@ use Sys::Hostname;
 
 my (%opts, %list_opts, $delete, $list, $quiet, $force);
 GetOptions(
-	"date|d=s"				=> sub { my $date = ZHive::Date->new(date => $_[1]); $opts{date} = $date; push(@{ $list_opts{snap_date} }, $date) },
+	"date|d=s"				=> sub { my $date = ZHive::Date->new(date => $_[1]); $opts{date} = $date; $list_opts{snap_date} = $date },
 	"tag|t=s"				=> sub { $opts{tag} = $_[1]; push(@{ $list_opts{tag} }, $_[1]) },
 	"pause|p"				=> \$opts{pause},
 	"deadline=i"			=> \$opts{deadline},

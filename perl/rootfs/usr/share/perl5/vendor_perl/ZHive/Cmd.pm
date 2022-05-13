@@ -38,6 +38,7 @@ sub process_command
 	while (@args && ($h = $h->{shift(@args)})) {
 		if (ref($h) eq 'HASH' && defined($h->{sub}) && ref($h->{sub}) eq 'CODE') {
 			my $help = $h->{help};
+			$h->{args} //= 1;
 
 			GetOptionsFromArray(
 				\@args,
@@ -61,7 +62,7 @@ sub process_command
 				}
 			}
 
-			if (! @args) {
+			if ($h->{args} && ! @args) {
 				help($help);
 				return 0;
 			}

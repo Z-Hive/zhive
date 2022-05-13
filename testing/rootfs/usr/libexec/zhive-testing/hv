@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 2;
+use Test::Simple tests => 4;
 
 use ZHive::HV;
 use ZHive::Exception;
@@ -14,5 +14,7 @@ $ZHive::Exception::DEBUG = 9;
 
 my $hv;
 
-ok($hv = ZHive::HV->new(name => hostname()), "Get HV object");
-ok($hv->get_name(), "get_name");
+ok($hv = ZHive::HV->list(is_dc => ['true']), "ZHive::HV->new()");
+ok($hv->get_name(), "\$hv->get_name()");
+ok($hv->status(), "\$hv->status()");
+ok($hv->get_attribute('api_pubkey'), "\$hv->attribute()");

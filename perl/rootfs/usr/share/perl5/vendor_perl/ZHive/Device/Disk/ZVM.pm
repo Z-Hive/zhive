@@ -152,6 +152,73 @@ sub get_device
 	return $device;
 }
 
+sub get_device_by_segment_args
+{
+	my ($self, @args) = @_;
+
+	my ($sth, $statement);
+
+	my $dbh = $self->dbi();
+
+	$statement = "SELECT * from dm_segment_args";
+	$sth = $dbh->prepare($statement);
+	$sth->execute();
+
+	my %segment_args;
+
+	while (my $hash = $sth->fetchrow_hashref()) {
+		# idx is always an integer, as it defines the index of the argument
+		$segment_args{$hash->{dm_segment_id}}->{$hash->{idx}} = $hash->{value};
+	}
+
+	$sth->finish();
+
+	my $segment_args_id;
+	foreach my $id (keys(%segment_args)) {
+		my $matches = 0;
+		my $segment_args_count = scalar(keys(%{ $segment_args{$id} }));
+		foreach my $idx (keys(%{ $segment_args{$id} })) {
+			if ($args[$idx] && $segment_args{$id}->{$idx} eq $args[$idx]) {
+				$matches++;
+			}
+		}
+
+		if ($matches == scalar(@args) && $matches == $segment_args_count) {
+			$segment_args_id = $id;
+			last;
+		}
+	}
+
+	if (! $segment_args_id) {
+		return undef;
+	}
+
+	$statement = "SELECT name FROM devices JOIN dm_segments"
+		. " WHERE devices.id = dm_segments.device_id"
+		. " AND dm_segments.id = ?";
+	
+	$sth = $dbh->prepare($statement);
+	$sth->execute($segment_args_id);
+
+	my @results;
+	foreach my $hash ($sth->fetchrow_hashref()) {
+		push(@results, $hash);
+	}
+
+	$sth->finish();
+
+	if (@results > 1) {
+		if (! wantarray) {
+			$self->throw("More than one result was found, but only one was expected.");
+		}
+
+		return map { $self->get_device($_->{name}) } @results;
+	}
+	else {
+		return $self->get_device($results[0]->{name});
+	}
+}
+
 sub update_device
 {
 	my ($self, $device) = @_;
@@ -177,6 +244,9 @@ sub update_device
 			my $is_dev = 0;
 			if (ref($arg) =~ m!^ZHive::Device::Disk!) {
 				$value = $arg->get_path();
+				$is_dev = 1;
+			}
+			elsif ($arg =~ m!^/dev/!) {
 				$is_dev = 1;
 			}
 
@@ -244,14 +314,15 @@ sub get_device_meta
 	my $sth = $dbh->prepare($statement);
 	$sth->execute($self->get_device_id($name));
 
-	my %meta;
+	my $meta;
 	foreach my $row ($sth->fetchrow_hashref()) {
-		$meta{$row->{key}} = $row->{value};
+		next unless $row;
+		$meta->{$row->{key}} = $row->{value};
 	}
 
 	$sth->finish();
 
-	return \%meta;
+	return $meta;
 }
 
 sub update_device_meta_value
@@ -491,6 +562,28 @@ sub get_dm_target_id
 	return $row->{id};
 }
 
+sub udev_get_device
+{
+	my ($self, $name) = @_;
+
+	my $device = $self->get_device($name);
+
+	if ($device) {
+		return $device;
+	}
+
+	my $dbh = $self->dbi();
+
+	my $statement = "SELECT * FROM udev_tmp WHERE name = ?";
+	my $sth = $dbh->prepare($statement);
+	$sth->execute($name);
+
+	$device = $sth->fetchrow_hashref();
+	$sth->finish();
+
+	return keys(%$device) ? 1 : 0;
+}
+
 our $dbh;
 sub dbi
 {
@@ -509,20 +602,39 @@ sub dbi
 
 sub begin
 {
-	my $self = shift;
+	my ($self, $name) = @_;
+
+	if ($name) {
+		$dbh->do("INSERT INTO udev_tmp (name) VALUES (?)", undef, $name);
+	}
+
 	return $self->{_dbh}->begin_work();
 }
 
 sub commit
 {
-	my $self = shift;
-	return $self->{_dbh}->commit();
+	my ($self, $name) = @_;
+
+	my $ret = $self->{_dbh}->commit();
+
+	if ($name) {
+		$dbh->do("DELETE FROM udev_tmp WHERE name = ?", undef, $name);
+	}
+
+	return $ret;
 }
 
 sub rollback
 {
-	my $self = shift;
-	return $self->{_dbh}->rollback();
+	my ($self, $name) = @_;
+
+	my $ret = $self->{_dbh}->rollback();
+
+	if ($name) {
+		$dbh->do("DELETE FROM udev_tmp WHERE name = ?", undef, $name);
+	}
+
+	return $ret;
 }
 
 sub _init_db
@@ -596,6 +708,17 @@ sub _init_db
 		'cache', 'https://www.kernel.org/doc/Documentation/device-mapper/cache.txt',
 		'zero', 'https://www.kernel.org/doc/Documentation/device-mapper/zero.txt'
 	) or throw("Failed to insert into dm_targets: $DBI::errstr");
+
+	# This table exists because we need udev to handle symlink
+	# creation for devices when they are first made, however, we do
+	# not commit changes to the database until we have confirmed that
+	# the device mapper was created, so /usr/lib/udev/zvm will not be
+	# able to find it in the database, which is how it knows to create
+	# the symlink to /dev/zvm/ . As such, temporarily create an entry
+	# in this table to be checked by /usr/lib/udev/zvm.
+	$dbh->do(q{CREATE TABLE IF NOT EXISTS udev_tmp (
+		name VARCHAR(255) UNIQUE NOT NULL
+	)}) or throw("Cannot create table dm_segments: $DBI::errstr");
 }
 
 1;
@@ -687,6 +810,13 @@ dm_target for details.
 
 Returns the device of the given name if it exists, otherwise returns
 undef.
+
+
+=item my $device = $zvm->get_device_by_segment_args(I<@args>);
+
+Returns the device that has the specified segment args. Note that the
+order and number of arguments must match as well. Returns undef if
+no device is found.
 
 
 =item $zvm->update_device(I<$device>);
@@ -788,6 +918,12 @@ undef if I<$target_id> does not exist.
 
 Returns the target ID of the target with name I<$target>. Returns undef
 if I<$target> does not exist.
+
+
+=item my $bool = $zvm->udev_get_device(I<$name>);
+
+Returns 1 if I<$name> exists in the ZVM database, otherwise returns
+0. This also returns 1 if the device is in the udev_tmp table.
 
 
 =item $zvm->begin();

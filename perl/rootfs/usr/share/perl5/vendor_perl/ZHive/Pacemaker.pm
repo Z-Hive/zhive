@@ -114,6 +114,18 @@ sub resource_attr
 	my $type = $opts{type};
 	my $key = $opts{key};
 
+	if (! defined($res)) {
+		throw("Missing required argument resource");
+	}
+
+	if (! defined($type)) {
+		throw("Missing required argument type");
+	}
+
+	if (! defined($key)) {
+		throw("Missing required argument key");
+	}
+
 	my $hash = _parse_xml();
 	$hash = $hash->{configuration}->{resources}->{primitive}->{$res};
 
@@ -131,10 +143,6 @@ sub resource_attr
 	}
 	else {
 		throw("Unsupported type $type.");
-	}
-
-	if (!defined($key)) {
-		throw("Option 'key' is required.");
 	}
 
 	my @key = split(/,/, $key);
@@ -221,6 +229,17 @@ sub crm_mon
 		foreach my $key (keys(%{ $hash->{failures}->{failure} } )) {
 			my $res = $key;
 			$res =~ s/_.*//;
+
+			# If a resource name has an underscore in it, the above
+			# expression is too greedy, so we need to find the actual
+			# resource name.
+			my @potentials = grep { index($_, $res) != -1 } keys(%$resources);
+			foreach my $p (@potentials) {
+				if (index($key, "${p}_") != -1) {
+					$res = $p;
+					last;
+				}
+			}
 
 			# Cloned resources are missed above, don't populate their failure state.
 			next unless defined($resources->{$res});

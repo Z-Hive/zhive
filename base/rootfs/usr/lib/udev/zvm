@@ -35,10 +35,9 @@ catch {
 	exit 1;
 };
 
-
 if (defined($dm_name) && $dm_name =~ m!^zvm-(.+)$!) {
 	my $name = $1;
-	if ($zvm->get_device($name)) {
+	if (defined($zvm->udev_get_device($name))) {
 		if ($opts{symlink}) {
 			print "ZVM_SYMLINK=zvm/$name\n";
 			exit 0;

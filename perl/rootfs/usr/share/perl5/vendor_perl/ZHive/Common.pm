@@ -40,8 +40,10 @@ BEGIN {
 		atoi26
 		convert_from_bytes
 		convert_to_bytes
+		convert_to_unit
 		Error
 		gc_prefix
+		getppid_other
 		grandchild_wait_exit
 		is_filehandle
 		itoa26
@@ -70,7 +72,10 @@ sub is_filehandle
 {
 	my $fh = shift;
 
-	return defined(eval { fileno($fh) });
+	my $ret = defined(eval { fileno($fh) });
+	undef($@);
+
+	return $ret;
 }
 
 sub convert_to_bytes
@@ -96,10 +101,55 @@ sub convert_to_bytes
 		case 't' { $multiplier = 1024 * 1024 * 1024 * 1024 }
 		case 'p' { $multiplier = 1024 * 1024 * 1024 * 1024 * 1024 }
 		case 'e' { $multiplier = 1024 * 1024 * 1024 * 1024 * 1024 * 1024 }
-		else { throw("ZHive::Common::convert_to_bytes: Unsupported unit $unit.") }
+		else { throw("ZHive::Common::convert_to_bytes: Unsupported unit '$unit'.") }
 	};
 
 	return $size * $multiplier;
+}
+
+sub convert_to_unit
+{
+	my ($size, $unit) = @_;
+
+	if (! defined($size)) {
+		throw("ZHive::Common::convert_to_unit: Missing size.");
+	}
+
+	my $c_unit = $size;
+	$c_unit =~ s/[0-9\.]+//g;
+	$size =~ s/[a-zA-z]//g;
+
+	# Assume bytes if missing
+	if (! defined($c_unit) || $c_unit eq '') {
+		$c_unit = 'b';
+	}
+
+	# Assume bytes if missing
+	 if (! defined($unit) || $unit eq '') {
+		 $unit = 'b';
+	 }
+
+	if (lc($c_unit) eq lc($unit)) {
+		return $size;
+	}
+
+	$c_unit //= 'b';
+	$size = convert_to_bytes($size, $c_unit);
+
+	my $ret_size;
+	switch (lc($unit)) {
+		case 'b' { $ret_size = $size }
+		case 's' { $ret_size = $size / 512 }
+		case 'k' { $ret_size = $size / 1024 }
+		case 'm' { $ret_size = $size / 1024 / 1024 }
+		case 'g' { $ret_size = $size / 1024 / 1024 / 1024 }
+		case 't' { $ret_size = $size / 1024 / 1024 / 1024 / 1024 }
+		case 'p' { $ret_size = $size / 1024 / 1024 / 1024 / 1024 / 1024 }
+		case 'e' { $ret_size = $size / 1024 / 1024 / 1024 / 1024 / 1024 / 1024 }
+		else { throw ("ZHive::Common::convert_to_unit: Unsupported unit $unit.") }
+	};
+
+	return $ret_size;
 }
 
 sub convert_from_bytes
@@ -108,6 +158,15 @@ sub convert_from_bytes
 
 	if (! defined($size)) {
 		throw("ZHive::Common::convert_from_bytes: Missing size.");
+	}
+
+	if ($size =~ m!^([0-9\.]+)([a-zA-Z]+)$!) {
+		if ($2 && lc($2) eq 'b') {
+			$size = $1;
+		}
+		else {
+			return $size;
+		}
 	}
 
 	my @unit = qw(b k m g t p e);
@@ -514,6 +573,25 @@ sub option_filter
 	}
 
 	return @ret;
+}
+
+sub getppid_other
+{
+	my $pid = shift;
+
+	return getppid() if (! $pid || $pid == $$);
+
+	my $path = "/proc/$pid/stat";
+	if (-e $path) {
+		open(my $fh, '<', "/proc/$pid/stat")
+			or throw("Failed to open $path");
+		my $stat = <$fh>;
+		close($fh);
+		my @stats = split(' ', $stat);
+		return $stats[3];
+	}
+
+	return undef;
 }
 
 sub pipeline_exec
@@ -938,6 +1016,13 @@ print STDERR "Error: " . join(' ', @txt) . "\n";
 Returns the size in bytes given the provide I<$size> and I<$unit>.
 
 
+=item my $size = convert_to_unit(I<$size>, I<$unit>);
+
+Returns the size in the specified unit. The format of size is
+B<float>[bkmgtpe] and the format of unit is [bkmgtpe]. If the unit is not
+specified, bytes is assumed.
+
+
 =item my $size = convert_from_bytes(I<$size>);
 
 Returns the size with attached unit given I<$size> in bytes. As long
@@ -1063,6 +1148,12 @@ an input match the filters in I<opts>, that input will be pushed onto
 the return list.
 
 =back
+
+
+=item my $ppid = getppid_other(I<$pid>);
+
+Returns the parent PID of I<$pid>. If I<$pid> is not specified, or if
+I<$pid> == $$, returns getppid().
 
 
 =item my $fh = pipeline_exec(I<@cmds>);

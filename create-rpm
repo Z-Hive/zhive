@@ -15,9 +15,6 @@ case $PACKAGE in
 	zhive)
 		ZHIVE_PATH="$BASE_DIR/base"
 	;;
-	zhive-luks)
-		ZHIVE_PATH="$BASE_DIR/luks"
-	;;
 	zhive-thintools)
 		ZHIVE_PATH="$BASE_DIR/thintools"
 	;;

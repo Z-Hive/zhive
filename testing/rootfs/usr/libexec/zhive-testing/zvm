@@ -1,0 +1,63 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Test::Simple tests => 33;
+use File::Temp qw/tempfile/;
+
+use ZHive;
+use ZHive::Device::Disk::ZVM;
+use ZHive::Device::Disk::ZVM::Thin;
+use ZHive::Device::Disk::ZVM::ThinPool;
+use ZHive::Exception;
+
+$ZHive::Exception::DEBUG = 9;
+
+my ($fh, $randname) = tempfile();
+close($fh);
+unlink($randname);
+$randname =~ s!.+/!!g;
+$randname = 'a' . $randname;
+
+my (@pools, $pool, $tp, $pv, @vgs, $vg, $vg_name, @lvs, $lv, $snap);
+
+my $z = ZHive->new();
+
+# ZHive::Device::Disk::ZVM::ThinPool
+ok($pool = $z->add_pool(type => 'zvm', poolname => 'zvmtestpool', metasize => '16m', poolsize => '1g', vg => 'data'), "\$z->add_pool");
+ok($pool = ZHive::Device::Disk::ZVM::ThinPool->list(name => ['zvmtestpool']), "ThinPool->list()");
+ok($pool = $z->get_pool('zvm/zvmtestpool'), "\$z->get_pool()");
+ok($pool->get_chunk_size(), "\$pool->get_chunk_size()");
+ok($pool->get_meta_vol(), "\$pool->get_meta_vol()");
+ok($pool->get_data_vol(), "\$pool->get_data_vol()");
+ok($pool->get_path(), "\$pool->get_path()");
+ok($pool->get_dm_name(), "\$pool->get_dm_name()");
+ok($pool->get_next_dev_id(), "\$pool->get_next_dev_id()");
+ok($pool->status(), "\$pool->status()");
+ok($lv = $pool->lvcreate(name => $randname, size => '16m'), "\$pool->lvcreate()");
+ok($pool->get_lv_by_name($randname), "\$pool->get_lv_by_name()");
+ok($pool->deactivate(), "\$pool->deactivate()");
+ok($pool->activate(), "\$pool->activate()");
+ok($pool->resize_meta('+4m'), "\$pool->resize_meta()");
+ok($pool->resize('+1g'), "\$pool->resize()");
+ok($lv = $pool->lv_list(name => [$randname]), "\$pool->lv_list()");
+
+# ZHive::Device::Disk::ZVM::Thin
+ok($lv = ZHive::Device::Disk::ZVM::Thin->list(name => [$randname]), "Thin->list()");
+ok($lv->deactivate(), "\$lv->deactivate()");
+ok($lv->activate(), "\$lv->activate()");
+ok($lv->resize('+16m'), "\$lv->resize()");
+ok($lv->rename(name => "$randname-rename"), "\$lv->rename()");
+ok($snap = $lv->snapshot(date => '2022-02-09_14-43-40'), "\$lv->snapshot()");
+ok($snap->get_origin(), "\$lv->get_origin()");
+ok($lv->get_snapshots(), "\$lv->get_snapshots()");
+ok($lv->revert(snap_date => '2022-02-09_14-43-40', snap_tag => 'manual'), "\$lv->revert()");
+ok($lv->status(), "\$lv->status()");
+ok($lv->get_dev_id(), "\$lv->get_dev_id()");
+ok($lv->get_dm_name(), "\$lv->get_dm_name()");
+ok($lv->get_pool(), "\$lv->get_pool()");
+ok($lv->get_path(), "\$lv->get_path()");
+ok($snap->delete(), "\$lv->delete()");
+
+ok($pool->delete(), "\$pool->delete()");

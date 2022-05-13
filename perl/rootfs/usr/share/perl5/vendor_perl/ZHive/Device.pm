@@ -116,10 +116,12 @@ sub del_boot_order
 	my $self = shift;
 
 	my $twig = $self->get_twig();
-	my $boot = $twig->first_child('boot');
-	if ($boot) {
+	my $boot;
+	try {
+		my $boot = $twig->first_child('boot');
 		$boot->delete();
-	}
+	};
+	catch { undef($@) };
 
 	return 1;
 }

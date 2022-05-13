@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 8;
+use Test::Simple tests => 9;
 use File::Temp qw/tempfile/;
 
 use ZHive::Lock;
@@ -25,3 +25,4 @@ ok($s = ZHive::Lock::Semaphore->new(name => 'testsem'), "Get Semaphore");
 ok($s->init(3), "Initialize to 3");
 ok($s->down(), "Down semaphore");
 ok($s->up(), "Up semaphore");
+ok($s->delete(), "Delete semaphore");

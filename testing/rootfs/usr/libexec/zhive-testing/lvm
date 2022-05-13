@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 54;
+use Test::Simple tests => 55;
 use File::Temp qw/tempfile/;
 
 use ZHive;
@@ -22,12 +22,17 @@ $randname = 'a' . $randname;
 
 my (@pools, $pool, $tp, $pv, @vgs, $vg, $vg_name, @lvs, $lv, $snap);
 
+my $z = ZHive->new();
+
+my $t = ZHive::Device::Disk::LVM::VG->new(name => 'data');
+my $t2 = $t->lvcreate(name => 'lvmtest', size => '2g');
+
 # ZHive::Device::Disk::LVM
 ok($pv = ZHive::Device::Disk::LVM->pvcreate({ metadatasize => '16MiB' }, '/dev/data/lvmtest'), "pvcreate()");
 ok($vg = ZHive::Device::Disk::LVM->vgcreate({ name => 'lvmtest' }, $pv), 'vgcreate()');
 
 # ZHive::Device::Disk::LVM::LV::Thinpool
-ok($pool = $vg->pool_add(poolname => 'lvmtestpool', metasize => '16m', poolsize => '1g', pvs => [$pv]), "pool_add()");
+ok($pool = $z->add_pool(type => 'lvm', poolname => 'lvmtestpool', metasize => '16m', poolsize => '1g', vg => $vg, pvs => [$pv]), "\$z->add_pool()");
 ok($pool->resize_meta('32m'), "\$pool->resize_meta()");
 ok(@pools = ZHive::Device::Disk::LVM::LV::Thinpool->list(name => ['lvmtestpool']), "Thinpool->list()");
 
@@ -63,9 +68,10 @@ ok($lv = ZHive::Device::Disk::LVM::LV::Thin->new(vg => $vg_name, name => $randna
 	"Thin->new()");
 ok($lv->get_attrs(), "\$lv->get_attrs()");
 ok($lv->is_active(), "\$lv->is_active()");
+ok($lv->rename(tag => 'test'), "\$lv->rename(tag => 'test')");
 ok($lv->rename(name => "b$randname"), "\$lv->lv_rename(name => 'b$randname')");
 ok(! eval { $lv->rename(name => "b$randname", tag => 'test') }, "\$lv->rename(name => 'b$randname', tag => 'test')");
-ok($lv->rename(tag => 'test'), "\$lv->rename(tag => 'test')");
+ok($snap = $lv->snapshot(date => '2022-02-09_14-43-40', tag => 'lvmtest'), "\$thin->snapshot()");
 ok($lv->resize("+64m"), "\$lv->resize()");
 ok($lv->get_vg(), "\$lv->get_vg()");
 ok($lv->dm_table(), "\$lv->dm_table()");
@@ -76,8 +82,8 @@ ok($lv->get_mapper_path(), "\$lv->get_mapper_path()");
 ok($lv->status(), "\$lv->status()");
 
 # ZHive::Device::Disk::LVM::LV::Thin
-ok($snap = $lv->snapshot(), "\$thin->snapshot()");
 ok($lv->get_snapshots(), "\$thin->get_snapshots()");
+ok($lv->revert(snap_date => '2022-02-09_14-43-40', snap_tag => 'lvmtest'), "\$thin->revert()");
 ok($snap->delete(), "\$snapshot->delete()");
 ok($lv->get_dev_id(), "\$thin->get_dev_id()");
 
@@ -110,3 +116,5 @@ ok($vg->delete(), "\$vg->delete()");
 
 # ZHive::Device::Disk::LVM::PV
 ok($pv->delete(), "\$pv->delete()");
+
+$t2->delete();

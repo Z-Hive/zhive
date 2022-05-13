@@ -20,11 +20,12 @@ use strict;
 use warnings;
 
 use ZHive;
-use ZHive::Cmd;
-use ZHive::Date::Partial;
 use ZHive::API::Request;
+use ZHive::Cmd;
 use ZHive::Common;
+use ZHive::Date::Partial;
 use ZHive::Exception;
+use ZHive::Listing;
 
 use Getopt::Long qw(:config bundling);
 use IO::Select;
@@ -32,15 +33,6 @@ use JSON;
 use Sys::Hostname;
 
 my ($opts, $list_opts, $filter_opts);
-
-# If the script is called from a symlink, resolve the script name and
-# prepend it to ARGV. (e.g. the symlink drbd-list should call zv drbd list)
-my $cmd = $0;
-$cmd =~ s!.*/!!;
-if ($cmd ne 'zv') {
-	$cmd =~ s!.*/!!;
-	unshift(@ARGV, split(/-/, $cmd));
-}
 
 my $cmds = {
 	help => {
@@ -55,8 +47,22 @@ my $cmds = {
 				section => 'zv-pool-add'
 			},
 			opts => {
+				"type|t=s"		=> \$opts->{type},
+				"poolname|n=s"	=> \$opts->{poolname},
+				"poolsize|L=s"	=> \$opts->{poolsize},
+				"metasize|m=s"	=> \$opts->{metasize},
+				"chunksize|c=s"	=> \$opts->{chunksize},
+				"meta-pv|M=s"	=> \$opts->{meta_pv},
 			},
 			sub => sub {
+				my $vgname = shift;
+				my @pvs = @_;
+
+				$opts->{vg} = $vgname;
+				$opts->{pvs} = \@pvs;
+
+				my $z = ZHive->new();
+				$z->add_pool(%$opts);
 			}
 		},
 		delete => {
@@ -64,8 +70,29 @@ my $cmds = {
 				section => 'zv-pool-delete'
 			},
 			opts => {
+				"force|f" => \$opts->{force}
 			},
 			sub => sub {
+				my $pool_path = shift;
+
+				my $response;
+				if (! $opts->{force}) {
+					print "\nAre you sure you want to delete $pool_path?\n";
+					print "  This will remove the pool and all volumes it contains(y/N): ";
+					$response = <STDIN>;
+					chomp($response);
+				}
+
+				if ($opts->{force} || lc($response) eq 'y' || lc($response) eq 'yes') {
+					my $z = ZHive->new();
+					my $pool = $z->get_pool($pool_path);
+					$pool->delete();
+				}
+				else {
+					print "Aborted.\n";
+				}
+
+				return 1;
 			}
 		},
 		list => {
@@ -77,27 +104,26 @@ my $cmds = {
 				"summary|s"	=> \$opts->{summary},
 				"quiet|q"	=> \$opts->{quiet},
 
-				"vg|g=s"  => \@{ $filter_opts->{vg_name} }
+				"type|t=s"	=> \$opts->{type},
+				"vg|g=s"	=> \@{ $filter_opts->{vg_name} }
 			},
 			sub => sub {
 				my @args = @_;
+
+				my $filters = split_names_paths(@args);
 
 				my $num_vg_names = 0;
 				if (defined($filter_opts->{vg_name})) {
 					$num_vg_names = scalar(@{ $filter_opts->{vg_name} });
 				}
 
-				push(@{ $filter_opts->{name} }, @args);
+				$filter_opts = { %$filter_opts, %$filters };
 
-				if (! $opts->{quiet}) {
-					 $list_opts->{validate_filters} = 1;
-				}
+				my @pools = ZHive::Device::Disk::LVM::LV::Thinpool->list($opts, %$filter_opts);
 
-				my @pools = ZHive::Device::Disk::LVM::LV::Thinpool->list($list_opts, %$filter_opts);
-
-				if ($num_vg_names == 0) {
+				if ((grep { /^zvm$/ } @{ $filter_opts->{vg_name} }) || $num_vg_names == 0) {
 					delete($filter_opts->{vg_name});
-					push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list($list_opts, %$filter_opts));
+					push(@pools, ZHive::Device::Disk::ZVM::ThinPool->list($opts, %$filter_opts));
 				}
 
 				if (! @pools) {
@@ -107,52 +133,268 @@ my $cmds = {
 					return 1;
 				}
 
-				if ($opts->{json}) {
-					print to_json([ @pools ], { pretty => 1, convert_blessed => 1 });
+				my @list;
+				if ($opts->{summary}) {
+					@list = map {
+						{
+							object => $_,
+							items => [
+								$_->lv_list(
+									pool => [$_->get_name()],
+									name => ['^/^\d{4}(-\d{2}){2}[_-]\d{2}(-\d{2}){2}_/']
+								)
+							]
+						}
+					} @pools;
 				}
 				else {
-					printf("%-30s  %-4s  %-9s  %-6s   %-9s  %-6s\n",
-						'Pool', 'Type', 'Data Size', 'Data %', 'Meta Size', 'Meta %') if @pools;
-					foreach my $pool (@pools) {
-						my $type = "unknown";
-						if (ref($pool) =~ m!::LVM::!) {
-							$type = "LVM";
-						}
-						elsif (ref($pool) =~ m!::ZVM::!) {
-							$type = "ZVM";
-						}
+					@list = @pools;
+				}
 
-						my @lvs;
-						if ($opts->{summary}) {
-							@lvs = ZHive->lv_list({ type => lc($type) },
-								pool => [$pool->get_name()],
-								name => ['@all']);
-
-							@lvs = grep { $_->get_name() !~ /^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2}/ } @lvs;
-						}
-
-						my $status = $pool->status();
-						printf("%-30s  %-4s  %9s  %6s   %9s  %6s\n",
-							$pool->get_path(), $type,
-							$status->{lv_size}, $status->{data_percent},
-							$status->{lv_metadata_size}, $status->{metadata_percent}
-						);
-
-						if ($opts->{summary}) {
-							foreach my $lv (@lvs) {
-								printf("  %-23s  %-4s  %9s  %6s   %9s  %6s\n",
-									$lv->get_name(), $type,
-									$lv->{_status}->{lv_size},  $lv->{_status}->{data_percent},
-									'',''
-								);
+				my $structure = {
+					columns => [
+						{
+							text => 'Name',
+							justify => 'left',
+							value => sub {
+								my $path = $_[0]->get_path();
+								$path =~ s!^/dev/!!;
+								return $path;
 							}
-						}
-					}
+						},
+						{
+							text => 'Status',
+							header_justify => 'left',
+							value => sub { $_[0]->status()->{active} ? 'active' : 'inactive' }
+						},
+						{
+							text => 'Type',
+							justify => 'left',
+							value => sub {
+								my $type = 'unknown';
+								if (ref($_[0]) =~ m!::ZVM::Thin!) {
+									$type = 'ZVM';
+								}
+								elsif (ref($_[0]) =~ m!::LVM::LV::Thin!) {
+									$type = 'LVM Thin';
+								}
+
+								return $type;
+							}
+						},
+						{
+							text => 'Data Size',
+							value => sub { convert_from_bytes($_[0]->status()->{lv_size}) }
+						},
+						{
+							text => 'Data%',
+							value => sub { $_[0]->status()->{data_percent} }
+						},
+						{
+							text => 'Meta Size',
+							value => sub { $_[0]->status()->{lv_metadata_size} ? $_[0]->status()->{lv_metadata_size} : '' }
+						},
+						{
+							text => 'Meta%',
+							value => sub { $_[0]->status()->{metadata_percent} ? $_[0]->status()->{metadata_percent} : '' }
+						},
+					],
+					list => \@list
+				};
+
+				my $listing = ZHive::Listing->new(structure => $structure);
+
+				if ($opts->{json}) {
+					print $listing;
+				}
+				else {
+					$listing->print();
 				}
 
 				return 1;
 			}
 		},
+		activate => {
+			help => {
+				section => 'zv-pool-activate'
+			},
+			sub => sub {
+				my @args = @_;
+
+				my $filters = split_names_paths(@args);
+
+				my $z = ZHive->new();
+				my @pools = $z->get_pools(%$filters);
+				foreach my $pool (@pools) {
+					$pool->activate();
+				}
+
+				return 1;
+			}
+		},
+		deactivate => {
+			help => {
+				section => 'zv-pool-deactivate'
+			},
+			sub => sub {
+				my @args = @_;
+
+				my $filters = split_names_paths(@args);
+
+				my $z = ZHive->new();
+				my @pools = $z->get_pools(%$filters);
+				foreach my $pool (@pools) {
+					$pool->deactivate();
+				}
+
+				return 1;
+			}
+		},
+		cleanup => {
+			help => {
+				section => 'zv-pool-cleanup'
+			},
+			opts => {
+				"data-threshold|d=s"	=> \$opts->{data},
+				"meta-threshold|m=s"	=> \$opts->{meta},
+				"delay|e"				=> \$opts->{delay}
+			},
+			sub => sub {
+				my @args = @_;
+
+				my $filters = split_names_paths(@args);
+
+				my %defaults = (
+					data => 90,
+					meta => 90,
+					delay => 1
+				);
+
+				$opts->{data} //= $defaults{data};
+				$opts->{meta} //= $defaults{meta};
+				$opts->{delay} //= $defaults{delay};
+
+				my $z = ZHive->new();
+				my @pools = $z->get_pools(%$filters);
+
+				foreach my $pool (@pools) {
+					my $status = $pool->{_status};
+
+					if ($status->{data_percent} > $opts->{data} || $status->{metadata_percent} > $opts->{meta}) {
+						my @lvs = $z->lv_list(
+							pool => [$pool->get_name()],
+							name => ['/^\d{4}(-\d{2}){2}[-_]\d{2}(-\d{2}){2}_/']
+						);
+
+						@lvs = sort { $a->get_name() cmp $b->get_name() } @lvs;
+						while (@lvs && ($status->{data_percent} > $opts->{data} || $status->{metadata_percent} > $opts->{meta})) {
+							my $lv = shift(@lvs);
+							$lv->delete();
+
+							foreach my $key (keys(%$status)) {
+								delete($status->{$key});
+							}
+
+							my $p = $z->get_pool($pool->get_path());
+							$status = $p->{_status};
+
+							select(undef, undef, undef, $opts->{delay});
+						}
+					}
+				}
+			}
+		},
+		resize => {
+			help => {
+				section => 'zv-pool-resize'
+			},
+			opts => {
+				"size|L|s=s"	=> \$opts->{size},
+				"metasize|m=s"	=> \$opts->{meta_size}
+			},
+			sub => sub {
+				my @args = @_;
+
+				if (! ($opts->{size} || $opts->{meta_size})) {
+					print STDERR "You must specified either --size or --metasize\n";
+					return 0;
+				}
+
+				my $filters = split_names_paths(@args);
+
+				my $z = ZHive->new();
+				my @pools = $z->get_pools(%$filters);
+
+				foreach my $pool (@pools) {
+					my $new_size;
+					if ($opts->{size}) {
+						$pool->resize($opts->{size});
+
+						$new_size = $pool->getsize64() . 'b';
+						my $chunk_size = $pool->get_chunk_size();
+
+						# This limit may not be true, but it is the value reported by LVM when
+						# creating a device larger than this.
+						if (convert_to_unit($new_size, 't') / $chunk_size >= 15.81 / $chunk_size) {
+							print STDERR "Warning: " . $pool->get_path() .
+								" is as large as it can be for its chunksize ($chunk_size).\n";
+						}
+					}
+
+					my $tmeta = $pool->get_meta_vol();
+					my $meta_size_g = convert_to_unit($tmeta->getsize64() . 'b', 'g');
+
+					if ($meta_size_g >= 16) {
+						if ($opts->{meta_size}) {
+							print STDERR "The metadata for " . $pool->get_path() . "is already" .
+								" as large as it can be (16g).\n";
+						}
+						next;
+					}
+
+					my $new_meta_size_g;
+
+					if ($opts->{meta_size}) {
+						my $add = ($opts->{meta_size} =~ s/^\+//);
+						$new_meta_size_g = convert_to_unit($opts->{meta_size}, 'g');
+
+						if ($add) {
+							$new_meta_size_g += $meta_size_g;
+						}
+					}
+					elsif ($opts->{size}) {
+						my $new_size_t = convert_to_unit($new_size, 't');
+						if ($new_size_t >= 16) {
+							$new_meta_size_g = 16;
+						}
+						else {
+							# Pool size in terabytes * 1.1 is a good estimation for meta size in
+							# gigabytes. This comes from the 64k max allocation of
+							#  16g / 15.81t =~ 1.02 (g/t). We over-estimate 1.02 as 1.1.
+							# TODO: Scale this for chunk size
+							$new_meta_size_g = ($new_size_t * 1.1);
+						}
+					}
+
+					if ($new_meta_size_g < $meta_size_g) {
+						if ($opts->{meta_size}) {
+							print STDERR "The size you specified for the metadata is smaller" .
+								" than the size of the metadata for " . $pool->get_path() .
+								". Refusing to resize.\n";
+						}
+						next;
+					}
+
+					if ($new_meta_size_g > 16) {
+						$new_meta_size_g = 16;
+					}
+
+					$pool->resize_meta($new_meta_size_g . 'g');
+				}
+
+				return 1;
+			}
+		}
 	},
 	lv => {
 		help => {
@@ -192,10 +434,12 @@ my $cmds = {
 				"force|f"   => \$opts->{force},
 			},
 			sub => sub {
-				my @paths = @_;
+				my @args = @_;
+
+				my $filters = split_names_paths(@args);
 
 				my $z = ZHive->new();
-				my @lvs = $z->lv_list({ validate_filters => 1 }, path => \@paths);
+				my @lvs = $z->lv_list({ validate_filters => 1 }, %$filters);
 
 				if (! @lvs) {
 					print "None of the LVs you passed exist.\n";
@@ -203,8 +447,8 @@ my $cmds = {
 				}
 
 				if (! $opts->{force}) {
-					print "You are about to delete the following volume(s) : "
-						. join(' ', map { $_->get_path() } @lvs) . "\n";
+					print "You are about to delete the following volume(s) :\n  "
+						. join("\n  ", map { $_->get_path() } @lvs) . "\n";
 					print "Are you sure? [y/N]: ";
 					my $ok = 'n';
 					read(STDIN, $ok, 1);
@@ -226,56 +470,65 @@ my $cmds = {
 				section => 'zv-lv-list'
 			},
 			opts => {
-				"type=s"            => \$filter_opts->{type},
-				"path|p=s"          => \@{ $list_opts->{path} },
-				"pool|P=s"			=> \@{ $list_opts->{pool} },
-				"snap-name|n=s"     => \$list_opts->{snap_name},
-				"snap-tag|t=s"      => \$list_opts->{snap_tag},
-				"snap-date|d=s"     => sub { $list_opts->{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
-				"snap-date-min|m=s" => sub { $list_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
-				"snap-date-max|M=s" => sub { $list_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
-				"within|w=s"        => sub { $list_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
+				"type=s"            => \$list_opts->{type},
+				"pool|P=s"			=> \@{ $filter_opts->{pool} },
+				"snap-name|n=s"     => \$filter_opts->{snap_name},
+				"snap-tag|t=s"      => \$filter_opts->{snap_tag},
+				"snap-date|d=s"     => sub { $filter_opts->{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
+				"snap-date-min|m=s" => sub { $filter_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
+				"snap-date-max|M=s" => sub { $filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
+				"within|w=s"        => sub { $filter_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
 				"exclude-newest|e=i"    => \$opts->{exclude_newest},
 				"orphans|o"         => \$opts->{orphans},
+				"json"				=> \$opts->{json},
 				"quiet|q"			=> \$opts->{quiet},
 
 			},
 			sub => sub {
-				my @names = @_;
+				my @args = @_;
 
-				if ($list_opts->{snap_tag} && $list_opts->{snap_tag} =~ m/_/) {
+				my $filters = split_names_paths(@args);
+				$filter_opts = { %$filter_opts, %$filters };
+
+				if ($filter_opts->{snap_tag} && $filter_opts->{snap_tag} =~ m/_/) {
 					print STDERR "Tags are not allowed to contain underscores.\n";
 					return 0;
 				}
 
-				if ($opts->{exclude_newest} && ! $list_opts->{snap_tag}) {
+				if ($opts->{exclude_newest} && ! $filter_opts->{snap_tag}) {
 					print STDERR "--tag is required when using --exclude-newest.\n";
 					return 0;
 				}
 
 				if ($opts->{exclude_newest} &&
-						! ($list_opts->{snap_tag}
-						|| $list_opts->{snap_name}
-						|| $list_opts->{snap_date}
-						|| $list_opts->{snap_date_min}
-						|| $list_opts->{snap_date_max})) {
+						! ($filter_opts->{snap_tag}
+						|| $filter_opts->{snap_name}
+						|| $filter_opts->{snap_date}
+						|| $filter_opts->{snap_date_min}
+						|| $filter_opts->{snap_date_max})) {
 					print STDERR "--exclude-newest can only be used if another list option is used as well.\n";
 					return 0;
 				}
 
-				push(@{ $list_opts->{name} }, @names);
-
-				if (! $opts->{quiet}) {
-					$filter_opts->{validate_filters} = 1;
-				}
-
-				my @lvs = ZHive->lv_list($filter_opts, %$list_opts);
+				my @lvs = ZHive->lv_list($list_opts, %$filter_opts);
 
 				if (! @lvs) {
 					return 0;
 				}
+				elsif ($opts->{quiet}) {
+					exit 0;
+				}
 
+				my $listing = get_lv_list(@lvs);
 
+				if ($opts->{json}) {
+					print $listing;
+				}
+				else {
+					$listing->print();
+				}
+
+				return 1;
 			}
 		},
 		resize => {
@@ -283,8 +536,30 @@ my $cmds = {
 				section => 'zv-lv-resize'
 			},
 			opts => {
+				"size|s=s"	=> \$opts->{size}
 			},
 			sub => sub {
+				my $path = shift;
+
+				# This is to support passing vg/name, though it
+				# also validates that the path is not malformed.
+				my ($vg, $name);
+				if ($path =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
+					$vg = $2;
+					$name = $3;
+				}
+				else {
+					print STDERR "Malformed path $path\n";
+					return 0;
+				}
+
+				my %filter_opts;
+				push(@{ $filter_opts{path} }, "/dev/$vg/$name");
+
+				my ($lv) = ZHive->lv_list(%filter_opts);
+				$lv->resize($opts->{size});
+
+				return 1;
 			}
 		},
 		snapshot => {
@@ -292,8 +567,150 @@ my $cmds = {
 				section => 'zv-lv-snapshot'
 			},
 			opts => {
+				"date|d=s" => sub {
+					my $date = ZHive::Date->new(date => $_[1]);
+					$opts->{date} = $date;
+					push(@{ $filter_opts->{snap_date} }, $date);
+				},
+				"tag|t=s" => sub {
+					my $tag = $_[1];
+					$opts->{tag} = $tag;
+					$filter_opts->{snap_tag} = $tag;
+				},
+				"noudevsync" => sub { $opts->{noudevsync} = undef },
+				"setactivationskip|k" => sub { $opts->{setactivationskip} = 'y' },
+				"date-min|m=s" => sub {
+					$filter_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]);
+				},
+				"date-max|M=s" => sub {
+					$filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]);
+				},
+				"within|w=s" => sub {
+					$filter_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]);
+				},
+				"orphans|o"				=> \$filter_opts->{orphans},
+				"name|n=s"				=> \$opts->{name},
+				"exclude-newest|e=s"	=> \$opts->{exclude_newest},
+				"list|l"				=> \$opts->{list},
+				"json"					=> \$opts->{json},
+				"quiet|q"				=> \$opts->{quiet},
+				"delete"				=> \$opts->{delete},
+				"force"					=> \$opts->{force}
 			},
 			sub => sub {
+				my @args = @_;
+
+				my $filters = split_names_paths(@args);
+				$filter_opts = { %$filter_opts, %$filters };
+
+				my $exclude_newest = delete($opts->{exclude_newest});
+				my $list = delete($opts->{list});
+				my $quiet = delete($opts->{quiet});
+				my $delete = delete($opts->{delete});
+				my $force = delete($opts->{force});
+
+				$opts->{setactivationskip} //= 'n';
+				if ($opts->{setactivationskip} eq 'y') {
+					$opts->{activate} = 0;
+				}
+				else {
+					$opts->{activate} = 1;
+				}
+
+				if ($opts->{tag} && $opts->{tag} =~ m/_/) {
+					print STDERR "Tags are not allowed to contain underscores.\n";
+					return 0;
+				}
+
+				if ($list) {
+					if ($exclude_newest && ! $opts->{tag}) {
+						print STDERR "--tag is required when using --exclude-newest.\n";
+						return 0;
+					}
+
+					if (defined($opts->{name})) {
+						$filter_opts->{snap_name} = delete($opts->{name});
+					}
+
+					my @lvs = ZHive->lv_list(%$filter_opts);
+
+					if (! @lvs) {
+						return 0;
+					}
+
+					if ($exclude_newest) {
+						my %h;
+						foreach my $lv (@lvs) {
+							my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($lv->get_name());
+							push(@{ $h{$name} }, $lv);
+						}
+						foreach my $name (keys %h) {
+							my $x = $exclude_newest;
+							while (@{ $h{$name} } && $x--) {
+								pop(@{ $h{$name} });
+							}
+						}
+						@lvs = map { @$_ } values(%h);
+					}
+
+					if (! @lvs) {
+						return 0;
+					}
+					elsif ($quiet) {
+						return 1;
+					}
+
+					my $listing = get_lv_list(@lvs);
+
+					if ($opts->{json}) {
+						print $listing;
+					}
+					else {
+						$listing->print();
+					}
+				}
+				else {
+					if (defined($opts->{name}) && (defined($opts->{tag}) || defined($opts->{date}))) {
+						print STDERR "--name is mutally exclusive with --tag and --date.\n";
+						return 0;
+					}
+
+					if (defined($opts->{name}) && @args > 1) {
+						print STDERR "--name can only be used if a single logical volume is passed.\n";
+						return 0;
+					}
+
+					my $lvm_opts = { %$opts };
+					delete($lvm_opts->{activate});
+
+					my $zvm_opts = { %$opts };
+					delete($zvm_opts->{setactivationskip});
+					delete($zvm_opts->{noudevsync});
+
+					my $z = ZHive->new();
+					my @lvs = $z->lv_list(%$filters);
+
+					foreach my $lv (@lvs) {
+						my $snapshot;
+
+						if (ref($lv) eq 'ZHive::Device::Disk::ZVM::Thin') {
+							$snapshot = $lv->snapshot(%$zvm_opts);
+						}
+						elsif (ref($lv) eq 'ZHive::Device::Disk::LVM::LV::Thin') {
+							$snapshot = $lv->snapshot(%$lvm_opts);
+						}
+						else {
+							print STDERR "Unsupported disk type " . ref($lv) . "\n";
+							return 0;
+						}
+
+						if (! $quiet && $opts->{setactivationskip} ne 'y') {
+							print $snapshot->get_path() . "\n";
+						}
+					}
+				}
+
+				return 1;
 			}
 		},
 		revert => {
@@ -301,10 +718,92 @@ my $cmds = {
 				section => 'zv-lv-revert'
 			},
 			opts => {
+				"date|d=s"	=> sub { $opts->{snap_date} = ZHive::Date->new(date => $_[1]) },
+				"tag|t=s"	=> \$opts->{snap_tag}
 			},
 			sub => sub {
+				my $vol = shift;
+
+				my ($vg, $name);
+				if ($vol =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
+					$vg = $2;
+					$name = $3;
+				}
+				else {
+					print STDERR "Malformed volume \"$vol\".\n";
+					return 0;
+				}
+
+				my $lv = ZHive::Device::Disk->detect(path => "/dev/$vg/$name");
+				$lv->revert(%$opts);
+
+				return 1;
 			}
 		},
+		rename => {
+			help => {
+				section => 'zv-lv-rename'
+			},
+			opts => {
+				"name|n=s"	=> \$opts->{name},
+				"date|d=s"	=> sub { $opts->{snap_date} = ZHive::Date->new(date => $_[1]) },
+				"tag|t=s"	=> \$opts->{snap_tag}
+			},
+			sub => sub {
+				my $vol = shift;
+
+				my ($vg, $name);
+				if ($vol =~ m!^(/+dev/+)?([^/]+)/+([^/]+)$!) {
+					$vg = $2;
+					$name = $3;
+				}
+				else {
+					print STDERR "Malformed volume \"$vol\".\n";
+					return 0;
+				}
+
+				my $lv = ZHive::Device::Disk->detect(path => "/dev/$vg/$name");
+				$lv->rename(%$opts);
+
+				return 1;
+			}
+		},
+		activate => {
+			help => {
+				section => 'zv-lv-activate'
+			},
+			sub => sub {
+				my @args = @_;
+				my $filters = split_names_paths(@args);
+
+				my $z = ZHive->new();
+				my @lvs = $z->lv_list(%$filters);
+
+				foreach my $lv (@lvs) {
+					$lv->activate();
+				}
+
+				return 1;
+			}
+		},
+		deactivate => {
+			help => {
+				section => 'zv-lv-deactivate'
+			},
+			sub => sub {
+				my @args = @_;
+				my $filters = split_names_paths(@args);
+
+				my $z = ZHive->new();
+				my @lvs = $z->lv_list(%$filters);
+
+				foreach my $lv (@lvs) {
+					$lv->deactivate();
+				}
+
+				return 1;
+			}
+		}
 	},
 	drbd => {
 		help => {
@@ -320,7 +819,7 @@ my $cmds = {
 				"local-pool|p=s"    => \$opts->{local_pool},
 				"remote-pool|P=s"   => \$opts->{remote_pool},
 				"remote|r=s"        => \$opts->{remote_host},
-				"luks|L"            => sub { throw("--luks not yet implemented"); },
+				"luks|L"            => \$opts->{encrypt},
 				"local-only|l"      => \$opts->{local_only}
 			},
 			sub => sub {
@@ -332,7 +831,7 @@ my $cmds = {
 		},
 		delete => {
 			help => {
-				section => 'zv-drbd-delete',
+				section => 'zv-drbd-delete'
 			},
 			opts => {
 				"local-only|l" => \$opts->{local},
@@ -352,9 +851,9 @@ my $cmds = {
 				"size|s=s" => \$opts->{size},
 			},
 			sub => sub {
-				my @args = @_;
+				my $drbd_name = shift;
 
-				my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($args[0]);
+				my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($drbd_name);
 				if (! $drbd) {
 					print STDERR "No DRBD found of the given name.\n";
 					return 0;
@@ -485,8 +984,6 @@ my $cmds = {
 			},
 			opts => {
 				"json"          => \$opts->{json},
-				"order|o=s"     => \$opts->{order},
-				"delimiter|d=s" => \$opts->{delimiter},
 				"quiet|q"       => \$opts->{quiet},
 
 				"role=s"        => \@{ $filter_opts->{role} },
@@ -504,14 +1001,8 @@ my $cmds = {
 				my @args = @_;
 
 				push(@{ $filter_opts->{name} }, @args);
-				$opts->{delimiter} //= "\t";
 
-				my $list_opts;
-				if (! $opts->{quiet}) {
-					$list_opts->{validate_filters} = 1;
-				}
-
-				my @drbds = ZHive::Device::Disk::DRBD->list($list_opts, %$filter_opts);
+				my @drbds = ZHive::Device::Disk::DRBD->list(%$filter_opts);
 
 				if (! @drbds) {
 					return 0;
@@ -525,28 +1016,332 @@ my $cmds = {
 					return 1;
 				}
 
-				my @order = ( "name" );
-				if (defined($opts->{order})) {
-					@order = split(/,/, $opts->{order});
-				}
-
-				foreach my $drbd (@drbds) {
-					print join($opts->{delimiter},
-						map { defined($drbd->{$_}) ? $drbd->{$_} : "" } @order)
-						. "\n";
-				}
+				print join("\n", map { $_->get_name() } @drbds) . "\n";
 
 				return 1;
 			}
 		},
+		import => {
+			help => {
+				section => 'zv-drbd-import'
+			},
+			opts => {
+				"local-pool|p=s"	=> \$opts->{local_pool},
+				"remote|r=s"		=> \$opts->{remote_host},
+				"connect"			=> \$opts->{connect},
+				"no-peer-connect"	=> \$opts->{no_peer_connect}
+			},
+			sub => sub {
+				my $z = ZHive->new();
+				$z->drbd_import($opts, @_);
+
+				return 1;
+			}
+		},
+		'get-vm' => {
+			help => {
+				section => 'zv-drbd-get-vm'
+			},
+			sub => sub {
+				my $drbd_name = shift;
+
+				my $z = ZHive->new();
+
+				my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($drbd_name);
+				if (! $drbd) {
+					print STDERR "Could not find DRBD named $drbd_name.\n";
+					return 0;
+				}
+
+				my @vms = $z->drbd_get_vms($drbd);
+				if (! @vms) {
+					return 0;
+				}
+
+				print join("\n", map { $_->get_name() } grep { defined $_ } @vms) . "\n";
+
+				return 1;
+			}
+		}
 	},
+	gpg => {
+		help => {
+			section => 'zv-gpg'
+		},
+		unlock => {
+			help => {
+				section => 'zv-gpg-unlock'
+			},
+			args => 0,
+			opts => {
+				"force|f"	=> \$opts->{force}
+			},
+			sub => sub {
+				ZHive::gpg_unlock(%$opts);
+			}
+		},
+		lock => {
+			help => {
+				section => 'zv-gpg-lock'
+			},
+			opts => {},
+			args => 0,
+			sub => sub {
+				ZHive::gpg_lock();
+			}
+		},
+	},
+	luks => {
+		help => {
+			section => 'zv-luks'
+		},
+		format => {
+			help => {
+				section => 'zv-luks-format'
+			},
+			opts => {
+				"force|f"	=> \$opts->{force}
+			},
+			sub => sub {
+				my @args = @_;
+				ZHive::Device::Disk::DM::LUKS->format($opts, @args);
+			}
+		},
+		'add-pass' => {
+			help => {
+				section => 'zv-luks-add-pass'
+			},
+			sub => sub {
+				my ($disk, $password) = @_;
+				
+				 if (! $disk) {
+					 print STDERR "Missing required argument disk.\n";
+					 return 0;
+				 }
+
+				 if (! $password) {
+					 print STDERR "Missing required argument password.\n";
+					 return 0;
+				 }
+
+				 if (! ZHive::gpg_is_running()) {
+					 print STDERR "You must run `zv luks gpg unlock` prior to adding a password to a disk.\n";
+					 return 0;
+				 }
+
+				 my $luks = ZHive::Device::Disk::DM::LUKS-> new(path => $disk);
+				 $luks->add_password($password);
+			}
+		},
+		open => {
+			help => {
+				section => 'zv-luks-open'
+			},
+			opts => {
+				"keyfile|k=s"		=> \$opts->{keyfile},
+				"remote=s"			=> \$opts->{remote},
+				"cryptsetup-opts=s"	=> \$opts->{activate_opts}
+			},
+			sub => sub {
+				my @ll_devs = @_;
+
+				if (@ll_devs > 1 && ($opts->{keyfile} || $opts->{remote})) {
+					print STDERR "--keyfile and --remote cannot be specified if multiple LUKS volumes are specified.\n";
+					return 0;
+				}
+
+				my %activate_opts;
+				if ($opts->{activate_opts}) {
+					my $last_opt;
+					foreach my $opt (split(/\s+/, $opts->{activate_opts})) {
+						if ($opt =~ m!^--?([\w_-]+)$!) {
+							$activate_opts{$1} = 1;
+							$last_opt = $1;
+						}
+						else {
+							$activate_opts{$last_opt} = $opt;
+							undef($last_opt);
+						}
+					}
+				}
+
+				my $return = 1;
+				foreach my $ll_dev (@ll_devs) {
+					try {
+						my $luks = ZHive::Device::Disk::DM::LUKS->new(ll_dev => $ll_dev, keyfile => $opts->{keyfile});
+						$luks->activate(remote => $opts->{remote}, %activate_opts);
+					};
+					catch {
+						print STDERR "Failed to unlock $ll_dev: " . $@->{message} . "\n";
+						undef($@);
+						$return = 0;
+					};
+				}
+
+				return $return;
+			}
+		},
+		close => {
+			help => {
+				section => 'zv-luks-close'
+			},
+			sub => sub {
+				my @volumes = @_;
+
+				my $return = 1;
+				foreach my $vol (@volumes) {
+					try {
+						my $luks = ZHive::Device::Disk::DM::LUKS->new(path => $vol);
+						$luks->deactivate();
+					};
+					catch {
+						print STDERR "Failed to close $vol: " . $@->{message} . "\n";
+						undef($@);
+						$return = 0;
+					};
+				}
+
+				return $return;
+			}
+		}
+	}
 };
+
+# If the script is called from a symlink, resolve the script name and
+# prepend it to ARGV. (e.g. the symlink drbd-list should call zv drbd list)
+my $cmd = $0;
+$cmd =~ s!.*/!!;
+if ($cmd ne 'zv') {
+	# There may be hyphens in final-level arguments (e.g. zv luks add-pass),
+	# so we want iterate over each hyphenated element to find out where the
+	# hashref key in $cmds is not a key that exists and then combine the rest
+	# of the elements as a hyphenated key.
+	# As an example, luks-add-pass turns into ('luks', 'add-pass')
+	my @parts = split(/-/, $cmd);
+	my (@args, $temp);
+	foreach my $part (@parts) {
+		$temp = $cmds->{$part};
+		if ($temp) {
+			push(@args, $part);
+			shift(@parts);
+		}
+	}
+
+	push(@args, join('-', @parts));
+	unshift(@ARGV, @args);
+}
 
 if (ZHive::Cmd::process_command($cmds, $opts, $filter_opts, @ARGV)) {
 	exit 0;
 }
 
 exit 1;
+
+# We want end-users to be able to specify names, regular expressions,
+# groups, and paths as arguments to commands that take list options, but
+# we don't want them to have to specify which argument falls under which
+# category. As such, this function figures out what should be passed as
+# a name and would should be passed as a path to the list function.
+sub split_names_paths
+{
+	my @args = @_;
+
+	my (@names, @paths);
+	foreach my $arg (@args) {
+		# The first RE is for names and groups. The second is for regex
+		if ($arg =~ m!^\^?@?[a-zA-Z0-9_.-]+$! || $arg =~ m!^\^?/.*/i?$!) {
+			push(@names, $arg);
+		}
+		# This RE is for paths. We make "/dev/" optional for convenience.
+		elsif ($arg =~ m!^(\^)?((?:/dev/)?[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+)$!) {
+			my $prepend = $1 ? $1 : '';
+			my $path = $2;
+			$path =~ s!^/dev/!!;
+			push(@paths, "$prepend/dev/$path");
+		}
+		else {
+			print STDERR "Unknown argument $arg\n";
+			exit 1;
+		}
+	}
+
+	my $ret;
+
+	$ret->{name} = \@names if @names;
+	$ret->{path} = \@paths if @paths;
+
+	return $ret;
+}
+
+sub get_lv_list
+{
+	my @list = sort { $a->get_path() cmp $b->get_path() } @_;
+
+	my $structure = {
+		columns => [
+			{
+				text => 'LV',
+				justify => 'left',
+				value => sub {
+					my $path = $_[0]->get_path();
+					$path =~ s!^/dev/!!;
+					return $path;
+				}
+			},
+			{
+				text => 'Status',
+				header_justify => 'left',
+				value => sub { $_[0]->status()->{active} ? 'active' : 'inactive' }
+			},
+			{
+				text => 'Type',
+				justify => 'left',
+				value => sub {
+					my $type = 'unknown';
+					if (ref($_[0]) eq 'ZHive::Device::Disk::LVM::LV::Thin') {
+						$type = 'LVM Thin';
+					}
+					elsif (ref($_[0]) eq 'ZHive::Device::Disk::LVM::LV') {
+						$type = 'LVM';
+					}
+					elsif (ref($_[0]) eq 'ZHive::Device::Disk::ZVM::Thin') {
+						$type = 'ZVM';
+					}
+
+					return $type;
+				}
+			},
+			{
+				text => 'Size',
+				value => sub { $_[0]->status()->{lv_size} }
+			},
+			{
+				text => 'Data%',
+				value => sub { $_[0]->status()->{data_percent} }
+			},
+			{
+				text => 'Pool',
+				justify => 'left',
+				value => sub {
+					my $pool_name = '';
+					if (ref($_[0]) =~ m!(LVM::LV::Thin|ZVM::Thin)$!) {
+						$pool_name = $_[0]->get_pool->get_name();
+					}
+					return $pool_name;
+				}
+			},
+			{
+				text => 'Origin',
+				justify => 'left',
+				value => sub { $_[0]->status()->{origin} }
+			}
+
+		],
+		list => \@list
+	};
+
+	return ZHive::Listing->new(structure => $structure);
+}
 
 __END__
 
@@ -575,6 +1370,14 @@ Manage ZHive LV objects
 
 Manage ZHive DRBD objects
 
+=head3 gpg
+
+Manage ZHive GPG agent
+
+=head3 luks
+
+Manage ZHive LUKS objects
+
 
 =head1 zv-pool
 
@@ -584,35 +1387,101 @@ zv pool [command] ...
 
 =head2 DESCRIPTION
 
-Manage pool objects. For additional information about any of the below
+Manage thinpool objects. For additional information about any of the below
 commands, call help on them (e.g. `zv pool add --help`)
 
 =head2 COMMANDS
 
 =head3 add
 
-Add a pool
+Add a thinpool
 
 =head3 delete
 
-Delete a pool
+Delete a thinpool
 
 =head3 list
 
-List pool objects
+List thinpools
+
+=head3 activate
+
+Activate thinpools
+
+=head3 deactivate
+
+Deactivate thinpools
+
+=head3 cleanup
+
+Delete thin volumes to hit data and metadata usage thresholds
+
+=head3 resize
+
+Resize the data and/or metadata of thinpools
 
 
 =head1 zv-pool-add
 
+=head2 SYNOPSIS
+
+zv pool add [options] volgroup [/path/to/pv1, [...]]
+
+=head2 DESCRIPTION
+
+Add a thinpool to the system
+
+=head2 ARGUMENTS
+
+volgroup [/path/to/pv1, [...]]
+
+=head2 OPTIONS
+
+=head3 Required:
+
+  --type|-t     <type>   Type of thinpool to add. Can be zvm or lvm.
+  --poolname|-n <name>   Specify the name of the thinpool.
+  --poolsize|-L <size>   Specify the size of the thinpool.
+
+=head3 Optional:
+
+  --metasize|-m <size>   Specify the metadata size. Default is 1.1 *
+                           $pool_size_t gigabytes where $pool_size_t
+                           is the size of the pool in terabytes.
+  --chunksize|-c <size>  Specify the chunksize for the thinpool.
+                           Default is 64k.
+  --meta-pv|M <path>     Specify the physical volume on which to put
+                           the thinpool's metadata.
+
+  --help|-h              Print this help menu.
+  --debug|-D             Add additional debugging information for errors.
 
 =head1 zv-pool-delete
 
+=head2 SYNOPSIS
+
+zv pool delete [options] /path/to/pool
+
+=head2 DESCRIPTION
+
+Delete a thinpool.
+
+=head2 ARGUMENTS
+
+/path/to/pool
+
+=head2 OPTIONS
+
+  --force|-f    Delete the specified pool without promping.
+
+  --help|-h     Print this help menu.
+  --debug|-D    Add additional debugging information for errors.
 
 =head1 zv-pool-list
 
 =head2 SYNOPSIS
 
-zv pool list [options] (thinpool|/regex/|@thinpool_group) [...]
+zv pool list [options] (name|/regex/|@group|path) [...]
 
 =head2 DESCRIPTION
 
@@ -623,28 +1492,129 @@ getting usage, pass '' as one of the arguments.
 
 =head2 ARGUMENTS
 
-(thinpool|/regex/|@thinpool_group) [...]
+(name|/regex/|@group|path) [...]
 
-Arguments can be listed as thinpool names or thinpool groups
-(@thinpool_group). @all implicitly lists all thinpools. You can negate
-an argument with '^' preceding the name or group. All groups are
-defined here:
-/var/lib/zhive/shared/groups
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
 
 =head2 OPTIONS
 
-=head3 Optional:
+  --type|-t <type>  Type of pool to return. Options are LVM and ZVM.
+  --vg|-g   <vg>    List all pools in <vg>. if zvm is specifed, ZVM pools are listed
+                      as well.
 
-  --vg|-g <vg>  List all pools in the VG <vg>. This implicitly returns no
-                ZVM thinpools since VGs are not applicable to ZVM.
+  --json            List all pools as json. Mutually exclusive with --summary
+  --summary|-s      List non-dated snapshots in pool(s). Mutually exclusive with --json
+  --quiet|-q        Omits output
 
-  --json        List all pools as json.
-  --summary|-s  List non-dated snapshots in pool(s). Does not work with --json.
-  --quiet|-q    Omits output
+  --help|-h         Print this help menu.
+  --debug|-D        Add additional debugging information for errors.
 
-  --help|-h     Print this help menu.
 
-  --debug|-D    Add additional debugging information for errors.
+=head1 zv-pool-activate
+
+=head2 SYNOPSIS
+
+zv pool activate (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Activate the specified Thinpool
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-pool-deactivate
+
+=head2 SYNOPSIS
+
+zv pool deactivate (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Deactivate the specified Thinpool
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-pool-cleanup
+
+=head2 SYNOPSIS
+
+zv pool cleanup [options] (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Delete thin snapshots to hit data and metadata usage thresholds.
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --data-threshold|-d <int>  The threshold for percentage of data usage.
+                               Default is 90
+  --meta-threshold|-m <int>  The threshold for percentage of metadata usage.
+                               Default is 90
+  --delay|-e          <int>  The number of seconds between snapshot deletion.
+
+  --help|-h                  Print this help menu.
+  --debug|-D                 Add additional debugging information for errors.
+
+
+=head1 zv-pool-resize
+
+=head2 SYNOPSIS
+
+zv pool resize [options] (name|/regex/|@group|path) [...]
+
+=head2 DESCRPTION
+
+Resize the data and/or metadata volumes for a pool
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --size|-L|-s   [+]<int>[bskmgtpe]
+  --metasize|-m  [+]<int>[bskmg]
+
+  --help|-h      Print this help menu.
+  --debug|-D     Add additional debugging information for errors.
 
 
 =head1 zv-lv
@@ -686,6 +1656,18 @@ Snapshot an LVM or ZVM volume
 
 Revert an LVM or ZVM volume to a snapshot
 
+=head3 rename
+
+Rename an LVM or ZVM volume
+
+=head3 activate
+
+Activate LVM and ZVM volumes
+
+=head3 deactivate
+
+Deactivate LVM and ZVM volumes
+
 
 =head1 zv-lv-add
 
@@ -703,16 +1685,18 @@ name1 [name2 ...]
 
 =head2 OPTIONS
 
-=head3 Required:
-
   --parent|-p <parent>          The path to the parent volume (e.g. a thinpool)
   --size|-s   <size>[BSKMGTPE]  The size of the volume(s). Default is M.
+
+  --help|-h                     Print this help menu.
+  --debug|-D                    Add additional debugging information for errors.
+
 
 =head1 zv-lv-delete
 
 =head2 SYNOPSIS
 
-zv lv delete [options] path1 [path2 ...]
+zv lv delete [options] (name|/regex/|@group|path) [...]
 
 =head2 DESCRIPTION
 
@@ -720,23 +1704,233 @@ Delete LVM and/or ZVM volumes
 
 =head2 ARGUMENTS
 
-path1 [path2 ...]
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
 
 =head2 OPTIONS
 
---force|-f   Skip prompt prior to deletion.
+  --force|-f   Skip prompt prior to deletion.
+
+  --help|-h    Print this help menu.
+  --debug|-D   Add additional debugging information for errors.
+
 
 =head1 zv-lv-list
 
+=head2 SYNOPSIS
+
+zv lv list [options] (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+List LVM and ZVM logical volumes
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --type             <type>  Type of LV to list.
+  --pool|-P          <pool>  Specify the thinpool(s) for which you wish to
+                               list the volumes.
+
+  --snap-name|-n     <name>  List the snapshots for the LV <name>.
+  --snap-tag|-t       <tag>  Tag of snapshots to list.
+  --snap-date|-d     <date>  Date of snapshots to list.
+  --snap-date-min|-m <date>  Minimum date of snapshots to include for list.
+  --snap-date-max|-M <date>  Maximum date of snapshots to include for list.
+  --within|-w     <seconds>  Sets --date-min to <seconds> ago.
+  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
+  --orphans|-o               Only list LVs that are not in a VM snapshot.
+                               This option only lists volumes that are in
+                               the format YYYY-mm-dd_HH-MM-SS_tag_name.
+
+  --quiet|-q                 Suppress output.
+  --json                     Output as JSON.
+
+  --help|-h                  Print this help menu.
+  --debug|-D                 Add additional debugging information for errors.
+
+
 =head1 zv-lv-resize
+
+=head2 SYNOPSIS
+
+zv lv resize [options] /path/to/lv
+
+=head2 DESCRIPTION
+
+Resize a logical volume
+
+=head2 ARGUMENTS
+
+/path/to/lv
+
+=head2 OPTIONS
+
+  --size|-s <size>  Format is [+]<size>[bskmgtpe], default is m.
+
+  --help|-h         Print this help menu.
+  --debug|-D        Add additional debugging information for errors.
+
 
 =head1 zv-lv-snapshot
 
+=head2 SYNOPSIS
+
+zv lv snapshot [options] (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Snapshot logical volumes
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+=head3 Optional:
+
+  --setactivationskip|-k     Skip volume activation.
+  --name|-n <name>           Name of the snapshot.
+  --date|-d <date>           Date for the snapshot.
+  --tag|-t  <tag>            Tag for the snapshot. Default is 'manual'.
+  --quiet|-q                 Suppress output.
+  --list|-l                  List snapshots instead of creating them.
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head3 List Options:
+
+  --name, --date, --tag
+  --snap-date-min|-m <date>  Minimum date of snapshots to include for list.
+  --snap-date-max|-M <date>  Maximum date of snapshots to include for list.
+  --within|-w     <seconds>  Sets --date-min to <seconds> ago.
+  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
+  --orphans|-o               Only list LVs that are not in a VM snapshot.
+                               This option only lists volumes that are in
+                               the format YYYY-mm-dd_HH-MM-SS_tag_name.
+  --json                     Outputs as JSON
+
+
+  Note: The option --name can only be used if a single logical volume is
+  passed and is mutually exclusive with --tag and --date. Default snapshot
+  format is <date>_<tag>_<volume>. The name of the snapshot will be
+  printed upon success unless --quiet|-q or --setactivationskip|-k is
+  specified.
+
+
 =head1 zv-lv-revert
+
+=head2 SYNOPSIS
+
+zv lv revert [options] /path/to/lv
+
+=head2 DESCRIPTION
+
+Revert a logical volume to a previous snapshot
+
+=head2 ARGUMENTS
+
+/path/to/lv
+
+=head2 OPTIONS
+
+  --date|-d  <date>   Specify the date of the snapshot.
+  --tag|-t   <tag>    Specify the tag of the snapshot.
+
+  --help|-h           Print this help menu.
+  --debug|-D          Add additional debugging information for errors.
+  
+=head1 zv-lv-rename
+
+=head2 SYNOPSIS
+
+zv lv rename [options] /path/to/lv
+
+=head2 DESCRIPTION
+
+Rename a logical volume. If name is specified, the new name will be as
+entered. If date and/or tag are specified, the LV will be renamed to
+date_tag_name Where name is the current name. date and tag are mutually
+exclusive with name. The default tag is 'manual' and the default date
+is the current date/time.
+
+=head2 ARGUMENTS
+
+/path/to/lv
+
+=head2 OPTIONS
+
+  --name|-n  <name>   New name for the specified LV.
+  --date|-d  <date>   If name is not specified, date of new name.
+  --tag|-t   <tag>    If name is not specified, tag of new name.
+
+
+=head1 zv-lv-activate
+
+=head2 SYNOPSIS
+
+zv lv activate (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Activate LVM and ZVM volumes
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-lv-deactivate
+
+=head2 SYNOPSIS
+
+zv lv deactivate (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Deactivate LVM and ZVM volumes
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
 
 
 =head1 zv-drbd
-
 
 =head2 SYNOPSIS
 
@@ -780,6 +1974,14 @@ Reconnect disconnected or downed DRBD(s)
 =head3 list
 
 List the DRBDs on the system
+
+=head3 get-vm
+
+Get VM(s) to which a DRBD is attached
+
+=head3 import
+
+Import DRBD(s) from a remote hypervisor
 
 
 =head1 zv-drbd-add
@@ -844,6 +2046,7 @@ See drbd-list(8) for more information about these arguments.
 
   --local-only|-l  Delete locally only.
 
+  --help|-h        Print this help menu.
   --debug|-D       Add additional debugging information for errors.
 
 
@@ -864,10 +2067,9 @@ drbd_name
 
 =head2 OPTIONS
 
-=head3 Optional:
-
   --size|-s <size>  Format is [+]<size>[bskmgtpe], default is m.
 
+  --help|-h         Print this help menu.
   --debug|-D        Add additional debugging information for errors.
 
 
@@ -902,6 +2104,7 @@ See drbd-list(8) for more information about these arguments.
   --remote|-r                      Snapshot remote only.
   --setactivationskip|-k <y|n>     Do (not) activate snapshot.
  
+  --help|-h                        Print this help menu.
   --debug|-D                       Add additional debugging information for errors.
 
 You may also use filter options available in L<drbd-list(8)>.
@@ -947,8 +2150,8 @@ drbd-clone [options] source_drbd [dest_drbd1] [...]
 
 Clone source_drbd into dest_drbdN.
 
-If no destination is specified, you may use --tag and --date to
-automatically name as <date>_<tag>_<src>
+If no destination is specified, you may use --tag and --date to clone
+as <date>_<tag>_<src>
 
 =head2 ARGUMENTS
 
@@ -956,13 +2159,12 @@ source_drbd [dest_drbd1] [...]
 
 =head2 OPTIONS
 
-=head3 Optional:
-
   --no-disconnect                Do not disconnect source_drbd before snapshot.
   --local-only|-l                Only clone locally.
-  --tag|-t  <tag>
-  --date|-d <YY-mm-dd_HH-MM-SS>  Snapshot date (default is `date +%F_%H-%M-%S`)";
+  --tag|-t  <tag>                Snapshot tag. Default is I<clone>.
+  --date|-d <YY-mm-dd_HH-MM-SS>  Snapshot date. Default is current date/time.
 
+  --help|-h                      Print this help menu.
   --debug|-D                     Add additional debugging information.
 
 
@@ -970,7 +2172,7 @@ source_drbd [dest_drbd1] [...]
 
 =head2 SYNOPSIS
 
-drbd-reconnect [options] (drbd|@drbd_group|%vm|%@vm_group) [...]
+drbd-reconnect [options] (name|/regex/|@group|path) [...]
 
 =head2 DESCRIPTION
 
@@ -978,13 +2180,13 @@ Reconnect the specified DRBD(s).
 
 =head2 ARGUMENTS
 
-(drbd|@drbd_group|%vm|%@vm_group) [...]
+(name|/regex/|@group|path) [...]
 
-See L<drbd-list(8)> for more information about these arguments.
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
 
 =head2 OPTIONS
-
-=head3 Optional:
 
   --parallel|-p   [num]  Number of DRBDs to connect in parallel (default: 3).
   --max-tries|-m  [num]  Number of connection attempts to be made before giving
@@ -994,6 +2196,7 @@ See L<drbd-list(8)> for more information about these arguments.
   --timeout|-t    [num]  How long (in seconds) to wait for the peer to connect
                          before giving up (default: 30)
 
+  --help|-h              Print this help menu.
   --debug|-D             Add additional debugging information for errors.
 
 
@@ -1021,8 +2224,6 @@ the name or group. All groups are defined here:
 
 =head2 OPTIONS
 
-=head3 Optional:
-
   --role        <role>    Local Role
   --peer-role   <role>    Peer role
   --peer        <role>    Peer role
@@ -1035,10 +2236,9 @@ the name or group. All groups are defined here:
   --ll-dev      <ll-dev>  Local lower level device
 
   --json                  Outputs as JSON
-  --order|-o              Changes column order
-  --delimiter|-d          Changes column delimiter
   --quiet|-q              Omits output
 
+  --help|-h               Print this help menu.
   --debug|-D              Add additional debugging information for errors.
 
   Valid roles:   Primary, Secondary, Unknown
@@ -1050,6 +2250,208 @@ the name or group. All groups are defined here:
 The above options can also be negated by using '^' (e.g. ^UpToDate). Also
 note that arguments are not case sensitive (i.e. uptodate will match
 UpToDate). This is not true for DRBD names, which matches case sensitively.
+
+
+=head1 zv-drbd-import
+
+=head2 SYNOPSIS
+
+drbd-import [options] (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Import DRBD(s) from a remote hypervisor.
+
+By default drbd-import leaves the peer in a connected state, but locally
+in a disconnected state unless --connect is specified. The most common
+use of drbd-import is after a failed node replacement where all remote
+DRBDs are being imported, so generally you do not want to have them
+connected or it will cause excessive disk IO. See drbd-reconnect.
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+=head2 Required:
+
+  --remote|-r host           The remote host from which to import.
+
+=head2 Optional:
+
+  --local-pool|-p [vg/]pool  Name of the local pool or vg_name/pool_name.
+  --connect                  Connect DRBD(s) locally after import.
+  --no-peer-connect          Do not connect DRBD(s) on peer after import.
+
+  --help|-h                  Print this help menu.
+  --debug|-D                 Add additional debugging information for errors.
+
+
+=head1 zv-gpg
+
+=head2 SYNOPSIS
+
+zv gpg [command] ...
+
+=head2 DESCRIPTION
+
+Manage the GPG agent
+
+=head2 COMMANDS
+
+=head3 unlock
+
+Unlock the GPG agent
+
+=head3 lock
+
+Lock the GPG agent
+
+
+=head1 zv-gpg-unlock
+
+=head2 SYNOPSIS
+
+zv gpg unlock [--force]
+
+=head2 DESCRIPTION
+
+Unlock the GPG agent
+
+=head2 OPTIONS
+
+  --force     Unlock the GPG agent even if Pacemaker is not running.
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-gpg-lock
+
+=head2 SYNOPSIS
+
+zv gpg lock
+
+=head2 DESCRIPTION
+
+Lock the GPG agent
+
+=head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-luks
+
+=head2 SYNOPSIS
+
+zv luks [command] ...
+
+=head2 DESCRIPTION
+
+Manage LUKS volumes
+
+=head2 COMMANDS
+
+=head3 open
+
+Open LUKS volumes
+
+=head3 close
+
+Close LUKS volumes
+
+=head3 format
+
+Format a LUKS volume
+
+=head3 add-pass
+
+Add a password to a LUKS volume
+
+
+=head1 zv-luks-format
+
+=head2 SYNOPSIS
+
+zv luks format [--force] /path/to/disk1 [/path/to/disk2 [...]]
+
+=head2 DESCRIPTION
+
+Unlock the specified volume(s).
+
+=head2 OPTIONS
+
+  --force     Format the volume(s) even if data is detected, or if a
+                LUKS key already exists for a volume of that name.
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-luks-add-pass
+
+=head2 SYNOPSIS
+
+zv luks add-pass /path/to/disk1 password
+
+=head2 DESCRIPTION
+
+Add the specified password to the specified volume.
+
+=head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-luks-open
+
+=head2 SYNOPSIS
+
+zv luks open [options] /path/to/disk1 [/path/to/disk2 [...]]
+
+=head2 DESCRIPTION
+
+Open the specified lower level device(s)
+
+=head2 OPTIONS
+
+  --keyfile|-k /path/to/file        Path to the keyfile to use for the specified
+                                    LUKS volumes. Note that this option can only be
+                                    used if only one ll-dev is specified.
+
+  --remote     IP:/path/to/ll-dev   This option allows you to unlock a LUKS volume
+                                    on a remote server (for example, a backup server).
+                                    Note that this option can only be used if only one
+                                    ll-dev is specified.
+
+  --cryptsetup-opts '--opt1 val1 [--opt2 [...]]' These options are passed directly to cryptsetup.
+
+  --help|-h                         Print this help menu.
+  --debug|-D                        Add additional debugging information for errors.
+
+
+=head1 zv-luks-close
+
+=head2 SYNOPSIS
+
+zv luks close /path/to/disk1 [/path/to/disk2 [...]]
+
+=head2 DESCRIPTION
+
+Close the specified LUKS volumes.
+
+=head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
 
 
 =head1 AUTHOR

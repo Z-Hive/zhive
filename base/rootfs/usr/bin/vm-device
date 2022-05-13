@@ -21,7 +21,7 @@ use warnings;
 
 use ZHive;
 use ZHive::Device;
-use ZHive::VM
+use ZHive::VM;
 
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;

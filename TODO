@@ -321,7 +321,7 @@ ZHive::Device::Disk
 					/etc/cron.d/redmirror-thintools
 			* Rename user 'redmirror' to 'zhive' BEFORE installing
 				* Make sure to update the haclient group to include 'zhive' instead of 'redmirror'
-			* yum install zhive zhive-thintools zhive-testing zhive-luks perl-ZHive
+			* yum install zhive zhive-thintools zhive-testing perl-ZHive
 			* Update CIB
 				* use ocf::redmirror:vm-drbd -> ocf::zhive:vm-drbd
 				* Updated zhive-pcs-events -> path=/usr/libexec/zhive-pcs-alert

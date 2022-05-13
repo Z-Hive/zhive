@@ -21,6 +21,7 @@ use parent 'ZHive::Device::Disk::DM';
 use strict;
 use warnings;
 
+use ZHive;
 use ZHive::Config;
 use ZHive::Common;
 use ZHive::Exception;
@@ -90,6 +91,10 @@ sub new
 		$args{keyfile} = ZHive::Config->paths->gpg->key_dir() . "$args{name}.gpg";
 	}
 
+	if (! -f $args{keyfile}) {
+		throw("No such LUKS volume $args{name}", data => \%args);
+	}
+
 	my $self = $class->SUPER::new(%args);
 
 	$self->get_ll_dev();
@@ -99,58 +104,65 @@ sub new
 
 sub format
 {
-	require JSON;
+	my ($class, @args) = @_;
 
-	my ($class, $ll_dev, %opts) = @_;
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		    $opts = shift(@args);
+	}
+
+	my $ll_dev = shift(@args);
+
+	ZHive::set_gpg_env();
 
 	if (! $ll_dev) {
 		throw("Missing required argument ZHive::Device::Disk object.");
 	}
 	if (! ref($ll_dev)) {
-		throw("'$ll_dev' is not a ZHive::Device::Disk object.");
+		$ll_dev = ZHive::Device::Disk->detect(path => $ll_dev);
 	}
 	if (ref($ll_dev) !~ m!^ZHive::Device::Disk!) {
 		throw("'" . ref($ll_dev) ."' is not a ZHive::Device::Disk object.");
 	}
 
-	$ll_dev->activate();
+	my $ll_dev_is_active = $ll_dev->is_active();
+
+	$ll_dev->activate() if not $ll_dev_is_active;
 
 	my $ll_dev_name = $ll_dev->get_name();
 	my $ll_dev_path = $ll_dev->get_path();
 
 	if (! -b $ll_dev_path) {
-		$ll_dev->deactivate();
+		$ll_dev->deactivate() if not $ll_dev_is_active;
 		throw("$ll_dev_path does not exist, cannot format.");
 	}
 
-	if (! $opts{force}) {
+	if (! $opts->{force}) {
 		my $dev_info = popen(qw/file --special-files --brief --dereference/, $ll_dev_path);
 		chomp($dev_info);
 
 		if ($dev_info ne "data") {
-			$ll_dev->deactivate();
+			$ll_dev->deactivate() if not $ll_dev_is_active;
 			throw("Device $ll_dev_path has content! Refusing to format without specifying force.");
 		}
 	}
 
 	# Build path to key file and verify it doesn't exist unless force is specified
 	my $key_file = ZHive::Config->paths->gpg->key_dir() . "/$ll_dev_name.gpg";
-	if (! $opts{force} && -e $key_file) {
-		$ll_dev->deactivate();
+	if (! $opts->{force} && -e $key_file) {
+		$ll_dev->deactivate() if not $ll_dev_is_active;
 		throw("Key file for $ll_dev_name already exists! Refusing to rewrite without specifying force.");
 	}
 	else {
 		unlink($key_file);
 	}
 
-	my $user = $opts{gpg_user};
+	my $user = $opts->{gpg_user};
 	$user //= ZHive::Config->gpg->default_user();
 	if (! defined($user)) {
-		$ll_dev->deactivate();
-		throw("Could not determine GPG Agent user. Pass gpg_user or define gpg->default_user in zhive.conf.");
+		$ll_dev->deactivate() if not $ll_dev_is_active;
+		throw("Could not determine GPG Agent user. Pass gpg_user or define gpg->default_user in /etc/zhive.conf.");
 	}
-
-	_setup_agent_env();
 
 	my ($out, $err);
 	popen3([ [ qw(dd if=/dev/urandom bs=1024 count=1) ], [ qw(base64 --wrap=0) ],
@@ -159,36 +171,24 @@ sub format
 	my $rc = $?;
 
 	if (($rc >> 8) != 0) {
-		$ll_dev->deactivate();
+		$ll_dev->deactivate() if not $ll_dev_is_active;
 		throw("Failed to generate key for $ll_dev_name: $err");
 	}
 
+	my $available_options = _get_cryptsetup_opts();
 	my $conf_opts = ZHive::Config->luks()->{config_hash};
-	# use_random is a flag, so delete it unless it is set to 1.
-	if (! $conf_opts->{'use_random'}) {
-		delete($conf_opts->{'use_random'});
-	}
 
 	my %format_opts;
 	my @format_opts;
 	foreach my $opt (keys(%$conf_opts)) {
-		# Let %opts override configured options.
-		$format_opts{$opt} = $opts{$opt};
+		# Let $opts override configured options.
+		$format_opts{$opt} = $opts->{$opt};
 		$format_opts{$opt} //= $conf_opts->{$opt};
 
 		if (defined($format_opts{$opt})) {
-			my $o = $opt;
-			# It's easier to use hash keys that have
-			# underscores, but the options use dashes so
-			# convert underscores to dashes.
-			$o =~ s/_/-/g;
+			push(@format_opts, "--$opt");
 
-			push(@format_opts, "--$o");
-
-			# If the option is 'use-random', it is just a
-			# flag and doesn't take an argument, so don't push
-			# the argument onto the options list.
-			if ($o ne 'use-random') {
+			if ($available_options->{$opt}->{type} eq 'variable') {
 				push(@format_opts, $format_opts{$opt});
 			}
 		}
@@ -200,27 +200,34 @@ sub format
 	$rc = $?;
 
 	if (($rc >> 8) != 0) {
-		$ll_dev->deactivate();
+		$ll_dev->deactivate() if not $ll_dev_is_active;
 		throw("Failed to luksFormat $ll_dev_name: $err");
 	}
 
-	my $conf = ZHive::Config->paths->gpg->config_dir() . "$ll_dev_name.json";
-	if (open(my $fh, '>', $conf)) {
-		print $fh JSON::to_json({ ll_dev => $ll_dev_path }, { pretty => 1 });
-		close($fh);
-	}
-	else {
-		$ll_dev->deactivate();
-		throw("Failed to write to configuration file $conf: $!");
+	if (! _write_conf($ll_dev_path)) {
+		$ll_dev->deactivate() if not $ll_dev_is_active;
+		throw("Failed to write to configuration file.");
 	}
 
-	$ll_dev->deactivate();
+	$ll_dev->deactivate() if not $ll_dev_is_active;
 	return $class->new(path => "/dev/mapper/$ll_dev_name-luks");
 }
 
 sub add_password
 {
 	my ($self, $password) = @_;
+
+	my $ll_dev = $self->get_ll_dev();
+	my $ll_dev_is_active = $ll_dev->is_active();
+	if (! $ll_dev_is_active) {
+		$ll_dev->activate();
+
+		my $tries = 0;
+		while (! -d $ll_dev->get_path() && $tries < 5) {
+			$tries++;
+			select(undef, undef, undef, .1);
+		}
+	}
 
 	pipe(my $r, my $w);
 	my $pid = fork();
@@ -234,12 +241,14 @@ sub add_password
 
 	my ($out, $err);
 	popen3([ [ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
-			[ qw/cryptsetup luksAddKey --key-file -/, $self->get_ll_dev()->get_path(), $r ] ],
+			[ qw/cryptsetup luksAddKey --key-file -/, $ll_dev->get_path(), $r ] ],
 		undef, \$out, \$err);
 	my $rc = $?;
 
 	waitpid($pid, 0);
 	close($r);
+
+	$ll_dev->deactivate() if not $ll_dev_is_active;
 
 	if (($rc >> 8) != 0) {
 		$out //= '';
@@ -252,7 +261,7 @@ sub add_password
 
 sub activate
 {
-	my $self = shift;
+	my ($self, %opts) = @_;
 
 	if (-b $self->get_path()) {
 		return 1;
@@ -262,37 +271,71 @@ sub activate
 		throw("Keyfile '$self->{keyfile}' does not exist!");
 	}
 
-	my $ll_dev = $self->get_ll_dev();
-	if (! $ll_dev) {
-		$self->throw("Failed to get lower level device.");
-	}
-	$ll_dev->activate();
-
-	_setup_agent_env();
-
-	my @options;
-	my $help_out;
-	popen3([ qw/cryptsetup --help/ ], undef, \$help_out, undef);
-
-	foreach my $opt ('--allow-discards', '--perf-same_cpu_crypt', '--perf-submit_from_crypt_cpus') {
-		if (index($help_out, $opt) != -1) {
-			push(@options, $opt);
+	my $remote = delete($opts{remote});
+	my ($remote_ip, $remote_path);
+	if ($remote) {
+		($remote_ip, $remote_path) = split(':', $remote);
+		if (! $remote_ip || ! $remote_path) {
+			$self->throw("remote was specified, but option is not in the format remote_ip:remote_path");
 		}
 	}
 
-	my $ll_dev_path = $ll_dev->get_path();
+	my $ll_dev;
+	
+	if (! $remote) {
+		$ll_dev = $self->get_ll_dev();
+		if (! $ll_dev) {
+			$self->throw("Failed to get lower level device.");
+		}
+		$ll_dev->activate();
+	}
+
+	ZHive::set_gpg_env();
+
+	my $available_options = _get_cryptsetup_opts();
+	my %default_options = (
+		'allow-discards' => 1,
+		'perf-same_cpu_crypt' => 1,
+		'perf-submit_from_crypt_cpus' => 1
+	);
+
+	# If no options are passed, use default options.
+	if (! keys(%opts)) {
+		%opts = %default_options;
+	}
+
+	my @options;
+	foreach my $opt (keys(%opts)) {
+		if (! $available_options->{$opt}) {
+			$self->throw("Unknown option $opt. See `cryptsetup --help` for available options.");
+		}
+
+		push(@options, "--$opt");
+		if ($available_options->{$opt}->{type} eq 'variable') {
+			push(@options, $opts{$opt});
+		}
+	}
+
+	my $path;
+	if ($remote_path) {
+		$path = $remote_path;
+	}
+	else {
+		$path = $ll_dev->get_path();
+	}
 
 	my ($out, $err);
 	popen3([
 			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
-			[ qw/cryptsetup luksOpen/, @options, $ll_dev_path, $self->get_mapper_name(),
+			[ $remote_ip ? ('ssh', $remote_ip) : (),
+				qw/cryptsetup luksOpen/, @options, $path, $self->get_mapper_name(),
 				qw/--key-file -/ ]
 		],
 		undef, \$out, \$err);
 
 	my $rc = $?;
 	if (($rc >> 8) != 0) {
-		$self->throw("Failed to unlock $ll_dev_path: $err");
+		$self->throw("Failed to unlock $path: $err");
 	}
 
 	return 1;
@@ -346,17 +389,38 @@ sub snapshot
 {
 	my ($self, %opts) = @_;
 
+	my $ll_dev = $self->get_ll_dev();
+	my $snapshot = $ll_dev->snapshot(%opts);
+
 	if ($opts{clone}) {
-		my $path = ZHive::Config->paths->gpg->key_dir();
-		my $src = "$path/" . $self->get_name() . ".gpg";
-		my $dst = "$path/$opts{name}.gpg";
-		if (! copy($src, $dst)) {
-			$self->throw("Failed to copy GPG key: $!", data => { source => "$src", dest => "$dst" });
+		my $dst_keyfile = ZHive::Config->paths->gpg->key_dir() . $snapshot->get_name() . '.gpg';
+		if (-e $dst_keyfile) {
+			$self->throw("The destination keyfile already exists, refusing to clone.");
 		}
+
+		copy($self->{keyfile}, $dst_keyfile);
+		_write_conf($snapshot->get_path());
 	}
 
+	return $snapshot;
+}
+
+sub delete
+{
+	my $self = shift;
+
+	$self->deactivate();
+
 	my $ll_dev = $self->get_ll_dev();
-	return $ll_dev->snapshot(%opts);
+	my $ll_dev_name = $ll_dev->get_name();
+
+	unlink($self->{keyfile});
+	my $json_file = ZHive::Config->paths->gpg->config_dir() . "$ll_dev_name.json";
+	if (-e $json_file) {
+		unlink($json_file);
+	}
+
+	return $ll_dev->delete();
 }
 
 sub get_mapper_name
@@ -420,26 +484,74 @@ sub post_detach
 	return $self->deactivate() && $ll_dev->post_detach();
 }
 
-sub _setup_agent_env
+sub _write_conf
 {
-	my $daemon_file = ZHive::Config->gpg->daemon_file();
+	require JSON;
 
-	if (! -e $daemon_file) {
-		throw("No daemon file found. Is the GPG agent running?");
-	}
+	my $ll_dev_path = shift;
 
-	my $daemon_info;
-	if (open(my $fh, '<', $daemon_file)) {
-		$daemon_info = <$fh>;
+	my $ll_dev_name = $ll_dev_path;
+	$ll_dev_name =~ s!^.+/!!g;
+
+	my $conf = ZHive::Config->paths->gpg->config_dir() . "$ll_dev_name.json";
+	if (open(my $fh, '>', $conf)) {
+		print $fh JSON::to_json({ ll_dev => $ll_dev_path }, { pretty => 1 });
 		close($fh);
 
-		if (defined($daemon_file) && $daemon_info =~ m!(GPG_AGENT_INFO)=([^;]+);!) {
-			$ENV{$1} = $2;
-		}
-		else {
-			throw("Failed to get GPG_AGENT_INFO");
+		return 1;
+	}
+
+	return 0;
+}
+
+sub _get_cryptsetup_opts
+{
+	my ($out, $err);
+	popen3([ qw(cryptsetup --help) ], undef, \$out, \$err);
+	chomp($out);
+
+	my %opts;
+
+	my @lines = split("\n", $out);
+	foreach my $line (@lines) {
+		if ($line =~ m!\s+(?:-(\w), )?--([\w_-]+)=?(\w+)?!) {
+			my ($alt, $opt, $val) = ($1, $2, $3);
+
+			# Skip options that are not useful for cryptsetup
+			next if $opt eq 'help';
+			next if $opt eq 'usage';
+			next if $opt eq 'version';
+
+			if ($val) {
+				$opts{$opt} = {
+					type => 'variable',
+					value => $val,
+					alt => $alt
+				};
+				if ($alt) {
+					$opts{$alt} = {
+						type => 'variable',
+						value => $val,
+						alt => $opt
+					};
+				}
+			}
+			else {
+				$opts{$opt} = {
+					type => 'flag',
+					alt => $alt
+				};
+				if ($alt) {
+					$opts{$alt} = {
+						type => 'flag',
+						alt => $opt
+					};
+				}
+			}
 		}
 	}
+
+	return \%opts;
 }
 
 1;
@@ -531,6 +643,12 @@ lower level device. Defaults to 0.
 
 Other options will vary depending on what lower level device you are
 working with. See perldoc for ZHive::Device::Disk::*
+
+
+=item $luks->delete();
+
+Delete $luks and any associated key and configuration files. This will
+also delete its lower level device.
 
 
 =item my $mapper_name = $luks->get_mapper_name();

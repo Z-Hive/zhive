@@ -375,11 +375,15 @@ sub start
 		return OCF::ERR_GENERIC;
 	}
 
-	if (! $vm->activate_disks()) {
+	try {
+		$vm->activate_disks()
+	};
+	catch {
 		$ocf->exit_reason("Failed to activate disks.");
+		$ocf->log(OCF::ERR, $@->{message});
 		$vm->deactivate_disks();
 		return OCF::ERR_GENERIC;
-	}
+	};
 
 	__start();
 

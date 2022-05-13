@@ -60,6 +60,10 @@ sub list
 
 	my %filters = @args;
 
+	if ($opts->{type} && lc($opts->{type}) ne 'lvm') {
+		return ();
+	}
+
 	if (defined($filters{path})) {
 		# For some reason, lv_path is empty in the JSON returned
 		# by LVS, so we need to convert to lv_full_name instead.
@@ -73,7 +77,7 @@ sub list
 
 	my $base_groupdir = ZHive::Config->paths->groups() . '/thinpool';
 	my %fields = map { $_ => 1 }
-		(qw(lv_name vg_name data_percent metadata_percent lv_size lv_metadata_size));
+		(qw(lv_name vg_name data_percent metadata_percent lv_size lv_metadata_size lv_attr));
 	my @select = ('lv_layout=pool');
 
 	if ($filters{name}) {
@@ -112,8 +116,11 @@ sub list
 
 	my @ret;
 	foreach my $hash (option_filter($h, (values(%$lvs)))) {
+		my $name = $hash->{lv_name};
 		my $pool = ZHive::Device::Disk::LVM::LV::Thinpool->new(name => $hash->{lv_name}, vg => $hash->{vg_name});
-		$pool->{_status} = $lvs->{$pool->get_name()};
+		my @attrs = split('', $lvs->{$name}->{lv_attr});
+		$lvs->{$name}->{active} = $attrs[4] eq 'a' ? 1 : 0;
+		$pool->{_status} = $lvs->{$name};
 		push(@ret, $pool);
 	}
 

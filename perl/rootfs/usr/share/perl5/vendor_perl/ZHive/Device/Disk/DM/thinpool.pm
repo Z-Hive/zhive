@@ -19,6 +19,7 @@ package ZHive::Device::Disk::DM::thinpool;
 use parent 'ZHive::Device::Disk::DM';
 
 use ZHive::Common;
+use ZHive::Exception;
 
 use strict;
 use warnings;
@@ -67,13 +68,13 @@ sub new
 		my ($major, $minor, $mapper_name);
 		($major, $minor) = split(':', $table[0]->[3]);
 		$mapper_name = ZHive::Device::Disk::DM::get_mapper_name($major, $minor);
-		$args{meta_vol}       = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
+		$args{meta_vol} = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
 
 		($major, $minor) = split(':', $table[0]->[4]);
 		$mapper_name = ZHive::Device::Disk::DM::get_mapper_name($major, $minor);
-		$args{data_vol}       = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
+		$args{data_vol} = ZHive::Device::Disk::DM->new(path => "/dev/mapper/$mapper_name");
 
-		$args{blocksize}      = $table[0]->[5];
+		$args{blocksize} = $table[0]->[5];
 		$args{low_water_mark} = $table[0]->[6];
 		if ($table[0]->[7] > 0) {
 			for (my $i = 8; $i < 8 + $table[0]->[7]; $i++) {
@@ -514,7 +515,10 @@ Returns the data volume for $thinpool as a L<ZHive::Device::Disk::DM> device
 
 =item my $blocksize = $thinpool->get_blocksize();
 
-Returns the blocksize of $thinpool
+Returns the blocksize of $thinpool. LVM calls this chunksize, but it is
+documented as blocksize in the kernel documentation thin-provisioning.txt.
+This is the allocation size of a single chunk mapped by the DM::thin
+metadata.
 
 
 =item my $low_water_mark = $thinpool->get_low_water_mark();

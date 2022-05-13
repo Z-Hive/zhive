@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 4;
+use Test::Simple tests => 5;
 use File::Temp qw/tempfile/;
 
 use ZHive;
@@ -24,5 +24,7 @@ my %hv_list_opts = (
 );
 
 ok($z = ZHive->new(), "new");
-ok($z->_map_drbd_to_pcs(), "_map_drbd_to_pcs");
-ok($z->get_pool(), "get_pool");
+#ok($z->_map_drbd_to_pcs(), "_map_drbd_to_pcs"());
+ok($z->get_pool(), "get_pool()");
+ok($z->lv_list(), "lv_list()");
+ok($z->libvirt(), "libvirt()");

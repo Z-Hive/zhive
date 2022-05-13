@@ -1,0 +1,80 @@
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of ZHive.
+#
+# ZHive is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# ZHive is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use ZHive::Config;
+
+use IO::Socket::UNIX;
+
+open(my $fh, '>>', '/tmp/t.log');
+
+$|++;
+
+print "OK Your orders please\n";
+
+open(STDERR, '>>', '/tmp/t2.log');
+
+my %opts;
+my $sock;
+while (my $line = <STDIN>) {
+	my $response = '';
+	chomp($line);
+	print $fh "$line\n";
+	if ($line =~ m!^OPTION ([^=]+)=(.*)$!) {
+		$opts{$1} = $2;
+
+		if ($1 eq 'ttyname') {
+			my $tty = $opts{ttyname};
+			$tty =~ tr!/!-!;
+
+			my $socket //= ZHive::Config->paths->varrun() . "/pinentry-$tty";
+			$sock //= IO::Socket::UNIX->new(
+				Type => SOCK_STREAM(),
+				Peer => $socket
+			);
+			
+			if (!$sock) { print $fh "Failed to open $socket: $!"; }
+		}
+	}
+	elsif ($line eq 'GETINFO pid') {
+		$response = "D $$\n";
+	}
+	elsif ($line eq 'GETPIN') {
+
+		my $pin = <$sock>;
+		chomp($pin);
+
+		$response = "D $pin\n";
+	}
+	elsif ($line =~ m!^SETERROR (.*)$!) {
+		if (! $sock) {
+			print $fh "Socket is closed\n";
+		}
+		else {
+			print $sock "$1\n";
+		}
+	}
+
+	$response .= "OK";
+	print "$response\n";
+	print $fh "$response\n";
+}
+
+close($fh);

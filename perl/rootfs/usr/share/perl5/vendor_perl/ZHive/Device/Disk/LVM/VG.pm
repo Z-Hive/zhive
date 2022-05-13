@@ -70,7 +70,7 @@ sub lvcreate
 			'--name', $args{name},
 			'--size', $args{size},
 			$self->{name},
-			$args{pvs} ? map { $_->get_path() } @{ $args{pvs} } : (),
+			$args{pvs} ? map { ref($_) ? $_->get_path() : $_ } @{ $args{pvs} } : (),
 		],
 		undef, \$txt, \$txt
 	);
@@ -83,31 +83,6 @@ sub lvcreate
 	delete($args{pvs});
 
 	return ZHive::Device::Disk::LVM::LV->new(%args, vg => $self);
-}
-
-sub pool_add
-{
-	my ($self, %args) = @_;
-
-	my @meta_pvs;
-	if ($args{meta_pv}) {
-		push(@meta_pvs, $args{meta_pv});
-	}
-	else {
-		@meta_pvs = @{ $args{pvs} };
-	}
-
-	my $data_lv = $self->lvcreate(size => $args{poolsize}, name => $args{poolname}, pvs => $args{pvs});
-	my $meta_lv = $self->lvcreate(size => $args{metasize}, name => "$args{poolname}_meta", pvs => \@meta_pvs);
-
-	$data_lv->lvconvert({
-			type => 'thin-pool',
-			poolmetadata => $meta_lv,
-			chunksize => $args{chunksize}
-		}
-	);
-
-	return ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $self, name => $args{poolname});
 }
 
 sub delete
@@ -306,44 +281,6 @@ Size of the logcal volume
 
 An arrayref of L<ZHive::Device::Disk::LVM::PV> objects to put the
 LV extents on
-
-=back
-
-
-=item my $thinpool = $vg->pool_add(%args);
-
-Create a thinpool on $vg. Returns a
-L<ZHive::Device::Disk::LVM::LV::Thinpool> object
-
-Aguments:
-
-=over 4
-
-=item B<poolname> I<name>
-
-Name of the thinpool
-
-=item B<poolsize> I<size>[m|UNIT]
-
-Size of the thinpool
-
-=item B<metasize> I<size>[m|UNIT]
-
-Size of the metadata
-
-=item B<chunksize> I<size>[k|UNIT]
-
-Chunksize of the thinpool
-
-=item B<pvs> I<$arrayref>
-
-Array ref of L<ZHive::Device::Disk::LVM::PV> objects to use for
-the thinpool
-
-=item B<meta_pv> I<$arrayref>
-
-Array ref of L<ZHive::Device::Disk::LVM::PV> objects to use for the meta
-volume. Defaults to B<pvs>
 
 =back
 

@@ -90,6 +90,32 @@ sub snapshot
 	return $newlv;
 }
 
+sub revert
+{
+	my ($self, %opts) = @_;
+
+	my $backup_date = delete($opts{backup_date}) // ZHive::Date->new();
+	my $backup_tag = delete($opts{backup_tag}) // 'reverted';
+
+	if ($opts{snap_date} && ! ref($opts{snap_date})) {
+		$opts{snap_date} = ZHive::Date->new(date => $opts{snap_date});
+	}
+
+	my $snapshot = $self->get_snapshots(%opts);
+	if (! $snapshot) {
+		$self->throw("Could not find a snapshot from the provided options.", data => \%opts);
+	}
+
+	my $name = $self->get_name();
+	$self->rename(date => $backup_date, tag => $backup_tag);
+	$self->deactivate();
+
+	my $lv = $snapshot->snapshot(setactivationskip => 'n', name => $name);
+	$lv->activate();
+
+	return $lv;
+}
+
 sub get_dev_id
 {
 	my ($self, $vgbackup) = @_;
@@ -167,12 +193,42 @@ Flag LVM to skip activation of the snapshot. Defaults to C<n>
 
 See L<lvcreate(8)> for more options
 
+
+=item my $lv = $thin->revert(%opts);
+
+Revert $thin to a previous snapshot
+
+Options:
+
+=over 4
+
+=item B<snap_date> I<date>
+
+The date of the snapshot from which to revert.
+
+=item B<snap_tag> I<tag>
+
+The tag of the snapshot from which to revert.
+
+=item B<backup_date> I<date>
+
+The date of the backup snapshot to create. Default is the current date
+and time.
+
+=item B<backup_tag> I<tag>
+
+The tag of the backup snapshot to create. Default is 'reverted'.
+
+=back
+
+
 =item my $dev_id = $thin->get_dev_id($vgbackup);
 
 Returns DM device ID from vgcfgbackup for $thin. You can optionally
 pass it $vgbackup if you already have a vgbackup_hash. See
 get_vgbackup_hash() in L<ZHive::Device::Disk::LVM::VG> for more
 information
+
 
 =item my @snapshots = $thin->get_snapshots(%filters);
 

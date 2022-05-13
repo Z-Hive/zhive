@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 42;
+use Test::Simple tests => 46;
 use File::Temp qw/tempfile/;
 
 use ZHive;
@@ -16,6 +16,22 @@ use Sys::Hostname;
 use Data::Dumper;
 
 $ZHive::Exception::DEBUG = 9;
+
+# add_res() is tested via $z->drbd_add()
+# new() is tested via add_res()
+# primary() is tested via activate
+# secondary() is tested via deactivate
+# get_drbd_by_name() is tested via $z->drbd_add()
+# get_drbd_hash() is tested via sh_status()
+# sh_status() is tested via status()
+# get_next_minor() is tested via add_res()
+# get_next_port() is tested via add_res()
+# get_xml_hash() is tested via get_drbd_hash()
+# init() is tested via $z->drbd_add()
+# is_connected() is tested by $z->drbd_import()
+# pre_attach() and post_detach() are tested by vm
+# ll_dev_snapshot() is tested by $z->drbd_ll_dev_snapshot()
+# delete() is tested by $z->drbd_delete()
 
 my ($fh, $randname) = tempfile();
 close($fh);
@@ -32,10 +48,13 @@ my %list_filters = (
 	role => ['Secondary']
 );
 
+ok(ZHive::Device::Disk::DRBD::get_common_hash(), "ZHive::Device::Disk::DRBD::get_common_hash");
 ok($z->drbd_add({ size => '100m' }, $randname), "drbd_add");
 ok($drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($randname), "get_drbd_by_name");
 ok(my @vols = ZHive::Device::Disk::DRBD->list(%list_filters), "list");
 ok($drbd->get_name(), "get_name");
+ok($drbd->get_ko_count(), "get_ko_count");
+#ok($z->drbd_get_vms($drbd), "drbd_get_vms");
 ok($drbd->down(), "down");
 ok($drbd->up_noconnect(), "up_noconnect");
 ok($drbd->down(), "down");
@@ -45,8 +64,12 @@ ok($drbd->attach(), "attach");
 ok($drbd->disconnect(), "disconnect");
 ok($drbd->connect('discard-my-data' => 'yes'), "connect ('discard-my-data' => 'yes')");
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
-ok($drbd->primary(), "primary");
-ok($drbd->secondary(), "secondary");
+$drbd->disconnect();
+ok(ZHive::Device::Disk::DRBD->reconnect($drbd->get_name()), "reconnect");
+$drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate');
+ok($drbd->activate(), "activate/primary");
+ok($drbd->is_active(), "is_active()");
+ok($drbd->deactivate(), "deactivate/secondary");
 ok($drbd->resize("+10m"), "resize (+10m)");
 ok($drbd->cstate(), "cstate");
 ok($drbd->dstate(), "dstate");
@@ -59,7 +82,7 @@ ok($drbd->get_hosts(), "get_hosts");
 ok($drbd->get_remote_hosts(), "get_remote_hosts");
 ok($drbd->ll_dev_is_active(), "ll_dev_is_active");
 ok($drbd->ll_dev_exists(), "ll_dev_exists");
-ok($drbd->ll_dev_snapshot(date => $revert_date), "ll_dev_snapshot");
+ok($z->drbd_ll_dev_snapshot({ date => $revert_date }, $drbd), "drbd_ll_dev_snapshot");
 ok($z->drbd_revert({ date => $revert_date, tag => 'manual' }, $drbd), "drbd_revert");
 ok($snap = $drbd->snapshot(), "snapshot");
 ok($drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate'), "waitfor (disk => 'UpToDate', pdsk => 'UpToDate')");
@@ -82,7 +105,7 @@ sleep 1;
 $drbd->disconnect();
 ok($drbd->new_current_uuid(), "new_current_uuid");
 ok(ZHive::Device::Disk::DRBD::sh_status(), "ZHive::Device::Disk::DRBD::sh_status");
-ok($drbd->delete(), "delete");
+ok($z->drbd_delete($drbd), "delete");
 ok($clone->delete(), "delete (clone)");
 # TODO: Use lvs to find the snapshot by drbd name and clean up LVs
 

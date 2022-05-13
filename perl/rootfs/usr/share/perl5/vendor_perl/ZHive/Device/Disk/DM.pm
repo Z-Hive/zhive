@@ -113,7 +113,10 @@ sub get_mapper_name
 {
 	my @args = @_;
 
-	if (ref($args[0]) eq __PACKAGE__) {
+	# if $args[0] does not start with ZHive::Device::Disk::DM, we
+	# are not a DM object, so whatever object it is needs to have
+	# implemented its own get_mapper_name.
+	if (index(ref($args[0]), __PACKAGE__) == 0) {
 		my $self = shift(@args);
 		return $self->get_name();
 	}

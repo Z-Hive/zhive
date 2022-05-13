@@ -1,7 +1,7 @@
 #!/bin/bash
 
 SSH_HOST="hvtest2"
-PACKAGES="zhive:base zhive-thintools:thintools zhive-luks:luks zhive-testing:testing perl-ZHive:perl"
+PACKAGES="zhive:base zhive-thintools:thintools zhive-testing:testing perl-ZHive:perl"
 BASEDIR=$(pwd)
 
 cd $BASEDIR

@@ -86,6 +86,9 @@ sub new
 
 	$args{major} = 147;
 
+	# get_drbd_hash is a convenient way to make sure the DRBD exists
+	get_drbd_hash($name);
+
 	$class->SUPER::new(%args, path => "/dev/drbd/by-res/$name");
 }
 
@@ -495,7 +498,11 @@ sub reconnect
 				)
 	};
 
-	open(my $event, "drbdsetup events |");
+	my $event;
+	if (! open($event, "drbdsetup events |")) {
+		throw("Failed to open DRBD events");
+	}
+
 	my $s = IO::Select->new();
 	$s->add($event);
 
@@ -506,7 +513,16 @@ sub reconnect
 		last if (!@drbds);
 
 		while ($s->can_read(0)) {
-			<$event>;
+			my $line = <$event>;
+			# Make sure the events filehandle is open, and re-open and re-add it if it is not.
+			if (! defined($line)) {
+				$s->remove($event);
+				$event = undef;
+				if (! open($event, "drbdsetup events |")) {
+					throw("Failed to open DRBD events");
+				}
+				$s->add($event);
+			}
 		}
 
 		foreach my $drbd (@drbds) {
@@ -785,6 +801,18 @@ sub new_current_uuid
 
 	_drbdadm('--clear-bitmap', 'new-current-uuid', $self->{name});
 	return 1;
+}
+
+sub is_active
+{
+	my $self = shift;
+
+	my $h = $self->status();
+	if ($h->{role} eq 'Primary') {
+		return 1;
+	}
+
+	return 0;
 }
 
 sub ll_dev_is_active
@@ -1108,7 +1136,18 @@ sub snapshot
 	my $host_devices = $self->ll_dev_snapshot(%opts);
 
 	if ($opts{clone}) {
-		return __PACKAGE__->add_res(name => $name, hosts => $host_devices);
+		my $clone = __PACKAGE__->add_res(name => $name, hosts => $host_devices);
+		foreach my $hv (keys(%$host_devices)) {
+			if ($hv eq hostname()) {
+				$clone->up();
+			}
+			else {
+				my $req = ZHive::API::Request->new(host => $hv);
+				my $clone_remote = $req->add($clone);
+				$clone_remote->up();
+				async_send_requests($req);
+			}
+		}
 	}
 
 	return $host_devices ? 1 : 0;
@@ -1654,6 +1693,12 @@ connects $drbd
 =item $drbd->new_current_uuid();
 
 Generate a new currend UUID. See L<drbdsetup> for details.
+
+
+=item $state = $drbd->is_active();
+
+Returns 1 if $drbd is primary on the host where the check is run from,
+otherwise returns 0.
 
 
 =item $state = $drbd->ll_dev_is_active();

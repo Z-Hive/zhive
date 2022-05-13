@@ -132,6 +132,15 @@ sub up
 	return 1;
 }
 
+sub delete
+{
+	my $self = shift;
+
+	unlink($self->{file});
+
+	return 1;
+}
+
 ################################################################################
 ### Overloaded Methods #########################################################
 ################################################################################
@@ -193,5 +202,9 @@ Decrement the semaphore by one
 =item $s->up();
 
 Increment the semaphore by one
+
+=item $s->delete();
+
+Delete the semaphore
 
 =back

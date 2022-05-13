@@ -1,5 +1,4 @@
 ./create-rpm zhive el7
-./create-rpm zhive-luks el7
 ./create-rpm zhive-thintools el7
 ./create-rpm zhive-testing
 ./create-rpm zhive-perl

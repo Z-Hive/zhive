@@ -60,13 +60,14 @@ our $global_config = {
 	gpg => {
 		default_user			=> '',
 		daemon_file				=> '/var/run/zhive/gpg.sh',
+		pinentry				=> '/usr/bin/pinentry-zhive'
 	},
 	luks => {
 		hash					=> undef,
 		cipher					=> undef,
-		key_size				=> undef,
-		iter_time				=> 10, # (2^128) / 10 seconds is still a long time
-		use_random				=> 0,
+		'key-size'				=> undef,
+		'iter-time'				=> 10, # (2^128) / 10 seconds is still a long time
+		'use-random'			=> 0,
 	},
 	corosync => {
 		authkey					=> '/etc/corosync/authkey',
@@ -411,13 +412,14 @@ that JSON requires escaping '\' as '\\'):
 	gpg => {
 		default_user			=> '',
 		daemon_file				=> '/var/run/zhive/gpg.sh',
+		pinentry				=> '/usr/bin/pinentry-zhive'
 	},
 	luks => {
 		hash					=> undef,
 		cipher					=> undef,
-		key_size				=> undef,
-		iter_time				=> 10, # (2^128) / 10 seconds is still a long time
-		use_random				=> 0,
+		'key-size'				=> undef,
+		'iter-time'				=> 10, # (2^128) / 10 seconds is still a long time
+		'use-random'			=> 0,
 	},
 	corosync => {
 		authkey					=> '/etc/corosync/authkey',
@@ -504,7 +506,7 @@ that JSON requires escaping '\' as '\\'):
 		FREE_SWAP_DIVISOR		=> 3,
 		CONCURRENT_MIGRATIONS	=> 4,
 	}
-};
+}
 
 =end text
 

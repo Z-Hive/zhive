@@ -222,9 +222,7 @@ sub deactivate
 {
 	my ($self, %opts) = @_;
 
-	return 1 if ! $self->is_active();
-
-	$self->SUPER::deactivate();
+	$self->SUPER::deactivate() if $self->is_active();
 
 	if (! $opts{skip_update}) {
 		my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -331,8 +329,6 @@ sub rename
 
 	if ($self->is_active()) {
 		ZHive::Device::Disk::DM::_dmsetup('rename', "zvm-$orig_name", "zvm-$new_name");
-		unlink("/dev/zvm/$orig_name");
-		symlink("/dev/mapper/zvm-$new_name", "/dev/zvm/$new_name");
 	}
 
 	$self->{name} = $new_name;
@@ -353,16 +349,43 @@ sub snapshot
 	return $pool->lvsnapshot(%args, origin => $self);
 }
 
+sub revert
+{
+	my ($self, %opts) = @_;
+
+	my $backup_date = delete($opts{backup_date}) // ZHive::Date->new();
+	my $backup_tag = delete($opts{backup_tag}) // 'reverted';
+
+	if ($opts{snap_date} && ! ref($opts{snap_date})) {
+		$opts{snap_date} = ZHive::Date->new(date => $opts{snap_date});
+	}
+
+	my $snapshot = $self->get_snapshots(%opts);
+	if (! $snapshot) {
+		$self->throw("Could not find a snapshot from the provided options.", data => \%opts);
+	}
+
+	my $name = $self->get_name();
+
+	$self->deactivate();
+
+	system(qw/udevadm settle/);
+
+	$self->rename(date => $backup_date, tag => $backup_tag);
+
+	return $snapshot->snapshot(name => $name);
+}
+
 sub delete
 {
 	my $self = shift;
-
-	$self->deactivate();
 
 	my $pool = $self->get_pool();
 	if (! $pool->is_active()) {
 		$self->throw("Cannot delete $self->{name} when the pool is inactive!");
 	}
+
+	$self->deactivate();
 
 	$pool->delete_thin($self->get_dev_id());
 
@@ -374,7 +397,12 @@ sub delete
 
 sub status
 {
-	my $self = shift;
+	my ($self, %opts) = @_;
+
+	$opts{cache} //= 1;
+	if ($opts{cache} && $self->{_status}) {
+		return $self->{_status};
+	}
 
 	my %status;
 
@@ -382,6 +410,9 @@ sub status
 
 	my $hash = $zvm->get_device($self->get_name());
 
+	my $origin = $self->get_origin();
+
+	$status{origin} = $origin ? $origin->get_name() : '';
 	$status{activate} = $hash->{activate} ? 'true' : 'false';
 
 	try {
@@ -395,11 +426,11 @@ sub status
 			$status{data_percent} = sprintf('%.2f', ($status[3] / $status[4]) * 100);
 		}
 
-		$status{active} = 'true';
+		$status{active} = 1;
 	};
 	catch {
 		undef($@);
-		$status{active} = 'false';
+		$status{active} = 0;
 	};
 
 	$status{lv_size} = eval { convert_from_bytes($self->getsize64()) };
@@ -437,6 +468,28 @@ sub get_dm_name
 	return 'zvm-' . $self->get_name();
 }
 
+sub get_origin
+{
+	my $self = shift;
+
+	my $zvm = ZHive::Device::Disk::ZVM->new();
+
+	my $meta = $zvm->get_device_meta($self->get_name());
+
+	if (! $meta->{origin_id}) {
+		return undef;
+	}
+
+	my $pool = $self->get_pool();
+
+	my $origin = $zvm->get_device_by_segment_args(
+		$pool->get_path(),
+		$meta->{origin_id});
+
+	return undef unless $origin;
+	return ZHive::Device::Disk::ZVM::Thin->new(name => $origin->{name});
+}
+
 sub get_pool
 {
 	my $self = shift;
@@ -446,7 +499,7 @@ sub get_pool
 	my $zvm = ZHive::Device::Disk::ZVM->new();
 	my $device = $zvm->get_device($self->get_name());
 
-	return $self->{pool_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
+	return $self->{pool_vol} = ZHive::Device::Disk::VOID->new(path => $device->{segments}[0]->{args}[0]);
 }
 
 sub get_path
@@ -610,6 +663,32 @@ Creates a snapshot of $thin given I<%args>. See lvsnapshot() in
 L<ZHive::Device::Disk::ZVM::ThinPool> for details.
 
 
+=item my $thin = $thin->revert(I<%opts>);
+
+Revert $thin to a previous snapshot
+
+=over 4
+
+=item B<date> I<date>
+
+The date of the snapshot from which to revert.
+
+=item B<tag> I<tag>
+
+The tag of the snapshot from which to revert.
+
+=item B<backup_date> I<date>
+
+The date of the backup snapshot to create. Default is the current date
+and time.
+
+=item B<backup_tag> I<tag>
+
+The tag of the backup snapshot to create. Default is 'reverted'.
+
+=back
+
+
 =item $thin->delete();
 
 Delete $thin
@@ -628,6 +707,12 @@ Returns the device ID of $thin
 =item my $mapper_name = $thin->get_dm_name();
 
 Returns the device mapper name of $thin
+
+
+=item my $origin = $thin->get_origin();
+
+if $thin is a snapshot and the origin volume exists, returns the origin
+volume, otherwise returns undef.
 
 
 =item my $pool = $thin->get_pool();

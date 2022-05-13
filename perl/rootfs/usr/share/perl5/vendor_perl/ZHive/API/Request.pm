@@ -260,7 +260,18 @@ sub async_send_requests
 	# we have to buffer results in RAM, so fix this if it becomes a problem.
 	my @exceptions;
 	foreach my $result (@results) {
-		my $e = $result->{req}->_process_json($result->{api}, $result->{json});
+		my $e;
+		try {
+			$e = $result->{req}->_process_json($result->{api}, $result->{json});
+		};
+		catch {
+			if (! $args{ignore_exceptions}) {
+				throw($@);
+			}
+
+			push(@exceptions, $@);
+		};
+
 		push(@exceptions, $e) if $e;
 		delete($result->{json});
 	}

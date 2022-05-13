@@ -96,8 +96,8 @@ sub new
 		throw("$args{name} is not a ZHive::Device::Disk::ZVM::ThinPool object.");
 	}
 
-	$args{meta_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[0]);
-	$args{data_vol} = ZHive::Device::Disk->detect(path => $device->{segments}[0]->{args}[1]);
+	$args{meta_vol} = ZHive::Device::Disk::VOID->new(path => $device->{segments}[0]->{args}[0]);
+	$args{data_vol} = ZHive::Device::Disk::VOID->new(path => $device->{segments}[0]->{args}[1]);
 	$args{blocksize} = $device->{segments}[0]->{args}[2];
 	$args{low_water_mark} = $device->{segments}[0]->{args}[3];
 
@@ -114,6 +114,14 @@ sub create
 		throw("Missing required argument name.");
 	}
 
+	if (! ref($args{data_vol})) {
+		$args{data_vol} = ZHive::Device::Disk::VOID->new(path => $args{data_vol});
+	}
+
+	if (! ref($args{meta_vol})) {
+		$args{meta_vol} = ZHive::Device::Disk::VOID->new(path => $args{meta_vol});
+	}
+
 	# Validate that meta_vol and data_vol are block devices.
 	if (ref($args{data_vol}) !~ m!^ZHive::Device::Disk!) {
 		throw("data_vol must be a ZHive::Device::Disk object.");
@@ -122,16 +130,22 @@ sub create
 		throw("meta_vol must be a ZHive::Device::Disk object.");
 	}
 
+	# Convert chunksize to blocksize
+	my $chunksize = delete($args{chunksize});
+	if (defined($chunksize)) {
+		$args{blocksize} = convert_to_unit($chunksize, 's');
+	}
+
 	$args{blocksize} //= 128;
 	$args{low_water_mark} //= 0;
 	$args{activate} //= 1;
 
 	if ($args{blocksize} < 128 || $args{blocksize} > 2097152) {
-		throw("blocksize must be between 128 (64KB) and 2097152 (1GB).");
+		throw("chunksize must be between 64k and 1g.");
 	}
 
-	if ($args{blocksize} % 128 != 0) {
-		throw("blocksize must be a multiple of 128.");
+	if ($args{blocksize} =~ m!\.! || $args{blocksize} % 128 != 0) {
+		throw("chunksize must be a multiple of 64k.");
 	}
 
 	my $device_size = $args{data_vol}->getsize64();
@@ -160,7 +174,7 @@ sub create
 	);
 
 	my $zvm = ZHive::Device::Disk::ZVM->new();
-	$zvm->begin();
+	$zvm->begin($args{name});
 
 	if ($zvm->insert_device(\%device)) {
 		my $thinp = ZHive::Device::Disk::DM::thinpool->new(
@@ -171,14 +185,15 @@ sub create
 		);
 
 		if ($thinp->create()) {
-			$zvm->commit();
-			symlink("/dev/mapper/zvm-$args{name}", "/dev/zvm/$args{name}");
+			$zvm->commit($args{name});
 		}
 		else {
+			$zvm->rollback($args{name});
 			throw("Failed to create thin-pool device");
 		}
 	}
 	else {
+		$zvm->rollback($args{name});
 		throw("Failed to create database entry for $args{name}");
 	}
 
@@ -246,7 +261,7 @@ sub lvcreate
 		}
 
 		my $zvm = ZHive::Device::Disk::ZVM->new();
-		$zvm->begin();
+		$zvm->begin($args{name});
 
 		if ($zvm->insert_device(\%device)) {
 			try {
@@ -261,7 +276,7 @@ sub lvcreate
 			# If create_thin failed, we need to insert an orphan
 			catch {
 				my $error = $@;
-				$zvm->rollback();
+				$zvm->rollback($args{name});
 
 				if ($error =~ "failed: File exists") {
 					$@ = '';
@@ -275,12 +290,12 @@ sub lvcreate
 			};
 
 			if (! $failed) {
-				$zvm->commit();
+				$zvm->commit($args{name});
 				$done = 1;
 			}
 		}
 		else {
-			$zvm->rollback();
+			$zvm->rollback($args{name});
 			throw("Failed to create database entry for $args{name}");
 		}
 	} while (! $done && $count < 10);
@@ -338,6 +353,25 @@ sub resize
 	return 1;
 }
 
+sub resize_meta
+{
+	my ($self, $size) = @_;
+
+	my $size_bytes;
+
+	if ($size =~ m!(\d+)([bBsSkKmMgGtTpPeE])?$!) {
+		$size_bytes = convert_to_bytes($1, $2 ? $2 : 'b');
+	}
+
+	if ($size_bytes % 512 != 0) {
+		$self->throw("Size must be a multiple of 512.");
+	}
+
+	$self->SUPER::resize_meta($size);
+
+	return 1;
+}
+
 sub list
 {
 	my ($class, @args) = @_;
@@ -348,6 +382,10 @@ sub list
 	}
 
 	my %filters = @args;
+
+	if ($opts->{type} && lc($opts->{type}) ne 'zvm') {
+		return ();
+	}
 
 	if (defined($filters{path})) {
 		my $trimmed_paths = 0;
@@ -386,6 +424,7 @@ sub list
 	my @ret;
 	foreach my $hash (option_filter($h, (values(%$pools)))) {
 		my $pool = ZHive::Device::Disk::ZVM::ThinPool->new(name => $hash->{name});
+		$pool->status();
 		push(@ret, $pool);
 	}
 
@@ -419,13 +458,20 @@ sub lv_list
 # 0 2097152 thin-pool 0 47/262144 20/16384 - rw no_discard_passdown queue_if_no_space
 sub status
 {
-	my $self = shift;
+	my ($self, %opts) = @_;
+
+	$opts{cache} //= 1;
+	if ($opts{cache} && $self->{_status}) {
+		return $self->{_status};
+	}
 
 	my %status;
 
 	try {
 		my $status = $self->dm_status();
 		my @status = split(' ', $status);
+
+		$status{active} = 1;
 
 		my ($numerator, $demoniator) = split('/', $status[4]);
 		$status{metadata_percent} = sprintf('%.2f', ($numerator / $demoniator) * 100);
@@ -434,6 +480,7 @@ sub status
 	};
 	catch {
 		undef($@);
+		$status{active} = 0;
 	};
 
 	my $data_vol = $self->get_data_vol();
@@ -450,6 +497,43 @@ sub status
 	$self->{_status} = \%status;
 
 	return \%status;
+}
+
+sub get_mapper_name
+{
+	my $self = shift;
+
+	return 'zvm-' . $self->get_name();
+}
+
+sub get_dm_name
+{
+	my $self = shift;
+
+	return $self->get_mapper_name();
+}
+
+sub get_chunk_size
+{
+	my $self = shift;
+
+	my @table = $self->dm_table();
+
+	return $table[0]->[5] << 9;
+}
+
+sub get_meta_vol
+{
+	my $self = shift;
+
+	return $self->{meta_vol};
+}
+
+sub get_data_vol
+{
+	my $self = shift;
+
+	return $self->{data_vol};
 }
 
 sub get_path
@@ -488,13 +572,6 @@ sub get_next_dev_id
 	return $meta->{next_dev_id};
 }
 
-sub get_dm_name
-{
-	my $self = shift;
-
-	return 'zvm-' . $self->get_name();
-}
-
 sub activate
 {
 	my $self = shift;
@@ -526,6 +603,34 @@ sub deactivate
 	if ($self->is_active()) {
 		$self->SUPER::deactivate();
 	}
+
+	return 1;
+}
+
+sub delete
+{
+	my $self = shift;
+
+	my $meta_vol = $self->get_meta_vol();
+	my $data_vol = $self->get_data_vol();
+
+	$self->deactivate();
+
+	my $zvm = ZHive::Device::Disk::ZVM->new();
+
+	my @devices = $zvm->get_dependant_devices($self->get_path());
+
+	$zvm->begin();
+	foreach my $device (@devices) {
+		$zvm->delete_device($device->{name});
+	}
+
+	$zvm->delete_device($self->get_name());
+
+	$zvm->commit();
+
+	$data_vol->delete();
+	$meta_vol->delete();
 
 	return 1;
 }
@@ -587,9 +692,9 @@ ZHive::Device::Disk* object to be used as the data disk for I<$pool>
 
 ZHive::Device::Disk* object to be used as the meta disk for I<$pool>
 
-=item B<blocksize> I<int>
+=item B<chunksize> I<int>[bskmg]
 
-Blocksize of I<$pool>. Defaults to 128.
+Chunksize of I<$pool>. Range is 64k to 1g. Default is 64k.
 
 =item B<low_water_mark> I<int>
 
@@ -662,7 +767,15 @@ Whether or not I<$lv> should be activated. Defaults to 1.
 =item $pool->resize(I<$size>);
 
 Resize $pool to I<$size>. Unit defaults to bytes, format is
-I<int>[bBsSkKmMgGtTpPeE]. $I<size> in bytes needs to be divisible by 512.
+[+]I<int>[bBsSkKmMgGtTpPeE]. $I<size> in bytes needs to be divisible
+by 512.
+
+
+=item $pool->resize_meta(I<$size>);
+
+Resize the metadata for $pool to I<$size>. Unit defaults to bytes,
+format is [+]I<int>[bBsSkKmMgGtTpPeE]. $I<size> in bytes needs to be
+divisible by 512.
 
 
 =item my @pools = ZHive::Device::Disk::ZVM::ThinPool->list(I<%filters>);
@@ -693,7 +806,7 @@ Filters pools based on the array of paths.
 
 =item my @lvs = $pool->lv_list(I<%filters>);
 
-Returns a list of L<ZHive::Device::Disk::LVM::LV::Thin> objects that
+Returns a list of L<ZHive::Device::Disk::ZVM::Thin> objects that
 belong to $pool
 
 For filters that support groups, you can prepend '@' to the name to
@@ -718,9 +831,34 @@ Filters thin volumes based on the array of paths.
 =back
 
 
+=item my $mapper_name = $pool->get_mapper_name();
+
+Returns the device mapper name of $pool.
+
+
+=item my $mapper_name = $pool->get_dm_name();
+
+Same as get_mapper_name().
+
+
+=item my $chunksize = $pool->get_chunk_size();
+
+Returns the chunksize of $pool.
+
+
 =item my $status = $pool->status();
 
 Returns a hashref of status information, including data and meta usage.
+
+
+=item my $meta_vol = $pool->get_meta_vol();
+
+Returns the meta volume ZHive::Disk object.
+
+
+=item my $data_vol = $pool->get_data_vol();
+
+Returns the data volume ZHive::Disk object.
 
 
 =item my $path = $pool->get_path();
@@ -730,7 +868,7 @@ Returns the path of $pool
 
 =item my $lv = $pool->get_lv_by_name(I<$name>);
 
-Returns the L<ZHive::Device::Disk::LVM::LV::Thin> for I<$name> if it
+Returns the L<ZHive::Device::Disk::ZVM::Thin> for I<$name> if it
 exists, otherwise returns undef.
 
 
@@ -739,23 +877,25 @@ exists, otherwise returns undef.
 Returns the next available device ID
 
 
-=item my $mapper_name = $pool->get_dm_name();
-
-Returns the device mapper name of $pool
-
-
 =item $pool->activate();
 
-Activate $pool, including L<ZHive::Device::Disk::LVM::LV::Thin> volumes
+Activate $pool, including L<ZHive::Device::Disk::ZVM::Thin> volumes
 that have their activate flag set.
 
 
 =item $pool->deactivate();
 
-Deactivate all L<ZHive::Device::Disk::LVM::LV::Thin> in $pool and then
-deactivate $pool. Fails if any L<ZHive::Device::Disk::LVM::LV::Thin>
+Deactivate all L<ZHive::Device::Disk::ZVM::Thin> in $pool and then
+deactivate $pool. Fails if any L<ZHive::Device::Disk::ZVM::Thin>
 objects are in use.
 
 =back
+
+
+=item $pool->delete();
+
+Deactivates all L<ZHive::Device::Disk::ZVM::Thin> in $pool and then
+deletes $pool. Fails if any L<ZHive::Device::Disk::ZVM::Thin> objects
+are in use.
 
 See L<ZHive::Device::Disk::DM::thinpool> for more available methods

@@ -42,13 +42,20 @@ use ZHive::Pacemaker::CIB;
 use ZHive::Pacemaker::Events;
 use ZHive::VM;
 
+use IO::Pty;
+use IO::Socket::UNIX;
+use IO::Select;
+use POSIX qw(mkfifo :sys_wait_h);
 use Sys::Virt;
 use Sys::Hostname;
 use File::Basename;
+use File::Temp qw(tempfile);
 
 use constant drbd_pcs_cache => ZHive::Config->paths->cache() . '/drbd-pacemaker-mapping';
 
 our $libvirt_connection;
+our $gpg_cleanup;
+our $fifo;
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -61,6 +68,19 @@ sub new
 	my $self = bless(\%args, $class);
 
 	return $self;
+}
+
+sub setup_varrun
+{
+	my $varrun = ZHive::Config->paths->varrun();
+	if (! -d $varrun) {
+		my ($login,$pass,$uid,$gid) = getpwnam(ZHive::Config->perms->user());
+
+		mkdir($varrun, 0711);
+		chown($uid, 0, $varrun);
+	}
+
+	return 1;
 }
 
 
@@ -98,17 +118,15 @@ sub semaphore_init
 
 sub get_pools
 {
-	my ($self, $pool_path) = @_;
-
-	$pool_path //= '@all';
+	my ($self, @args) = @_;
 
 	my @pools = (
-		ZHive::Device::Disk::LVM::LV::Thinpool->list(path => [$pool_path]),
-		ZHive::Device::Disk::ZVM::ThinPool->list(path => [$pool_path])
+		ZHive::Device::Disk::LVM::LV::Thinpool->list(@args),
+		ZHive::Device::Disk::ZVM::ThinPool->list(@args)
 	);
 
 	if (! @pools) {
-		$self->throw("Failed to find any thinpool for '$pool_path'.");
+		$self->throw("Failed to find any thinpool.", data => \@args);
 	}
 
 	return @pools;
@@ -120,12 +138,164 @@ sub get_pool
 
 	$pool_path //= ZHive::Config->pool->default();
 
-	my @pools = $self->get_pools($pool_path);
+	$pool_path =~ s!^/dev/!!;
+	$pool_path = "/dev/$pool_path";
+
+	my @pools = $self->get_pools(path => [$pool_path]);
 	if (@pools > 1) {
 		$self->throw("More than one pool found. You must pass \$pool_name or configure pool:default in /etc/zhive/zhive.conf", data => \@pools);
 	}
 
 	return $pools[0];
+}
+
+sub add_pool
+{
+	my ($self, %args) = @_;
+
+	if (! defined($args{vg})) {
+		$self->throw("Missing required argument vg.");
+	}
+
+	if (! defined($args{poolsize})) {
+		$self->throw("Missing required argument poolsize");
+	}
+
+	$args{type} //= 'lvm';
+	$args{chunksize} //= '64k';
+
+	my %allowed_types = (
+		lvm => 1,
+		zvm => 1
+	);
+
+	if (! $allowed_types{$args{type}}) {
+		$self->throw("Unsupported type '$args{type}'");
+	}
+
+	if ($args{poolsize} =~ m/^\d+$/) {
+		$args{poolsize} .= 'm';
+	}
+	if ($args{chunksize} =~ m/^\d+$/) {
+		$args{chunksize} .= 'k';
+	}
+	if (defined($args{metasize}) && $args{metasize} =~ m/^\d+$/) {
+		$args{metasize} .= 'm';
+	}
+
+	if (! defined($args{metasize})) {
+		my $pool_size_t = convert_to_unit($args{poolsize}, 't');
+		my $meta_size;
+		if ($pool_size_t >= 16) {
+			$meta_size = '16g';
+		}
+		else {
+			$meta_size = (${pool_size_t} * 1.1) . "g";
+		}
+
+		$args{metasize} = $meta_size;
+	}
+	elsif ($args{metasize} !~ m!^[1-9][0-9.]*[bBkKmMgGtT]$!) {
+		$self->throw("Malformed metasize: $args{metasize}");
+	}
+
+	if (! defined($args{poolname})) {
+		my @pools = $self->get_pools();
+
+		my %taken;
+		foreach my $pool (@pools) {
+			if ($pool->get_name() =~ m/^pool(\d+)$/) {
+				$taken{$1} = 1;
+			}
+		}
+
+		my $num = 0;
+		while ($taken{$num}) {
+			$num++;
+		}
+
+		$args{poolname} = "pool$num";
+	}
+
+	if ($args{poolname} !~ m!^[a-zA-Z0-9_.-]+$!) {
+		$self->throw("Malformed poolname: $args{poolname}");
+	}
+	if ($args{poolsize} !~ m/^[1-9][0-9.]*[bBkKmMgGtT]$/) {
+		$self->throw("Malformed poolsize: $args{poolsize}");
+	}
+	if ($args{chunksize} !~ m/^[1-9][0-9.]*[bBkKmMgGtT]$/) {
+		$self->throw("Malformed chunksize: $args{chunksize}");
+	}
+
+	if (convert_to_unit($args{poolsize}, 't') > 15.81 && convert_to_unit($args{chunksize}, 'k') <= 64) {
+		$self->throw("For thinpools larger than 15.81t, you must choose a chunk size larger than 64k.");
+	}
+
+	my $vg;
+	if (ref($args{vg}) eq 'ZHive::Device::Disk::LVM::VG') {
+		$vg = delete($args{vg});
+	}
+	else {
+		$vg = ZHive::Device::Disk::LVM::VG->new(name => delete($args{vg}));
+	}
+
+	my @valid_pvs = $vg->get_pvs();
+
+	if (defined($args{meta_pv})) {
+		# Should match only 1 element.
+		($args{meta_pv}) = grep { $args{meta_pv} eq $_->get_path() } @valid_pvs;
+	}
+
+	my @pv_objects;
+	my @pvs = $args{pvs} ? @{ $args{pvs} } : ();
+	delete($args{pvs});
+	foreach my $pv (@pvs) {
+		my $pv_path = ref($pv) ? $pv->get_path() : $pv;
+		my $found = 0;
+		foreach my $valid_pv (@valid_pvs) {
+			if ($pv_path eq $valid_pv->get_path()) {
+				push(@pv_objects, $valid_pv);
+				$found = 1;
+				last;
+			}
+		}
+		if (! $found) {
+			$self->throw("$pv is not a physical volume in " . $vg->get_name());
+		}
+	}
+
+	my @meta_pvs;
+	if ($args{meta_pv}) {
+		push(@meta_pvs, $args{meta_pv});
+	}
+	else {
+		@meta_pvs = @pvs;
+	}
+
+	my $pool_name = ($args{type} eq 'lvm') ? $args{poolname} : "$args{poolname}_data";
+	my $data_lv = $vg->lvcreate(size => $args{poolsize}, name => $pool_name, pvs => \@pvs);
+	my $meta_lv = $vg->lvcreate(size => $args{metasize}, name => "$args{poolname}_meta", pvs => \@meta_pvs);
+
+	my $pool;
+	if ($args{type} eq 'lvm') {
+		$data_lv->lvconvert({
+			type => 'thin-pool',
+			poolmetadata => $meta_lv,
+			chunksize => $args{chunksize}
+		});
+
+		$pool = ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $vg, name => $args{poolname});
+	}
+	elsif ($args{type} eq 'zvm') {
+		$pool = ZHive::Device::Disk::ZVM::ThinPool->create(
+			name => $args{poolname},
+			chunksize => $args{chunksize},
+			meta_vol => $meta_lv,
+			data_vol => $data_lv
+		);
+	}
+
+	return $pool;
 }
 
 
@@ -257,6 +427,10 @@ sub drbd_add
 
 	if (! $opts->{from_snapshot} && ! $opts->{size}) {
 		$self->throw("Missing required argument size (or specify from_snapshot).");
+	}
+
+	if ($opts->{encrypt}) {
+		set_gpg_env();
 	}
 
 	my $local_host = hostname();
@@ -413,14 +587,24 @@ sub drbd_add
 
 		$drbd_local->adjust();
 
-		push @drbd_devices, $drbd;
+		push(@drbd_devices, $drbd);
 
-		push @drbd_reqs, $drbd_req_local, $drbd_req_remote;
+		push(@drbd_reqs, $drbd_req_local, $drbd_req_remote);
 	}
 
 	async_send_requests(@drbd_reqs);
 
-	return @drbd_devices;
+	my @ret;
+	if ($opts->{encrypt}) {
+		foreach my $drbd (@drbd_devices) {
+			push(@ret, ZHive::Device::Disk::DM::LUKS->format({ force => 1 }, $drbd));
+		}
+	}
+	else {
+		@ret = @drbd_devices;
+	}
+
+	return @ret;
 }
 
 sub drbd_import
@@ -603,6 +787,8 @@ sub drbd_ll_dev_snapshot
 		$drbd->ll_dev_snapshot(%$opts);
 		$drbd->connect() if $disconnect && !$no_reconnect;
 	}
+
+	return 1;
 }
 
 sub drbd_clone
@@ -664,16 +850,18 @@ sub drbd_revert
 
 	return 0 if !@drbds;
 
-	my %lv_list_opts = (
+	my %lv_revert_opts = (
 		snap_tag	=> $opts->{tag},
-		snap_date	=> $opts->{date}
+		snap_date	=> $opts->{date},
+		backup_date	=> $opts->{backup_date},
+		backup_tag	=> $opts->{backup_tag}
 	);
 
-	if (!defined($lv_list_opts{snap_date})) {
+	if (!defined($lv_revert_opts{snap_date})) {
 		$self->throw("Missing required argument date");
 	}
 
-	if (!defined($lv_list_opts{snap_tag})) {
+	if (!defined($lv_revert_opts{snap_tag})) {
 		$self->throw("Missing required argument tag");
 	}
 
@@ -686,10 +874,7 @@ sub drbd_revert
 		my $name = $drbd->get_name();
 		my $status = $drbd->status();
 
-		# Unless the date is passed, we want the date as close to the moment of snapshot
-		# as possible, so do it in the loop.
-		my $backup_date = $opts->{backup_date} // ZHive::Date->new();
-		my $backup_tag = $opts->{backup_tag} // 'reverted';
+		$lv_revert_opts{backup_date} //= ZHive::Date->new();
 
 		if (! $opts->{local_only} && $status->{cstate} !~ /Connected|Sync[ST]|Verify[ST]/) {
 			$self->throw("Cannot revert $name because it is not connected.");
@@ -702,20 +887,14 @@ sub drbd_revert
 		my $drbd_local = $req_local->add($drbd);
 		my $ll_dev_local = $drbd_local->get_ll_dev();
 
-		# TODO: Somehow assert that $lv_local is defined before issuing the rename.
-		my $lv_local = $ll_dev_local->get_snapshots(%lv_list_opts);
-
 		$drbd_local->down();
 
-		$ll_dev_local->rename(date => $backup_date, tag => $backup_tag);
-		$ll_dev_local->deactivate();
-
-		$lv_local->snapshot(setactivationskip => 'n', name => $name);
+		$ll_dev_local->revert(%lv_revert_opts);
 
 		$drbd_local->up_noconnect();
 		$drbd_local->connect();
 
-		my ($remote_host, $ll_dev_remote, $lv_remote);
+		my ($remote_host, $ll_dev_remote);
 		if (! $opts->{local_only}) {
 			$remote_host = $drbd->get_remote_hosts();
 			$req_remote{$remote_host} //= ZHive::API::Request->new(host => $remote_host);
@@ -724,12 +903,8 @@ sub drbd_revert
 			$drbd_remote->down();
 
 			$ll_dev_remote = $drbd_remote->get_ll_dev();
-			$lv_remote = $ll_dev_remote->get_snapshots(%lv_list_opts);
 
-			$ll_dev_remote->rename(tag => $backup_tag, date => $backup_date);
-			$ll_dev_remote->deactivate();
-
-			$lv_remote->snapshot(setactivationskip => 'n', name => $name);
+			$ll_dev_remote->revert(%lv_revert_opts);
 
 			$drbd_remote->up_noconnect();
 			$drbd_remote->connect();
@@ -746,18 +921,12 @@ sub drbd_revert
 			async_send_requests($req_local, values %req_remote);
 		};
 		catch {
-			if (! $req_local->has_result($lv_local) || ! defined($req_local->result($lv_local))) {
-				$self->throw("Unable to find a logical volume on $local_host to revert using name=$name, tag=$lv_list_opts{snap_tag}, date=$lv_list_opts{snap_date}.");
-			}
 			if (! $req_local->has_result($ll_dev_local) || ! defined($req_local->result($ll_dev_local))) {
 				$self->throw("Unable to find lower level device for $name");
 			}
 
 			if (! $opts->{local_only}) {
 				my $req_remote = $req_remote{$remote_host};
-				if (! $req_remote->has_result($lv_remote) || ! defined($req_remote->result($lv_remote))) {
-					$self->throw("Unable to find a logical volume on $remote_host to revert using name=$name, tag=$lv_list_opts{snap_tag}, date=$lv_list_opts{snap_date}.");
-				}
 				if (! $req_remote->has_result($ll_dev_remote) || ! defined($req_remote->result($ll_dev_remote))) {
 					$self->throw("Unable to find lower level device for $name");
 				}
@@ -782,6 +951,9 @@ sub drbd_delete
 	return if !@drbds;
 
 	foreach my $drbd (@drbds) {
+		if (! ref($drbd)) {
+			$drbd = ZHive::Device::Disk::DRBD->new(name => $drbd);
+		}
 		$drbd->delete(%$opts);
 	}
 
@@ -835,9 +1007,264 @@ sub _drbd_get_vms_from_cache
 
 
 ################################################################################
-### HV Methods #################################################################
+### GPG Methods ################################################################
 ################################################################################
 
+sub set_gpg_env
+{
+	my $daemon_file = ZHive::Config->gpg->daemon_file();
+
+	if (! -e $daemon_file) {
+		throw("No daemon file found. Is the GPG agent running?");
+	}
+
+	my $daemon_info;
+	if (open(my $fh, '<', $daemon_file)) {
+		$daemon_info = <$fh>;
+		close($fh);
+
+		if (defined($daemon_info) && $daemon_info =~ m!(GPG_AGENT_INFO)=([^;]+);!) {
+			$ENV{$1} = $2;
+		}
+		else {
+			throw("Failed to get GPG_AGENT_INFO");
+		}
+	}
+
+	my @vars = split(':', $ENV{GPG_AGENT_INFO});
+	$ENV{GPG_AGENT_PID} = $vars[1];
+
+	return 1;
+}
+
+sub gpg_is_running
+{
+	my $pid = _get_gpg_pid();
+	if ($pid) {
+		return kill(0, $pid) ? 1 : 0;
+	}
+
+	return 0;
+}
+
+sub gpg_lock
+{
+	my $pid = _get_gpg_pid();
+	if ($pid) {
+		kill(15, $pid);
+	}
+	unlink(ZHive::Config->gpg->daemon_file());
+}
+
+sub gpg_unlock
+{
+	local $SIG{INT} = sub {
+		_gpg_cleanup();
+	};
+
+	require IO::Handle::Record;
+	require Term::ReadKey;
+
+	my %opts = @_;
+
+	my $daemon_file = ZHive::Config->gpg->daemon_file();
+	my $gpg_user = ZHive::Config->gpg->default_user();
+	my $pinentry = ZHive::Config->gpg->pinentry();
+	my $varrun = ZHive::Config->paths->varrun();
+
+	# If ZHive hasn't started yet, $varrun will not have been setup yet,
+	# so make sure it gets setup.
+	setup_varrun();
+
+	my $default_cache_ttl = 3600*24*365*10;
+	my $max_cache_ttl = 3600*24*365*10;
+
+	if (gpg_is_running()) {
+		return 1;
+	}
+
+	$gpg_cleanup = 1;
+
+	my $pty = new IO::Pty;
+	my $slave = $pty->slave();
+
+	my $tty = $pty->ttyname();
+	$tty =~ tr!/!-!;
+
+	$fifo = "$varrun/pinentry-$tty";
+	unlink($fifo);
+	if (! mkfifo($fifo, 0700)) {
+		throw("$fifo: $!");
+	}
+
+	unlink("$varrun/pinentry-$tty");
+	my $server = IO::Socket::UNIX->new(
+		Type => SOCK_STREAM(),
+		Local => "$varrun/pinentry-$tty",
+		Listen => 1
+	) or die $!;
+
+	my $s = IO::Select->new();
+	$s->add($server);
+	
+	print "Enter password: ";
+	Term::ReadKey::ReadMode('noecho');
+	my $password = Term::ReadKey::ReadLine(0);
+	chomp($password);
+	Term::ReadKey::ReadMode('restore');
+	print "\n";
+
+	my ($out, $err);
+	popen3([ 'gpg-agent',
+		'--pinentry-program', $pinentry,
+		'--default-cache-ttl', $default_cache_ttl,
+		'--max-cache-ttl', $max_cache_ttl,
+		'--daemon' ], undef, \$out, \$err);
+
+	if ($err) {
+		throw($err);
+	}
+
+	my $fh;
+	if (! open($fh, '>', $daemon_file)) {
+		throw("Failed to open $daemon_file: $!");
+	}
+
+	print $fh $out;
+	close($fh);
+
+	set_gpg_env();
+
+	my $file;
+	($fh, $file) = tempfile();
+	close($fh);
+
+	popen3(['gpg', '-e', '-u', $gpg_user, '-r', $gpg_user, $file], undef, \$out, \$err);
+	if ($err) {
+		throw($err);
+	}
+
+	my $child = fork();
+	if ($child == 0) {
+		$pty->close();
+
+		STDOUT->fdopen($slave,'>') || die $!;
+		STDIN->fdopen($slave,'<') || die $!;
+		STDERR->fdopen(\*STDOUT,'>') || die $!;
+
+		POSIX::setsid();
+		$pty->make_slave_controlling_terminal();
+
+		exec('gpg', '--quiet', '--decrypt', '--no-tty', "$file.gpg");
+	}
+
+	$pty->close_slave();
+	$s->add($pty);
+
+	my $client;
+
+	while (waitpid($child, WNOHANG) != $child) {
+		IO::Select->select($s, $s, $s, 1);
+		my @readers = $s->can_read(0);
+		foreach $fh (@readers) {
+			if (defined($server) && $fh eq $server) {
+				$client = $server->accept();
+				$s->add($client);
+			}
+			elsif (defined($client) && $fh eq $client) {
+				my $line = <$fh>;
+				if (! defined($line)) {
+					$s->remove($client);
+					close($client);
+				}
+				else {
+					chomp($line);
+					print STDERR "$line\n";
+					if ($line =~ m!^Invalid passphrase!) {
+						open(my $tty, '>', '/dev/tty')
+							or die "Failed to open TTY";
+
+						print $tty "Enter password: ";
+						Term::ReadKey::ReadMode('noecho');
+						$password = Term::ReadKey::ReadLine(0);
+						chomp($password);
+						Term::ReadKey::ReadMode('restore');
+						print $tty "\n";
+						close($tty);
+					}
+				}
+			}
+			elsif ($fh eq $pty) {
+				my $line = <$fh>;
+			}
+			elsif (! defined($fh)) {
+				throw("FH is undefined");
+			}
+		}
+
+		$s->remove($pty);
+		my @writers = $s->can_write(0);
+		$s->add($pty);
+
+		foreach my $fh (@writers) {
+			if (defined($client) && $fh eq $client && defined($password)) {
+				my ($pid, $uid, $gid) = $client->peercred();
+
+				my $parent_pid = getppid_other($pid);
+				if ($parent_pid != $ENV{GPG_AGENT_PID}) {
+					throw("GPG agent PID mismatch: $parent_pid should be $ENV{GPG_AGENT_PID}");
+				}
+
+				print $client "$password\n";
+				undef($password);
+			}
+		}
+	}
+
+	my $exit = $? >> 8;
+
+	close($server) if defined $server;
+	close($client) if defined $client;
+
+	unlink($file);
+	unlink("$file.gpg");
+
+	if ($exit > 0) {
+		_gpg_cleanup();
+		throw("Failed to unlock GPG");
+	}
+
+	$gpg_cleanup = 0;
+
+	return 1;
+}
+
+sub _get_gpg_pid
+{
+	eval { set_gpg_env() };
+	undef($@);
+
+	if ($ENV{GPG_AGENT_INFO} && $ENV{GPG_AGENT_INFO} =~ m!^[^:]+:(\d+):\d+$!) {
+		return $1;
+	}
+
+	return undef;
+}
+
+sub _gpg_cleanup
+{
+	if ($gpg_cleanup) {
+		if (defined($fifo) && -e $fifo) {
+			unlink($fifo);
+		}
+		gpg_lock();
+	}
+}
+
+
+################################################################################
+### Corosync Methods ###########################################################
+################################################################################
 
 sub update_corosync_all
 {
@@ -1222,6 +1649,8 @@ sub vm_migrate
 		$vm_status = ZHive::VM::status();
 		foreach my $vm (@vms) {
 			my $vmname = $vm->get_name();
+			$vm->{_status} = $vm_status->{$vmname};
+
 			if ($vm_status->{$vmname}->{node} eq $vm_status->{$vmname}->{assigned_node}) {
 				delete($vms{$vmname});
 			}
@@ -1338,8 +1767,7 @@ sub vm_snapshot
 
 	async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
 
-	my @return;
-	my @exceptions;
+	my (@return, @exceptions);
 	foreach my $snap (@snapshots) {
 		my $e = ZHive::API::Request->result_ignored_exception($snap);
 		if ($e) {
@@ -1386,7 +1814,7 @@ sub vm_snapshot_delete
 		my $disk_hosts = $snapshot->get_disk_hosts();
 		my $date = $snapshot->snapshot_date();
 		my $tag = $snapshot->snapshot_tag();
-		foreach my $lv_name (keys %$disk_hosts) {
+		foreach my $lv_name (keys(%$disk_hosts)) {
 			foreach my $host (@{ $disk_hosts->{$lv_name} }) {
 				push(@{ $lv_names_by_host{$host} }, "${date}_${tag}_$lv_name");
 			}
@@ -1396,14 +1824,14 @@ sub vm_snapshot_delete
 	# Get the list of LVs for each Snapshot object on each host
 	my %lvs_results;
 	my %requests;
-	foreach my $host (keys %lv_names_by_host) {
+	foreach my $host (keys(%lv_names_by_host)) {
 		$requests{$host} = ZHive::API::Request->new(host => $host);
-		$lvs_results{$host} = $requests{$host}->add('ZHive')->lv_list(name => [$lv_names_by_host{$host}]);
+		$lvs_results{$host} = $requests{$host}->add('ZHive')->lv_list(name => $lv_names_by_host{$host});
 	}
 	async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, values(%requests));
 
 	# Delete the LVs for each Snapshot object on each host
-	foreach my $host (keys %lv_names_by_host) {
+	foreach my $host (keys(%lv_names_by_host)) {
 		try {
 			my @lvs = $requests{$host}->result($lvs_results{$host});
 			foreach my $lv (@lvs) {
@@ -1590,6 +2018,15 @@ sub vm_add
 
 	$vm{type} //= 'kvm';
 
+	# First see if any disks are to be encrypted so we can fail
+	# early if gpg-agent is not running.
+	foreach my $d (@{ $vm{drbd_disks} }) {
+		if ($d->{encrypt}) {
+			ZHive::set_gpg_env();
+			last;
+		}
+	}
+
 	my $xml = ZHive::Template::parse_template('emulators', $vm{type}, %{ $vm{template} });
 
 	my @devices = @{ $vm{devices} };
@@ -1600,7 +2037,12 @@ sub vm_add
 		my $drbd_name = $drbd{name};
 		$drbd_name //= $vm{template}->{name} . "_$num";
 
-		my ($drbd_obj) = $self->drbd_add({ size => $drbd{size} }, $drbd_name);
+		my $drbd_add_opts = {
+			size => $drbd{size},
+			encrypt => $drbd{encrypt}
+		};
+
+		my ($drbd_obj) = $self->drbd_add($drbd_add_opts, $drbd_name);
 
 		# Prepare to template variables
 		if (defined($drbd{type})) {
@@ -1615,6 +2057,7 @@ sub vm_add
 		$drbd{vol} = $drbd_obj->get_path();
 		delete($drbd{size});
 		delete($drbd{name});
+		delete($drbd{encrypt});
 
 		$drbd_obj->load_template(%drbd);
 
@@ -1765,6 +2208,10 @@ sub vm_device_attach
 sub vm_device_detach
 {
 	my ($self, $vm_name, $devtype, @match_list) = @_;
+
+	if (! defined($vm_name)) {
+		$self->throw("Missing arguments");
+	}
 
 	if ($vm_name =~ m/^\@/) {
 		$self->throw("Attaching to a group of VMs is not supported.");
@@ -2078,11 +2525,9 @@ sub vm_unmanage
 
 	return 0 if !@vm_names;
 
-	my @vms = ZHive::VM->list(name => \@vm_names, managed => ['true']);
+	my @vms = ZHive::VM->list({ validate_filters => 1 }, name => \@vm_names, managed => ['true']);
 
-	if (!@vms) {
-		$self->throw("No managed VMs found for the given names.");
-	}
+	return 1 if ! @vms;
 
 	my $cib = ZHive::Pacemaker::CIB->new();
 
@@ -2104,13 +2549,11 @@ sub vm_cleanup
 		$opts = shift(@vm_names);
 	}
 
-	return 0 if !@vm_names;
+	return 0 if ! @vm_names;
 
-	my @vms = ZHive::VM->list(name => \@vm_names, failed => ['true']);
+	my @vms = ZHive::VM->list({ validate_filters => 1 }, name => \@vm_names, failed => ['true']);
 
-	if (!@vms) {
-		$self->throw("No failed VMs found for the given names.");
-	}
+	return 1 if ! @vms;
 
 	$opts->{cib} //= ZHive::Pacemaker::CIB->new();
 
@@ -2249,7 +2692,7 @@ sub _map_drbd_to_pcs
 	close($out);
 
 	if (@exceptions) {
-		$self->throw("Exceptions found while processing _map_drbd_to_pcs ^", exception_list => \@exceptions);
+		Warn("Exceptions found while processing _map_drbd_to_pcs ^", exception_list => \@exceptions);
 	}
 
 	return 1;
@@ -2277,29 +2720,92 @@ ZHive - Used to query and manage ZHive
 L<ZHive::Object>
 
 
+=head2 General Methods
+
+=over 4
+
+=item ZHive::setup_varrun();
+
+Setups up ZHive::Config->paths->varrun(). Starting the ZHive service
+calls this, but in the event that you need it setup before starting ZHive,
+run this method first.
+
+=back
+
+
 =head2 Pool Methods
 
 =over 4
 
-=item my @pools = $z->get_pools(I<$pool>);
+=item my @pools = $z->get_pools(I<@args>);
 
-Returns an array of L<ZHive::Device::Disk::LVM::LV::Thinpool>
-objects.
+Returns the results of ZHive::Device::Disk::LVM::LV::Thinpool->list(@args)
+and ZHive::Device::Disk::ZVM::ThinPool->list(@args). See
+L<ZHive::Device::Disk::LVM::LV::Thinpool> and
+L<ZHive::Device::Disk::ZVM::ThinPool> for more information.
+
+=item my $pool = $z->get_pool(I<$path>);
+
+Returns a L<ZHive::Device::Disk::LVM::LV::Thinpool> or
+L<ZHive::Device::Disk::ZVM::ThinPool> object given the provided
+path. Throws if more than one pool is found. You may define a default
+pool in /etc/zhive/zhive.conf, in which case you can exclude the I<$path>
+argument to get the default pool.
 
 I<$pool> is optional can be a full path, <pool>/<name>, a regular
 expression, or a group. You can also negate the argument by prepending
 '^'.
 
+=back
 
-=item my $pool = $z->get_pool(I<$pool>);
 
-Returns a L<ZHive::Device::Disk::LVM::LV::Thinpool> object. Throws
-if more than one pool is found. You may define a default pool in
-/etc/zhive/zhive.conf.
+=item my $pool = $z->add_pool(I<%opts>);
 
-I<$pool> is optional can be a full path, <pool>/<name>, a regular
-expression, or a group. You can also negate the argument by prepending
-'^'.
+Create a new thinpool object. Returns either
+a L<ZHive::Device::Disk::ZVM::ThinPool> or
+L<ZHive::Device::Disk::LVM::LV::Thinpool> depending on the specified type.
+
+Required Options:
+
+=over 4
+
+=item B<poolsize> I<size>[bskmgtpe]
+
+The size of the pool.
+
+=item B<vg> I<volumegroup>
+
+The name volume group to use for the pool. This can also be a
+L<ZHive::Device::Disk::LVM::VG> object.
+
+=back
+
+Optional Options:
+
+=over 4
+
+=item B<type> I<lvm>|I<zvm>
+
+The type of pool to create. Note that if I<zvm> is specified, while the
+pool itself will be ZVM, the data and meta volumes will be created in
+the specified LVM VG. Default is L<lvm>.
+
+=item B<poolname> I<name>
+
+The name of the pool. Default is poolN, where N is the next available
+number, starting at 1.
+
+=item B<metasize> I<size>[bskmg]
+
+The metadata size to use for the pool. Default is 1.1 times the size of
+the pool in terabytes, but with the units being gigabyte. For example,
+if the pool is 2t in size, then the metadata size is 2 * 1.1 = 2.2g
+
+=item B<chunksize> I<size>[bskmg]
+
+The chunksize to use for the pool. This ranges from 64k to 1g and it
+must be divisible by 64k. If the thinpool is larger than 15.81t, you
+must choose a chunksize larger than 64k. Default is 64k.
 
 =back
 
@@ -2417,6 +2923,11 @@ local_only is specified.
 =item B<local_only> I<1>|I<0>
 
 Only added the DRBD(s) locally. Default is 0.
+
+=item B<encrypt> I<1>|I<0>
+
+Encrypt each DRBD volume. Note that this will return an array of
+L<ZHive::Device::Disk::DM::LUKS>.
 
 =back
 
@@ -2572,6 +3083,31 @@ Only delete the DRBD(s) locally. Default is 0.
 
 Returns a VM object if $drbd is attached to said VM. $drbd is a
 L<ZHive::Device::Disk::DRBD> object.
+
+=back
+
+
+=head2 GPG Methods
+
+=over 4
+
+=item ZHive::set_gpg_env();
+
+Set the GPG_AGENT_INFO environment variable if the GPG agent is unlocked,
+otherwise throws.
+
+=item my ZHive::gpg_is_running();
+
+Returns 1 if the GPG agent is running, otherwise returns 0.
+
+=item ZHive::gpg_lock();
+
+Stops the GPG agent if it is running.
+
+=item ZHive::gpg_unlock();
+
+Starts the GPG agent if it is not running. This will prompt for the
+password if set.
 
 =back
 

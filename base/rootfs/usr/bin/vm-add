@@ -122,8 +122,13 @@ $vm_opts{template}->{memory_max} //= ( $mem_max_default < $mem_max ? $mem_max_de
 
 my @drbds;
 foreach my $disk_opts (@{ $opts{disks} }) {
-	my $vars = ZHive::Template::parse_options($disk_opts);
-	$vars->{size} = delete($vars->{arg0});
+	my ($disk_opts, $template_opts) = split(':', $disk_opts);
+	my ($size, $luks) = split(',', $disk_opts);
+	$luks //= 'none';
+
+	my $vars = ZHive::Template::parse_options($template_opts);
+	$vars->{size} = $size;
+	$vars->{encrypt} = $luks eq 'luks' ? 1 : 0;
 
 	push(@drbds, $vars);
 }
@@ -232,10 +237,10 @@ Add a virtual machine to be managed by ZHive
                     See /etc/zhive/templates/emulators/.
                     Default is 'kvm', but you can create your own templates.
                     For example, you might specify -t kvm/my_template:myvar=val
-  --add-disk|-d   size[,type=disk_type[,var=val[,...]]]
+  --add-disk|-d   size[,luks][:type=disk_type[,var=val[,...]]]
                     See /etc/zhive/templates/devices/disk/.
                     Default is 'scsi-unmap'; you can create your own templates.
-                    For example, you might specify -d 1g,type=ide .
+                    For example, you might specify -d 1g:type=ide .
   --start|-s        Start the VM locally once added.
 
   --force|-f        Ignore warnings about system memory constraints.

@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 29;
+use Test::Simple tests => 65;
 use File::Temp qw/tempfile/;
 use Sys::Hostname;
 
@@ -17,6 +17,7 @@ use ZHive::VM::Snapshot;
 use ZHive::Device;
 use ZHive::Device::Disk;
 use ZHive::Device::Disk::DRBD;
+use ZHive::Device::Disk::DM::LUKS;
 
 $ZHive::Exception::DEBUG = 9;
 
@@ -27,7 +28,7 @@ $randname =~ s!.+/!!g;
 $randname =~ s/[_+]//g;
 $randname = 'a' . $randname;
 
-my ($xml, $vm, $z, $drbd);
+my ($xml, $vm, $z, $drbd, $tempfile);
 
 my %template_opts = (
 	name => $randname,
@@ -36,53 +37,129 @@ my %template_opts = (
 my %disk_opts = (
 	type => 'disk',
 	dev => 'sda',
-	vol => "/dev/drbd/by-res/${randname}_0"
+	vol => "/dev/mapper/${randname}_0-luks"
 );
 my %revert_opts = (
 	date => ZHive::Date->new(),
 	tag => 'manual'
 );
 
-my ($vmname, $dev, $vmsnap, @drbds);
+my ($vmname, $dev, $vmsnap, @drbds, @disks, @snapshots, $uuid);
 my $hostname = hostname();
 
-ok($xml = ZHive::Template::parse_template('emulators', 'kvm', %template_opts), "Get XML");
-ok($vm = ZHive::VM->import_xml($xml), "Import XML: $randname");
-ok($z = ZHive->new(), "Get zhive object");
-ok($z->drbd_add({ size => '20m' }, "${randname}_0"), "Create DRBD");
-ok($dev = ZHive::Device->from_template(%disk_opts), "from_template");
-ok($vm->attach_device($dev), "Attach drbd");
-ok(($dev) = $vm->find_devices('disk', $disk_opts{vol}), "find_devices");
-ok($dev = ZHive::Device->from_template(%disk_opts), "from_template");
-ok($vm->detach_device($dev), "detach drbd");
-ok($vm->attach_device($dev), "Attach drbd");
-ok(! $vm->is_active(), "is_active (negated)");
-ok($vm->snapshot(date => $revert_opts{date}), "snapshot");
-ok($z->vm_revert(\%revert_opts, $randname), "vm_revert");
-ok($vmname = $vm->get_name(), "get_name");
-ok($z->vm_start($vmname), "vm_start");
-select(undef, undef, undef, .5);
-ok($vm->is_active(), "is_active");
-ok($vm->locate(), "locate");
-ok($vm->get_disks(), "get_disks");
-ok(@drbds = $vm->get_drbd_disks(), "get_drbd_disks");
+$z = ZHive->new();
+
+# libvirt_define() tested via $z->vm_revert()
+# libvirt_undefine() tested via $z->vm_delete()
+# libvirt_get_uuid() tested via $vm->get_start_time()
+# libvirt_get_xml() tested via $vm->get_twig() and $vm->get_xml()
+# libvirt_reboot() tested via $vm->reboot()
+# libvirt_reset() tested via $vm->reset()
+# libvirt_resume() and libvirt_suspend() tested via $vm->snapshot()
+# libvirt_create() tested via vm-drbd
+# libvirt_destroy() tested via vm-drbd
+# libvirt_migrate() tested via vm-drbd
+# libvirt_shutdown() tested via vm-drbd
+# activate_disks() tested via vm-drbd
+# deactivate_disks() tested via vm-drbd
+# config_sync() tested via vm-drbd
+# unmanage() tested via $z->vm_unmanage()
+# manage() tested via $z->vm_manage()
+# snapshot() tested via $z->vm_snapshot()
+# assign() tested via $z->vm_assign()
+# ZHive::VM->import_xml() tested via $z->vm_import()
+
+ok($xml = ZHive::Template::parse_template('emulators', 'kvm', %template_opts), "ZHive::Template::parse_template()");
+($fh, $tempfile) = tempfile();
+print $fh $xml;
+close($fh);
+ok(($vm) = $z->vm_import($tempfile), "\$z->vm_import() $randname");
+unlink($tempfile);
+ok($z->drbd_add({ size => '20m' }, "${randname}_0"), "\$z->drbd_add()");
+ok(ZHive::Device::Disk::DM::LUKS->format("/dev/drbd/by-res/${randname}_0"), "LUKS->format()");
+ok($dev = ZHive::Device->from_template(%disk_opts), "ZHive::Device->from_template()");
+ok($vmname = $vm->get_name(), "\$vm->get_name()");
+ok($vm->attach_device($dev), "\$vm->attach_device()");
+ok($vm->find_devices('disk', $disk_opts{vol}), "\$vm->find_devices()");
+ok($vm->detach_device($dev), "\$vm->detach_device()");
+ok($vm->attach_device($dev), "\$vm->attach_device()");
+ok($z->vm_device_detach($vmname, 'disk', $dev->get_path()), "\$z->vm_device_detach()");
+ok($z->vm_device_attach($vmname, $dev), "\$z->vm_device_attach()");
+ok(@disks = $vm->get_disks(), "\$vm->get_disks()");
+ok($vm->set_max_memory(1024), "\$vm->set_max_memory()");
+ok($vm->set_max_vcpus(12), "\$vm->set_max_vcpus()");
+ok($vm->set_memory(1024), "\$vm->set_memory()");
+ok($vm->set_vcpus(1), "\$vm->set_vcpus()");
+ok($vm->set_boot_order(@disks), "\$vm->set_boot_order()");
+ok($vm->commit_xml(), "\$vm->commit_xml()");
+ok($z->vm_config({ config_only => 1, vcpus_max => 16 }, $vmname), "\$z->vm_config()");
+ok(! $vm->is_active(), "\$vm->is_active() (negated)");
+ok(@snapshots = $z->vm_snapshot({ pause => 1, date => $revert_opts{date} }, $vmname), "\$z->vm_snapshot()");
+ok($z->vm_revert(\%revert_opts, $randname), "\$z->vm_revert()");
+ok($z->vm_start($vmname), "\$z->vm_start()");
+while (ZHive::VM->list(name => [ $vmname ], active => ['false'])) {
+	select(undef, undef, undef, .1);
+}
+ok($uuid = $vm->libvirt_get_uuid(), "\$vm->libvirt_get_uuid()");
+ok($vm->locate(), "\$vm->locate()");
+ok($vm->get_disk_paths(), "\$vm->get_disk_paths()");
+ok($vm->get_disk_hosts(), "\$vm->get_disk_hosts()");
+ok($vm->get_disk_qty(), "\$vm->get_disk_qty()");
+ok($vm->get_max_memory(), "\$vm->get_max_memory()");
+ok($vm->get_max_vcpus(), "\$vm->get_max_vcpus()");
+ok($vm->get_vcpus(), "\$vm->get_vcpus()");
+ok($vm->get_memory(), "\$vm->get_memory()");
+ok($vm->get_next_disk_letter('sd'), "\$vm->get_next_disk_letter()");
+ok($vm->get_pcs_attr(type => 'op', key => 'stop,timeout'), "\$vm->get_pcs_attr()");
+ok($vm->get_twig(), "\$vm->get_twig()");
+ok($vm->get_xml(), "\$vm->get_xml()");
+ok($vm->has_luks(), "\$vm->has_luks()");
+ok($z->vm_unmanage($vmname), "\$z->vm_unmanage()");
+ok($z->vm_manage($vmname), "\$z->vm_manage()");
+while (! pid_find("qemu-kvm.*-uuid $uuid")) {
+	select(undef, undef, undef, .1);
+}
+ok($vm->reboot(), "\$vm->reboot()");
+ok($vm->reset(), "\$vm->reset()");
+ok($vm->destroy(), "\$vm->destroy()");
+ok($vm->enable(), "\$vm->enable()");
+while (! pid_find("qemu-kvm.*-uuid $uuid")) {
+	select(undef, undef, undef, .1);
+}
+ok($vm->state(), "\$vm->state()");
+ok($vm->state_reason(), "\$vm->state_reason()");
+ok($vm->status(), "\$vm->status()");
+ok($vm->is_active(), "\$vm->is_active()");
+ok(@drbds = $vm->get_drbd_disks(), "\$vm->get_drbd_disks()");
 foreach my $drbd (@drbds) {
 	$drbd->waitfor(disk => 'UpToDate', pdsk => 'UpToDate');
 }
-ok($z->vm_migrate($vmname), "migrate");
-ok($vm->cleanup(), "cleanup");
-ok($vm->refresh_disks(), "refresh_disks");
-ok($vm = ZHive::VM->get_vm_by_name($randname), "get_vm_by_name");
-ok($vm->assign(host => $hostname), "assign $hostname");
+ok($vm->get_start_time(), "\$vm->get_start_time()");
+ok($vm->libvirt_set_memory(512), "\$vm->libvirt_set_memory()");
+ok($vm->libvirt_set_vcpus(2), "\$vm->libvirt_set_vcpus()");
+ok($vm->cleanup(), "\$vm->cleanup()");
+while ($vm->status->{failed} eq 'true') {
+	select(undef, undef, undef, .1);
+}
+ok($z->vm_migrate($vmname), "\$z->vm_migrate()");
+ok($vm->refresh_disks(), "\$vm->refresh_disks()");
+ok($vm = ZHive::VM->get_vm_by_name($randname), "ZHive::VM->get_vm_by_name()");
+ok($z->vm_assign({ host => $hostname }, $vmname), "\$z->vm_assign()");
+while (! ZHive::VM->list(name => [$vmname], location => [$hostname])) {
+	select(undef, undef, undef, .1);
+}
+ok($z->vm_cleanup($vmname), "\$z->vm_cleanup()");
 while (! $vm->is_active()) {
 	select(undef, undef, undef, .1);
 }
-ok($vmsnap = $z->vm_add_from_snapshot("$revert_opts{date}_$revert_opts{tag}_$randname", "snap-$randname"), "vm_add_from_snapshot");
-ok($vmsnap->enable(), 'vmsnap->enable()');
+ok($vmsnap = $z->vm_add_from_snapshot("$revert_opts{date}_$revert_opts{tag}_$randname", "snap-$randname"), "\$z->vm_add_from_snapshot()");
+ok($vmsnap->enable(), "\$vmsnap->enable()");
 while (ZHive::VM->list(name => [ $vmname, $vmsnap->get_name() ], active => ['false'])) {
 	select(undef, undef, undef, .1);
 }
-ok($z->vm_stop({ destroy => 1 }, $vmname, $vmsnap->get_name()), "vm_stop");
+ok($z->vm_stop({ destroy => 1 }, $vmname, $vmsnap->get_name()), "\$vmsnap->vm_stop()");
 $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name("${randname}_0");
-ok($z->drbd_get_vms($drbd), "drbd_get_vms");
-ok($z->vm_delete($vmname, $vmsnap->get_name()), "vm_delete");
+ok($z->drbd_get_vms($drbd), "\$z->drbd_get_vms()");
+ok($z->vm_delete($vmname, $vmsnap->get_name()), "\$z->vm_delete()");
+ok(@snapshots = ZHive::VM::Snapshot->list(name => ["/$vmname/"]), "ZHive::VM::Snapshot->list()");
+ok($z->vm_snapshot_delete(@snapshots), "\$z->vm_snapshot_delete()");
