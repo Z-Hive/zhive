@@ -55,15 +55,105 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Fix commandline tools utilizing list to throw if passed names/paths do not exist
+
+* Verify hosts are resolvable in /usr/bin/zhive for --init and --add
+
+* Troubleshoot VM XML synchronization issues
+
+* test where primary and luks is open but VM didn't start (or is stopped)
+	Make sure it succeeds regardless of which HV it tries to start on
+
+* vm-config: If boot order is not explicity defined, do not label bootable device as disabled.
+
+* test fresh ZHive installation with SELinux
+
+* Refactor luks keys to have file names based on LUKS UUID
+
+* Make sure vm-delete works with LUKS disks
+
+* Add to thinmeta-dump-all
+	renice 10 $$ &> /dev/null
+	ionice -c2 -n7 -p$$ &> /dev/null
+
+* Add to Windows XML template
+	<clock offset='localtime'>
+	 <timer name='rtc' tickpolicy='catchup'/>
+	 <timer name='pit' tickpolicy='delay'/>
+	 <timer name='hpet' present='no'/>
+	 <timer name='hypervclock' present='yes'/>
+	 </clock>
+	<features>
+	 <hyperv>
+	  <relaxed state='on'/>
+	  <vapic state='on'/>
+	  <spinlocks state='on' retries='8191'/>
+	  <vpindex state='on'/>
+	  <synic state='on'/>
+	  <stimer state='on'/>
+	 </hyperv>
+	</features>
+
+* drbd-import: Down the volume if it already exists
+
+* drbd-reconnect: Ensure it continues on errors such as "No valid meta data found"
+
+* vm-clone: When cloning a VM with an LV instead of a DRBD, it tries to setup DRBD
+
+* vm-snapshot: Test with failed VM pacemaker resource
+
+* vm-clone: I would like to maintain the following:
+	scsi/bus ID for existing disks
+	the name of the disk if it ends in _N
+
+	Beyond that, renaming a disk provided that it maintains the correct bus ordering is acceptable. For example if we have the following bus order:
+		vm_0
+		foo-data
+		vm_1
+
+	Then it is acceptable to create the following:
+		vm_0
+		vm_2 (was foo-data)
+		vm_1
+
+* vm-migrate: Skip migration and emit a warning if allow-migration=false
+
+* zhive:
+	Fix up usage to denote that either (or both) of --init and --add are required.
+	Test that SSH keys are being properly distributed
+
+* semapahores: Do semaphore timeouts needs cleanup after a migration kill? And what to do about grandchildren that never exit but hold a lock?  is this even a possible scenario?
+
+* coro-query: Make --host default to localhost() so that --host can be optional
+
+* *-revert:
+	Allow conversion with specifying full snapshot name
+	Support for DRBDs in disconnected state
+	Error if object being reverted does not exist
+
+* vm-device:
+	Update vm-device documentation to talk about arg0 and support tabbing of variable names
+	Is it possible to get zhive to re-order 'sda' and 'sdb' by some contrived series of vm-attach/detach operations, assuming that one disk is always attached? It should leave them as-is. Basically what I mean is that vm-attach of a disk after a detach that was originally sda should not become sdc, so use the first unused drive letter when attaching a disk.
+	vm-device -u needs documentation or fixing:
+		I tried to update a MAC address by specifying:
+		vm-update -u interface.mac.address=11:22:33:44:55:66 vmname
+		but it gave an error and did not update the MAC.
+		I also tried adding -t interface to filter for interfaces only, but it did not like that either. What am I missing? We either need to fix documentation or fix a bug
+
 * $luks->snapshot(clone => 1)
 	drbd is unconfigured after clone
 
 * make vm-add use Template functions
 
-
 * In all scripts that print a list of items, only print a final carriage return if the list is not empty
 
 * Add --delete and --list to drbd-snapshot
+
+* zhive-nut-ups
+
+========================================
+
+* Convert disk to drbd script
 
 * Add at build time instead of %post
 	echo 'perl -MZHive::Config -e "print ZHive::Config->_json_defaults()" > /etc/zhive/zhive.conf.example'
