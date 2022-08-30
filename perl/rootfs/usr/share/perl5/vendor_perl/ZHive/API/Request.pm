@@ -292,6 +292,10 @@ sub result
 {
 	my ($class, $part) = @_;
 
+	if (! $part) {
+		throw("ZHive::API::Request::Part not supplied");
+	}
+
 	if (! exists($part->{request_ref}->{_result})) {
 		$part->throw("Request has no result! Did you call async_send_requests?");
 	}

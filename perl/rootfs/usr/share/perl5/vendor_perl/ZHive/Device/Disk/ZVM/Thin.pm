@@ -166,7 +166,7 @@ sub list
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => 'ZVM Thin',
-			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+			%$opts
 		};
 	}
 

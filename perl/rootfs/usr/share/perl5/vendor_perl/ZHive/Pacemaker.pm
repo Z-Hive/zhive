@@ -21,6 +21,7 @@ use strict;
 use warnings;
 
 use ZHive::Common;
+use ZHive::API::Client;
 use ZHive::Exception;
 use ZHive::Object::XML;
 
@@ -33,6 +34,10 @@ use Sys::Hostname;
 sub pcs
 {
 	my ($class, @action) = @_;
+
+	if (! is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
 
 	my $opts = {};
 	if (ref($action[0]) eq 'HASH') {
@@ -71,6 +76,10 @@ sub location_info
 {
 	my $class = shift;
 
+	if (! is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
+
 	my ($xml, $err);
 	popen3([ qw(cibadmin --query --local --xpath //rsc_location) ], undef, \$xml, \$err);
 	if (($? >> 8) != 0) {
@@ -94,6 +103,10 @@ sub location_info
 sub locate
 {
 	my ($class, $res) = @_;
+
+	if (! is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
 
 	my ($loc, $err);
 	popen3([ qw/crm_resource --locate --quiet --resource/, $res ], undef, \$loc, \$err);
@@ -168,6 +181,10 @@ sub resource_attr
 
 sub crm_mon
 {
+	if (! is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
+
 	my $oxml = ZHive::Object::XML->new(xml => popen(qw/crm_mon -r -X/));
 	my $hash = $oxml->get_hash(
 			'crm_mon.failures.failure' => 'op_key',
@@ -258,6 +275,16 @@ sub crm_mon
 
 }
 
+sub is_active
+{
+	popen(qw/systemctl --quiet is-active pacemaker.service/);
+	if (($? >> 8) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 ################################################################################
 ### Class Internal Methods #####################################################
 ################################################################################
@@ -266,6 +293,10 @@ sub crm_mon
 sub _crm_resource
 {
 	my ($class, @action) = @_;
+
+	if (! is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
 
 	my ($out, $err);
 	popen3([ 'crm_resource', @action ], undef, \$out, \$err);
@@ -339,6 +370,10 @@ sub _parse_xml
 sub _get_cib_xml
 {
 	my $dest = shift;
+
+	if (! is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
 
 	# Presently, cibadmin --local --query is equivilent to `pcs cluster cib`, but
 	# cibadmin is faster. If this diverges, replace cibadmin with `pcs cluster cib`:
@@ -426,3 +461,8 @@ then you would do the following: type => 'op', key => 'start,timeout'
 Runs `crm_mon -r -X` and converts the XML to a hashref and returns it.
 
 =back
+
+
+=item my $bool = ZHive::Pacemaker::is_active()
+
+Returns 1 if the Pacemaker service is active, otherwise returns 0.

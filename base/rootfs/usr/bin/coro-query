@@ -118,7 +118,7 @@ NONE
 
 =head1 OPTIONS
 
-  --host <host> --status  Join status of <host>
+  --host <host> --status  Display the join status of <host>
   --list-hosts            List configured hosts
   --joined-node-count     Number of joined nodes
   --cfg-node-count        Number of configured nodes

@@ -63,7 +63,7 @@ foreach my $iso (@{ $opts{isos} }) {
 	$index++;
 }
 
-if (ZHive::VM->list(name => [$vm_opts{template}->{name}])) {
+if (ZHive::VM->list({ quiet => 1 }, name => [$vm_opts{template}->{name}])) {
 	print STDERR "$vm_opts{template}->{name} already exists. Aborting.\n";
 	exit 1;
 }

@@ -61,6 +61,11 @@ if (! defined($opts{init}) && ! defined($opts{client_init})
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
+if (defined($opts{init}) && ! gethostbyname($opts{init})) {
+	print STDERR "The host $opts{init} is not resolvable. Please check the name or add it to /etc/hosts or DNS.\n";
+	exit 1;
+}
+
 if (defined($opts{add}) && ! gethostbyname($opts{add})) {
 	print STDERR "The host $opts{add} is not resolvable. Please check the name or add it to /etc/hosts or DNS.\n";
 	exit 1;

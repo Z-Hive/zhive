@@ -1062,6 +1062,48 @@ my $cmds = {
 
 				return 1;
 			}
+		},
+		'create-md' => {
+			help => {
+				section => 'zv-drbd-create-md'
+			},
+			opts => {
+				"force|f"	=> \$opts->{force},
+				"quiet|q"	=> \$opts->{quiet}
+			},
+			sub => sub {
+				my @args = @_;
+				my @drbds = ZHive::Device::Disk::DRBD->list(cstate => ['Unconfigured'], name => [@args]);
+
+				my @missing;
+				foreach my $name (@args) {
+					if (! grep { $name eq $_->get_name() } @drbds) {
+						push(@missing, $name);
+					}
+				}
+
+				if (! $opts->{quiet} && @missing) {
+					print "The following DRBDs either do not exist or are not in an Unconfigured state and will not be processed:\n";
+					print map { "  $_\n" } @missing;
+				}
+
+				if (! $opts->{force} && @drbds) {
+					print "You are about to run create-md on the following DRBD(s):\n";
+					print map { "  " . $_->get_name() . "\n" } @drbds;
+					print "Are you sure you wish to proceed? [y/N]: ";
+					my $ok = 'n';
+					read(STDIN, $ok, 1);
+					if (lc($ok) ne 'y') {
+						return 0;
+					}
+				}
+
+				foreach my $drbd (@drbds) {
+					$drbd->init();
+				}
+
+				return 1;
+			}
 		}
 	},
 	gpg => {
@@ -2006,7 +2048,8 @@ drbdname1 [...]
 
 =head3 Optional:
 
-  --remote|-r      host       The remote host to which to add the DRBD(s).
+  --remote|-r      host       The remote host to which to add the DRBD(s)
+                                if there are more than 2 hosts in the cluster.
   --local-pool|-p  [vg/]pool  Name of the local pool or vg_name/pool_name.
   --remote-pool|-P [vg/]pool  Name of the remote pool or vg_name/pool_name.
   --luks|-L                   Format LUKS on top of DRBD(s).
@@ -2278,15 +2321,39 @@ group containing everything. You can negate an argument by prepending
 
 =head2 OPTIONS
 
-=head2 Required:
-
   --remote|-r host           The remote host from which to import.
-
-=head2 Optional:
-
   --local-pool|-p [vg/]pool  Name of the local pool or vg_name/pool_name.
   --connect                  Connect DRBD(s) locally after import.
   --no-peer-connect          Do not connect DRBD(s) on peer after import.
+
+  --help|-h                  Print this help menu.
+  --debug|-D                 Add additional debugging information for errors.
+
+
+=head1 zv-drbd-create-md
+
+=head2 SYNOPSIS
+
+drbd-create-md [options] (name|/regex/|@group|path) [...]
+
+=head2 DESCRIPTION
+
+Run create-md on the listed DRBD(s). Note that you can only run this
+command on DRBDs that are in an Unconfigured state.
+
+=head2 ARGUMENTS
+
+(name|/regex/|@group|path) [...]
+
+Arguments can be listed as names, regex, @groups, or paths. @all is the
+group containing everything. You can negate an argument by prepending
+'^' to it.
+
+=head2 OPTIONS
+
+  --force|-f                 Do not prompt.
+  --quiet|-q                 Do not warn about DRBDs that do not exist or are not
+                               in an Unconfigured state.
 
   --help|-h                  Print this help menu.
   --debug|-D                 Add additional debugging information for errors.

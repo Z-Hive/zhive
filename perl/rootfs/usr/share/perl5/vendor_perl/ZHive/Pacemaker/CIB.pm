@@ -35,6 +35,10 @@ sub add
 {
 	my ($self, @action) = @_;
 
+	if (! ZHive::Pacemaker::is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
+
 	if (!$self->{_tmpfile}) {
 		$self->_init_tmpfile();
 	}
@@ -60,6 +64,10 @@ sub add
 sub commit
 {
 	my $self = shift;
+
+	if (! ZHive::Pacemaker::is_active()) {
+		throw("Pacemaker must be active for this function (systemctl start pacemaker)");
+	}
 
 	if (!defined($self->{_tmpfile}) || ! -e $self->{_tmpfile}) {
 		$self->throw("You must add an action before committing.");

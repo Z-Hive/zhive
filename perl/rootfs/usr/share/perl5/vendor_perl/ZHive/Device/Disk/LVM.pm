@@ -52,16 +52,15 @@ sub detect_class
 		$lv = $json[0];
 	}
 
-	if (!defined($lv)) {
-		throw("Could not find LV for $args{path}.");
+	my $layout = $lv->{lv_layout};
+	if (! defined($layout)) {
+		return undef;
 	}
 
-	my $layout = $lv->{lv_layout};
-
 	$class = undef;
-	$class = 'ZHive::Device::Disk::LVM::LV' if defined($lv);
-	$class = 'ZHive::Device::Disk::LVM::LV::Thin' if (defined($layout) && $layout eq 'thin,sparse');
-	$class = 'ZHive::Device::Disk::LVM::LV::Thinpool' if (defined($layout) && $layout eq 'thin,pool');
+	$class = 'ZHive::Device::Disk::LVM::LV' if ($layout eq 'linear');
+	$class = 'ZHive::Device::Disk::LVM::LV::Thin' if ($layout eq 'thin,sparse');
+	$class = 'ZHive::Device::Disk::LVM::LV::Thinpool' if ($layout eq 'thin,pool');
 
 	return $class;
 }

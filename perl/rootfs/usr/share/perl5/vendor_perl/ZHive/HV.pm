@@ -21,10 +21,11 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
-use ZHive::Common qw/option_filter/;
+use ZHive::Common qw/option_filter host_is_alive/;
 use ZHive::Config;
 use ZHive::Exception;
 use ZHive::Pacemaker;
+use ZHive::API::Request;
 
 ################################################################################
 ### ZHive Internal Methods #################################################
@@ -186,6 +187,62 @@ sub get_attribute
 	return $attributes->{$attribute};
 }
 
+sub is_pingable
+{
+	my $self = shift;
+
+	my $status = $self->status();
+	my $id = $status->{id};
+
+	use Data::Dumper;
+
+	my $node;
+
+	my $corosync_hash = ZHive::Corosync::get_config_hash();
+	foreach my $t(@{ $corosync_hash->{nodelist}->{node} }) {
+		if ($t->{nodeid} == $id) {
+			$node = $t;
+		}
+	}
+
+	if (! $node) {
+		$self->throw("Cannot find a configured node for " . $self->get_name());
+	}
+
+	my @hosts = map { $node->{$_} } grep { /^ring\d+_addr$/ } keys(%$node);
+	foreach my $host (@hosts) {
+		if (host_is_alive($host)) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+sub api_is_accessible
+{
+	my $self = shift;
+
+	my $req = ZHive::API::Request->new(host => $self->get_name());
+	my $z = ZHive->new();
+	my $is_active = $req->add($z)->is_active();
+
+	my $ret = 1;
+	try {
+		async_send_requests($req);
+	};
+	catch {
+		$ret = 0;
+		undef($@);
+	};
+
+	if (! $req->has_result($is_active) || ! $req->result($is_active)) {
+		$ret = 0;
+	}
+
+	return $ret;
+}
+
 sub _valid_filters
 {
 	my @true_false = ( qw(true false) );
@@ -341,5 +398,15 @@ Returns a hashref of the attributes for $hv.
 =item my $attr = $hv->get_attribute(I<$attribute>);
 
 Returns the value of $attribute for $hv.
+
+
+=item my $bool = $hv->is_pingable();
+
+Returns 1 if $hv is pingable, otherwise returns 0.
+
+
+=item my $bool = $hv->api_is_accessible();
+
+Returns 1 if the API is up and running on $hv, otherwise returns 0.
 
 =back

@@ -62,6 +62,10 @@ pre_start()
 		done
 		echo "Success."
 
+		if ! [ -x /usr/sbin/drbdadm ]; then
+			return
+		fi
+
 		for host in $(coro-query --list-hosts); do
 			if [ "$host" = "$(hostname)" ]; then
 				continue
@@ -171,6 +175,10 @@ stop()
 			COUNT=1
 		fi
 	done
+
+	if ! [ -x /usr/sbin/drbdadm ]; then
+		return
+	fi
 
 	COUNT=1
 	while drbdadm role all 2> /dev/null |grep -q ^Primary; do

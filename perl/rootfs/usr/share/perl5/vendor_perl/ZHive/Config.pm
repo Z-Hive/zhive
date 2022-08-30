@@ -58,7 +58,7 @@ our $global_config = {
 		},
 	},
 	gpg => {
-		default_user			=> '',
+		default_user			=> 'zhive',
 		daemon_file				=> '/var/run/zhive/gpg.sh',
 		pinentry				=> '/usr/bin/pinentry-zhive'
 	},
@@ -410,7 +410,7 @@ that JSON requires escaping '\' as '\\'):
 		},
 	},
 	gpg => {
-		default_user			=> '',
+		default_user			=> 'zhive',
 		daemon_file				=> '/var/run/zhive/gpg.sh',
 		pinentry				=> '/usr/bin/pinentry-zhive'
 	},

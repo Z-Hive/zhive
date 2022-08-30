@@ -22,6 +22,7 @@ use warnings;
 use ZHive;
 use ZHive::VM;
 
+use Cwd qw(abs_path);
 use Getopt::Long qw(:config bundling);
 use Pod::Usage;
 
@@ -53,9 +54,13 @@ if (! $vm_name) {
 }
 
 my $z = ZHive->new();
-if ($opts{list}) {
-	my $vm = ZHive::VM->list(name => [$vm_name]);
+my $vm = ZHive::VM->list({ quiet => 1 }, name => [$vm_name]);
+if (! $vm) {
+	print STDERR "No such VM $vm_name.\n";
+	exit 1;
+}
 
+if ($opts{list}) {
 	my @devices = $vm->find_devices('disk', "disk.device=$opts{type}", @ARGV);
 	my @hashes;
 	foreach my $device (@devices) {
@@ -73,6 +78,13 @@ if ($opts{list}) {
 	}
 }
 elsif ($opts{insert} || $opts{eject}) {
+	if ($opts{insert}) {
+		if (! -e $opts{insert}) {
+			print STDERR "No such device \"$opts{insert}\"\n";
+			exit 1;
+		}
+		$opts{insert} = abs_path($opts{insert});
+	}
 	$z->vm_device_media(\%opts, $vm_name, @ARGV);
 }
 

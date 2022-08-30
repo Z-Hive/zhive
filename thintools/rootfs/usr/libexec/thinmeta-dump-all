@@ -17,6 +17,10 @@
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 use ZHive;
+use ZHive::Common;
+
+popen(qw(renice 10), $$);
+popen(qw(ionice -c2 -n7), "-p$$");
 
 my $z = ZHive->new();
 

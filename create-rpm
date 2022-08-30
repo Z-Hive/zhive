@@ -84,6 +84,13 @@ git commit base/rootfs/usr/share/zhive/CHANGELOG $ZHIVE_PATH/.release -m "rpmbui
 mkdir $TAR_PATH
 
 cp -a $ZHIVE_PATH/rootfs/* $TAR_PATH/
+if [ "$PACKAGE" = 'zhive' ]; then
+	mkdir $TAR_PATH/var/lib/zhive/shared/isos
+	mkdir $TAR_PATH/etc/zhive/post-start.d
+	mkdir $TAR_PATH/etc/zhive/post-stop.d
+	mkdir $TAR_PATH/etc/zhive/pre-start.d
+	mkdir $TAR_PATH/etc/zhive/pre-stop.d
+fi
 
 if [ -n "$DIST" ] && [ -d "$ZHIVE_PATH/rootfs-$DIST" ]; then
 	cp -a $ZHIVE_PATH/rootfs-$DIST/* $TAR_PATH/

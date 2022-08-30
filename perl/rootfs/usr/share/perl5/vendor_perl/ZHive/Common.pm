@@ -47,6 +47,7 @@ BEGIN {
 		grandchild_wait_exit
 		is_filehandle
 		itoa26
+		host_is_alive
 		name_filter
 		option_filter
 		pid_find
@@ -297,6 +298,21 @@ sub randbytes_base64
 	return encode_base64($s, $eol);
 }
 
+sub host_is_alive
+{
+	my $host = shift;
+
+	require Net::Ping;
+
+	my $p = Net::Ping->new();
+
+	if ($p->ping($host, 2)) {
+		return 1;
+	}
+
+	return 0;
+}
+
 sub read_json
 {
 	require JSON::Relaxed;
@@ -382,7 +398,7 @@ sub name_filter
 	$opts{noun} //= 'input';
 
 	# By default, do not validate filters
-	$opts{validate_filters} //= 0;
+	$opts{quiet} //= 0;
 
 	if ($opts{case_sensitive}) {
 		$input->{$_} = $_ foreach (@{ $opts{input} });
@@ -398,15 +414,14 @@ sub name_filter
 
 	# Expand groups and deduplicate
 	$filter->{$_} = 1 foreach (_name_filter($opts{filter}, $opts{groupdir}));
-
-	# Validate that all exact match filters exist in the input.
-	if ($opts{validate_filters}) {
-		foreach my $f (grep { m!^\^?([\w_.-]+)$! } keys(%$filter)) {
+	# Warn if exact match filters do not exist unless quiet is specified.
+	if (! $opts{quiet}) {
+		foreach my $f (grep { m!^\^?([\w/_.-]+)$! } keys(%$filter)) {
 			my $m = $f;
 			$m =~ s/^\^//;
 			$m = lc($m) if ! $opts{case_sensitive};
 			if (! defined($input->{$m})) {
-				throw("No $opts{noun} matched filter $opts{filter_name}=$f.");
+				Warn("No $opts{noun} matched filter $opts{filter_name}=$f.");
 			}
 		}
 	}
@@ -1066,6 +1081,11 @@ example, the greatest common prefix of C<sda>, C<sdb>, and C<sdc> is C<sd>.
 Returns base64-encoded random bytes given the number of bytes to retrieve
 and optionally an end of line character. See L<MIME::Base64> for the
 behavior of $eol.
+
+
+=item my $bool = host_is_alive(I<$host>);
+
+Returns 1 if the host is pingable, otherwise returns 0.
 
 
 =item my $hash = read_json(I<$json_file>);

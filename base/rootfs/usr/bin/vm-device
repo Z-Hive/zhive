@@ -57,7 +57,7 @@ if ($opts{attach} && $opts{detach}) {
 }
 
 my $z = ZHive->new();
-my $vm = ZHive::VM->list(name => [$vm_name]);
+my $vm = ZHive::VM->list({ quiet => 1 }, name => [$vm_name]);
 if (! $vm) {
 	print STDERR "Could not find VM $vm_name.\n";
 	exit 1;
