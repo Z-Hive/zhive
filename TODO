@@ -55,48 +55,16 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
-* Fix commandline tools utilizing list to throw if passed names/paths do not exist
+* implement ::Snapshot for disk objects that can be snapshot
+* Create a Disk::SnapshotFunctions class that implemenets wrapper functions common to all disk snapshot classes and look into importing them into the ::Snapshot namespace for each class
+* Update VM::Snapshot to fix name and disk paths
 
-* Verify hosts are resolvable in /usr/bin/zhive for --init and --add
+* Ignore --destroy in vm-revert if VM is not running
 
-* Troubleshoot VM XML synchronization issues
+* Make sure vm-drbd has the latest XML before start
 
 * test where primary and luks is open but VM didn't start (or is stopped)
 	Make sure it succeeds regardless of which HV it tries to start on
-
-* vm-config: If boot order is not explicity defined, do not label bootable device as disabled.
-
-* test fresh ZHive installation with SELinux
-
-* Refactor luks keys to have file names based on LUKS UUID
-
-* Make sure vm-delete works with LUKS disks
-
-* Add to thinmeta-dump-all
-	renice 10 $$ &> /dev/null
-	ionice -c2 -n7 -p$$ &> /dev/null
-
-* Add to Windows XML template
-	<clock offset='localtime'>
-	 <timer name='rtc' tickpolicy='catchup'/>
-	 <timer name='pit' tickpolicy='delay'/>
-	 <timer name='hpet' present='no'/>
-	 <timer name='hypervclock' present='yes'/>
-	 </clock>
-	<features>
-	 <hyperv>
-	  <relaxed state='on'/>
-	  <vapic state='on'/>
-	  <spinlocks state='on' retries='8191'/>
-	  <vpindex state='on'/>
-	  <synic state='on'/>
-	  <stimer state='on'/>
-	 </hyperv>
-	</features>
-
-* drbd-import: Down the volume if it already exists
-
-* drbd-reconnect: Ensure it continues on errors such as "No valid meta data found"
 
 * vm-clone: When cloning a VM with an LV instead of a DRBD, it tries to setup DRBD
 
@@ -148,6 +116,12 @@ Release:
 * In all scripts that print a list of items, only print a final carriage return if the list is not empty
 
 * Add --delete and --list to drbd-snapshot
+
+* Build perl Packages:
+	* IO::Handle::Record
+	* Class::Member::GLOB
+
+* test fresh ZHive installation with SELinux
 
 * zhive-nut-ups
 
