@@ -57,9 +57,15 @@ if (! grep { defined($_) } values(%opts)) {
 }
 
 my $z = ZHive->new();
+
 # If any of the show options are set, then show. Otherwise call vm_config.
 if (grep { $_ } map { $opts{$_} } grep { /show/ } keys(%opts)) {
-	my $vm = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->list({ quiet => 1 }, name => [$vm_name]);
+	if (! $vm) {
+		print STDERR "No such VM $vm_name.\n";
+		exit 1;
+	}
+
 	if ($opts{show}) {
 		show($vm);
 	}
@@ -122,12 +128,22 @@ sub show_boot_order
 	while ($num_devices > 0) {
 		foreach my $dot_hash (@dot_hashes) {
 			my $order;
-			foreach my $key (keys %$dot_hash) {
-				if ($key =~ /boot\.order/) {
-					$order = $dot_hash->{$key};
-					last;
+			# If the boot type is 'hd', there is no defined boot order. In this case, the first disk
+			# device is used as the boot device.
+			if ($vm->get_boot_type() eq 'hd') {
+				if (! $devices{1} && $dot_hash->{'disk.device'} && $dot_hash->{'disk.device'} eq 'disk') {
+					$order = 1;
 				}
 			}
+			else {
+				foreach my $key (keys %$dot_hash) {
+					if ($key =~ /boot\.order/) {
+						$order = $dot_hash->{$key};
+						last;
+					}
+				}
+			}
+
 			if ($order) {
 				$devices{$order} = $dot_hash;
 			}

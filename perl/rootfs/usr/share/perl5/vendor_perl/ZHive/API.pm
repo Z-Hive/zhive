@@ -171,6 +171,7 @@ sub _get_result_ignored_exception
 	return $e;
 }
 
+# See Also ZHive::Object->deserialize()
 sub _instantiate_from_deserialized_hash
 {
 	my $self = shift;

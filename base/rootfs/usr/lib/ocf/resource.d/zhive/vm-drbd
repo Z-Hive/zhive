@@ -319,6 +319,7 @@ if (defined($debug)) {
 my $z = ZHive->new();
 my $vm_name = $ocf->instance();
 my $vm = ZHive::VM->list(name => [$vm_name]);
+my $vm_status = $vm->status();
 
 # if $vm is not defined, assume it needs its configuration synced.
 if (! $vm->is_defined()) {
@@ -396,7 +397,13 @@ sub __start
 		$vm->libvirt_create();
 	};
 	catch {
-		$ocf->exit_reason("Failed to start virtual domain. Check logs for more information.");
+		my $exception = $@->{exception};
+		my $message = "See logs for further details.";
+		if ($exception) {
+			$message = $exception->message();
+		}
+
+		$ocf->exit_reason("Failed to start virtual domain: $message");
 		$vm->deactivate_disks();
 		exit OCF::ERR_GENERIC;
 	};
@@ -412,7 +419,13 @@ sub stop
 	# Make sure we can shut down. If a human didn't issue a shutdown, we
 	# want to abort.
 	if (! vm_can_stop()) {
-		$ocf->exit_reason("Refusing to issue Pacemaker requested shut down.");
+		my $message = "Refusing to issue Pacemaker requested shut down.";
+		if ($vm_status->{failure_reason}) {
+			$message = $vm_status->{failure_reason};
+		}
+
+		$ocf->exit_reason($message);
+
 		return OCF::ERR_GENERIC;
 	}
 
@@ -548,6 +561,11 @@ sub __migrate_to
 		$z_remote->drbd_import({ remote_host => hostname(), connect => 1 }, @needs_import);
 		async_send_requests($req);
 		$ocf->exit_reason("Waiting for DRBD import, will retry after sync: " . join(" ", @needs_import));
+		return OCF::ERR_GENERIC;
+	}
+
+	if (! drbds_are_uptodate()) {
+		$ocf->exit_reason("Not all of the DRBDs are UpToDate/UpToDate.");
 		return OCF::ERR_GENERIC;
 	}
 
@@ -697,7 +715,8 @@ sub vm_can_start
 
 	$ocf->log(OCF::INFO, "Testing peer connection");
 
-	my $start = strftime("%s", localtime());
+	# Try and reconnect any StandAlone disks
+	my $start = time();
 	my $break = 0;
 	do {
 		foreach my $drbd (@drbds) {
@@ -707,10 +726,12 @@ sub vm_can_start
 			}
 		}
 		sleep 1;
-	} while (! $break || (strftime("%s", localtime()) - $start < 15));
+	} while (! $break || time() - $start < 15);
 
+	# Wait up to 15 seconds to reconnect. After 15 seconds we assume
+	# the peer is down.
 	my $peer_is_up = 0;
-	$start = strftime("%s", localtime());
+	$start = time();
 	do {
 		foreach my $drbd (@drbds) {
 			if ($drbd->cstate() eq 'Connected') {
@@ -719,7 +740,7 @@ sub vm_can_start
 
 		}
 		sleep 1;
-	} while (! $peer_is_up || (strftime("%s", localtime()) - $start < 15));
+	} while (! $peer_is_up || time() - $start < 15);
 
 	return 0 if $peer_is_up;
 	return 1;
@@ -778,6 +799,17 @@ sub drbd_allow_two_primaries
 
 		$drbd->net_options(%opts);
 	}
+}
+
+sub drbds_are_uptodate
+{
+	foreach my $drbd (@drbds) {
+		if (! $drbd->is_uptodate()) {
+			return 0;
+		}
+	}
+
+	return 1;
 }
 
 our $cib;
