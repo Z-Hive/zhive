@@ -121,13 +121,21 @@ sub from_vm
 	$args{date} //= $self->{date};
 	$args{tag} //= $self->{tag};
 
-	my %disk_hosts;
+	my %disk_meta;
 	foreach my $disk ($vm->get_disks()) {
+		my $disk_path = $disk->get_path();
+		my $ll_dev = $disk->get_ll_dev();
+
 		try {
 			if (! $skip) {
 				$disk->snapshot(%args);
 			}
-			$disk_hosts{$disk->get_name()} = [ $disk->get_hosts() ];
+			$disk_meta{$disk_path} = {
+				class => ref($disk),
+				config => $disk->get_config(),
+				hosts => [ $disk->get_hosts() ],
+				$ll_dev ? (ll_dev => $ll_dev->get_path()) : ()
+			};
 		};
 		catch {
 			$vm->throw("$vm_name: Failed to snapshot attached disk " . $disk->get_name());
@@ -139,7 +147,7 @@ sub from_vm
 		}
 	}
 
-	$self->_save(xml => $vm->libvirt_get_xml(), metadata => { disk_hosts => \%disk_hosts });
+	$self->_save(xml => $vm->libvirt_get_xml(), metadata => \%disk_meta);
 
 	return $self;
 }
@@ -172,7 +180,7 @@ sub list
 
 	my $base_groupdir = ZHive::Config->paths->groups() . 'vm';
 
-	my $dir = ZHive::Config->paths->snapshots();
+	my $dir = _snapshot_path();
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 
 	# We only want to match the date for each snapshot since name and tag can
@@ -304,7 +312,7 @@ sub delete
 {
 	my $self = shift;
 
-	my $dir = ZHive::Config->paths->snapshots() . "/". $self->snapshot_name();
+	my $dir = _snapshot_path() . "/". $self->snapshot_name();
 	
 	opendir(my $dh, $dir) || throw("Could not open $dir: $!");
 	my @files = grep { !/^\.+$/ } readdir($dh);
@@ -319,25 +327,46 @@ sub delete
 	return 1;
 }
 
+sub get_metadata
+{
+	require JSON;
+
+	my $self = shift;
+
+	my $path = _snapshot_path() . "/" . $self->snapshot_name() . "/metadata.json";
+
+	my $fh;
+	if (! open($fh, '<', $path)) {
+		$self->throw("Unable to open $path: $!");
+	}
+
+	local $/;
+	my $json = <$fh>;
+	close($fh);
+
+	return JSON::from_json($json);
+}
+
 sub get_disk_hosts
 {
 	require JSON;
 
 	my $self = shift;
 
-	my $path = ZHive::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/metadata.json";
+	my $path = _snapshot_path() . "/" . $self->snapshot_name() . "/metadata.json";
 
-	if (open(my $fh, '<', $path)) {
-		local $/;
-		my $json = <$fh>;
-		close($fh);
-
-		my $hash = JSON::from_json($json);
-		return $hash->{disk_hosts};
-	}
-	else {
+	my $fh;
+	if (! open($fh, '<', $path)) {
 		$self->throw("Unable to open $path: $!");
 	}
+
+	local $/;
+	my $json = <$fh>;
+	close($fh);
+
+	my $hash = JSON::from_json($json);
+
+	return { map { $_ => $hash->{$_}->{hosts} } keys(%$hash) };
 }
 
 sub get_twig
@@ -367,13 +396,29 @@ sub libvirt_get_xml
 ### Class Internal Methods #####################################################
 ################################################################################
 
+sub _snapshot_path
+{
+	my $path = ZHive::Config->paths->snapshots() . 'vm/';
+
+	if (! -d $path) {
+		mkdir($path);
+	}
+
+	return $path;
+}
+
 sub _save
 {
 	require JSON;
 
 	my ($self, %data) = @_;
 
-	my $dir = ZHive::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/";
+	my $snapshot_path = _snapshot_path();
+	if (! -d $snapshot_path) {
+		mkdir($snapshot_path);
+	}
+
+	my $dir = "$snapshot_path/" . $self->snapshot_name() . "/";
 
 	my $prev_umask = umask(ZHive::Config->perms->umask());
 
@@ -436,7 +481,7 @@ sub _read_xml
 {
 	my $self = shift;
 
-	my $path = ZHive::Config->paths->snapshots() . "/" . $self->snapshot_name() . "/libvirt.xml";
+	my $path = _snapshot_path() . "/" . $self->snapshot_name() . "/libvirt.xml";
 
 	if (open(my $fh, '<', $path)) {
 		local $/;
@@ -607,9 +652,16 @@ will also delete $snapshot since the snapshot object is meaningless
 without its XML and JSON.
 
 
+=item my $meta = $snapshot->get_metadata();
+
+Returns a hashref of the metadata from the metadata.json file in the
+snapshot directory.
+
+
 =item my $disk_hosts = $snapshot->get_disk_hosts();
 
-Returns a hashref of the disks and associated hosts of $snapshot in the format { disk1_name => \@hosts, ... }
+Returns a hashref of the disks and associated hosts of $snapshot in the
+format { disk1_name => \@hosts, ... }
 
 
 =item my $twig = $snapshot->get_twig();

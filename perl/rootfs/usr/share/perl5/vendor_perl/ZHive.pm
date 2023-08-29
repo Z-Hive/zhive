@@ -83,6 +83,16 @@ sub setup_varrun
 	return 1;
 }
 
+sub is_active
+{
+	system(qw/systemctl --quiet is-active zhive.service/);
+	if (($? >> 8) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 
 ################################################################################
 ### Locking Methods ############################################################
@@ -448,15 +458,6 @@ sub drbd_add
 		}
 	}
 
-	my $req_local = ZHive::API::Request->new(host => $local_host);
-	my $pool_local = $req_local->add($self)->get_pool($opts->{local_pool});
-
-	my ($req_remote, $pool_remote);
-	if ($remote_host) {
-		$req_remote = ZHive::API::Request->new(host => $remote_host);
-		$pool_remote = $req_remote->add($self)->get_pool($opts->{remote_pool});
-	}
-
 	foreach my $name (@drbds) {
 		if (-e "/etc/drbd.d/$name.res") {
 			$self->throw("$name: Resource file /etc/drbd.d/$name.res already exists.");
@@ -467,6 +468,15 @@ sub drbd_add
 	my @drbd_devices;
 	foreach my $orig_name (@drbds) {
 		my $name = $orig_name;
+
+		my $req_local = ZHive::API::Request->new(host => $local_host);
+		my $pool_local = $req_local->add($self)->get_pool($opts->{local_pool});
+
+		my ($req_remote, $pool_remote);
+		if ($remote_host) {
+			$req_remote = ZHive::API::Request->new(host => $remote_host);
+			$pool_remote = $req_remote->add($self)->get_pool($opts->{remote_pool});
+		}
 
 		my ($ll_dev_local, $ll_dev_remote);
 		my ($snapshot_local, $snapshot_remote);
@@ -530,8 +540,20 @@ sub drbd_add
 			$@->throw();
 		};
 
-		$ll_dev_local = $req_local->result($ll_dev_local);
-		$ll_dev_remote = $req_remote->result($ll_dev_remote) if $remote_host;
+		try {
+			$ll_dev_local = $req_local->result($ll_dev_local);
+		};
+		catch {
+			undef($@);
+			$self->throw("Could not find snapshot for $name from local request.");
+		};
+		try {
+			$ll_dev_remote = $req_remote->result($ll_dev_remote) if $remote_host;
+		};
+		catch {
+			undef($@);
+			$self->throw("Could not find snapshot for $name from remote request.");
+		};
 
 		my $drbd = ZHive::Device::Disk::DRBD->add_res(
 			name	=> $name,
@@ -616,17 +638,17 @@ sub drbd_import
 		$opts = shift(@drbd_names);
 	}
 
-	return if !@drbd_names;
+	return if ! @drbd_names;
 
 	my $local_host = hostname();
 	my $remote_host = $opts->{remote_host};
 
-	if ($remote_host eq $local_host) {
+	if (defined($remote_host) && $remote_host eq $local_host) {
 		$self->throw("The remote host that you specified is the same as localhost. Choose a different remote host.");
 	}
 
 	# Detect remote host if not specified.
-	if (!defined($remote_host)) {
+	if (! defined($remote_host)) {
 		my @hvs = grep { $_->get_name() ne $local_host } ZHive::HV->list(name => ['@all']);
 
 		if (@hvs == 1) {
@@ -758,39 +780,6 @@ sub drbd_import
 	return 1;
 }
 
-sub drbd_ll_dev_snapshot
-{
-	my ($self, @drbds) = @_;
-
-	my $opts = {};
-	if (ref($drbds[0]) eq 'HASH') {
-		$opts = shift(@drbds);
-	}
-
-	return if !@drbds;
-
-	if ($opts->{name} && @drbds > 1) {
-		$self->throw("You cannot specify name unless you only pass a single DRBD.");
-	}
-
-	my $disconnect = $opts->{disconnect};
-	my $no_reconnect = $opts->{no_reconnect};
-
-	delete($opts->{disconnect});
-	delete($opts->{no_reconnect});
-
-	# If no_reconnect, assume disconnect
-	$disconnect = $no_reconnect if $no_reconnect;
-
-	foreach my $drbd (@drbds) {
-		$drbd->disconnect() if $disconnect;
-		$drbd->ll_dev_snapshot(%$opts);
-		$drbd->connect() if $disconnect && !$no_reconnect;
-	}
-
-	return 1;
-}
-
 sub drbd_clone
 {
 	my ($self, @drbd_names) = @_;
@@ -800,8 +789,6 @@ sub drbd_clone
 		$opts = shift(@drbd_names);
 	}
 
-	# Disconect during snapshot for a cleaner clone resync.
-	$opts->{disconnect} //= 1;
 	$opts->{tag} //= 'clone';
 
 	my $source = shift(@drbd_names);
@@ -814,27 +801,9 @@ sub drbd_clone
 	}
 
 	my @drbds;
-	my %reqs;
 	foreach my $dest (@drbd_names) {
-		my $clone = $drbd->clone(%$opts, name => $dest);
-
-		foreach my $host ($clone->get_hosts()) {
-			$reqs{$host} //= ZHive::API::Request->new(host => $host);
-
-			my $req = $reqs{$host};
-			my $clone_api = $req->add($clone);
-
-			$clone_api->up_noconnect();
-			if (!$opts->{snap_local}) {
-				$clone_api->connect('ping-timeout' => 1);
-				$clone_api->waitfor(cstate => 'Connected');
-				$clone_api->adjust();
-			}
-		}
-		push @drbds, $clone;
+		push(@drbds, $drbd->clone(%$opts, name => $dest));
 	}
-
-	async_send_requests(values %reqs);
 
 	return @drbds;
 }
@@ -1485,7 +1454,7 @@ sub vm_stop
 
 	my @vms = ZHive::VM->list(name => \@vm_names, active => ['true']);
 	if (! @vms) {
-		return 1;
+		$self->throw("No active VM(s) exist with the provided name(s).");
 	}
 
 	@vms = ZHive::VM->list(name => \@vm_names, active => ['true'], failed => ['false'], managed => ['true']);
@@ -1953,49 +1922,17 @@ sub vm_add_from_snapshot
 
 	my $snap = ZHive::VM::Snapshot->get_snapshot($snapshot);
 
-	my $date = $snap->snapshot_date();
-	my $tag = $snap->snapshot_tag();
 	my $vmname = $snap->get_name();
 
 	$new_name //= $vmname;
-	if (ZHive::VM->list(name => [$new_name])) {
+	if (ZHive::VM->list({ quiet => 1 }, name => [$new_name])) {
 		$self->throw("$new_name already exists. aborting.");
 	}
 
 	my @interfaces = $snap->find_devices('interface');
-	my @snap_disks = grep { ref($_) !~ /Removable/ } $snap->find_devices('disk');
+	my @snap_disks = $snap->get_disks();
 
-	my @drbd_names;
-
-	# If the VM being imported is not getting a new name, then don't make any changes
-	# such as UUID and MAC addresses.
-	if ($vmname eq $new_name) {
-		@drbd_names = map { 
-			ZHive::Device::Disk::_snapshot_name(
-				name => $_->get_name(),
-				tag => $tag,
-				date => $date)
-		} @snap_disks;
-	}
-	else {
-		$snap->set_name($new_name);
-		$snap->delete_uuid();
-
-		$_->delete_mac() foreach @interfaces;
-
-		my $i = 0;
-		foreach my $snap_disk (@snap_disks) {
-			push(@drbd_names,
-				ZHive::Device::Disk::_snapshot_name(
-					name => $snap_disk->get_name(),
-					tag => $tag,
-					date => $date)
-				. ":${new_name}_$i");
-			$i++;
-		}
-	}
-
-	my @new_drbds = $self->drbd_add({ from_snapshot => 1 }, @drbd_names);
+	my @new_drbds = $self->_vm_clone_disks_from_snapshot(snapshot => $snap, new_name => $new_name);
 	for (my $i = 0; $i < @snap_disks; $i++) {
 		# Ordinarily you might want to use get_twig->copy so that the destination
 		# is not modifying the same object. In this case, we don't care because
@@ -2009,7 +1946,62 @@ sub vm_add_from_snapshot
 		$new_drbds[$i]->update_disk_path();
 	}
 
+	$snap->set_name($new_name);
+	$snap->delete_uuid();
+
 	return ZHive::VM->import_xml($snap->get_twig(), @devices);
+}
+
+sub _vm_clone_disks_from_snapshot
+{
+	my ($self, %opts) = @_;
+
+	my @drbd_disks = $opts{snapshot}->get_drbd_disks();
+	my @disks = $opts{snapshot}->get_disks();
+	my $old_name = $opts{snapshot}->get_name();
+	my $date = $opts{snapshot}->snapshot_date();
+	my $tag = $opts{snapshot}->snapshot_tag();
+
+	if (scalar(@drbd_disks) != scalar(@disks)) {
+		$self->throw("Failed to snapshot " . $opts{snapshot}->get_name() . ": Not all disks are DRBDs.");
+	}
+
+	my %taken_suffix;
+	my %ordered_disks;
+	foreach my $disk (@disks) {
+		my $name = $disk->get_name();
+		my $suffix;
+		if ($name =~ m!^${old_name}_(\d+)(-luks)?$!) {
+			$suffix = $1;
+			$taken_suffix{$suffix} = 1;
+		}
+
+		my $address = $disk->{twig}->first_child('address');
+		my $order = $address->att('controller') . $address->att('bus') . $address->att('target') . $address->att('unit');
+
+		$ordered_disks{$order} = {
+			obj => $disk,
+			defined($suffix) ? (suffix => $suffix) : ()
+		}
+	}
+
+	my @names;
+	my $i = 0;
+	foreach my $key (sort(keys(%ordered_disks))) {
+		my $disk = $ordered_disks{$key}->{obj};
+
+		my $name = ZHive::Device::Disk::_snapshot_name(
+			name => $disk->get_name(),
+			tag => $tag,
+			date => $date)
+		. ":$opts{new_name}_$i";
+
+		push(@names, $name);
+
+		$i++;
+	}
+
+	return $self->drbd_add({ from_snapshot => 1 }, @names);
 }
 
 sub vm_add
@@ -2730,6 +2722,11 @@ Setups up ZHive::Config->paths->varrun(). Starting the ZHive service
 calls this, but in the event that you need it setup before starting ZHive,
 run this method first.
 
+
+=item ZHive::is_active();
+
+Returns 1 if ZHive is active, otherwise returns 0.
+
 =back
 
 
@@ -2953,56 +2950,6 @@ L<drbd-reconnect(8)> if you wish to throttle the connections.
 =item B<no-peer-connect> I<1>|I<0>
 
 Do not connect DRBD(s) on the peer after import. Default is 0.
-
-=back
-
-
-=item $z->drbd_ll_dev_snapshot(I<\%opts>, I<@drbd_names>);
-
-Snapshots the lower level of device for all DRBDs passed.
-
-Options:
-
-=over 4
-
-=item B<disconnect> I<1>|I<0>
-
-Disconnect DRBD(s) before snapshotting, ensuring a consistent
-state. Default is 0.
-
-=item B<no_reconnect> I<1>|I<0>
-
-Do not reconnect DRBD(s) after disconnecting. Does nothing unless
-B<disconnect> is specified. Default is 0.
-
-=item B<local> I<1>|I<0>
-
-Only snapshot locally. Default is 0.
-
-=item B<remote> I<1>|I<0>
-
-Only snapshot remotely. Default is 0.
-
-If both I<local> and I<remote> are specified, the effect is the same as
-neither being specified.
-
-=item B<setactivationskip> I<y>|I<n>
-
-Set the activation skip flag. Default is I<y>. See L<lvcreate(8)>
-for more information.
-
-=item B<name> I<name>
-
-Set the name of the snapshot to I<name>. This option can only be used
-if snapshotting a single DRBD's lower level device.
-
-=item B<date> I<date>
-
-Set the date of the snapshot(s) to I<date>, which is a L<ZHive::Date> object.
-
-=item B<tag> I<tag>
-
-Set the tag of the snapshot(s) to I<tag>.
 
 =back
 

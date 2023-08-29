@@ -28,7 +28,7 @@ use POSIX;
 use File::Basename;
 
 ################################################################################
-### ZHive Internal Methods #################################################
+### ZHive Internal Methods #####################################################
 ################################################################################
 
 sub _class_vars_required
@@ -42,7 +42,16 @@ sub _class_vars_required
 
 sub snapshot
 {
+	require ZHive::Device::Disk::LVM::LV::Thin::Snapshot;
+
 	my ($self, %args) = @_;
+
+	my $activate = (defined($args{name}) || $args{clone});
+
+	my $class = 'ZHive::Device::Disk::LVM::LV::Thin::Snapshot';
+	if ($activate) {
+		$class = 'ZHive::Device::Disk::LVM::LV::Thin';
+	}
 
 	my %default_flags = (
 		# $self->getname() is last in the argument list since this is the default name.
@@ -50,14 +59,14 @@ sub snapshot
 		name				=> ZHive::Device::Disk::_snapshot_name(%args, name => $self->{name}),
 		# Activating large numbers of snapshots on boot time is slow, so only auto activate if
 		# name or clone are specified.
-		setactivationskip	=> (defined($args{name}) || $args{clone}) ? 'n' : 'y',
+		setactivationskip	=> $activate ? 'n' : 'y',
 		autobackup			=> 'n',
 	);
 
 	# Remove these since they are not options that can be passed to lvcreate
-	delete $args{date};
-	delete $args{tag};
-	delete $args{clone};
+	delete($args{date});
+	delete($args{tag});
+	delete($args{clone});
 
 	my %flags = %default_flags;
 	foreach my $key (keys %args) {
@@ -85,9 +94,7 @@ sub snapshot
 		$self->throw($txt);
 	}
 
-	my $newlv = ZHive::Device::Disk::LVM::LV::Thin->new(name => $flags{name}, vg => $self->{vg});
-
-	return $newlv;
+	return $class->new(name => $flags{name}, vg => $self->{vg});
 }
 
 sub revert
@@ -114,6 +121,15 @@ sub revert
 	$lv->activate();
 
 	return $lv;
+}
+
+sub get_pool
+{
+	my $self = shift;
+
+	my $status = $self->status();
+
+	return ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $status->{vg_name}, name => $status->{pool_lv});
 }
 
 sub get_dev_id
@@ -220,6 +236,11 @@ and time.
 The tag of the backup snapshot to create. Default is 'reverted'.
 
 =back
+
+
+=item my $pool = $thin->get_pool();
+
+Returns the pool object of $thin.
 
 
 =item my $dev_id = $thin->get_dev_id($vgbackup);

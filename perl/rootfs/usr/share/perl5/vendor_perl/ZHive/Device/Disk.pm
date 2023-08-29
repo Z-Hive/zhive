@@ -28,13 +28,16 @@ use ZHive::Device::Disk::VOID;
 use ZHive::Device::Disk::Partition;
 use ZHive::Device::Disk::Removable;
 use ZHive::Device::Disk::DRBD;
+use ZHive::Device::Disk::DRBD::Snapshot;
 use ZHive::Device::Disk::DM;
 use ZHive::Device::Disk::DM::LUKS;
+use ZHive::Device::Disk::DM::LUKS::Snapshot;
 use ZHive::Device::Disk::ZVM;
 use ZHive::Device::Disk::LVM::PV;
 use ZHive::Device::Disk::LVM::VG;
 use ZHive::Device::Disk::LVM::LV;
 use ZHive::Device::Disk::LVM::LV::Thin;
+use ZHive::Device::Disk::LVM::LV::Thin::Snapshot;
 
 use Sys::Hostname;
 use POSIX;
@@ -213,7 +216,7 @@ sub _detect_path
 	# possible majors in the future.
 	# TODO: Consider parsing /proc/devices to get device majors
 	# because some may have multiple majors such as DM.
-	if ($args{major} == 253) {
+	if ($args{major} >= 243) {
 		if (! defined($args{major}) || ! defined($args{minor})) {
 			throw("You must specific both a major and a minor");
 		}
@@ -244,6 +247,8 @@ sub _detect_class
 	return 'ZHive::Device::Disk::Removable' if ($args{_disk_type} eq 'cdrom' || $args{_disk_type} eq 'floppy');
 	return 'ZHive::Device::Disk::DRBD' if (defined($args{major}) && $args{major} == 147);
 
+	my $maybe_dm;
+
 	# If major is undefined, then guess to see if this is LVM.
 	if (! defined($args{major})) {
 		if (! defined($args{path})) {
@@ -254,7 +259,7 @@ sub _detect_class
 			return 'ZHive::Device::Disk::DRBD';
 		}
 		elsif ($args{path} =~ m!^/+dev/+[^/]+/+[^/]+$!) {
-			$args{major} = 253;
+			$maybe_dm = 1;
 		}
 		else {
 			throw("ZHive::Device::Disk::_detect_class: '$args{path}' does not exist.");
@@ -262,7 +267,7 @@ sub _detect_class
 	}
 
 	my $class;
-	if ($args{major} == 253) {
+	if ($maybe_dm || $args{major} >= 243) {
 		# This if is the job of ZVM and would return ZHive::Device::Disk::ZVM::LUKS
 		# with a parent of ZHive::Device::Disk::DM::crypt
 		if ($args{path} =~ m!/mapper/.*-luks$!) {
@@ -709,6 +714,21 @@ sub mkfs
 ### Overloadable Methods #######################################################
 ################################################################################
 
+sub add_from_snapshot
+{
+	my ($class, $opts, $new_name) = @_;
+
+	my @snapshots = $class->list(snap_date => $opts->{date}, snap_tag => $opts->{tag}, snap_name => $opts->{name});
+
+	if (scalar(@snapshots) > 1) {
+		throw("Found multiple snapshots with the same date, tag, and name: " . join(' ', map { $_->get_path() } @snapshots), data => \@snapshots);
+	}
+
+	my $snapshot = $snapshots[0];
+
+	return $snapshot->snapshot(name => $new_name);
+}
+
 sub get_name
 {
 	my $self = shift;
@@ -741,6 +761,13 @@ sub get_hosts
 	return keys(%hosts);
 }
 
+sub get_config
+{
+	my $self = shift;
+
+	return undef;
+}
+
 # TODO: Fall back to /sys/block/*/slaves/*/dev
 sub get_ll_dev
 {
@@ -748,6 +775,21 @@ sub get_ll_dev
 
 	$self->throw("get_ll_dev returns a single lower level device.") if wantarray;
 	return undef;
+}
+
+sub get_snapshot_path
+{
+	my %opts = @_;
+
+	my $path = $opts{path};
+	my $name = $path;
+	$name =~ s!.*/!!;
+	$path =~ s!$name$!!;
+
+	my $snap_name = _snapshot_name(
+		date => $opts{date}, tag => $opts{tag}, name => $name);
+
+	return "$path$snap_name";
 }
 
 # The default case tries to get the ll_dev of whatever device is $self and calls its ll_dev_snapshot.
@@ -879,6 +921,32 @@ Returns the size of $disk in 512-byte sectors.
 Returns the path of $disk.
 
 
+=item my $disk = $class->add_from_snapshot(I<$opts>, I<$new_name>);
+
+Returns a disk of type $class snapshot from parameters provided by
+I<$opts> and I<$new_name>. Some classes may overload this function and
+add parameters, so check perldoc for the class for which you wish to
+call this.
+
+Required arguments:
+
+=over 4
+
+=item B<date> I<date>
+
+ZHive::Date object of the snapshot's date
+
+=item B<tag> I<tag>
+
+Tag of the snapshot
+
+=item B<name> I<name>
+
+Name of the snapshot, excluding date and tag
+
+=back
+
+
 =item my $name = $disk->get_name();
 
 Returns the name of $disk.
@@ -906,10 +974,39 @@ Returns the host of $disk. This function is intended to be overloaded
 by child objects with multiple hosts.
 
 
+=item my $config = $disk->get_config();
+
+A stub function that returns undef. If the disk object has a config,
+get_config() will be implemented in the class.
+
+
 =item my $ll_dev = $disk->get_ll_dev();
 
 Returns lower level device of $disk. This function is only useful for
 disk objects that have a lower level device, such as DRBD and LUKS.
+
+
+=item my $snap_path = ZHive::Device::Disk::get_snapshot_path(I<%opts>);
+
+Returns the <date>_<tag>_<name> formatted path provided the supplied path.
+
+Options:
+
+=over 4
+
+=item B<path> I<path>
+
+The original path
+
+=item B<date> I<date>
+
+A ZHive::Date object
+
+=item B<tag> I<tag>
+
+Tag of the snapshot
+
+=back
 
 
 =item my $is_in_use = $disk->in_use();

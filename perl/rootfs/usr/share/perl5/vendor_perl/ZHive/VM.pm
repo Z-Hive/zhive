@@ -217,6 +217,84 @@ our %_sysvirt_vm_state_reason_text = (
 ### Class Methods ##############################################################
 ################################################################################
 
+sub add_from_snapshot
+{
+	my ($class, %opts) = @_;
+
+	if (ZHive::VM->list({ quiet => 1 }, name => [$opts{name}])) {
+		throw("$opts{name} already exists.");
+	}
+
+	my $snap = $opts{snapshot};
+	my $snap_name = $snap->get_name();
+	my $snap_date = $snap->snapshot_date();
+	my $snap_tag = $snap->snapshot_tag();
+	my $meta = $snap->get_metadata();
+	my @interfaces = $snap->find_devices('interface');
+	my @disks = $snap->get_disks();
+
+	# Prepare snapshot
+	$snap->set_name($opts{name});
+	$snap->delete_uuid();
+
+	# Delete MAC addresses from interfaces
+	$_->delete_mac() foreach @interfaces;
+
+	my $next_suffix = 0;
+	my %suffixes;
+	foreach my $disk (@disks) {
+		my $name = $disk->get_name();
+		my $suffix;
+		if ($name =~ m!^${snap_name}_(\d+)(-luks)?$!) {
+			my $suffix = $1;
+			$suffixes{$disk->get_path()} = $suffix;
+			if ($suffix > $next_suffix) {
+				$next_suffix = $suffix;
+			}
+		}
+	}
+
+	$next_suffix++;
+
+	foreach my $disk (@disks) {
+		my $name = $disk->get_name();
+		my $path = $disk->get_path();
+		my $disk_class = $meta->{$path}->{class};
+
+		
+		my $new_name = "$opts{name}_";
+		if (defined($suffixes{$path})) {
+			$new_name .= $suffixes{$path};
+		}
+		else {
+			$new_name .= $next_suffix;
+			$next_suffix++;
+		}
+
+		my $new_disk = $disk_class->add_from_snapshot(
+			{
+				snap_date => $snap_date,
+				snap_tag => $snap_tag,
+				snap_name => $name,
+				config => $meta->{$path}->{config}
+			},
+			$new_name);
+
+		# Ordinarily you might want to use get_twig->copy so that the destination
+		# is not modifying the same object. In this case, we don't care because
+		# that object will go out of scope when this function returns. In addition,
+		# we wish to modify the device inside the existing XML twig heirarchy so
+		# in fact copy would break that.
+		$new_disk->set_twig($disk->get_twig());
+
+		# Since we are using the snapshot origin twig, the path to the disk must
+		# be updated with the new path.
+		$new_disk->update_disk_path();
+	}
+
+	return $class->import_xml($snap->get_twig());
+}
+
 sub list
 {
 	my ($class, @args) = @_;
@@ -242,7 +320,7 @@ sub list
 				groupdir => $base_groupdir,
 				noun => 'VM',
 				case_sensitive => 1,
-				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+				%$opts
 			};
 			next;
 		}
@@ -286,7 +364,7 @@ sub list
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => 'VM',
-			validate_filters => defined($opts->{validate_filters}) ? $opts->{validate_filters} : 1
+			%$opts
 		};
 	}
 
@@ -986,6 +1064,24 @@ sub commit_xml
 	my $xml = $self->get_xml();
 
 	return $self->libvirt_define($xml);
+}
+
+sub get_boot_type
+{
+	my $self = shift;
+
+	my $twig = $self->get_twig();
+	$twig = $twig->root();
+
+	foreach my $c1 ($twig->children('os')) {
+		foreach my $c2 ($c1->children()) {
+			if ($c2->tag() eq 'boot') {
+				return $c2->att('dev');
+			}
+		}
+	}
+
+	return 'bootorder';
 }
 
 sub find_devices
@@ -1873,6 +1969,26 @@ L<ZHive::Object::XML>
 
 =over 4
 
+=item my $vm = ZHive::VM->add_from_snapshot(I<%opts>);
+
+Creates a L<ZHive::VM> object from a snapshots, assuming the VM does
+not already exist.
+
+Options:
+
+=over 4
+
+=item B<snapshot> I<$snapshot>
+
+The L<ZHive::VM::Snapshot> object used to create a new VM
+
+=item B<name> I<$name>
+
+The name of the new L<ZHive::VM>
+
+=back
+
+
 =item ZHive::VM->list(I<%filters>);
 
 Returns an array of L<Zhive::VM> objects given the provided filters.
@@ -2344,6 +2460,12 @@ changes. Updates the inactive config.
 
 Commits any changes made to the Twig/XML for $vm. Any changes made to
 devices using $vm->find_devices() will be commited using this method.
+
+
+=item my $boot_type = $vm->get_boot_type();
+
+Returns 'hd' if no boot order is set for $vm and returns 'bootorder'
+if a boot order is set.
 
 
 =item my @devices = $vm->find_devices(I<$type>, I<@filters>);

@@ -167,11 +167,68 @@ sub new
 	$self->throw("Failed sanatization");
 }
 
+# See also ZHive::API->_instantiate_from_deserialized_hash()
+sub deserialize
+{
+	my ($class, $h) = @_;
+
+	my $ret;
+
+	if (ref($h) eq 'HASH' && keys(%$h) == 3 && defined($h->{_obj}) && defined($h->{_class})) {
+		if (! can_deserialize($h->{_class})) {
+			throw("Deserializing $h->{_class} is not supported. See ZHive::API::_can_serialize");
+		}
+
+		my $c = $h->{_class};
+
+		my $h = $class->deserialize($h->{_obj});
+
+		$ret = $c->new(%$h);
+	}
+	elsif (ref($h) eq 'ARRAY') {
+		$ret = [ map { $class->deserialize($_) } @$h ];
+	}
+	elsif (ref($h) eq 'HASH') {
+		$ret = { map { $_ => $class->deserialize($h->{$_}) } keys %$h };
+	}
+	else {
+		$ret = $h;
+	}
+
+	return $ret;
+}
+
 sub api_obj
 {
 	my $self = shift;
 
 	$self->throw("Trying to call api_obj on a non-API object.")
+}
+
+sub can_deserialize
+{
+	my $class = shift;
+
+	# ZHive::Pacemaker::CIB must not be serializable because
+	# serialization calls dclone which would clone a semaphore,
+	# both of which would be up()'ed on destroy. In general,
+	# any serialized object must support dclone.
+	my $ok = [
+		qr/^ZHive::Device::[a-zA-Z:]*$/,
+		qr/^ZHive::Exception$/,
+		qr/^ZHive::VM(::Snapshot)?$/,
+		qr/^ZHive::Date(::Partial)?$/,
+		qr/^ZHive::Lock::Semaphore$/,
+		qr/^ZHive$/
+	];
+
+	foreach my $regex (@$ok) {
+		return 1 if $class =~ $regex;
+	}
+
+	throw("$class cannot deserialize");
+	
+	return 1;
 }
 
 ################################################################################
@@ -184,7 +241,7 @@ sub stringify
 
 	my ($self) = @_;
 
-	return JSON::to_json($self, { convert_blessed => 1 })
+	return JSON::to_json($self, { convert_blessed => 1, canonical => 1 })
 }
 
 sub TO_JSON
@@ -204,7 +261,7 @@ sub TO_JSON
 		_obj => {
 			 map { ($_ => $obj->{$_}) }
 			 	grep { defined($obj->{$_}) }
-					keys(%{ $obj->_class_vars_serializable() })
+					sort(keys(%{ $obj->_class_vars_serializable() }))
 		},
 		_methods => $obj->_class_api_methods()
 	};
@@ -285,5 +342,15 @@ None
 
 Obtain an object of type $class. Arguments to this method depend on the
 class of the object.
+
+
+=item my $obj = $class->deserialize(I<$hash>);
+
+Deserialize a serialized object if it is allowed to be serialized.
+
+
+=item $class->can_deserialize();
+
+Returns 1 if the class can be deserialized, otherwise returns 0.
 
 =back

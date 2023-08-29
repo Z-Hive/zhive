@@ -26,6 +26,7 @@ use ZHive::Corosync;
 use ZHive::HV;
 use ZHive::Pacemaker::CIB;
 use ZHive::API::Request;
+use ZHive::Exception;
 
 use Sys::Hostname;
 use JSON;
@@ -102,8 +103,9 @@ if (defined($opts{init})) {
 	my $firewalld_started = ! ($? >> 8);
 
 	if ($firewalld_started) {
-		zhive_api(qw/firewalld enable_ha/);
-		zhive_api(qw/firewalld enable_drbd/);
+		Warn("Firewalld is enabled but not currently supported. You will need to configure the firewall yourself for HA and DRBD  (TCP 7101-7601).");
+		#zhive_api(qw/firewalld enable_ha/);
+		#zhive_api(qw/firewalld enable_drbd/);
 	}
 
 	zhive_api('disable_os_prober');
@@ -204,8 +206,9 @@ if (defined($opts{add})) {
 	my $firewalld_started = ! ($? >> 8);
 
 	if ($firewalld_started) {
-		zhive_api('--host', $host, qw/firewalld enable_ha/);
-		zhive_api('--host', $host, qw/firewalld enable_drbd/);
+		Warn("Firewalld is enabled on $host but not currently supported. You will need to configure the firewall yourself for HA and DRBD (TCP 7101-7601).");
+		#zhive_api('--host', $host, qw/firewalld enable_ha/);
+		#zhive_api('--host', $host, qw/firewalld enable_drbd/);
 	}
 
 	zhive_api('--host', $host, 'disable_os_prober');

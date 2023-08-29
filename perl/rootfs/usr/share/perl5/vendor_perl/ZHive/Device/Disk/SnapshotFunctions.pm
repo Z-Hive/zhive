@@ -1,0 +1,69 @@
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of ZHive.
+#
+# ZHive is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# ZHive is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
+
+package ZHive::Device::Disk::SnapshotFunctions;
+use parent 'ZHive::Device::Disk';
+
+use strict;
+use warnings;
+
+use ZHive::Exception;
+
+
+BEGIN {
+	use Exporter ();
+
+	our ($VERSION, @EXPORT, @EXPORT_OK, @ISA);
+
+	$VERSION = 1.00;
+	@ISA = ( @ISA, qw(Exporter) );
+	@EXPORT = qw(
+		activate
+	);
+	@EXPORT_OK = (@EXPORT);
+}
+
+sub activate
+{
+	my ($self, %opts) = @_;
+
+	if (! $opts{force}) {
+		$self->throw("Refusing to activate snapshot without specifying force");
+	}
+
+	_call_super($self, 'activate', %opts);
+}
+
+sub _call_super
+{
+	my ($obj, $f, @args) = @_;
+
+	# This class is used for all disk ::Snapshot classes, and while
+	# we would normally call using SUPER, since this is not actually in
+	# the class hierarchy for any of the ::Snapshot classes, we have
+	# to assume the parent class is the same but without ::Snapshot
+	# and then call the parent class's function.
+	my $r = ref($obj);
+	$r =~ s!::Snapshot$!!
+		or $obj->throw("Class is not a snapshot: $r");
+	$f = "${r}::$f";
+
+	return $obj->$f(@args);
+}
+
+1;
+__END__

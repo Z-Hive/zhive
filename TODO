@@ -55,6 +55,14 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* firewalld functions do not currently work (at least not in EL8)
+
+* vm-migrate does not return if run from the destination host
+
+* Deduplicate code for --exclude-newest in zv
+
+
+
 * implement ::Snapshot for disk objects that can be snapshot
 * Create a Disk::SnapshotFunctions class that implemenets wrapper functions common to all disk snapshot classes and look into importing them into the ::Snapshot namespace for each class
 * Update VM::Snapshot to fix name and disk paths

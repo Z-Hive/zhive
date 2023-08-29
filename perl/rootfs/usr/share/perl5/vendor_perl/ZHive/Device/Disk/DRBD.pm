@@ -26,7 +26,6 @@ use ZHive::Common qw/popen popen3 randbytes_base64 option_filter/;
 use ZHive::Config;
 use ZHive::Corosync;
 use ZHive::Date;
-use ZHive::Device::Disk::LVM::LV::Thin;
 use ZHive::Exception;
 use ZHive::Object::XML;
 use ZHive::Template;
@@ -86,10 +85,63 @@ sub new
 
 	$args{major} = 147;
 
-	# get_drbd_hash is a convenient way to make sure the DRBD exists
-	get_drbd_hash($name);
-
 	$class->SUPER::new(%args, path => "/dev/drbd/by-res/$name");
+}
+
+sub add_from_snapshot
+{
+	my ($class, $opts, $new_name) = @_;
+
+	if ($class->list({ quiet => 1 }, name => [$new_name])) {
+		throw("The DRBD $new_name already exists.\n");
+	}
+
+	my @hosts = keys(%{ $opts->{config}->{host} });
+	my %hosts;
+	my %reqs;
+	foreach my $host (@hosts) {
+		my $ll_dev_path = $opts->{config}->{host}->{$host}->{volume}->{disk}->{'#PCDATA'};
+		my $snap_path = ZHive::Device::Disk::get_snapshot_path(date => $opts->{snap_date}, tag => $opts->{snap_tag},
+			path => $ll_dev_path);
+
+		if ($host eq hostname()) {
+			my $ll_dev_snap = ZHive::Device::Disk->detect(path => $snap_path);
+			$hosts{$host} = $ll_dev_snap->snapshot(name => $new_name);
+		}
+		else {
+			$reqs{$host}->{req} = ZHive::API::Request->new(host => $host);
+			$reqs{$host}->{ll_dev_snap} = $reqs{$host}->{req}->add('ZHive::Device::Disk')->detect(path => $snap_path);
+			$reqs{$host}->{ll_dev} = $reqs{$host}->{req}->add($reqs{$host}->{ll_dev_snap})->snapshot(name => $new_name);
+		}
+	}
+
+	try {
+		async_send_requests(map { $reqs{$_}->{req} } keys(%reqs));
+	};
+	catch {
+		$@->throw();
+	};
+
+	foreach my $host (keys(%reqs)) {
+		$hosts{$host} = $reqs{$host}->{req}->result($reqs{$host}->{ll_dev})->api_obj();
+	}
+
+	my $drbd = __PACKAGE__->add_res(name => $new_name, hosts => \%hosts);
+
+	undef(%reqs);
+	foreach my $host (@hosts) {
+		if ($host eq hostname()) {
+			$drbd->up();
+		}
+		else {
+			$reqs{$host} = ZHive::API::Request->new(host => $host);
+			$reqs{$host}->add($drbd)->up();
+		}
+	}
+
+	async_send_requests(map { $reqs{$_} } keys(%reqs));
+
+	return $drbd;
 }
 
 # TODO: get_next_minor/port needs to be locked per host
@@ -317,7 +369,7 @@ sub list
 				groupdir => $base_groupdir,
 				noun => 'DRBD',
 				case_sensitive => 1,
-				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+				%$opts
 			};
 			next;
 		}
@@ -327,7 +379,7 @@ sub list
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'll_dev',
-				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+				%$opts
 			};
 			next;
 		}
@@ -341,7 +393,7 @@ sub list
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => $filter,
-			validate_filters => defined($opts->{validate_filters}) ? $opts->{validate_filters} : 1
+			%$opts
 		};
 	}
 
@@ -372,12 +424,11 @@ sub sh_status
 {
 	my $drbd_name = shift;
 
-	open(my $drbd_status, "drbdadm sh-status |")
-		or throw("Could not run drbdadm sh-status: $!");
+	my $drbd_status = _drbdadm('sh-status');
 
 	my ($res, $drbds);
 	my $last = 0;
-	while (defined(my $line = <$drbd_status>)) {
+	foreach my $line (split("\n", $drbd_status)) {
 		chomp($line);
 		next unless length($line);
 
@@ -404,8 +455,6 @@ sub sh_status
 			$drbds->{$res}->{$var} //= $val;
 		}
 	}
-
-	close($drbd_status);
 
 	my $hash = get_drbd_hash();
 	foreach my $key (keys(%$drbds)) {
@@ -448,7 +497,14 @@ sub sh_status
 		}
 	}
 
-	return $drbds->{$drbd_name} if defined($drbd_name);
+	if (defined($drbd_name)) {
+		if (! $drbds->{$drbd_name}) {
+			throw("No such DRBD $drbd_name");
+		}
+
+		return $drbds->{$drbd_name}
+	}
+
 	return $drbds;
 }
 
@@ -485,6 +541,7 @@ sub reconnect
 
 	$drbds{outdated} = {
 		map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
+					{ quiet => 1 },
 					name	=> \@args,
 					cstate	=> ['^/connect/'],
 					disk	=> ['Outdated']
@@ -492,6 +549,7 @@ sub reconnect
 	};
 	$drbds{other} = {
 		map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
+					{ quiet => 1 },
 					name	=> \@args,
 					cstate	=> ['^/connect/'],
 					disk	=> ['^Outdated']
@@ -546,7 +604,17 @@ sub reconnect
 
 				# If the lower level device exists, up the DRBD.
 				if ($drbd->ll_dev_exists()) {
-					$drbd->up_noconnect();
+					my $failed = 0;
+					try {
+						$drbd->up_noconnect();
+					};
+					catch {
+						$failed = 1;
+						undef($@);
+						warn("Failed to up $name");
+						remove($name);
+					};
+					next if $failed;
 					$upped{$name} = 1;
 				}
 
@@ -554,7 +622,17 @@ sub reconnect
 			}
 
 			if ($status->{disk} eq 'Diskless') {
-				$drbd->attach();
+				my $failed = 0;
+				try {
+					$drbd->attach();
+				};
+				catch {
+					$failed = 1;
+					undef($@);
+					warn("Failed to attach $name");
+					remove($name);
+				};
+				next if $failed;
 			}
 
 			$start_time{$name} //= time();
@@ -625,6 +703,13 @@ sub get_drbd_hash
 	return $ret;
 }
 
+sub get_config
+{
+	my $self = shift;
+
+	return get_drbd_hash($self->get_name());
+}
+
 sub get_common_hash
 {
 	my $hash = get_xml_hash();
@@ -678,6 +763,17 @@ sub is_connected
 			$cstate eq 'SyncSource' || $cstate eq 'SyncTarget' ||
 			$cstate eq 'PausedSyncS' || $cstate eq 'PausedSyncT' ||
 			$cstate eq 'VerifyS' || $cstate eq 'VerifyT')) {
+		return 1;
+	}
+
+	return 0;
+}
+
+sub is_uptodate
+{
+	my $self = shift;
+
+	if ($self->cstate() eq 'Connected' && $self->dstate() eq 'UpToDate/UpToDate') {
 		return 1;
 	}
 
@@ -757,6 +853,11 @@ sub disconnect
 sub primary
 {
 	my ($self, $force) = @_;
+
+	my $h = $self->status();
+	if ($h->{cstate} eq 'Unconfigured') {
+		$self->up();
+	}
 
 	_drbdadm('primary', $force ? '--force' : (), $self->{name});
 	return 1;
@@ -1020,7 +1121,7 @@ sub get_drbd_by_name
 
 	# get_drbd_by_name is used to test the existence of DRBDS, so we
 	# do not use _drbdadm() since it throws.
-	my $minor = popen('drbdadm', 'sh-minor', $name);
+	my $minor = _drbdadm('sh-minor', $name);
 
 	if (($? >> 8) != 0) {
 		return undef;
@@ -1121,22 +1222,28 @@ sub snapshot
 {
 	my ($self, %opts) = @_;
 
-	my $name;
+	my $snapshot_name;
 	if (defined($opts{name})) {
 		# The "name" that is passed as an option to $self->ll_dev_snapshot() is passed to
 		# $ll_dev->snapshot() directly.
-		$name = $opts{name};
+		$snapshot_name = $opts{name};
 	}
 	else {
 		# If no name is defined, create a resource with a date.
 		$opts{date} //= ZHive::Date->new();
-		$name = ZHive::Device::Disk::_snapshot_name(%opts, name => $self->{name});
+		$snapshot_name = ZHive::Device::Disk::_snapshot_name(%opts, name => $self->get_name());
 	}
+
+	my $snapshot_file = _snapshot_path() . "/$snapshot_name.json";
+
+	# Disconnect during snapshot for a cleaner clone resync.
+	$opts{disconnect} //= 1 if $opts{clone};
 
 	my $host_devices = $self->ll_dev_snapshot(%opts);
 
+	my $ret;
 	if ($opts{clone}) {
-		my $clone = __PACKAGE__->add_res(name => $name, hosts => $host_devices);
+		my $clone = __PACKAGE__->add_res(name => $snapshot_name, hosts => $host_devices);
 		foreach my $hv (keys(%$host_devices)) {
 			if ($hv eq hostname()) {
 				$clone->up();
@@ -1148,9 +1255,27 @@ sub snapshot
 				async_send_requests($req);
 			}
 		}
+
+		$ret = $clone;
+	}
+	else {
+		my %hash = (
+			config => $self->get_config(),
+			ll_devs => $host_devices
+		);
+
+		if (open(my $fh, '>', $snapshot_file)) {
+			print $fh JSON::to_json(\%hash, { pretty => 1, convert_blessed => 1 });
+			close($fh);
+		}
+		else {
+			$self->throw("Failed to write snapshot file");
+		}
+
+		$ret = ZHive::Device::Disk::DRBD::Snapshot->new(name => $snapshot_name);
 	}
 
-	return $host_devices ? 1 : 0;
+	return $ret;
 }
 
 sub activate
@@ -1272,6 +1397,10 @@ sub _drbdadm
 {
 	my @args = @_;
 
+	if (! -x '/usr/sbin/drbdadm') {
+		throw("You must have drbd-utils installed to use DRBDs");
+	}
+
 	my ($stdout, $stderr);
 	popen3([ 'drbdadm', @args ], undef, \$stdout, \$stderr);
 
@@ -1365,6 +1494,17 @@ sub _sh_status_validate
 	}
 }
 
+sub _snapshot_path
+{
+	my $path = ZHive::Config->paths->snapshots() . 'drbd/';
+
+	if (! -d $path) {
+		mkdir($path);
+	}
+
+	return $path;
+}
+
 1;
 __END__
 
@@ -1389,6 +1529,30 @@ L<ZHive::Device::Disk>
 =head2 Methods
 
 =over 4
+
+=item my $drbd = ZHive::Device::Disk::DRBD->add_from_snapshot(I<$opts>, I<$name>);
+
+Create a L<ZHive::Device::Disk::DRBD> object from a snapshot, assuming
+the DRBD does not already exist.
+
+Required arguments:
+
+=over 4
+
+=item B<date> I<date>
+
+ZHive::Date object of the snapshot's date
+
+=item B<tag> I<tag>
+
+Tag of the snapshot
+
+=item B<name> I<name>
+
+Name of the snapshot, excluding date and tag
+
+=back
+
 
 =item my $drbd = ZHive::Device::Disk::DRBD->add_res(I<%opts>);
 
@@ -1603,6 +1767,11 @@ Returns the disk state of $drbd
 =item my $conn_status = $drbd->is_connected();
 
 Returns 1 if connected, otherwise returns 0
+
+
+=item my $uptodate_status = $drbd->is_uptodate();
+
+Returns 1 if connected and UpToDate/UpTodate, otherwise returns 0
 
 
 =item $drbd->up()
@@ -1991,9 +2160,19 @@ Returns the hashref of the DRBD I<$name> as provided by
 ZHive::Device::Disk::DRBD::get_xml_hash()
 
 
+=item my $config = $drbd->get_config();
+
+Returns get_drbd_hash($drbd->get_name());
+
+
 =item my $hashref = ZHive::Device::Disk::DRBD::get_common_hash();
 
 Returns the common section as provided by
 ZHive::Device::Disk::DRBD::get_xml_hash()
+
+
+=item $drbd->is_uptodate();
+
+Returns 1 if $drbd is connected and UpToDate, otherwise returns 0.
 
 =back

@@ -54,7 +54,7 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (defined($args{path}) && $args{path} =~ m!/dev/([^/]+)/([^/]+)$!) {
+	if (defined($args{path}) && $args{path} =~ m!/dev/+([^/]+)/+([^/]+)$!) {
 		$args{vg} //= $1;
 		$args{name} //= $2;
 	}
@@ -76,11 +76,13 @@ sub new
 
 	$args{path} = "/dev/" . $args{vg}->get_name() . "/$args{name}";
 
-	return $class->SUPER::new(%args, major => 253);
+	return $class->SUPER::new(%args);
 }
 
 sub list
 {
+	require ZHive::Device::Disk::LVM::LV::Thin::Snapshot;
+
 	my ($class, @args) = @_;
 
 	my $opts = {};
@@ -90,6 +92,14 @@ sub list
 
 	my %filters = @args;
 
+	my @paths;
+	foreach my $path (@{ $filters{path} }) {
+		push(@paths, resolve_mapper_path($path));
+	}
+	if (delete($filters{path})) {
+		$filters{path} = \@paths;
+	}
+
 	my $get_orphans = delete($filters{orphans});
 	my $snap_date = delete($filters{snap_date});
 	my $snap_tag = delete($filters{snap_tag});
@@ -97,7 +107,17 @@ sub list
 	my $snap_date_min = delete($filters{snap_date_min});
 	my $snap_date_max = delete($filters{snap_date_max});
 
-	my $check_snap = (
+	if ($snap_date && ! ref($snap_date)) {
+		$snap_date = ZHive::Date->new(date => $snap_date);
+	}
+	if ($snap_date_min && ! ref($snap_date_min)) {
+		$snap_date_min = ZHive::Date::Partial->new(date => $snap_date_min);
+	}
+	if ($snap_date_max && ! ref($snap_date_max)) {
+		$snap_date_max = ZHive::Date::Partial->new(date => $snap_date_max);
+	}
+
+	my $is_snapshot = (
 		defined($snap_date) ||
 		defined($snap_date_min) ||
 		defined($snap_date_max) ||
@@ -146,7 +166,7 @@ sub list
 
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
 		undef($@);
-		if ($check_snap) {
+		if ($is_snapshot) {
 			if (scalar(@snapshot) == 3) {
 				my $match = ZHive::Device::Disk::_snapshot_name_match({
 						date => $snap_date,
@@ -175,6 +195,7 @@ sub list
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => 'LV',
+			%$opts,
 			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 		};
 	}
@@ -186,7 +207,12 @@ sub list
 			$class = 'ZHive::Device::Disk::LVM::LV';
 		}
 		elsif ($hash->{lv_layout} eq 'thin,sparse') {
-			$class = 'ZHive::Device::Disk::LVM::LV::Thin';
+			if ($is_snapshot) {
+				$class = 'ZHive::Device::Disk::LVM::LV::Thin::Snapshot';
+			}
+			else {
+				$class = 'ZHive::Device::Disk::LVM::LV::Thin';
+			}
 		}
 		else {
 			throw("Unknown layout '$hash->{lv_layout}' for LV $hash->{lv_name}.", data => $hash);
@@ -395,6 +421,23 @@ sub status
 		'--options', 'lv_all');
 
 	return $self->{_status} = $hash[0];
+}
+
+sub resolve_mapper_path
+{
+	my $mapper_path = shift;
+
+	my $path = $mapper_path;
+	if ($mapper_path =~ /mapper\//) {
+		$path =~ s!^(/dev/)?mapper/!!;
+		$path =~ s!--!/!g;
+		my ($vg, $name) = split('-', $path);
+		$vg =~ s!/!-!g;
+		$name =~ s!/!-!g;
+		$path = "/dev/$vg/$name";
+	}
+
+	return $path;
 }
 
 # TODO: Activate must set the minor!
@@ -624,6 +667,11 @@ Returns 1 if active, 0 if not
 =item my $status = $lv->status();
 
 Returns hash of basic information obtainable through L<lvs>
+
+
+=item my $path = ZHive::Device::Disk::LVM::LV::resolve_mapper_path($mapper_path);
+
+Returns the LV path given the mapper path for the LV.
 
 
 =item my $path = $lv->get_path();

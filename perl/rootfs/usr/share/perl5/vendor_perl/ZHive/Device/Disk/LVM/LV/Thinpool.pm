@@ -65,6 +65,12 @@ sub list
 	}
 
 	if (defined($filters{path})) {
+		my @paths;
+		foreach my $path (@{ $filters{path} }) {
+			push(@paths, ZHive::Device::Disk::LVM::LV::resolve_mapper_path($path));
+		}
+		$filters{path} = \@paths;
+
 		# For some reason, lv_path is empty in the JSON returned
 		# by LVS, so we need to convert to lv_full_name instead.
 		foreach my $path (@{ $filters{path} }) {
@@ -110,6 +116,7 @@ sub list
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => 'Thinpool',
+			%$opts,
 			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 		};
 	}

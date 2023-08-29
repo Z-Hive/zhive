@@ -184,6 +184,9 @@ sub add_part
 		$cloned_part->{$key} = $part->{$key} if defined $part->{$key};
 	}
 
+	# If you get these then make sure you are not using the same
+	# request object after that request object has been used to issue
+	# the request with async_send_request.
 	$self->throw("Cannot add this part to a different request") if refaddr($part->{req}) != refaddr($self);
 	$self->throw("Cannot add this part from an older request") if $self->{req_serial} != $part->{req_serial};
 

@@ -28,6 +28,7 @@ use ZHive::Common;
 use ZHive::Exception;
 use ZHive::Device::Disk::ZVM;
 use ZHive::Device::Disk::ZVM::Thin;
+use ZHive::Device::Disk::ZVM::Thin::Snapshot;
 
 BEGIN {
 	use Exporter ();
@@ -204,13 +205,22 @@ sub lvcreate
 {
 	my ($self, %args) = @_;
 
+	if (! $self->is_active()) {
+		$self->throw("Cannot create thin volume '$args{name}' since " . $self->get_path() . " is not active.");
+	}
+
 	$args{activate} //= 1;
+
+	my $class = 'ZHive::Device::Disk::ZVM::Thin';
+	if (! $args{activate}) {
+		$class = 'ZHive::Device::Disk::ZVM::Thin::Snapshot';
+	}
 
 	if (! defined($args{name})) {
 		$self->throw("Missing required argument 'name'.");
 	}
 
-	if ($self->get_lv_by_name($args{name})) {
+	if ($self->get_lv_by_name({ quiet => 1 }, $args{name})) {
 		$self->throw("ZVM device $args{name} already exists.");
 	}
 
@@ -300,9 +310,12 @@ sub lvcreate
 		}
 	} while (! $done && $count < 10);
 	
-	my $lv = ZHive::Device::Disk::ZVM::Thin->new(name => $args{name});
+	my $lv = $class->new(name => $args{name});
 
 	$lv->activate(skip_update => 1) if $args{activate};
+
+	use Data::Dumper;
+	print Dumper $lv;
 
 	return $lv;
 }
@@ -310,6 +323,8 @@ sub lvcreate
 sub lvsnapshot
 {
 	my ($self, %args) = @_;
+
+	$args{activate} = (defined($args{name}) || $args{clone});
 
 	if (! $args{origin}) {
 		$self->throw("Cannot create snapshot with an origin.");
@@ -417,6 +432,7 @@ sub list
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => 'ZVM ThinPool',
+			%$opts,
 			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
 		};
 	}
@@ -547,9 +563,9 @@ sub get_path
 
 sub get_lv_by_name
 {
-	my ($self, $name) = @_;
+	my ($self, $h, $name) = @_;
 
-	return ZHive::Device::Disk::ZVM::Thin->list(
+	return ZHive::Device::Disk::ZVM::Thin->list($h,
 		name => [ $name ],
 		pool => [ $self->get_name() ]
 	);

@@ -78,28 +78,156 @@ sub new
 
 		$args{name} = $ll_dev_name;
 
-		if (! defined($args{keyfile})) {
-			$args{keyfile} = ZHive::Config->paths->gpg->key_dir() . "$name.gpg";
-		}
 		$args{path} = "/dev/mapper/$args{name}-luks";
 	}
-	else {
+	elsif (defined($args{path})) {
 		$args{name} = $args{path};
 		$args{name} =~ s!^.*/!!; # basename
 		$args{name} =~ s!-luks$!!;
-
-		$args{keyfile} = ZHive::Config->paths->gpg->key_dir() . "$args{name}.gpg";
 	}
-
-	if (! -f $args{keyfile}) {
-		throw("No such LUKS volume $args{name}", data => \%args);
+	elsif (defined($args{name})) {
+		$args{name} =~ s!-luks$!!;
+		$args{path} = "/dev/mapper/$args{name}-luks";
+	}
+	else {
+		throw("You must specified either of ll_dev, name, or path to instantiate a LUKS object.");
 	}
 
 	my $self = $class->SUPER::new(%args);
 
-	$self->get_ll_dev();
+	$self->get_ll_dev() unless $self->{ll_dev};
 
 	return $self;
+}
+
+sub list
+{
+	my ($class, @args) = @_;
+
+	my $opts = {};
+	if (ref($args[0]) eq 'HASH') {
+		$opts = shift(@args);
+	}
+
+	my %filters = @args;
+
+	my $get_orphans = delete($filters{orphans});
+	my $snap_date = delete($filters{snap_date});
+	my $snap_tag = delete($filters{snap_tag});
+	my $snap_name = delete($filters{snap_name});
+	my $snap_date_min = delete($filters{snap_date_min});
+	my $snap_date_max = delete($filters{snap_date_max});
+
+	if ($snap_date && ! ref($snap_date)) {
+		$snap_date = ZHive::Date->new(date => $snap_date);
+	}
+	if ($snap_date_min && ! ref($snap_date_min)) {
+		$snap_date_min = ZHive::Date::Partial->new(date => $snap_date_min);
+	}
+	if ($snap_date_max && ! ref($snap_date_max)) {
+		$snap_date_max = ZHive::Date::Partial->new(date => $snap_date_max);
+	}
+
+	my $is_snapshot = (
+		$class eq __PACKAGE__ . '::Snapshot' ||
+		defined($snap_date) ||
+		defined($snap_date_min) ||
+		defined($snap_date_max) ||
+		defined($snap_tag) ||
+		defined($snap_name)
+	);
+
+	my $base_groupdir = ZHive::Config->paths->groups() . '/luks';
+
+	my $c = __PACKAGE__;
+	if ($is_snapshot) {
+		$c .= '::Snapshot';
+	}
+
+	my @luks = $c->_get_luks();
+
+	my $luks;
+	foreach my $l (@luks) {
+		my $name = $l->get_name();
+
+		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
+		undef($@);
+		if ($is_snapshot) {
+			if (scalar(@snapshot) == 3) {
+				my $match = ZHive::Device::Disk::_snapshot_name_match({
+						date => $snap_date,
+						tag => $snap_tag,
+						name => $snap_name,
+						date_min => $snap_date_min,
+						date_max => $snap_date_max
+					},
+					$name);
+
+				if ($match) {
+					$luks->{$name} = $l;
+				}
+			}
+		}
+		else {
+			$luks->{$name} = $l;
+		}
+	}
+
+	my $h;
+	foreach my $filter (keys(%filters)) {
+		next unless @{ $filters{$filter} };
+		$h->{$filter} = {
+			input => [ keys(%{ { map { $luks->{$_}->{$filter} => 1 } keys(%$luks) } }) ],
+			filter => $filters{$filter},
+			groupdir => "$base_groupdir/$filter",
+			noun => 'LUKS',
+			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+		};
+	}
+
+	my @ret;
+	foreach my $l (option_filter($h, (values(%$luks)))) {
+		push(@ret, $l);
+	}
+
+	 if (wantarray) {
+		 return sort { $a->{name} cmp $b->{name} } @ret;
+	 }
+	 elsif (@ret > 1) {
+		 throw("More than one match found but caller expected single result.");
+	 }
+	 else {
+		 return $ret[0];
+	 }
+}
+
+sub _get_luks
+{
+	my $class = shift;
+
+	my $luks_dir;
+	my $is_snapshot = 0;
+	if ($class eq __PACKAGE__) {
+		$luks_dir = ZHive::Config->paths->gpg->config_dir();
+	}
+	else {
+		$is_snapshot = 1;
+		$luks_dir = ZHive::Config->paths->snapshots() . '/luks';
+	}
+
+	opendir(my $dh, $luks_dir);
+	my @confs = sort grep { !/^\.+$/ } readdir($dh);
+	close($dh);
+
+	my @luks;
+	foreach my $conf (@confs) {
+		my $name = $conf;
+		$name =~ s!\.json$!!;
+
+		push(@luks, $class->new(name => $name));
+	}
+
+	return @luks;
 }
 
 sub format
@@ -147,15 +275,17 @@ sub format
 		}
 	}
 
-	# Build path to key file and verify it doesn't exist unless force is specified
-	my $key_file = ZHive::Config->paths->gpg->key_dir() . "/$ll_dev_name.gpg";
-	if (! $opts->{force} && -e $key_file) {
-		$ll_dev->deactivate() if not $ll_dev_is_active;
-		throw("Key file for $ll_dev_name already exists! Refusing to rewrite without specifying force.");
-	}
-	else {
-		unlink($key_file);
-	}
+	my ($keyfile, $uuid);
+	do {
+		$uuid = popen('uuidgen');
+		chomp($uuid);
+
+		if (! $uuid) {
+			throw("Failed to generate UUID");
+		}
+
+		$keyfile = ZHive::Config->paths->gpg->key_dir() . "/$uuid.gpg";
+	} while (-f $keyfile);
 
 	my $user = $opts->{gpg_user};
 	$user //= ZHive::Config->gpg->default_user();
@@ -166,7 +296,7 @@ sub format
 
 	my ($out, $err);
 	popen3([ [ qw(dd if=/dev/urandom bs=1024 count=1) ], [ qw(base64 --wrap=0) ],
-			[ qw(gpg --quiet --batch --encrypt --local-user), $user, '--recipient', $user, '--output', $key_file ] ],
+			[ qw(gpg --quiet --batch --encrypt --local-user), $user, '--recipient', $user, '--output', $keyfile ] ],
 		undef, \$out, \$err);
 	my $rc = $?;
 
@@ -194,8 +324,8 @@ sub format
 		}
 	}
 
-	popen3([ [qw(gpg --quiet --batch --no-tty --decrypt), $key_file ],
-			[ qw(cryptsetup luksFormat --force-password), @format_opts, $ll_dev_path, '-' ] ],
+	popen3([ [qw(gpg --quiet --batch --no-tty --decrypt), $keyfile ],
+			[ qw(cryptsetup luksFormat --force-password --uuid), $uuid, @format_opts, $ll_dev_path, '-' ] ],
 		undef, \$out, \$err);
 	$rc = $?;
 
@@ -208,6 +338,8 @@ sub format
 		$ll_dev->deactivate() if not $ll_dev_is_active;
 		throw("Failed to write to configuration file.");
 	}
+
+	_lukslog($ll_dev_name, $uuid, "format");
 
 	$ll_dev->deactivate() if not $ll_dev_is_active;
 	return $class->new(path => "/dev/mapper/$ll_dev_name-luks");
@@ -240,7 +372,7 @@ sub add_password
 	close($w);
 
 	my ($out, $err);
-	popen3([ [ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
+	popen3([ [ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->get_keyfile() ],
 			[ qw/cryptsetup luksAddKey --key-file -/, $ll_dev->get_path(), $r ] ],
 		undef, \$out, \$err);
 	my $rc = $?;
@@ -256,6 +388,8 @@ sub add_password
 		$self->throw("Failed to add password: $out $err");
 	}
 
+	_lukslog($self->get_name(), $self->get_uuid(), "addpass");
+
 	return 1;
 }
 
@@ -267,9 +401,7 @@ sub activate
 		return 1;
 	}
 
-	if (! -f $self->{keyfile}) {
-		throw("Keyfile '$self->{keyfile}' does not exist!");
-	}
+	my $keyfile = $self->get_keyfile();
 
 	my $remote = delete($opts{remote});
 	my ($remote_ip, $remote_path);
@@ -326,7 +458,7 @@ sub activate
 
 	my ($out, $err);
 	popen3([
-			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $self->{keyfile} ],
+			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $keyfile ],
 			[ $remote_ip ? ('ssh', $remote_ip) : (),
 				qw/cryptsetup luksOpen/, @options, $path, $self->get_mapper_name(),
 				qw/--key-file -/ ]
@@ -337,6 +469,8 @@ sub activate
 	if (($rc >> 8) != 0) {
 		$self->throw("Failed to unlock $path: $err");
 	}
+
+	_lukslog($self->get_name(), $self->get_uuid(), "activate");
 
 	return 1;
 }
@@ -361,6 +495,8 @@ sub deactivate
 		$self->throw("Failed to get lower level device.");
 	}
 	$ll_dev->deactivate();
+
+	_lukslog($self->get_name(), $self->get_uuid(), "deactivate");
 
 	return 1;
 }
@@ -387,22 +523,74 @@ sub resize
 
 sub snapshot
 {
-	my ($self, %opts) = @_;
+	require MIME::Base64;
+	require JSON;
+
+	my ($self, %args) = @_;
+
+	my $keyfile = $self->get_keyfile();
+
+	my $snapshot_name = ZHive::Device::Disk::_snapshot_name(%args, name => $self->{name});
+	my $snapshot_file = _snapshot_path() . "/$snapshot_name.json";
 
 	my $ll_dev = $self->get_ll_dev();
-	my $snapshot = $ll_dev->snapshot(%opts);
 
-	if ($opts{clone}) {
-		my $dst_keyfile = ZHive::Config->paths->gpg->key_dir() . $snapshot->get_name() . '.gpg';
-		if (-e $dst_keyfile) {
-			$self->throw("The destination keyfile already exists, refusing to clone.");
+	my $snapshot = $ll_dev->snapshot(%args);
+
+	my $ret;
+	if ($args{clone}) {
+		_write_conf($snapshot->get_path());
+		_lukslog($self->get_name() . "->" . $snapshot->get_name(), $self->get_uuid(), 'clone');
+
+		$ret = __PACKAGE__->new(name => $snapshot->get_name());
+	}
+	else {
+		my $base64_key;
+		if (open(my $fh, '<', $keyfile)) {
+			local $/;
+			my $key = <$fh>;
+			close($fh);
+
+			$base64_key = MIME::Base64::encode_base64($key, '');
+		}
+		else {
+			$self->throw("Failed to open keyfile for " . $self->get_name());
 		}
 
-		copy($self->{keyfile}, $dst_keyfile);
-		_write_conf($snapshot->get_path());
+		my %hash = (
+			keyfile => $keyfile,
+			key => $base64_key,
+			ll_dev => $snapshot
+		);
+
+		if (open(my $fh, '>', $snapshot_file)) {
+			print $fh JSON::to_json(\%hash, { pretty => 1, convert_blessed => 1 });
+			close($fh);
+		}
+		else {
+			$self->throw("Failed to write snapshot file");
+		}
+
+		$ret = ZHive::Device::Disk::DM::LUKS::Snapshot->new(name => $snapshot_name, ll_dev => $snapshot);
 	}
 
-	return $snapshot;
+	return $ret;
+}
+
+sub add_from_snapshot
+{
+	my ($class, $opts, $new_name) = @_;
+
+	my $ll_dev_snap_path = ZHive::Device::Disk::get_snapshot_path(
+		date => $opts->{date}, tag => $opts->{tag}, path => $opts->{config}->{ll_dev});
+
+	# Now we can get the snapshot and create a snapshot of it to $new_name
+	my $ll_dev = ZHive::Device::Disk->detect(path => $ll_dev_snap_path);
+	my $snapshot = $ll_dev->snapshot(name => $new_name);
+
+	_write_conf($snapshot->get_path());
+
+	return $class->new(name => $new_name);
 }
 
 sub delete
@@ -414,11 +602,12 @@ sub delete
 	my $ll_dev = $self->get_ll_dev();
 	my $ll_dev_name = $ll_dev->get_name();
 
-	unlink($self->{keyfile});
 	my $json_file = ZHive::Config->paths->gpg->config_dir() . "$ll_dev_name.json";
 	if (-e $json_file) {
 		unlink($json_file);
 	}
+
+	_lukslog($self->get_name(), $self->get_uuid(), 'delete');
 
 	return $ll_dev->delete();
 }
@@ -484,6 +673,57 @@ sub post_detach
 	return $self->deactivate() && $ll_dev->post_detach();
 }
 
+sub get_uuid
+{
+	my $self = shift;
+
+	my $ll_dev = $self->get_ll_dev();
+	my $ll_dev_is_active = $ll_dev->is_active();
+
+	$ll_dev->activate() if not $ll_dev_is_active;
+
+	my $uuid = popen(qw!cryptsetup luksUUID!, $ll_dev->get_path());
+	chomp($uuid);
+
+	$ll_dev->deactivate() if not $ll_dev_is_active;
+
+	if (! $uuid) {
+		$self->throw("Failed to get luksUUID from ll_dev " . $ll_dev->get_path());
+	}
+
+	return $uuid;
+}
+
+sub get_keyfile
+{
+	my $self = shift;
+
+	my $uuid = $self->get_uuid();
+
+	return ZHive::Config->paths->gpg->key_dir() . "$uuid.gpg";
+}
+
+sub get_config
+{
+	require JSON;
+
+	my $self = shift;
+
+	my $name = $self->get_name();
+	my $conf = ZHive::Config->paths->gpg->config_dir() . "$name.json";
+
+	my $fh;
+	if (! open($fh, '<', $conf)) {
+		$self->throw("Failed to open config file");
+	}
+
+	local $/;
+	my $content = <$fh>;
+	close($fh);
+
+	return JSON::from_json($content);
+}
+
 sub _write_conf
 {
 	require JSON;
@@ -502,6 +742,37 @@ sub _write_conf
 	}
 
 	return 0;
+}
+
+sub _is_ll_dev_luks
+{
+	my $ll_dev_path = shift;
+
+	system(qw!cryptsetup isLuks!, $ll_dev_path);
+	my $ret = $?;
+	if (($? >> 8) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
+sub _lukslog
+{
+	my ($name, $uuid, $note) = @_;
+
+	my $date = ZHive::Date->new();
+
+	my $logfile = '/var/lib/zhive/shared/luks/log';
+
+	open(my $fh, '>>', $logfile)
+		or throw("Could not open LUKS logfile");
+
+	print $fh "$date: $note $name ($uuid)\n";
+
+	close($fh);
+
+	return 1;
 }
 
 sub _get_cryptsetup_opts
@@ -554,6 +825,17 @@ sub _get_cryptsetup_opts
 	return \%opts;
 }
 
+sub _snapshot_path
+{
+	my $path = ZHive::Config->paths->snapshots() . 'luks/';
+
+	if (! -d $path) {
+		mkdir($path);
+	}
+
+	return $path;
+}
+
 1;
 __END__
 
@@ -578,6 +860,52 @@ L<ZHive::Device::Disk::DM>
 =head2 Methods
 
 =over 4
+
+=item my @luks = ZHive::Device::Disk::DM::LUKS->list(I<%filters>);
+
+Returns an array of L<Zhive::Device::Disk::DM::LUKS> objects given the provided filters.
+
+For filters that support groups, you can prepend '@' to the name to
+denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
+containing everything, which works for B<all> filters whether or not
+they support groups. You can also negate an argument to a filter by
+prepending '^' to the argument (e.g. name => [ '^foo' ] or name => [
+'^@group1' ]). Arguments also support regex (e.g. name => ['/name\d+/'])
+
+Filters:
+
+=over 4
+
+=item B<name> => [ 'I<name1>'[, 'I<name2>', ...] ]
+
+Filters volumes based on the array of names. Supports groups
+
+=item B<orphans> I<0>|I<1>
+
+Returns snapshots that are not in any VM snapshots. Defaults to I<0>
+
+=item B<snap_date> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_min> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_date_max> I<date>
+
+$date must be a L<ZHive::Date> or L<ZHive::Date::Partial> object
+
+=item B<snap_tag> I<tag>
+
+Returns only snapshots with the provided tag
+
+=item B<snap_name> I<name>
+
+This is the name of a volume without the date and tag
+
+=back
+
 
 =item $luks = ZHive::Device::Disk::DM::LUKS->format(I<$ll_dev>, I<%opts>);
 
@@ -645,10 +973,58 @@ Other options will vary depending on what lower level device you are
 working with. See perldoc for ZHive::Device::Disk::*
 
 
+=item my $luks = ZHive::Device::Disk::DM::LUKS->add_from_snapshot(I<$opts>, I<$name>);
+
+Creates a L<ZHive::Device::Disk::DM::LUKS> object from a snapshot.
+
+Arguments:
+
+=over 4
+
+=item B<name> I<$name>
+
+Name of the new L<ZHive::Device::Disk::DM::LUKS> object.
+
+=back
+
+Options:
+
+=over 4
+
+=item B<date>
+
+The date of the snapshot. This is a L<ZHive::Date> object.
+
+=item B<tag>
+
+The tag of the snapshot.
+
+=item B<config>
+
+The config hashref of the snapshot.
+
+=back
+
+
 =item $luks->delete();
 
 Delete $luks and any associated key and configuration files. This will
 also delete its lower level device.
+
+
+=item my $uuid = $luks->get_uuid();
+
+Returns the UUID of the L<ZHive::Device::Disk::DM::LUKS> object.
+
+
+=item my $keyfile = $luks->get_keyfile();
+
+Returns the keyfile of the L<ZHive::Device::Disk::DM::LUKS> object.
+
+
+=item my $config = $luks->get_config();
+
+Returns a hashref of the config of the L<ZHive::Device::Disk::DM::LUKS> object.
 
 
 =item my $mapper_name = $luks->get_mapper_name();

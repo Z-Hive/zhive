@@ -224,7 +224,7 @@ my $cmds = {
 				my $filters = split_names_paths(@args);
 
 				my $z = ZHive->new();
-				my @pools = $z->get_pools(%$filters);
+				my @pools = $z->get_pools({ quiet => 1 }, %$filters);
 				foreach my $pool (@pools) {
 					$pool->activate();
 				}
@@ -289,6 +289,7 @@ my $cmds = {
 						@lvs = sort { $a->get_name() cmp $b->get_name() } @lvs;
 						while (@lvs && ($status->{data_percent} > $opts->{data} || $status->{metadata_percent} > $opts->{meta})) {
 							my $lv = shift(@lvs);
+							print "Deleting " . $lv->get_path() . "\n";
 							$lv->delete();
 
 							foreach my $key (keys(%$status)) {
@@ -411,6 +412,11 @@ my $cmds = {
 			sub => sub {
 				my @names = @_;
 
+				if (! $opts->{parent}) {
+					print STDERR "Missing required argument --parent\n";
+					return 0;
+				}
+
 				my $p = ZHive::Device::Disk->detect(path => $opts->{parent});
 				if (! $p) {
 					print STDERR "Could not find parent device $opts->{parent}\n";
@@ -479,7 +485,7 @@ my $cmds = {
 				"snap-date-max|M=s" => sub { $filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
 				"within|w=s"        => sub { $filter_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
 				"exclude-newest|e=i"    => \$opts->{exclude_newest},
-				"orphans|o"         => \$opts->{orphans},
+				"orphans|o"         => \$filter_opts->{orphans},
 				"json"				=> \$opts->{json},
 				"quiet|q"			=> \$opts->{quiet},
 
@@ -495,12 +501,14 @@ my $cmds = {
 					return 0;
 				}
 
-				if ($opts->{exclude_newest} && ! $filter_opts->{snap_tag}) {
+				my $exclude_newest = $opts->{exclude_newest};
+
+				if ($exclude_newest && ! $filter_opts->{snap_tag}) {
 					print STDERR "--tag is required when using --exclude-newest.\n";
 					return 0;
 				}
 
-				if ($opts->{exclude_newest} &&
+				if ($exclude_newest &&
 						! ($filter_opts->{snap_tag}
 						|| $filter_opts->{snap_name}
 						|| $filter_opts->{snap_date}
@@ -511,6 +519,21 @@ my $cmds = {
 				}
 
 				my @lvs = ZHive->lv_list($list_opts, %$filter_opts);
+
+				if ($exclude_newest) {
+					my %h;
+					foreach my $lv (@lvs) {
+						my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($lv->get_name());
+						push(@{ $h{$name} }, $lv);
+					}
+					foreach my $name (keys %h) {
+						my $x = $exclude_newest;
+						while (@{ $h{$name} } && $x--) {
+							pop(@{ $h{$name} });
+						}
+					}
+					@lvs = map { @$_ } values(%h);
+				}
 
 				if (! @lvs) {
 					return 0;
@@ -579,10 +602,10 @@ my $cmds = {
 				},
 				"noudevsync" => sub { $opts->{noudevsync} = undef },
 				"setactivationskip|k" => sub { $opts->{setactivationskip} = 'y' },
-				"date-min|m=s" => sub {
+				"snap-date-min|m=s" => sub {
 					$filter_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]);
 				},
-				"date-max|M=s" => sub {
+				"snap-date-max|M=s" => sub {
 					$filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]);
 				},
 				"within|w=s" => sub {
@@ -688,7 +711,7 @@ my $cmds = {
 					delete($zvm_opts->{noudevsync});
 
 					my $z = ZHive->new();
-					my @lvs = $z->lv_list(%$filters);
+					my @lvs = $z->lv_list({ quiet => 1 }, %$filters);
 
 					foreach my $lv (@lvs) {
 						my $snapshot;
@@ -922,8 +945,16 @@ my $cmds = {
 
 				my @drbds = ZHive::Device::Disk::DRBD->list(%$filter_opts);
 
-				my $z = ZHive->new();
-				return $z->drbd_ll_dev_snapshot($opts, @drbds);
+				if ($opts->{name} && @drbds > 1) {
+					print STDERR "You cannot specify name unless you only pass a single DRBD.\n";
+					return 0;
+				}
+
+				foreach my $drbd (@drbds) {
+					$drbd->snapshot(%$opts);
+				}
+
+				return 1;
 			}
 		},
 		revert => {
@@ -1244,6 +1275,103 @@ my $cmds = {
 				}
 
 				return $return;
+			}
+		},
+		snapshot => {
+			help => {
+				section => 'zv-luks-snapshot'
+			},
+			opts => {
+				"date|d=s" => sub {
+					my $date = ZHive::Date->new(date => $_[1]);
+					$opts->{date} = $date;
+					push(@{ $filter_opts->{snap_date} }, $date);
+				},
+				"tag|t=s" => sub {
+					my $tag = $_[1];
+					$opts->{tag} = $tag;
+					$filter_opts->{snap_tag} = $tag;
+				},
+				"date-min|m=s" => sub {
+					$filter_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]);
+				},
+				"date-max|M=s" => sub {
+					$filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]);
+				},
+				"within|w=s" => sub {
+					$filter_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]);
+				},
+				"exclude-newest|e=s"    => \$opts->{exclude_newest},
+				"list|l"                => \$opts->{list},
+				"name|n=s"              => \$opts->{name},
+				"quiet|q"               => \$opts->{quiet},
+			},
+			sub => sub {
+				my @args = @_;
+
+				my $filters = split_names_paths(@args);
+				$filter_opts = { %$filter_opts, %$filters };
+
+				my $exclude_newest = delete($opts->{exclude_newest});
+				my $list = delete($opts->{list});
+				my $quiet = delete($opts->{quiet});
+
+				if ($opts->{tag} && $opts->{tag} =~ m/_/) {
+					print STDERR "Tags are not allowed to contain underscores.\n";
+					return 0;
+				}
+
+				if ($list) {
+					if ($exclude_newest && ! $opts->{tag}) {
+						print STDERR "--tag is required when using --exclude-newest.\n";
+						return 0;
+					}
+
+					if (defined($opts->{name})) {
+						$filter_opts->{snap_name} = delete($opts->{name});
+					}
+
+					my @luks = ZHive::Device::Disk::DM::LUKS::Snapshot->list(%$filter_opts);
+
+					if (! @luks) {
+						return 0;
+					}
+
+					if ($exclude_newest) {
+						my %h;
+						foreach my $l (@luks) {
+							my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($l->get_name());
+							push(@{ $h{$name} }, $l);
+						}
+						foreach my $name (keys %h) {
+							my $x = $exclude_newest;
+							while (@{ $h{$name} } && $x--) {
+								pop(@{ $h{$name} });
+							}
+						}
+						@luks = map { @$_ } values(%h);
+					}
+
+					if (! @luks) {
+						return 0;
+					}
+					elsif ($quiet) {
+						return 1;
+					}
+
+					foreach my $l (@luks) {
+						print $l->get_name() . "\n";
+					}
+				}
+				else {
+					my @luks = ZHive::Device::Disk::DM::LUKS->list(%$filter_opts);
+
+					foreach my $l (@luks) {
+						$l->snapshot(%$opts);
+					}
+				}
+
+				return 1;
 			}
 		}
 	}
@@ -2516,6 +2644,29 @@ zv luks close /path/to/disk1 [/path/to/disk2 [...]]
 Close the specified LUKS volumes.
 
 =head2 OPTIONS
+
+  --help|-h   Print this help menu.
+  --debug|-D  Add additional debugging information for errors.
+
+
+=head1 zv-luks-snapshot
+
+=head2 SYNOPSIS
+
+zv luks snapshot [options]
+
+=head2 OPTIONS
+
+  --name|-n <name>           Name of the snapshot.
+  --date|-d <date>           Date for the snapshot.
+  --tag|-t  <tag>            Tag for the snapshot. Default is 'manual'.
+  --quiet|-q                 Suppress output.
+  --list|-l                  List snapshots instead of creating them.
+
+  --snap-date-min|-m <date>  Minimum date of snapshots to include for list.
+  --snap-date-max|-M <date>  Maximum date of snapshots to include for list.
+  --within|-w     <seconds>  Sets --date-min to <seconds> ago.
+  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
 
   --help|-h   Print this help menu.
   --debug|-D  Add additional debugging information for errors.

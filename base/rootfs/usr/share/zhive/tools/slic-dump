@@ -1,0 +1,12 @@
+#!/bin/bash
+
+SLIC_DIR="/var/lib/libvirt/qemu/slic"
+
+mkdir $SLIC_DIR &> /dev/null
+
+cat /sys/firmware/acpi/tables/SLIC > $SLIC_DIR/slic.bin
+cat /sys/firmware/acpi/tables/MSDM > $SLIC_DIR/msdm.bin
+dmidecode -t 0 -u | grep $'^\t\t[^"]' | xargs -n1 | perl -lne 'binmode(STDOUT, "encoding(UTF-8)"); printf "%c", hex($_)' > $SLIC_DIR/smbios_type_0.bin
+dmidecode -t 1 -u | grep $'^\t\t[^"]' | xargs -n1 | perl -lne 'binmode(STDOUT, "encoding(UTF-8)"); printf "%c", hex($_)' > $SLIC_DIR/smbios_type_1.bin
+
+chown -R qemu.qemu $SLIC_DIR
