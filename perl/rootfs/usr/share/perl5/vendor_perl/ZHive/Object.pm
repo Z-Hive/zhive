@@ -241,6 +241,8 @@ sub stringify
 
 	my ($self) = @_;
 
+	# If canonical turns out to be slow, we should find a different
+	# solution for when we has on an object.
 	return JSON::to_json($self, { convert_blessed => 1, canonical => 1 })
 }
 

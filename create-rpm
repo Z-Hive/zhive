@@ -5,7 +5,7 @@ DIST=$2
 
 if [ -z "$PACKAGE" ]; then
 	echo "Usage: `basename $0` PACKAGE [DIST]"
-	echo "Current supported distributions: el6 el7"
+	echo "Current supported distributions: el6 el7 el8 el9"
 	exit 1
 fi
 
@@ -34,7 +34,7 @@ case $PACKAGE in
 		if [ -z "$DIST" ]; then
 			echo "Distribution is required for package zhive-zram!"
 			exit 1
-		elif [ "$DIST" != 'el6' ] && [ "$DIST" != 'el7' ]; then
+		elif [ "$DIST" != 'el6' ] && [ "$DIST" != 'el7' ] && [ "$DIST" != 'el8' ] && [ "$DIST" != 'el9' ]; then
 			echo "$DIST is not a supported distribution."
 			exit 1
 		fi

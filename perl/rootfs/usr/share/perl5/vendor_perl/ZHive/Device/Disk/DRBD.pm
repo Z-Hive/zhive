@@ -1203,7 +1203,7 @@ sub get_hosts
 	# The function _write_res will use the hostname _missinghost if only
 	# one host is specified. The underscore makes this intentionally an
 	# invalid hostname, so exclude it when returning the list of hosts.
-	return grep { $_ ne '_missinghost' } keys($hash->{host});
+	return grep { $_ ne '_missinghost' } keys(%{ $hash->{host} });
 }
 
 sub get_ll_dev

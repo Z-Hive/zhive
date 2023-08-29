@@ -343,12 +343,6 @@ switch ($action) {
 	}
 }
 
-if ($action eq 'migrate_to' || $action eq 'stop') {
-	# Run as a grandchild to prevent Pacemaker from killing the process to
-	# ensure proper cleanup
-	grandchild_wait_exit();
-}
-
 $0 = "vm-drbd[$vm_name:$action]";
 
 try {

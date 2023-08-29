@@ -26,9 +26,6 @@ After=sshd.service
 Requires=corosync.service
 Requires=systemd-logind.service
 
-Wants=ntpd.service
-Wants=ntpdate.service
-
 Before=pacemaker.service
 
 [Install]

@@ -44,10 +44,12 @@ sub init
 		$opts{node} = [ $opts{node} ];
 	}
 
+	my $transport = get_version() >= 3 ? 'knet' : 'udpu';
+
 	my $hash = {
 		totem => {
 			cluster_name	=> $opts{cluster_name},
-			transport		=> 'udpu',
+			transport		=> $transport,
 			secauth			=> 'on',
 			version			=> 2,
 			token			=> 5000,
@@ -109,7 +111,7 @@ sub config_remove_node
 	my @nodes;
 	foreach my $node (@{ $hash->{nodelist}->{node} }) {
 		my $keep = 1;
-		foreach my $key (keys($node)) {
+		foreach my $key (keys(%$node)) {
 			if ($key =~ m!^ring\d+_addr$! && $node->{$key} eq $host) {
 				$keep = 0;
 				last;
@@ -189,24 +191,12 @@ sub node_online
 {
 	my $node = shift;
 
-	my $node_id;
-
-	my $cmap = query();
-
-	my $nodes = $cmap->{nodelist}{node};
-	foreach my $i (keys %{ $nodes }) {
-		if (defined($nodes->{$i}->{ring0_addr}) && $nodes->{$i}->{ring0_addr} eq $node) {
-			$node_id = $nodes->{$i}->{nodeid};
-			last;
-		}
+	my $member = get_member($node);
+	if (! $member) {
+		throw("Unable to determine membership of $node.");
 	}
 
-	if (! defined($node_id)) {
-		throw("Unable to determine node ID for $node. Is it a member of Corosync?");
-	}
-
-	my $status = $cmap->{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status};
-
+	my $status = $member->{status};
 	if (defined($status) && $status eq 'joined') {
 		return 1;
 	}
@@ -215,8 +205,11 @@ sub node_online
 	}
 }
 
+our $tree;
 sub query
 {
+	return $tree if $tree;
+
 	if (! open(IN, "corosync-cmapctl|")) {
 		throw("Unable to run corosync-cmapctl: $!");
 	}
@@ -246,7 +239,72 @@ sub query
 	}
 	close(IN);
 
-	return \%cmap;
+	return $tree = \%cmap;
+}
+
+sub get_version
+{
+	my $o = popen('corosync', '-v');
+
+	if ($o =~ m!^Corosync Cluster Engine, version '(\d+)\.(\d+)\.(\d+)'!) {
+		return $1;
+	}
+
+	throw("Unable to parse version from output: $o");
+}
+
+sub get_node_count
+{
+	my $joined = shift;
+
+	my $members = get_members();
+
+	my $count;
+	if ($joined) {
+		$count = scalar(grep { $_->{status} eq 'joined' } values(%$members));
+	}
+	else {
+		$count = scalar(keys(%$members));
+	}
+
+	return $count;
+}
+
+sub get_member
+{
+	my $node = shift;
+
+	my $members = get_members();
+
+	return $members->{$node};
+}
+
+sub get_members
+{
+	my $tree = query();
+
+	my $nodelist = hashdive($tree, 'nodelist', 'node');
+
+	my $temp;
+	if (get_version() < 3) {
+		$temp = hashdive($tree, 'runtime', 'totem', 'pg', 'mrp', 'srp', 'members');
+	}
+	else {
+		$temp = hashdive($tree, 'runtime', 'members');
+	}
+
+	my $members;
+	foreach my $idx (keys(%$nodelist)) {
+		my $m = $nodelist->{$idx}->{ring0_addr};
+		$members->{$m} = $temp->{$nodelist->{$idx}->{nodeid}};
+		$members->{$m}->{nodeid} = $nodelist->{$idx}->{nodeid};
+		$members->{$m}->{ring0_addr} = $m;
+		if (defined($nodelist->{$idx}->{ring1_addr})) {
+			$members->{$m}->{ring1_addr} = $nodelist->{$idx}->{ring1_addr};
+		}
+	}
+
+	return $members;
 }
 
 

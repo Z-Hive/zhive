@@ -45,6 +45,7 @@ BEGIN {
 		gc_prefix
 		getppid_other
 		grandchild_wait_exit
+		hashdive
 		is_filehandle
 		itoa26
 		host_is_alive

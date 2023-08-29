@@ -222,9 +222,9 @@ sub get_vgbackup_hash
 		chomp($line);
 		next if not $line;
 		$line =~ s/\s*#.*$//;
-		$line =~ s/([^{\[])$/$1,/;
+		$line =~ s/([^\{\[])$/$1,/;
 		$line =~ s/=/=>/;
-		$line =~ s/(\S+) {/"$1" => {/;
+		$line =~ s/(\S+) \{/"$1" => {/;
 		$o .= $line;
 	}
 

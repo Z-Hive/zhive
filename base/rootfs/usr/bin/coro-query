@@ -29,6 +29,7 @@ GetOptions(
 	"host=s"		=> \$opts{host},
 	"status"		=> \$opts{status},
 	"list-hosts"	=> \$opts{list_hosts},
+	"online"		=> \$opts{online},
 # TODO: Support querying the IP address per ring
 #	"ip"		=> \$opts{ip},
 #	"ring=i"	=> \$opts{ring},
@@ -37,39 +38,25 @@ GetOptions(
 	"joined-node-count"	=> \$opts{joined_node_count},
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
-my $tree = ZHive::Corosync::query();
-
-if (! defined($tree->{nodelist}{node})) {
-	print STDERR "Cannot find node list. Is Corosync running?\n";
-	exit 1;
-}
-
-my $node_id;
 if ($opts{cfg_node_count}) {
-	print scalar(keys %{ $tree->{nodelist}{node} }) . "\n";
+	print ZHive::Corosync::get_node_count() . "\n";
 }
 elsif ($opts{joined_node_count}) {
-	my $members = $tree->{runtime}{totem}{pg}{mrp}{srp}{members};
-	my $count = scalar(grep { $_->{status} eq 'joined' } values %$members);
-	print "$count\n";
+	print ZHive::Corosync::get_node_count('joined') . "\n";
 }
 elsif ($opts{host}) {
-	my $nodes = $tree->{nodelist}{node};
-	foreach my $k (keys %{ $nodes }) {
-		if (defined($nodes->{$k}->{ring0_addr}) && $nodes->{$k}->{ring0_addr} eq $opts{host}) {
-			$node_id = $nodes->{$k}->{nodeid};
-			last;
-		}
-	}
-
-	if (!defined($node_id)) {
-		print STDERR "Unable to determine node ID for $opts{host}.\n";
-		exit 1;
-	}
-
 	if (defined($opts{status})) {
-		if (defined($tree->{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status})) {
-			print $tree->{runtime}{totem}{pg}{mrp}{srp}{members}{$node_id}{status} . "\n";
+		my $member = ZHive::Corosync::get_member($opts{host});
+		if (! $member) {
+			print STDERR "Unknown member $opts{host}\n";
+			exit 1;
+		}
+
+		print $member->{status} . "\n";
+	}
+	elsif (defined($opts{online})) {
+		if (ZHive::Corosync::node_online($opts{host})) {
+			exit 0;
 		}
 		else {
 			print STDERR "$opts{host}: Status unknown.\n";
@@ -82,9 +69,9 @@ elsif ($opts{host}) {
 	}
 }
 elsif ($opts{list_hosts}) {
-	my $nodes = $tree->{nodelist}{node};
-	foreach my $k (keys %{ $nodes }) {
-		print "$nodes->{$k}->{ring0_addr}\n" if defined($nodes->{$k}->{ring0_addr});
+	my $members = ZHive::Corosync::get_members();
+	foreach my $member (sort(keys(%$members))) {
+		print "$member\n";
 	}
 }
 else {
@@ -119,6 +106,7 @@ NONE
 =head1 OPTIONS
 
   --host <host> --status  Display the join status of <host>
+  --host <host> --online  Returns 0 if online, 1 of offline
   --list-hosts            List configured hosts
   --joined-node-count     Number of joined nodes
   --cfg-node-count        Number of configured nodes

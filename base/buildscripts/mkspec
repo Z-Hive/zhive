@@ -27,8 +27,8 @@ echo 'Requires: libvirt'
 echo 'Requires: libvirt-daemon'
 echo 'Requires: libqb'
 echo 'Requires: lsof'
-echo 'Requires: ntp'
-echo 'Requires: ntpdate'
+#echo 'Requires: ntp'
+#echo 'Requires: ntpdate'
 echo 'Requires: openssh-clients'
 echo 'Requires: pacemaker'
 echo 'Requires: pcs'
@@ -56,7 +56,11 @@ echo 'Requires: perl-JSON-Relaxed'
 echo 'Requires: unison'
 
 echo 'Requires(pre): /usr/sbin/useradd, /usr/bin/getent'
+if [ "$DIST" = 'el8' ] || [ "$DIST" = 'el9' ]; then
+echo 'Requires(post): zhive, checkpolicy, policycoreutils-python-utils, policycoreutils'
+else
 echo 'Requires(post): zhive, checkpolicy, policycoreutils-python, policycoreutils'
+fi
 echo 'AutoReqProv: no'
 echo ''
 echo '%description'

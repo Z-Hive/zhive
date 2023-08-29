@@ -39,7 +39,7 @@ if (!defined($hv)) {
 
 my $cib = ZHive::Pacemaker::CIB->new();
 
-$cib->add(qw/cluster standby/, $hv);
+$cib->add(qw/node standby/, $hv);
 $cib->add(qw/node attribute/, $hv, "reason_standby=$opts{reason}");
 $cib->commit();
 

@@ -70,7 +70,7 @@ if (ZHive::VM->list({ quiet => 1 }, name => [$vm_opts{template}->{name}])) {
 
 if ($vm_opts{type}) {
 	my $vars = ZHive::Template::parse_type_options($vm_opts{type});
-	foreach my $var (keys $vars) {
+	foreach my $var (keys(%$vars)) {
 		if (defined($vm_opts{template}->{$var}) && $vm_opts{template}->{$var} ne $vars->{$var}) {
 			print STDERR "WARNING: Replacing VM option $var $vm_opts{template}->{$var} with $vars->{$var}.\n";
 		}

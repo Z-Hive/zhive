@@ -60,7 +60,7 @@ sub parse_template
 	while (my $line = <$fh>) {
 		# Enable the syntax of omitting lines by placing ?{var} at the beginning of the line.
 		# If the var is undefined, skip the line.
-		if ($line =~ s/^\s*\?{([\w\|]+)}//) {
+		if ($line =~ s/^\s*\?\{([\w\|]+)\}//) {
 			my @keys = split(/\|/, $1);
 			my $next = 1;
 			foreach my $key (@keys) {
@@ -73,7 +73,7 @@ sub parse_template
 			next if $next;
 		}
 
-		while ($line =~ /(\$(\w+))/g || $line =~ /(\${([\w\|]+)})/ || $line =~ /(\${([\w\|]+):([^}]+)})/g) {
+		while ($line =~ /(\$(\w+))/g || $line =~ /(\$\{([\w\|]+)\})/ || $line =~ /(\$\{([\w\|]+):([^}]+)\})/g) {
 			my ($exp, $vars, $default_val, $val, $val_set_by);
 			$exp = $1;
 			$vars = $2;
@@ -102,7 +102,7 @@ sub parse_template
 				throw("Missing value in $file for variable $exp");
 			}
 		}
-		if ($line =~ /\${?\w+/) {
+		if ($line =~ /\$\{?\w+/) {
 			close($fh);
 			throw("Malformed expression in $file at line $num:\n$line");
 		}
