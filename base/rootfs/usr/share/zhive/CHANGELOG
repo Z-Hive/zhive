@@ -1,3 +1,6 @@
+97de62f Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+2544e4d Added support for /usr/sbin scripts
+22470cd rpmbuild zhive-zram-1.7-4.el9
 5aed0ca rpmbuild zhive-perl-1.7-8.el9
 b4c86ce rpmbuild zhive-optimizations-1.7-4.el9
 993bc71 rpmbuild zhive-thintools-1.7-4.el9
