@@ -126,6 +126,13 @@ else
 echo "%attr(0755, root, root) /usr/bin/$SCRIPT"
 fi
 done
+for SCRIPT in $SCRIPTS_SBIN; do
+if [ -L "usr/sbin/$SCRIPT" ]; then
+echo "/usr/sbin/$SCRIPT"
+else
+echo "%attr(0755, root, root) /usr/sbin/$SCRIPT"
+fi
+done
 for MAN_DOC in $MAN_DOCS; do
 echo "$MAN_DOC"
 done

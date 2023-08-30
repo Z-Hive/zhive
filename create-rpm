@@ -117,10 +117,26 @@ if [ $PACKAGE != 'zhive-repo' ] || [ $PACKAGE != 'zhive-perl' ]; then
 	else
 		echo >&2 "WARNING: Could not pod2man"
 	fi
+	if cd $TAR_PATH/usr/sbin; then
+		SCRIPTS_SBIN=$(ls)
+
+		for SCRIPT in $SCRIPTS_SBIN; do
+			MAN=$(pod2man --section=8 $SCRIPT)
+			RET=$?
+			if [ 0$RET -eq 0 ]; then
+				MAN_DOC="/usr/share/man/man8/${SCRIPT}.8.gz"
+				mkdir -p "$TAR_PATH/$(dirname $MAN_DOC)"
+				echo "$MAN" | gzip > $TAR_PATH/$MAN_DOC
+				MAN_DOCS="$MAN_DOCS $MAN_DOC"
+			fi
+		done
+	else
+		echo >&2 "WARNING: Could not pod2man"
+	fi
 fi
 
 cd $ZHIVE_PATH
-export VERSION PKGRELEASE DIST ARCH SCRIPTS MAN_DOCS TARBALL TAR_PATH ZHIVE_PATH
+export VERSION PKGRELEASE DIST ARCH SCRIPTS SCRIPTS_SBIN MAN_DOCS TARBALL TAR_PATH ZHIVE_PATH
 $ZHIVE_PATH/buildscripts/mkspec > $ZHIVE_PATH/${PACKAGE}.spec
 
 tar -C $TAR_PATH -cf $TARBALL ./
