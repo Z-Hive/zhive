@@ -1,3 +1,4 @@
+b4c86ce rpmbuild zhive-optimizations-1.7-4.el9
 993bc71 rpmbuild zhive-thintools-1.7-4.el9
 6bda3ff rpmbuild zhive-1.7-8.el9
 a70ec37 Added support for node->name in corosync.conf for Corosync version 3
