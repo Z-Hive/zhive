@@ -1,3 +1,6 @@
+039ca38 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+8fab320 Fixed requires issues in spec files
+c48251a rpmbuild zhive-1.7-9.el9
 97de62f Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 2544e4d Added support for /usr/sbin scripts
 22470cd rpmbuild zhive-zram-1.7-4.el9
