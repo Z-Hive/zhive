@@ -422,7 +422,13 @@ sub _validate_node_keys
 	}
 
 	foreach my $key (keys(%$node)) {
-		if (! ($key eq 'nodeid' || $key =~ m!ring\d+_addr!)) {
+		if ($key eq 'nodeid' || $key =~ m!ring\d+_addr!) {
+			next;
+		}
+		elsif (get_version() >= 3 && $key eq 'name') {
+			next;
+		}
+		else {
 			throw("_validate_node_keys: Invalid node option '$key'.");
 		}
 	}

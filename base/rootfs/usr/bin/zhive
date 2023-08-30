@@ -28,6 +28,7 @@ use ZHive::Pacemaker::CIB;
 use ZHive::API::Request;
 use ZHive::Exception;
 
+use Socket;
 use Sys::Hostname;
 use JSON;
 use Getopt::Long qw(:config bundling);
@@ -316,6 +317,14 @@ sub build_node_hash
 	my $host = $rings[0];
 
 	my $node;
+	if (ZHive::Corosync::get_version() >= 3) {
+		my $h = gethostbyname($host);
+		if ($h) {
+			$node->{name} = $host;
+			$rings[0] = inet_ntoa($h);
+		}
+	}
+
 	my $n = 0;
 	foreach my $r (@rings) {
 		$node->{"ring${n}_addr"} = $r;
