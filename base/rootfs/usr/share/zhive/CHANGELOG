@@ -1,3 +1,4 @@
+028c8f7 rpmbuild zhive-1.7-10.el9
 039ca38 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 8fab320 Fixed requires issues in spec files
 c48251a rpmbuild zhive-1.7-9.el9
