@@ -1,3 +1,4 @@
+06a1dfa rpmbuild zhive-perl-1.7-10.el9
 4379e0c Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 b7bd7c5 Various fixes for EL9
 fb54ad1 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
