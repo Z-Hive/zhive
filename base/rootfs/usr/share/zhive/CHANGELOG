@@ -1,3 +1,8 @@
+4379e0c Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+b7bd7c5 Various fixes for EL9
+fb54ad1 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+4f4e559 Added Requires: perl(IO::Pty)' in perl-ZHive
+db0ff32 rpmbuild zhive-perl-1.7-9.el9
 028c8f7 rpmbuild zhive-1.7-10.el9
 039ca38 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 8fab320 Fixed requires issues in spec files
