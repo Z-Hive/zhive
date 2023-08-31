@@ -1603,7 +1603,7 @@ sub status
 	my $crm_mon = ZHive::Pacemaker->crm_mon();
 	my $status = $crm_mon->{resources}->{resource};
 	delete($status->{$_}) foreach
-		grep { $status->{$_}->{resource_agent} ne 'ocf::zhive:vm-drbd' } keys(%$status);
+		grep { $status->{$_}->{resource_agent} !~ /^ocf:+zhive:vm-drbd/ } keys(%$status);
 
 	if (defined($self) && ref($self)) {
 		$status = $status->{$self->get_name()};

@@ -295,10 +295,13 @@ sub get_members
 
 	my $members;
 	foreach my $idx (keys(%$nodelist)) {
-		my $m = $nodelist->{$idx}->{ring0_addr};
+		my $m = $nodelist->{$idx}->{name};
+		if (! $m) {
+			$m = $nodelist->{$idx}->{ring0_addr};
+		}
 		$members->{$m} = $temp->{$nodelist->{$idx}->{nodeid}};
 		$members->{$m}->{nodeid} = $nodelist->{$idx}->{nodeid};
-		$members->{$m}->{ring0_addr} = $m;
+		$members->{$m}->{ring0_addr} = $nodelist->{$idx}->{ring0_addr};
 		if (defined($nodelist->{$idx}->{ring1_addr})) {
 			$members->{$m}->{ring1_addr} = $nodelist->{$idx}->{ring1_addr};
 		}

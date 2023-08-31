@@ -27,6 +27,7 @@ use ZHive::Common;
 use ZHive::Exception;
 
 use File::Copy;
+use File::Path qw(make_path);
 
 ################################################################################
 ### ZHive Internal Methods #####################################################
@@ -830,7 +831,7 @@ sub _snapshot_path
 	my $path = ZHive::Config->paths->snapshots() . 'luks/';
 
 	if (! -d $path) {
-		mkdir($path);
+		make_path($path);
 	}
 
 	return $path;
