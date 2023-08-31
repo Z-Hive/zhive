@@ -981,6 +981,13 @@ sub _drbd_get_vms_from_cache
 
 sub set_gpg_env
 {
+	my @version = _gpg_agent_version();
+	# GnuPG prior to 2.1 used GPG_AGENT_INFO, but 2.1 and on do not.
+	# https://www.gnupg.org/documentation/manuals/gnupg/GPG-Configuration.html
+	if (($version[0] == 2 && $version[1] >= 1) || $version[0] > 2) {
+		return 1;
+	}
+
 	my $daemon_file = ZHive::Config->gpg->daemon_file();
 
 	if (! -e $daemon_file) {
@@ -1099,7 +1106,7 @@ sub gpg_unlock
 		throw("Failed to open $daemon_file: $!");
 	}
 
-	print $fh $out;
+	print $fh $out if $out;
 	close($fh);
 
 	set_gpg_env();
@@ -1149,7 +1156,7 @@ sub gpg_unlock
 				else {
 					chomp($line);
 					print STDERR "$line\n";
-					if ($line =~ m!^Invalid passphrase!) {
+					if ($line =~ m!^(Invalid|Bad) [Pp]assphrase!) {
 						open(my $tty, '>', '/dev/tty')
 							or die "Failed to open TTY";
 
@@ -1180,8 +1187,9 @@ sub gpg_unlock
 				my ($pid, $uid, $gid) = $client->peercred();
 
 				my $parent_pid = getppid_other($pid);
-				if ($parent_pid != $ENV{GPG_AGENT_PID}) {
-					throw("GPG agent PID mismatch: $parent_pid should be $ENV{GPG_AGENT_PID}");
+				my $gpg_agent_pid = _get_gpg_pid();
+				if ($parent_pid != $gpg_agent_pid) {
+					throw("GPG agent PID mismatch: $parent_pid should be $gpg_agent_pid");
 				}
 
 				print $client "$password\n";
@@ -1210,6 +1218,20 @@ sub gpg_unlock
 
 sub _get_gpg_pid
 {
+	my @version = _gpg_agent_version();
+	if (($version[0] == 2 && $version[1] >= 1) || $version[0] > 2) {
+		my $socket = popen(qw(gpgconf --list-dirs agent-socket));
+		my $pid = popen3(['fuser', $socket]);
+		if (! defined($pid)) {
+			return undef;
+		}
+
+		chomp($pid);
+		$pid =~ s!^$socket: !!;
+
+		return $pid;
+	}
+
 	eval { set_gpg_env() };
 	undef($@);
 
@@ -1228,6 +1250,16 @@ sub _gpg_cleanup
 		}
 		gpg_lock();
 	}
+}
+
+sub _gpg_agent_version
+{
+	my $o = popen('gpg-agent', '--version');
+	if ($o =~ m!^gpg-agent \(GnuPG\) (\d+)\.(\d+)\.(\d+)!) {
+		return ($1, $2, $3);
+	}
+
+	return ();
 }
 
 

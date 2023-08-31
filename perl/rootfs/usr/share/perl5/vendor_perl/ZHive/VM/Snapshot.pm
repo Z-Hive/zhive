@@ -21,6 +21,8 @@ use parent 'ZHive::VM';
 use strict;
 use warnings;
 
+use File::Path qw(make_path);
+
 use ZHive;
 use ZHive::Common;
 use ZHive::Config;
@@ -401,7 +403,7 @@ sub _snapshot_path
 	my $path = ZHive::Config->paths->snapshots() . 'vm/';
 
 	if (! -d $path) {
-		mkdir($path);
+		make_path($path);
 	}
 
 	return $path;
@@ -415,14 +417,14 @@ sub _save
 
 	my $snapshot_path = _snapshot_path();
 	if (! -d $snapshot_path) {
-		mkdir($snapshot_path);
+		make_path($snapshot_path);
 	}
 
 	my $dir = "$snapshot_path/" . $self->snapshot_name() . "/";
 
 	my $prev_umask = umask(ZHive::Config->perms->umask());
 
-	mkdir($dir);
+	make_path($dir);
 
 	umask($prev_umask);
 

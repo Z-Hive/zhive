@@ -135,13 +135,13 @@ sub meta_data
 	my $meta = $self->{meta};
 
 	my $ret;
-	$ret .= qq{<?xml version="1.0"?>};
-	$ret .= qq{<!DOCTYPE resource-agent SYSTEM "ra-api-1.dtd">};
-	$ret .= qq{<resource-agent name="$meta->{agent}">};
-	$ret .= qq{<version>$meta->{version}</version>};
-	$ret .= qq{<longdesc lang="en">$meta->{desc}</longdesc>};
-	$ret .= qq{<shortdesc lang="en">$meta->{desc}</shortdesc>};
-	$ret .= qq{<parameters>};
+	$ret .= qq{<?xml version="1.0"?>\n};
+	$ret .= qq{<!DOCTYPE resource-agent SYSTEM "ra-api-1.dtd">\n};
+	$ret .= qq{<resource-agent name="$meta->{agent}" version="$meta->{version}">\n};
+	$ret .= qq{<version>1.0</version>\n\n};
+	$ret .= qq{<longdesc lang="en">\n$meta->{desc}\n</longdesc>\n};
+	$ret .= qq{<shortdesc lang="en">$meta->{desc}</shortdesc>\n\n};
+	$ret .= qq{<parameters>\n\n};
 
 	my $params = $meta->{parameters};
 	foreach my $pname (keys %{ $params }) {
@@ -160,13 +160,13 @@ sub meta_data
 			$p->{default} = '';
 		}
 
-		$ret .= qq{<parameter name="$pname" unique="$p->{unique}" required="$p->{required}">};
-		$ret .= qq{<longdesc lang="en">$p->{desc}</longdesc>};
-		$ret .= qq{<shortdesc lang="en">$p->{desc}</shortdesc>};
-		$ret .= qq{<content type="$p->{type}" default="$p->{default}"/>};
-		$ret .= qq{</parameter>};
+		$ret .= qq{<parameter name="$pname" unique="$p->{unique}" required="$p->{required}">\n};
+		$ret .= qq{<longdesc lang="en">\n$p->{desc}\n</longdesc>\n};
+		$ret .= qq{<shortdesc lang="en">$p->{desc}</shortdesc>\n};
+		$ret .= qq{<content type="$p->{type}" default="$p->{default}"/>\n};
+		$ret .= qq{</parameter>\n\n};
 	}
-	$ret .= qq{</parameters><actions>};
+	$ret .= qq{</parameters>\n\n<actions>\n};
 
 	my $actions = $meta->{actions};
 	foreach my $aname (keys %{ $actions }) {
@@ -174,9 +174,9 @@ sub meta_data
 
 		$ret .= qq{<action name="$aname" };
 		$ret .= join(' ', map{ qq{$_="$a->{$_}"} } keys %{ $a });
-		$ret .= qq{/>};
+		$ret .= qq{ />\n};
 	}
-	$ret .= qq{</actions></resource-agent>};
+	$ret .= qq{</actions>\n</resource-agent>};
 
 	return $ret;
 }
@@ -225,7 +225,7 @@ $ENV{OCF_RESKEY_stop_timeout}			//= STOP_TIMEOUT_DEFAULT;
 
 my $ocf = OCF->new(meta => {
 	agent => 'vm-drbd',
-	version => 1.3,
+	version => '1.1',
 	desc => 'ZHive Virtual Machine resource',
 	parameters => {
 		drbd_protocol => {
@@ -288,8 +288,7 @@ my $ocf = OCF->new(meta => {
 			timeout => 600
 		},
 		migrate_to => {
-			timeout => 600,
-			'on-fail' => 'block'
+			timeout => 600
 		},
 		'meta-data' => {
 			timeout => 5

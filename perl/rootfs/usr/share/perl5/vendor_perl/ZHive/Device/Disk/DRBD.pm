@@ -30,6 +30,7 @@ use ZHive::Exception;
 use ZHive::Object::XML;
 use ZHive::Template;
 
+use File::Path qw(make_path);
 use Sys::Hostname;
 use IO::Select;
 use Socket;
@@ -1499,7 +1500,7 @@ sub _snapshot_path
 	my $path = ZHive::Config->paths->snapshots() . 'drbd/';
 
 	if (! -d $path) {
-		mkdir($path);
+		make_path($path);
 	}
 
 	return $path;

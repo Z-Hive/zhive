@@ -20,23 +20,19 @@ use strict;
 use warnings;
 
 use ZHive::Config;
+use ZHive::Exception;
 
 use IO::Socket::UNIX;
-
-open(my $fh, '>>', '/tmp/t.log');
 
 $|++;
 
 print "OK Your orders please\n";
-
-open(STDERR, '>>', '/tmp/t2.log');
 
 my %opts;
 my $sock;
 while (my $line = <STDIN>) {
 	my $response = '';
 	chomp($line);
-	print $fh "$line\n";
 	if ($line =~ m!^OPTION ([^=]+)=(.*)$!) {
 		$opts{$1} = $2;
 
@@ -50,7 +46,7 @@ while (my $line = <STDIN>) {
 				Peer => $socket
 			);
 			
-			if (!$sock) { print $fh "Failed to open $socket: $!"; }
+			if (!$sock) { throw("Failed to open $socket: $!"); }
 		}
 	}
 	elsif ($line eq 'GETINFO pid') {
@@ -65,7 +61,7 @@ while (my $line = <STDIN>) {
 	}
 	elsif ($line =~ m!^SETERROR (.*)$!) {
 		if (! $sock) {
-			print $fh "Socket is closed\n";
+			throw("Socket is closed");
 		}
 		else {
 			print $sock "$1\n";
@@ -74,7 +70,4 @@ while (my $line = <STDIN>) {
 
 	$response .= "OK";
 	print "$response\n";
-	print $fh "$response\n";
 }
-
-close($fh);
