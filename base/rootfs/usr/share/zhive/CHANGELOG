@@ -1,4 +1,7 @@
+3778267 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+22fc72c rpmbuild zhive-1.7-13.el9
 87c3776 rpmbuild zhive-perl-1.7-12
+c366a9c Fixed _get_gpg_pid()
 a19f378 rpmbuild zhive-perl-1.7-11
 ec9e017 rpmbuild zhive-thintools-1.7-5
 bfdbe49 rpmbuild zhive-1.7-12
