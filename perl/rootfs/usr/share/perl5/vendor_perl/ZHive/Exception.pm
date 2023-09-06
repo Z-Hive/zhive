@@ -305,7 +305,7 @@ sub _log
 			}
 		}
 		else {
-			print $exception;
+			print STDERR $exception;
 		}
 	}
 

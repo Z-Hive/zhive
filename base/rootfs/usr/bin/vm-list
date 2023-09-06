@@ -64,6 +64,8 @@ if (defined($filter_opts{stopped}) && defined($filter_opts{location})) {
 push(@{ $filter_opts{name} }, @ARGV);
 
 my %list_opts;
+$list_opts{quiet} = 1;
+
 if (! $opts{quiet}) {
 	$list_opts{validate_filters} = 1;
 }
