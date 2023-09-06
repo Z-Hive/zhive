@@ -137,16 +137,19 @@ sub process
 
 sub print
 {
-	my ($self, @args) = @_;
+	my ($self, %opts) = @_;
 
-	$self->process(@args);
+	$self->process(%opts);
 
 	my $heading = $self->{_result}->{heading};
 	my $list = $self->{_result}->{list};
 
-	my $text = _get_line(heading => $heading);
+	my $text;
+	if (! $opts{noheading}) {
+		$text = _get_line(\%opts, heading => $heading);
+	}
 	foreach my $l (@$list) {
-		$text .= _get_line(heading => $heading, hash => $l->{object});
+		$text .= _get_line(\%opts, heading => $heading, hash => $l->{object});
 
 		foreach my $item (@{ $l->{items} }) {
 			$text .= _get_line({ sublist => 1 }, heading => $heading, hash => $item);
@@ -177,6 +180,10 @@ sub _get_line
 	my ($format, @columns);
 	my $first_column = 1;
 	foreach my $key (sort { $heading->{$a}->{order} <=> $heading->{$b}->{order} } keys(%$heading)) {
+		if ($opts->{headings} && ! grep(/^$key$/, @{ $opts->{headings} })) {
+			next;
+		}
+
 		my $buffer = '';
 		if ($first_column) {
 			if ($opts->{sublist}) {

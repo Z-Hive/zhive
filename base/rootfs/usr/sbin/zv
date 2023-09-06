@@ -476,16 +476,24 @@ my $cmds = {
 				section => 'zv-lv-list'
 			},
 			opts => {
-				"type=s"            => \$list_opts->{type},
+				"type=s"			=> \$list_opts->{type},
 				"pool|P=s"			=> \@{ $filter_opts->{pool} },
-				"snap-name|n=s"     => \$filter_opts->{snap_name},
-				"snap-tag|t=s"      => \$filter_opts->{snap_tag},
-				"snap-date|d=s"     => sub { $filter_opts->{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
-				"snap-date-min|m=s" => sub { $filter_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
-				"snap-date-max|M=s" => sub { $filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
-				"within|w=s"        => sub { $filter_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
-				"exclude-newest|e=i"    => \$opts->{exclude_newest},
-				"orphans|o"         => \$filter_opts->{orphans},
+				"snap-name|n=s"		=> \$filter_opts->{snap_name},
+				"name=s"			=> \$filter_opts->{snap_name},
+				"snap-tag|t=s"		=> \$filter_opts->{snap_tag},
+				"tag=s"				=> \$filter_opts->{snap_tag},
+				"snap-date|d=s"		=> sub { $filter_opts->{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
+				"date=s"			=> sub { $filter_opts->{snap_date} = ZHive::Date::Partial->new(date => $_[1]) },
+				"snap-date-min|m=s"	=> sub { $filter_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
+				"date-min=s"		=> sub { $filter_opts->{snap_date_min} = ZHive::Date::Partial->new(date => $_[1]) },
+				"snap-date-max|M=s"	=> sub { $filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
+				"date-max=s"		=> sub { $filter_opts->{snap_date_max} = ZHive::Date::Partial->new(date => $_[1]) },
+				"within|w=s"		=> sub { $filter_opts->{snap_date_min} = ZHive::Date->new(epoch => time() - $_[1]) },
+				"exclude-newest|e=i"	=> \$opts->{exclude_newest},
+				"noheading"			=> \$opts->{noheading},
+				"path-only"			=> sub { $opts->{headings} = ['lv'] },
+				"columns=s"			=> sub { $opts->{headings} = [ split(',', $_[1]) ] },
+				"orphans|o"			=> \$filter_opts->{orphans},
 				"json"				=> \$opts->{json},
 				"quiet|q"			=> \$opts->{quiet},
 
@@ -548,7 +556,7 @@ my $cmds = {
 					print $listing;
 				}
 				else {
-					$listing->print();
+					$listing->print(%$opts);
 				}
 
 				return 1;
@@ -1912,19 +1920,24 @@ group containing everything. You can negate an argument by prepending
   --pool|-P          <pool>  Specify the thinpool(s) for which you wish to
                                list the volumes.
 
-  --snap-name|-n     <name>  List the snapshots for the LV <name>.
-  --snap-tag|-t       <tag>  Tag of snapshots to list.
-  --snap-date|-d     <date>  Date of snapshots to list.
-  --snap-date-min|-m <date>  Minimum date of snapshots to include for list.
-  --snap-date-max|-M <date>  Maximum date of snapshots to include for list.
-  --within|-w     <seconds>  Sets --date-min to <seconds> ago.
-  --exclude-newest|-e <num>  Exclude the newest <num> devices in list.
-  --orphans|-o               Only list LVs that are not in a VM snapshot.
-                               This option only lists volumes that are in
-                               the format YYYY-mm-dd_HH-MM-SS_tag_name.
+  --snap-name|--name|-n         <name>  List the snapshots for the LV <name>.
+  --snap-tag|--tag|-t            <tag>  Tag of snapshots to list.
+  --snap-date|--date|-d         <date>  Date of snapshots to list.
+  --snap-date-min|--date-min|-m <date>  Minimum date of snapshots to include for list.
+  --snap-date-max|--date-max|-M <date>  Maximum date of snapshots to include for list.
+  --within|-w                <seconds>  Sets --date-min to <seconds> ago.
+  --exclude-newest|-e            <num>  Exclude the newest <num> devices in list.
+  --orphans|-o                          Only list LVs that are not in a VM snapshot.
+                                          This option only lists volumes that are in
+                                          the format YYYY-mm-dd_HH-MM-SS_tag_name.
 
   --quiet|-q                 Suppress output.
   --json                     Output as JSON.
+  --noheading                Do not print the heading
+  --columns                  Comma separated list of columns to display.
+                               Valid columns: lv, status, type, size,
+                                 data_percent, pool, origin
+  --path-only                Only display the LV paths. Same as --columns lv
 
   --help|-h                  Print this help menu.
   --debug|-D                 Add additional debugging information for errors.

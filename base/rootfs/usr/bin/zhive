@@ -71,7 +71,7 @@ if (defined($opts{init})) {
 	}
 }
 
-if (defined($opts{add}))) {
+if (defined($opts{add})) {
 	my ($first_host) = split(',', $opts{add});
 	if (! gethostbyname($first_host)) {
 		print STDERR "The host $first_host is not resolvable. Please check the name or add it to /etc/hosts or DNS.\n";

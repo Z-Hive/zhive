@@ -330,7 +330,8 @@ sub list
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'VM',
-				validate_filters => 0
+				validate_filters => 0,
+				%$opts
 			};
 			next;
 		}
@@ -340,7 +341,8 @@ sub list
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'VM',
-				validate_filters => 0
+				validate_filters => 0,
+				%$opts
 			};
 			next;
 		}
@@ -350,7 +352,8 @@ sub list
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'VM',
-				validate_filters => 0
+				validate_filters => 0,
+				%$opts
 			};
 			next;
 		}
