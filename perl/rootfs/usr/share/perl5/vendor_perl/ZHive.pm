@@ -1220,14 +1220,23 @@ sub _get_gpg_pid
 {
 	my @version = _gpg_agent_version();
 	if (($version[0] == 2 && $version[1] >= 1) || $version[0] > 2) {
-		my $socket = popen(qw(gpgconf --list-dirs agent-socket));
-		my $pid = popen3(['fuser', $socket]);
+		my ($socket, $pid, $err);
+		popen3(['gpgconf', '--list-dirs', 'agent-socket'], undef, \$socket, \$err);
+		if ($err) {
+			throw($err);
+		}
+
+		chomp($socket);
+
+		popen3(['fuser', $socket], undef, \$pid, \$err);
+
 		if (! defined($pid)) {
+			throw("Failed to get PID from fuser");
 			return undef;
 		}
 
 		chomp($pid);
-		$pid =~ s!^$socket: !!;
+		$pid =~ s!^($socket:)? !!;
 
 		return $pid;
 	}
