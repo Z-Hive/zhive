@@ -1,3 +1,4 @@
+5f000e7 rpmbuild zhive-1.7-14
 8dae6cc Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 65006ba Fixed VM snapshot deletion
 ecef8b8 rpmbuild zhive-perl-1.7-13
