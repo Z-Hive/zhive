@@ -280,7 +280,7 @@ my $cmds = {
 				foreach my $pool (@pools) {
 					my $status = $pool->{_status};
 
-					if ($status->{data_percent} > $opts->{data} || $status->{metadata_percent} > $opts->{meta}) {
+					if (($status->{data_percent} ne '' && $status->{data_percent} > $opts->{data}) || ($status->{metadata_percent} ne '' && $status->{metadata_percent} > $opts->{meta})) {
 						my @lvs = $z->lv_list(
 							pool => [$pool->get_name()],
 							name => ['/^\d{4}(-\d{2}){2}[-_]\d{2}(-\d{2}){2}_/']

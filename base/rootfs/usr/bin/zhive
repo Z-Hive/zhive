@@ -256,7 +256,7 @@ if (defined($opts{client_init})) {
 	}
 	else {
 		if (open(my $fh, '>', $conf)) {
-			print $fh to_json(\%conf, { pretty => 1});
+			print $fh to_json(\%conf, { pretty => 1 });
 			close($fh);
 		}
 		else {

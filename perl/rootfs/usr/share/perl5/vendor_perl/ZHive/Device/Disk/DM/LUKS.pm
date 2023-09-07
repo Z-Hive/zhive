@@ -150,6 +150,7 @@ sub list
 	my $luks;
 	foreach my $l (@luks) {
 		my $name = $l->get_name();
+		$snap_name =~ s!-luks$!!;
 
 		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
 		undef($@);
@@ -182,7 +183,7 @@ sub list
 			filter => $filters{$filter},
 			groupdir => "$base_groupdir/$filter",
 			noun => 'LUKS',
-			defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+			%$opts
 		};
 	}
 
