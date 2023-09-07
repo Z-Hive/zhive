@@ -1806,7 +1806,6 @@ sub vm_snapshot_delete
 
 	return 0 if !@vm_snapshot_names;
 
-	my @snapshots;
 	foreach my $snap_name (@vm_snapshot_names) {
 		my $snap;
 		if (ref($snap_name) eq 'ZHive::VM::Snapshot') {
@@ -1815,48 +1814,8 @@ sub vm_snapshot_delete
 		else {
 			$snap = ZHive::VM::Snapshot->get_snapshot($snap_name);
 		}
-		push(@snapshots, $snap);
-	}
 
-	# Get the names and hosts of all LVs for all VMs.
-	my %lv_names_by_host;
-	foreach my $snapshot (@snapshots) {
-		my $disk_hosts = $snapshot->get_disk_hosts();
-		my $date = $snapshot->snapshot_date();
-		my $tag = $snapshot->snapshot_tag();
-		foreach my $lv_name (keys(%$disk_hosts)) {
-			foreach my $host (@{ $disk_hosts->{$lv_name} }) {
-				push(@{ $lv_names_by_host{$host} }, "${date}_${tag}_$lv_name");
-			}
-		}
-	}
-
-	# Get the list of LVs for each Snapshot object on each host
-	my %lvs_results;
-	my %requests;
-	foreach my $host (keys(%lv_names_by_host)) {
-		$requests{$host} = ZHive::API::Request->new(host => $host);
-		$lvs_results{$host} = $requests{$host}->add('ZHive')->lv_list(name => $lv_names_by_host{$host});
-	}
-	async_send_requests({ ignore_undef_objects => 1, ignore_exceptions => 1 }, values(%requests));
-
-	# Delete the LVs for each Snapshot object on each host
-	foreach my $host (keys(%lv_names_by_host)) {
-		try {
-			my @lvs = $requests{$host}->result($lvs_results{$host});
-			foreach my $lv (@lvs) {
-				$requests{$host}->add($lv)->delete();
-			}
-		};
-		catch {
-			Warn("No results for $host");
-		};
-	}
-	async_send_requests(values(%requests));
-
-	# unison will handle remote deletions of snapshot files, so just do it locally.
-	foreach my $snapshot (@snapshots) {
-		$snapshot->delete();
+		$snap->delete();
 	}
 
 	return 1;

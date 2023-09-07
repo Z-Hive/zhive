@@ -353,19 +353,74 @@ sub list
 
 	my %filters = @args;
 
+	my $get_orphans = delete($filters{orphans});
+	my $snap_date = delete($filters{snap_date});
+	my $snap_tag = delete($filters{snap_tag});
+	my $snap_name = delete($filters{snap_name});
+	my $snap_date_min = delete($filters{snap_date_min});
+	my $snap_date_max = delete($filters{snap_date_max});
+
+	if ($snap_date && ! ref($snap_date)) {
+		$snap_date = ZHive::Date->new(date => $snap_date);
+	}
+	if ($snap_date_min && ! ref($snap_date_min)) {
+		$snap_date_min = ZHive::Date::Partial->new(date => $snap_date_min);
+	}
+	if ($snap_date_max && ! ref($snap_date_max)) {
+		$snap_date_max = ZHive::Date::Partial->new(date => $snap_date_max);
+	}
+
+	my $is_snapshot = (
+		$class eq __PACKAGE__ . '::Snapshot' ||
+		defined($snap_date) ||
+		defined($snap_date_min) ||
+		defined($snap_date_max) ||
+		defined($snap_tag) ||
+		defined($snap_name)
+	);
+
+	my $c = __PACKAGE__;
+	if ($is_snapshot) {
+		$c .= '::Snapshot';
+	}
+
+	my @drbds = $c->_get_drbds();
+
+	my $drbd;
+	foreach my $d (@drbds) {
+		my $name = $d->get_name();
+
+		my @snapshot = eval { ZHive::Device::Disk::_snapshot_name_parse($name) };
+		undef($@);
+		if ($is_snapshot) {
+			if (scalar(@snapshot) == 3) {
+				my $match = ZHive::Device::Disk::_snapshot_name_match({
+						date => $snap_date,
+						tag => $snap_tag,
+						name => $snap_name,
+						date_min => $snap_date_min,
+						date_max => $snap_date_max
+					},
+					$name);
+
+				if ($match) {
+					$drbd->{$name} = $d;
+				}
+			}
+		}
+		else {
+			$drbd->{$name} = $d;
+		}
+	}
+
 	my $valid_filters = _valid_filters();
 	my $base_groupdir = ZHive::Config->paths->groups() . '/drbd';
 
-	my $sh_status = sh_status();
-
 	my $h;
 	foreach my $filter (keys(%filters)) {
-		# The name of the DRBD in sh_status is res_name, so we
-		# need to map it to name. Name is also special in that
-		# we want to do a case sensitive search.
 		if ($filter eq 'name') {
-			$h->{res_name} = {
-				input => [ keys(%$sh_status) ],
+			$h->{name} = {
+				input => [ keys(%{ { map { $drbd->{$_}->{$filter} => 1 } keys(%$drbd) } }) ],,
 				filter => $filters{$filter},
 				groupdir => $base_groupdir,
 				noun => 'DRBD',
@@ -376,7 +431,7 @@ sub list
 		}
 		if ($filter eq 'll_dev') {
 			$h->{ll_dev} = {
-				input => [ map { $sh_status->{$_}->{ll_dev} } keys(%$sh_status) ],
+				input => [ map { $drbd->{$_}->get_ll_dev()->get_path() } keys(%$drbd) ],
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'll_dev',
@@ -399,8 +454,8 @@ sub list
 	}
 
 	my @ret;
-	foreach my $hash (option_filter($h, (values(%$sh_status)))) {
-		push(@ret, ZHive::Device::Disk::DRBD->new(name => $hash->{res_name}));
+	foreach my $hash (option_filter($h, (values(%$drbd)))) {
+		push(@ret, $c->new(name => $hash->{name}));
 	}
 
 	if (wantarray) {
@@ -1393,6 +1448,41 @@ sub ll_dev_snapshot
 ################################################################################
 ### Class Internal Methods #####################################################
 ################################################################################
+
+sub _get_drbds
+{
+	my $class = shift;
+
+	my $drbd_dir;
+	my $is_snapshot = 0;
+	if ($class eq __PACKAGE__) {
+		$drbd_dir = '/etc/drbd.d';
+	}
+	else {
+		$is_snapshot = 1;
+		$drbd_dir = ZHive::Config->paths->snapshots() . '/drbd';
+	}
+
+	opendir(my $dh, $drbd_dir);
+	my @confs = sort grep { !/^\.+$/ } readdir($dh);
+	close($dh);
+
+	my @drbds;
+	foreach my $conf (@confs) {
+		my $name = $conf;
+		if ($is_snapshot) {
+			$name =~ s!\.json$!!;
+		}
+		else {
+			next if $name !~ m!\.res$!;
+			$name =~ s!\.res$!!;
+		}
+
+		push(@drbds, $class->new(name => $name));
+	}
+
+	return @drbds;
+}
 
 sub _drbdadm
 {

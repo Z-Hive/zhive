@@ -72,7 +72,7 @@ my $exit = 0;
 my $z = ZHive->new();
 
 if ($list || $delete) {
-	my @snapshots = ZHive::VM::Snapshot->list(%list_opts, name => \@ARGV);
+	my @snapshots = ZHive::VM::Snapshot->list({ quiet => 1 }, %list_opts, name => \@ARGV);
 
 	if ($list) {
 		print join ("\n", @snapshots) . "\n" if @snapshots;

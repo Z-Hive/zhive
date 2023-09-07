@@ -55,6 +55,8 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* Updated documentation for list() in DRBD
+
 * firewalld functions do not currently work (at least not in EL8)
 
 * vm-migrate does not return if run from the destination host

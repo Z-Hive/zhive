@@ -204,7 +204,7 @@ sub list
 				groupdir => $base_groupdir,
 				noun => 'VM::Snapshot',
 				case_sensitive => 1,
-				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+				%$opts
 			};
 		}
 		else {
@@ -213,7 +213,7 @@ sub list
 				filter => $filters{$filter},
 				groupdir => $base_groupdir,
 				noun => 'VM::Snapshot',
-				defined($opts->{validate_filters}) ? (validate_filters => $opts->{validate_filters}) : ()
+				%$opts
 			};
 		}
 	}
@@ -313,6 +313,22 @@ sub snapshot_tag
 sub delete
 {
 	my $self = shift;
+
+	my $meta = $self->get_metadata();
+	my $date = $self->snapshot_date();
+	my $tag = $self->snapshot_tag();
+
+	foreach my $disk (keys(%$meta)) {
+		my $name = $disk;
+		$name =~ s!^.*/!!g;
+
+		my $class = $meta->{$disk}->{class};
+		my $disk_snap = $class->list({ quiet => 1 }, snap_date => $date, snap_tag => $tag, snap_name => $name, name => ['@all']);
+
+		if ($disk_snap) {
+			$disk_snap->delete();
+		}
+	}
 
 	my $dir = _snapshot_path() . "/". $self->snapshot_name();
 	
@@ -433,7 +449,7 @@ sub _save
 		$dir);
 
 	return $self->_save_file("$dir/libvirt.xml", $data{xml}) &&
-		$self->_save_file("$dir/metadata.json", JSON::to_json($data{metadata}));
+		$self->_save_file("$dir/metadata.json", JSON::to_json({ pretty => 1 }, $data{metadata}));
 }
 
 sub _save_file
