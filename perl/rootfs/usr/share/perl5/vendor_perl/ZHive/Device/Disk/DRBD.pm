@@ -385,6 +385,7 @@ sub list
 	}
 
 	my @drbds = $c->_get_drbds();
+	my $status = sh_status();
 
 	my $drbd;
 	foreach my $d (@drbds) {
@@ -405,11 +406,13 @@ sub list
 
 				if ($match) {
 					$drbd->{$name} = $d;
+					$drbd->{$name}->{ll_dev} = $d->get_ll_dev()->get_path();
 				}
 			}
 		}
 		else {
-			$drbd->{$name} = $d;
+			$drbd->{$name} = $status->{$name};
+			$drbd->{$name}->{name} = $drbd->{$name}->{res_name};
 		}
 	}
 
@@ -418,6 +421,7 @@ sub list
 
 	my $h;
 	foreach my $filter (keys(%filters)) {
+
 		if ($filter eq 'name') {
 			$h->{name} = {
 				input => [ keys(%{ { map { $drbd->{$_}->{$filter} => 1 } keys(%$drbd) } }) ],,

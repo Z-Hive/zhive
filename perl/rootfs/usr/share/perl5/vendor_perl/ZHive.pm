@@ -1228,10 +1228,14 @@ sub _get_gpg_pid
 
 		chomp($socket);
 
-		popen3(['fuser', $socket], undef, \$pid, \$err);
+		if (-S $socket) {
+			popen3(['fuser', $socket], undef, \$pid, \$err);
+		}
+		else {
+			return undef;
+		}
 
 		if (! defined($pid)) {
-			throw("Failed to get PID from fuser");
 			return undef;
 		}
 
@@ -2580,20 +2584,23 @@ sub _get_lv_snapshot_orphans
 
 	my @orphans;
 
-	my %lvs = map { $_ => $_ } grep { $_->get_name() =~ m!^\d{4}(-\d{2}){2}! } @$lvs;
+	my %lvs = map { $_->get_name() => $_ } grep { $_->get_name() =~ m!^\d{4}(-\d{2}){2}! } @$lvs;
 
+	my %vm_snapshot_disks;
 	foreach my $snap (@$vm_snapshots) {
 		my $date = $snap->snapshot_date();
 		my $tag = $snap->snapshot_tag();
 		my $disks = $snap->get_disk_hosts();
 
-		my %disks = map { +"${date}_${tag}_$_" => 1 } keys(%$disks);
+		my @disks = map { $_ =~ s!^.*/!!g; $_ =~ s!-luks$!!; $_ } keys(%$disks);
+		foreach my $disk (@disks) {
+			$vm_snapshot_disks{"${date}_${tag}_${disk}"} = 1;
+		}
+	}
 
-		foreach my $lv (values(%lvs)) {
-			if (! $disks{$lv->get_name()}) {
-				push(@orphans, $lv);
-				delete($lvs{$lv});
-			}
+	foreach my $lv (keys(%lvs)) {
+		if (! $vm_snapshot_disks{$lv}) {
+			push(@orphans, $lvs{$lv});
 		}
 	}
 

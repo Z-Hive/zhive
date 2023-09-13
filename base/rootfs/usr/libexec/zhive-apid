@@ -50,6 +50,10 @@ local $SIG{USR1} = sub {
 		print STDERR Dumper \%api_sock_to_hv_server;
 	};
 
+local $SIG{USR2} = sub {
+		$debug = 0;
+	};
+
 local $SIG{HUP} = sub {
 		$reload = 1;
 		print STDERR "Reloading...\n";
