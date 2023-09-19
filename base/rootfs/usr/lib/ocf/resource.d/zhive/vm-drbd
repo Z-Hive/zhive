@@ -511,7 +511,7 @@ sub migrate_to
 		return OCF::ERR_GENERIC;
 	}
 
-	my $s = ZHive::Lock::Semaphore->new(name => 'concurrent_migrations');
+	my $s = ZHive::Lock::DLM::Semaphore->new(name => 'concurrent_migrations');
 	my $rs = ZHive::API::Client->new(host => $target_node)->api_set_obj($s);
 
 	# We down the remote first in case it throws to prevent incorrect

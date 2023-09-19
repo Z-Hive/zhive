@@ -36,7 +36,7 @@ use ZHive::Device::Disk::ZVM::Thin;
 use ZHive::Device::Disk::ZVM::ThinPool;
 use ZHive::HV;
 use ZHive::Lock;
-use ZHive::Lock::Semaphore;
+use ZHive::Lock::DLM::Semaphore;
 use ZHive::Pacemaker;
 use ZHive::Pacemaker::CIB;
 use ZHive::Pacemaker::Events;
