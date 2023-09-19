@@ -526,6 +526,7 @@ my $cmds = {
 					return 0;
 				}
 
+				$list_opts->{quiet} = 1;
 				my @lvs = ZHive->lv_list($list_opts, %$filter_opts);
 
 				if ($exclude_newest) {

@@ -449,7 +449,7 @@ sub _save
 		$dir);
 
 	return $self->_save_file("$dir/libvirt.xml", $data{xml}) &&
-		$self->_save_file("$dir/metadata.json", JSON::to_json({ pretty => 1 }, $data{metadata}));
+		$self->_save_file("$dir/metadata.json", JSON::to_json($data{metadata}, { pretty => 1 }));
 }
 
 sub _save_file

@@ -3,11 +3,12 @@
 use strict;
 use warnings;
 
-use Test::Simple tests => 9;
+use Test::Simple tests => 10;
 use File::Temp qw/tempfile/;
 
 use ZHive::Lock;
-use ZHive::Lock::Semaphore;
+use ZHive::Lock::DLM;
+use ZHive::Lock::DLM::Semaphore;
 use ZHive::Exception;
 
 $ZHive::Exception::DEBUG = 9;
@@ -16,13 +17,18 @@ my ($l, $s);
 my ($fh, $randfile) = tempfile();
 close($fh);
 
+my $randname = $randfile;
+$randname =~ s!^.*/!!;
+
 ok($l = ZHive::Lock->new(file => $randfile), "Get lock object");
 ok($l->lock(), "Lock");
 ok($l->unlock(), "Unlock");
 ok($l->close(), "Close");
 
-ok($s = ZHive::Lock::Semaphore->new(name => 'testsem'), "Get Semaphore");
-ok($s->init(3), "Initialize to 3");
+ok($l = ZHive::Lock::DLM->new(name => $randname), "Get DLM lock object");
+ok($l->lock(), "DLM Lock");
+ok($l->unlock(), "DLM Unlock");
+
+ok($s = ZHive::Lock::DLM::Semaphore->new(name => 'concurrent_migrations'), "Get Semaphore");
 ok($s->down(), "Down semaphore");
 ok($s->up(), "Up semaphore");
-ok($s->delete(), "Delete semaphore");

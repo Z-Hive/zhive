@@ -50,17 +50,17 @@ sub pcs
 		shift(@action);
 	}
 
-	my $s;
+	my $l;
 	if ($opts->{lock}) {
-		$s = _get_dc_semaphore();
-		$s->down();
+		$l = _get_dc_lock();
+		$l->lock();
 	}
 
 	my ($out, $err);
 	popen3([ 'pcs', @action ], undef, \$out, \$err);
 
 	if ($opts->{lock}) {
-		$s->up();
+		$l->unlock();
 	}
 
 	if (($? >> 8) != 0) {
@@ -332,20 +332,11 @@ sub _rsc_location_to_vm_host
 	return \%ret;
 }
 
-sub _get_dc_semaphore
+sub _get_dc_lock
 {
-	require ZHive::HV;
-	require ZHive::Lock::Semaphore;
+	require ZHive::Lock::DLM;
 
-	my ($dc) = ZHive::HV->list(is_dc => ['true'], name => ['@all']);
-	my $dc_name = $dc->get_name();
-
-	my $s = ZHive::Lock::Semaphore->new(name => 'cluster_edit');
-	if ($dc_name ne hostname()) {
-		$s = ZHive::API::Client->new(host => $dc_name)->api_set_obj($s);
-	}
-
-	return $s;
+	return ZHive::Lock::DLM->new(name => 'cluster_edit');
 }
 
 sub _parse_xml
