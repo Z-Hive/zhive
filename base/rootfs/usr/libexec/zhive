@@ -96,9 +96,6 @@ start()
 {
 	. /etc/zhive/functions
 
-
-	perl -MZHive -e 'ZHive::semaphore_init()'
-
 	zhive --check
 
 	while ! hv-list $(hostname) --online --quiet &> /dev/null; do

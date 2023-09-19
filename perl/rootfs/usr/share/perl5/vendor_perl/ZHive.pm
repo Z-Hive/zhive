@@ -95,34 +95,6 @@ sub is_active
 
 
 ################################################################################
-### Locking Methods ############################################################
-################################################################################
-
-sub semaphore_init
-{
-	my %static_semaphores = (
-		cluster_edit => 1,
-	);
-
-	# Ignore errors and continue to initialize all semaphores even if
-	# some are already initialized.
-	foreach my $name (keys(%static_semaphores)) {
-		my $sem = ZHive::Lock::Semaphore->new(name => $name);
-		eval { $sem->init($static_semaphores{$name}) };
-	}
-
-	# Initialize configurable semaphores
-	my $semaphores = ZHive::Config->semaphores();
-	$semaphores = $semaphores->{config_hash};
-
-	foreach my $name (keys(%$semaphores)) {
-		my $sem = ZHive::Lock::Semaphore->new(name => $name);
-		eval { $sem->init($semaphores->{$name}) };
-	}
-}
-
-
-################################################################################
 ### Pool Methods ###############################################################
 ################################################################################
 
@@ -3464,16 +3436,5 @@ Return LV orphans.
 Return VM snapshot orphans.
 
 =back
-
-=back
-
-
-=head2 Locking Methods
-
-=over 4
-
-=item $z->semaphore_init();
-
-Initialize all semaphores managed by ZHive
 
 =back

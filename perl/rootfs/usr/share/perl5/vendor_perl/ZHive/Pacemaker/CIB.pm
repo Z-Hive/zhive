@@ -88,7 +88,7 @@ sub commit
 		}	
 	}
 
-	$self->_sem_up();
+	$self->_unlock();
 
 	if ($ret != 0) {
 		$self->throw("Failed to commit cib file: $err");
@@ -103,15 +103,15 @@ sub DESTROY
 
 	# Here be dragons: This line must exist!
 	# There is some type of destroy race where if we do not attempt to modify the
-	# _semaphore hashref within this DESTROY function, the referenced _semaphore
-	# is destroyed before $self is destroyed, thus preventing us from calling _sem_up().
+	# _lock hashref within this DESTROY function, the referenced _lock
+	# is destroyed before $self is destroyed, thus preventing us from calling _unlock().
 	# This link may shed some light on the issue, though I do not believe it addresses
 	# it directly:
 	# https://www.perlmonks.org/?node_id=891177
-	$self->{_semaphore} //= undef;
+	$self->{_lock} //= undef;
 
-	if (defined($self->{_semaphore})) {
-		$self->_sem_up();
+	if (defined($self->{_lock})) {
+		$self->_unlock();
 	}
 
 	return unless (defined($self->{_tmpfile}) && -e $self->{_tmpfile});
@@ -124,17 +124,17 @@ sub DESTROY
 ### Class Internal Methods #####################################################
 ################################################################################
 
-sub _sem_up
+sub _unlock
 {
 	my $self = shift;
 
-	if (! defined($self->{_semaphore})) {
-		$self->throw("_semaphore is not defined");
+	if (! defined($self->{_lock})) {
+		$self->throw("_lock is not defined");
 	}
 
-	# Every up must delete the semaphore or destroy will up again
-	$self->{_semaphore}->up();
-	delete($self->{_semaphore});
+	# Every unlock must delete the semaphore or destroy will unlock again
+	$self->{_lock}->unlock();
+	delete($self->{_lock});
 }
 
 sub _init_tmpfile
@@ -145,8 +145,8 @@ sub _init_tmpfile
 		return $self->{_tmpfile};
 	}
 
-	$self->{_semaphore} //= ZHive::Pacemaker::_get_dc_semaphore();
-	$self->{_semaphore}->down();
+	$self->{_lock} //= ZHive::Pacemaker::_get_dc_lock();
+	$self->{_lock}->lock();
 
 	my ($fh, $filename) = tempfile();
 	ZHive::Pacemaker::_get_cib_xml($fh);
