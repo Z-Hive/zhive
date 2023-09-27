@@ -143,16 +143,6 @@ our $global_config = {
 		user					=> 'zhive',
 		group					=> 'zhive',
 		umask					=> 007,
-	},
-	legacy_bash => {
-		MIGRATION_SEMAPHORE		=> 'zhive-migration-limit.sem',
-		GPG_USER				=> '',
-		GPG_DAEMON_FILE			=> '/var/run/zhive/gpg.sh',
-		GPG_KEY_DIR				=> '/var/lib/zhive/shared/luks/keys',
-		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
-		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
-		FREE_SWAP_DIVISOR		=> 3,
-		CONCURRENT_MIGRATIONS	=> 4,
 	}
 };
 
@@ -495,16 +485,6 @@ that JSON requires escaping '\' as '\\'):
 		user					=> 'zhive',
 		group					=> 'zhive',
 		umask					=> 007,
-	},
-	legacy_bash => {
-		MIGRATION_SEMAPHORE		=> 'zhive-migration-limit.sem',
-		GPG_USER				=> '',
-		GPG_DAEMON_FILE			=> '/var/run/zhive/gpg.sh',
-		GPG_KEY_DIR				=> '/var/lib/zhive/shared/luks/keys',
-		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
-		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
-		FREE_SWAP_DIVISOR		=> 3,
-		CONCURRENT_MIGRATIONS	=> 4,
 	}
 }
 

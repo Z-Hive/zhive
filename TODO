@@ -310,8 +310,6 @@ ZHive::Device::Disk
 	* vm-migrate
 		* Poll if any VM is not a party to localhost (src or dst)
 
-	* Delete /etc/zhive/functions and therefor /usr/libexec/zhive-legacy-bash (and ZHive::Config legacy_bash)
-
 	* Move the OCF package into its own package (at the top of vm-drbd)
 
 	* ZHive::Device::Disk::DM::LUKS
@@ -372,7 +370,6 @@ ZHive::Device::Disk
 		* Assignment reasons are now delimited by '_' instead of '-'
 			* reassign all VMs to where they are currently running
 		* Remove -drbd from LVs
-		* zhive.conf is now JSON. Convert legacy_bash if any.
 		* /etc/zhive/vm-luks-keys/ is now in
 		  /var/lib/zhive/shared/keys/luks/ and per-drbd volume instead
 		  of per-vm.
@@ -482,10 +479,6 @@ ocf:
 	* periodic VM revert from none good master state
 	* attempt to secondary peer if primary on migration
 		* might need to try to close luks
-
-/etc/zhive/functions
-	* replacing all locking to dynamically set LOCKFD
-		(check semaphore code)
 
 ===== Testing ====
 	* Automated Testing
