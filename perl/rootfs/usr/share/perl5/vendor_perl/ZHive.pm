@@ -1901,7 +1901,7 @@ sub vm_add_from_snapshot
 	my $vmname = $snap->get_name();
 
 	$new_name //= $vmname;
-	if (ZHive::VM->list({ quiet => 1 }, name => [$new_name])) {
+	if (ZHive::VM->get_vm_by_name($new_name)) {
 		$self->throw("$new_name already exists. aborting.");
 	}
 
@@ -2221,7 +2221,7 @@ sub vm_device_media
 {
 	my ($self, $opts, $vm_name, @match_filters) = @_;
 
-	my $vm = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
@@ -2295,7 +2295,7 @@ sub vm_device_update
 {
 	my ($self, $opts, $vm_name, @filter) = @_;
 
-	my $vm = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
@@ -2362,7 +2362,7 @@ sub vm_config
 {
 	my ($self, $opts, $vm_name) = @_;
 
-	my $vm = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
