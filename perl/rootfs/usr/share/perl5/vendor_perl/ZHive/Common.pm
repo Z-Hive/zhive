@@ -57,6 +57,7 @@ BEGIN {
 		popen3
 		randbytes_base64
 		read_json
+		zhive_open
 	);
 	@EXPORT_OK = (@EXPORT);
 }
@@ -578,6 +579,7 @@ sub option_filter
 				throw("Hash missing filtered key $key for $opts->{$key}->{noun}", data => $i);
 			}
 
+			$i->{$key} //= '';
 			if ($filters{$key}->{$i->{$key}}) {
 				$matches++;
 			}
@@ -617,14 +619,20 @@ sub pipeline_exec
 	my $p;
 	my %fds;
 	foreach $p (@pipe) {
-		my @fds = grep { is_filehandle($_) } @$p;
+		my @fds;
+		if (ref($p) eq 'ARRAY') {
+			@fds = grep { is_filehandle($_) } @$p;
+		}
+
 		$fds{$p} = \@fds;
 		foreach my $fd (@fds) {
 			my $flags = fcntl($fd, F_GETFD, 0) or warn $!;
 			fcntl($fd, F_SETFD, $flags & (~FD_CLOEXEC)) or die "Can't set flags: $!\n";
 		}
 
-		@$p = map { is_filehandle($_) ? "/proc/self/fd/" . fileno($_) : $_ } @$p;
+		if (ref($p) eq 'ARRAY') {
+			@$p = map { is_filehandle($_) ? "/proc/self/fd/" . fileno($_) : $_ } @$p;
+		}
 	}
 
 	my ($r_prev, $w_prev);
@@ -651,7 +659,13 @@ sub pipeline_exec
 
 			open(STDIN, '<&', $r_prev);
 			open(STDOUT, '>&', $w);
-			exec(@$p);
+			if (ref($p) eq 'ARRAY') {
+				exec(@$p);
+			}
+			elsif (ref($p) eq 'CODE') {
+				$p->();
+			}
+			exit 0;
 		}
 
 		# Close all FDs that were passed to the pipe segment in the fork above
@@ -926,6 +940,44 @@ sub pid_find
 	}
 
 	return @ret;
+}
+
+sub zhive_open
+{
+	my @args = @_;
+
+	my $num_args = scalar(@args);
+
+	my $fh;
+
+	# open() does not support passing an array---arguments need to
+	# be passed separately. As such, we need to parse the arguments
+	# manually.
+	if ($num_args == 1) {
+		open($fh, $args[0]);
+	}
+	elsif ($num_args == 2) {
+		open($fh, $args[0], $args[1]);
+	}
+	elsif ($num_args == 3) {
+		open($fh, $args[0], $args[1], $args[2]);
+	}
+	else {
+		throw("Unsupported number of arguments to open() $num_args: " . join(',', @args));
+	}
+
+	if (($? >> 8) != 0) {
+		throw("Failed to open: $!: " . join(',', @args));
+	}
+	
+	my $user = ZHive::Config->perms->user();
+	my ($login,$pass,$uid,$gid) = getpwnam($user)
+		or throw("Failed to get $user user stats: $!: " . join(',', @args));
+
+	chown($uid, $gid, $fh)
+		or throw("Failed to change ownership to $user: $!: " . join(',', @args));
+
+	return $fh;
 }
 
 # OCF scripts invoked by Pacemaker will be killed by Pacemaker with
@@ -1242,5 +1294,11 @@ However, popen3 does not invoke the shell and has secure argument passing.
 =item my @pids = pid_find(I<$regex>);
 
 Returns a list of process IDs given I<$regex>.
+
+
+=item my $fh = zhive_open(I<@args>);
+
+Opens a file with I<@args> being passed to open(), sets ownership to
+zhive:zhive, and returns the filehandle.
 
 =back

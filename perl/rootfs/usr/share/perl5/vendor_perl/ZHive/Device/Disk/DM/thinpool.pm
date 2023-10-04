@@ -239,11 +239,8 @@ sub thindump
 
 	my $thinmeta_dir = delete($args{thinmeta_dir});
 
-	my $tmp_dir = "/tmp";
 	if (! $thinmeta_dir) {
 		$thinmeta_dir = ZHive::Config->paths->thinmeta();
-		$tmp_dir = "$thinmeta_dir/tmp";
-		mkdir($tmp_dir);
 	}
 
 	$args{name} //= ['@all'];
@@ -285,16 +282,17 @@ sub thindump
 		if (! -e $gz_file) {
 			open(my $fh, '>', "$gz_file.tmp");
 
-			my ($out, $err);
-
-			popen3([ [ qw(thin_dump -f custom=/usr/lib64/ewheeler_emitter.so --dev-id), $vol->{dev_id},
+			my $err;
+			popen3([ [ qw(thin_dump -f xml --dev-id), $vol->{dev_id},
 				'-m', $tmeta_tmp->get_path() ],
-				[ qw(sort -n -T), $tmp_dir ], [ 'gzip ' ] ],
+				\&_parse_thin_dump_xml,
+				[ 'gzip ' ] ],
 				undef, $fh, \$err);
 
 			close($fh);
 
-			if (($? >> 8) != 0) {
+			# We cannot rely on $? because it is the result of gzip, which is unlikely to fail.
+			if ($err) {
 				$self->throw("Failed to dump " . $vol->get_name() . ": $err");
 			}
 
@@ -382,6 +380,55 @@ sub get_features
 	}
 
 	return @{ $self->{features} };
+}
+
+sub _parse_thin_dump_xml
+{
+	my $super;
+	my $data_block_size;
+
+	while (defined(my $line = <STDIN>))
+	{
+		my $x = _unxml($line);
+
+		if ($x->{tag} eq 'superblock') {
+			$super = $x;
+			$data_block_size = $super->{data_block_size} << 9;
+		}
+		elsif ($x->{tag} eq 'device') {
+			# Not useful for this operation
+		}
+		elsif ($x->{tag} eq 'single_mapping') {
+			printf("%lu:%lu:%lu\n",
+				$data_block_size*($x->{origin_block}),
+				$data_block_size,
+				$data_block_size*($x->{data_block})
+			);
+		}
+		elsif ($x->{tag} eq 'range_mapping') {
+			printf("%lu:%lu:%lu\n",
+				$data_block_size*($x->{origin_begin}),
+				$x->{length}*$data_block_size,
+				$data_block_size*($x->{data_begin})
+			);
+		}
+		elsif ($x->{tag}) {
+			throw("Unknown XML tag when parsing thin_duml XML", data => $x);
+		}
+	}
+}
+
+sub _unxml
+{
+	my $x = shift;
+	my ($tag) = ($x =~ /^\s*<(\w+)/);
+
+	return { tag => '' } if ! defined($tag);
+
+	my %vars = ($x =~ /(\S+)="(\S+)"/g);
+	$vars{tag} = $tag;
+
+	return \%vars;
 }
 
 sub DESTROY
