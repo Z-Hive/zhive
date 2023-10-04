@@ -407,10 +407,9 @@ sub list
 				if ($match) {
 					$drbd->{$name} = $d;
 					my $ll_dev = $d->get_ll_dev();
-					if (! $ll_dev) {
-						throw("Failed to get ll_dev for $name\n");
+					if (defined($ll_dev)) {
+						$drbd->{$name}->{ll_dev} = $ll_dev->get_path();
 					}
-					$drbd->{$name}->{ll_dev} = $ll_dev->get_path();
 				}
 			}
 		}

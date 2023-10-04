@@ -22,6 +22,7 @@ echo 'Requires: bash-completion' # Needed for drbd-bash-completion
 #echo 'Requires: (drbd-utils or drbd84-utils or drbd90-utils)'
 #echo 'Requires: drbd-bash-completion'
 #echo 'Requires: drbd-udev'
+echo 'Requires: gnupg2'
 echo 'Requires: libvirt'
 echo 'Requires: libvirt-daemon'
 echo 'Requires: libqb'

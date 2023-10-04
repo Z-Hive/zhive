@@ -403,8 +403,8 @@ sub activate
 		return 1;
 	}
 
-	if (! ZHive::gpg_is_running()) {
-		$self->throw("GPG Agent is not running, make sure you run `gpg-unlock` before activating LUKS volumes.");
+	if (! ZHive::gpg_is_unlocked()) {
+		$self->throw("GPG Agent is not unlocked, make sure you run `gpg-unlock` before activating LUKS volumes.");
 	}
 
 	my $keyfile = $self->get_keyfile();
