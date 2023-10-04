@@ -36,7 +36,7 @@ while (1) {
 	my (@hvs, @hv_names);
 
 	do {
-		@hvs = ZHive::HV->list(name => ['@all']);
+		@hvs = ZHive::HV->list(online => ['true'], name => ['@all']);
 		@hv_names = grep { $_ ne hostname() } map { $_->get_name() } @hvs;
 
 		sleep 60 if ! @hv_names;

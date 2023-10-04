@@ -403,6 +403,10 @@ sub activate
 		return 1;
 	}
 
+	if (! ZHive::gpg_is_running()) {
+		$self->throw("GPG Agent is not running, make sure you run `gpg-unlock` before activating LUKS volumes.");
+	}
+
 	my $keyfile = $self->get_keyfile();
 
 	my $remote = delete($opts{remote});

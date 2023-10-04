@@ -108,7 +108,7 @@ our $global_config = {
 	},
 	limits => {
 		drbd_reconnect => {
-			parallel			=> 3,
+			parallel			=> 10,
 			max_tries			=> 3,
 			timeout				=> 30,
 			up_timeout			=> 900,
@@ -233,7 +233,7 @@ sub _merge_config
 
 	foreach my $key (keys(%$src)) {
 		if (!exists($dst->{$key})) {
-			throw("Key $key=$src->{$key} is not a defined configuration value.");
+			throw("Key $key=$src->{$key} is not a defined configuration value.", data => $src);
 		}
 
 		if (ref($src->{$key}) eq 'HASH') {
@@ -450,7 +450,7 @@ that JSON requires escaping '\' as '\\'):
 	},
 	limits => {
 		drbd_reconnect => {
-			parallel			=> 3,
+			parallel			=> 10,
 			max_tries			=> 3,
 			timeout				=> 30,
 			up_timeout			=> 900,

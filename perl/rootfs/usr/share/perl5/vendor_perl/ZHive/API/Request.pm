@@ -416,7 +416,8 @@ sub _build_request
 			defined($_->{obj}) ? (object => $_->{obj}) : (),
 			defined($_->{ret_obj_idx}) ? (ret_obj_idx => $_->{ret_obj_idx}) : (),
 			function	=> $_->{function},
-			args		=> $_->{args}
+			args		=> $_->{args},
+			trace		=> ZHive::Exception::_build_stack()
 		 } } @{ $self->{_req_list} }
 	];
 }

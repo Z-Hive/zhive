@@ -32,6 +32,7 @@ $Data::Dumper::Indent = 1;
 use constant PREFORK_LIMIT => 3;
 use constant PREFORK_BACKOFF => 5;
 use constant PREFORK_BACKOFF_DELAY => 10;
+use constant MAX_RETRIES => 10;
 
 my $reload = 0;
 my $debug = 0;
@@ -39,9 +40,10 @@ my $debug = 0;
 local %SIG;
 local $SIG{CHLD} //= 'IGNORE';
 
+my %api_sock_to_hv_server;
+my %backoff;
 my %connections;
 my %hv_servers;
-my %api_sock_to_hv_server;
 
 local $SIG{USR1} = sub {
 		$debug = 1;
@@ -50,47 +52,17 @@ local $SIG{USR1} = sub {
 		print STDERR Dumper \%api_sock_to_hv_server;
 	};
 
-local $SIG{USR2} = sub {
-		$debug = 0;
-	};
-
 local $SIG{HUP} = sub {
 		$reload = 1;
 		print STDERR "Reloading...\n";
 	};
-
-my @hvs = ZHive::Config->api->hosts();
-if (!@hvs) {
-	do {
-		@hvs = map { $_->{name} } ZHive::HV->list(name => ['@all']);
-	} while (! @hvs && sleep 1);
-}
-
-my $s = IO::Select->new();
 
 my $api_dir = ZHive::Config->paths->varrun() . '/api/';
 
 umask(077);
 mkdir($api_dir);
 
-# Prepare a listening socket for each hypervisor by name and add it to the IO::Select.
-foreach my $hv (@hvs) {
-	unlink "$api_dir/$hv.sock";
-	my $server = IO::Socket::UNIX->new(
-		Type => SOCK_STREAM(),
-		Local => "$api_dir/$hv.sock",
-		Listen => 10,
-	) or die $!;
-
-	$s->add($server);
-	$hv_servers{$server} = {
-		prefork	=> {},
-		name	=> $hv,
-		busy => {}
-	};
-}
-
-my %backoff;
+my $s = IO::Select->new();
 
 # This while loop:
 # 1. Preforks API connections to the other servers.
@@ -98,6 +70,12 @@ my %backoff;
 # 3. Passes API requests/responses for client connections to API connections that were preforked in #1.
 # 4. Handles cleanup of client disconnections or early API socket terminations.
 while (1) {
+	# Prepare a listening socket for each online hypervisor by name and add it to the IO::Select.
+	my @hvs = get_online_hvs();
+	foreach my $hv (@hvs) {
+		setup_hv_socket($hv);
+	}
+
 	# If SIGHUP sets $reload = 1 and there are no connections, then
 	# close all the API sockets and re-exec ourselves to reload perl.
 	if ($reload && ! values(%connections)) {
@@ -124,6 +102,19 @@ while (1) {
 
 	# Prefork API connections to remote hypervisors if there are less than PREFORK_LIMIT.
 	foreach my $hv_sock (keys %hv_servers) {
+		# Check if HV is online
+		if (! grep(/^$hv_servers{$hv_sock}->{name}$/, @hvs)) {
+			$hv_servers{$hv_sock}->{retries} //= 0;
+			if ($hv_servers{$hv_sock}->{retries} < MAX_RETRIES) {
+				$hv_servers{$hv_sock}->{retries}++;
+			}
+			else {
+				print STDERR "$hv_servers{$hv_sock}->{name} is offline, dropping API connection.\n";
+				remove_hv_socket($hv_sock);
+			}
+			next;
+		}
+
 		while (keys %{ $hv_servers{$hv_sock}->{prefork} } < PREFORK_LIMIT) {
 			$backoff{$hv_sock}->{count}++;
 
@@ -270,6 +261,63 @@ while (1) {
 			}
 		}
 	}
+}
+
+sub get_online_hvs
+{
+	my @hvs = ZHive::Config->api->hosts();
+	@hvs = ('@all') unless @hvs;
+
+	do {
+		@hvs = map { $_->{name} } ZHive::HV->list(online => ['true'], name => \@hvs);
+	} while (! @hvs && sleep 1);
+
+	return @hvs;
+}
+
+sub setup_hv_socket
+{
+	my $hv = shift;
+
+	foreach my $hv_sock (keys(%hv_servers)) {
+		if ($hv_servers{$hv_sock}->{name} eq $hv) {
+			return 1;
+		}
+	}
+
+	unlink "$api_dir/$hv.sock";
+	my $server = IO::Socket::UNIX->new(
+		Type	=> SOCK_STREAM(),
+		Local	=> "$api_dir/$hv.sock",
+		Listen	=> 10,
+	) or die $!;
+
+	$s->add($server);
+	$hv_servers{$server} = {
+		prefork	=> {},
+		name	=> $hv,
+		busy	=> {}
+	};
+
+	return 1;
+}
+
+sub remove_hv_socket
+{
+	my $hv_sock = shift;
+
+	foreach my $child (values(%{ $hv_servers{$hv_sock}->{prefork} })) {
+		delete($hv_servers{$hv_sock}->{prefork}->{$child});
+		$s->remove($child);
+		close($child);
+	}
+
+	delete($hv_servers{$hv_sock});
+	delete($api_sock_to_hv_server{$hv_sock});
+	$s->remove($hv_sock);
+	close($hv_sock);
+
+	return 1;
 }
 
 __END__

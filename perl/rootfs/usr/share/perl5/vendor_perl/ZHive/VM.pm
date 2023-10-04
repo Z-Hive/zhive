@@ -326,7 +326,7 @@ sub list
 		}
 		if ($filter eq 'failure_reason') {
 			$h->{failure_reason} = {
-				input => [ map { $vms->{$_}->{failure_reason} } keys(%$vms) ],
+				input => [ keys(%{ { map { ($vms->{$_}->{failure_reason} ? $vms->{$_}->{failure_reason} : '') => 1 } keys(%$vms) } }) ],
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'VM',
@@ -337,7 +337,7 @@ sub list
 		}
 		if ($filter eq 'location') {
 			$h->{node} = {
-				input => [ map { $vms->{$_}->{node} } keys(%$vms) ],
+				input => [ keys(%{ { map { ($vms->{$_}->{node} ? $vms->{$_}->{node} : '') => 1 } keys(%$vms) } }) ],
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'VM',
@@ -348,7 +348,7 @@ sub list
 		}
 		if ($filter eq 'assignment') {
 			$h->{assigned_node} = {
-				input => [ map { $vms->{$_}->{assigned_node} } keys(%$vms) ],
+				input => [ keys(%{ { map { ($vms->{$_}->{assigned_node} ? $vms->{$_}->{assigned_node} : '') => 1 } keys(%$vms) } }) ],
 				filter => $filters{$filter},
 				groupdir => "$base_groupdir/$filter",
 				noun => 'VM',
@@ -1640,7 +1640,7 @@ sub _fix_status_if_failed
 	my $is_active;
 
 	my $vm = ZHive::VM->new(name => $status->{id});
-	my @hvs = ZHive::HV->list(name => ['@all']);
+	my @hvs = ZHive::HV->list(online => ['true'], name => ['@all']);
 
 	foreach my $hv (@hvs) {
 		my $hv_name = $hv->get_name();
