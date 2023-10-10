@@ -50,15 +50,17 @@ sub lock
 {
 	my ($self, $mode, $flags) = @_;
 
-	if ($self->{_id}) {
+	if (ref($self) eq __PACKAGE__ && $self->{_id}) {
 		$self->throw(ref($self) . ": You must release a lock before you can be granted a new one.");
 	}
+
+	$self->{_lock} //= $self->{name};
 
 	$mode //= LKM_EXMODE;
 	$flags //= 0;
 
 	$self->{_id} = 0;
-	if (DLM::Client::lock_resource($self->{name}, $mode, $flags, $self->{_id}) == 0) {
+	if (DLM::Client::lock_resource($self->{_lock}, $mode, $flags, $self->{_id}) == 0) {
 		return 1;
 	}
 
@@ -78,7 +80,7 @@ sub unlock
 		return 1;
 	}
 
-	$self->throw("Failed to unlock $self->{name} with id $self->{_id}: $!");
+	$self->throw("Failed to unlock $self->{_lock} with id $self->{_id}: $!");
 }
 
 ################################################################################
