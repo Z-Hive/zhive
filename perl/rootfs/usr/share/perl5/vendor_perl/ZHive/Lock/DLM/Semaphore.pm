@@ -32,7 +32,10 @@ use warnings;
 
 sub _class_vars_serializable
 {
-	return { name => 'name_t' };
+	return {
+		name => 'name_t',
+		max_count => 'int_t'
+	};
 }
 
 sub _class_vars_required
@@ -83,10 +86,9 @@ sub new
 	}
 
 	my $name = $args{name};
-	if (! defined($args{max_count}) && ZHive::Config->semaphores->$name()) {
-		$args{max_count} = ZHive::Config->semaphores->$name();
-	}
-	else {
+	$args{max_count} //= ZHive::Config->semaphores->$name();
+
+	if (! defined($args{max_count})) {
 		throw("max_count was not passed and could not determine the setting from ZHive::Config.");
 	}
 
