@@ -108,7 +108,7 @@ our $global_config = {
 	},
 	limits => {
 		drbd_reconnect => {
-			parallel			=> 3,
+			parallel			=> 10,
 			max_tries			=> 3,
 			timeout				=> 30,
 			up_timeout			=> 900,
@@ -143,16 +143,6 @@ our $global_config = {
 		user					=> 'zhive',
 		group					=> 'zhive',
 		umask					=> 007,
-	},
-	legacy_bash => {
-		MIGRATION_SEMAPHORE		=> 'zhive-migration-limit.sem',
-		GPG_USER				=> '',
-		GPG_DAEMON_FILE			=> '/var/run/zhive/gpg.sh',
-		GPG_KEY_DIR				=> '/var/lib/zhive/shared/luks/keys',
-		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
-		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
-		FREE_SWAP_DIVISOR		=> 3,
-		CONCURRENT_MIGRATIONS	=> 4,
 	}
 };
 
@@ -243,7 +233,7 @@ sub _merge_config
 
 	foreach my $key (keys(%$src)) {
 		if (!exists($dst->{$key})) {
-			throw("Key $key=$src->{$key} is not a defined configuration value.");
+			throw("Key $key=$src->{$key} is not a defined configuration value.", data => $src);
 		}
 
 		if (ref($src->{$key}) eq 'HASH') {
@@ -460,7 +450,7 @@ that JSON requires escaping '\' as '\\'):
 	},
 	limits => {
 		drbd_reconnect => {
-			parallel			=> 3,
+			parallel			=> 10,
 			max_tries			=> 3,
 			timeout				=> 30,
 			up_timeout			=> 900,
@@ -495,16 +485,6 @@ that JSON requires escaping '\' as '\\'):
 		user					=> 'zhive',
 		group					=> 'zhive',
 		umask					=> 007,
-	},
-	legacy_bash => {
-		MIGRATION_SEMAPHORE		=> 'zhive-migration-limit.sem',
-		GPG_USER				=> '',
-		GPG_DAEMON_FILE			=> '/var/run/zhive/gpg.sh',
-		GPG_KEY_DIR				=> '/var/lib/zhive/shared/luks/keys',
-		LOCAL_THINMETA_DIR		=> '/var/lib/zhive/thinmeta',
-		THINDUMP_REGEX			=> '(^\d{4}(-\d{2}){2}_\d{2}(-\d{2}){2})',
-		FREE_SWAP_DIVISOR		=> 3,
-		CONCURRENT_MIGRATIONS	=> 4,
 	}
 }
 

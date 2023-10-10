@@ -37,7 +37,7 @@ sub _class_vars_serializable
 
 sub _class_vars_required
 {
-	return [ 'name' ];
+	return [ 'name', 'max_count' ];
 }
 
 ################################################################################
@@ -49,17 +49,11 @@ sub down
 	my $self = shift;
 
 	my $name = $self->{name};
-	my $N = ZHive::Config->semaphores->$name();
-
-	if (! $N) {
-		$self->throw("Could not get limit for the semaphore $self->{name}");
-	}
 
 	$self->{_id} //= 0;
 	while (1) {
-		my $lock;
-		for (my $i = 1; $i <= $N; $i++) {
-			$lock = "$self->{name}:$i";
+		for (my $i = 1; $i <= $self->{max_count}; $i++) {
+			$self->{_lock} = "$self->{name}:$i";
 			if ($self->lock(LKM_EXMODE, LKF_NOQUEUE)) {
 				return 1;
 			}
@@ -89,8 +83,11 @@ sub new
 	}
 
 	my $name = $args{name};
-	if (! ZHive::Config->semaphores->$name()) {
-		throw("You must configure a semaphore limit in zhive.conf before you can instantiate a semaphore object for $args{name}");
+	if (! defined($args{max_count}) && ZHive::Config->semaphores->$name()) {
+		$args{max_count} = ZHive::Config->semaphores->$name();
+	}
+	else {
+		throw("max_count was not passed and could not determine the setting from ZHive::Config.");
 	}
 
 	return $class->SUPER::new(%args);
@@ -110,7 +107,7 @@ semaphores are defined in L<ZHive::Config>
 
     use ZHive::Lock::DLM::Semaphore;
 
-    $s = ZHive::Lock::DLM::Semaphore->new(name => $sem_name);
+    $s = ZHive::Lock::DLM::Semaphore->new(name => $sem_name, max_count => $N);
     $s->down();
     // do something
     $s->up();

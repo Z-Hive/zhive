@@ -406,7 +406,10 @@ sub list
 
 				if ($match) {
 					$drbd->{$name} = $d;
-					$drbd->{$name}->{ll_dev} = $d->get_ll_dev()->get_path();
+					my $ll_dev = $d->get_ll_dev();
+					if (defined($ll_dev)) {
+						$drbd->{$name}->{ll_dev} = $ll_dev->get_path();
+					}
 				}
 			}
 		}
@@ -601,20 +604,29 @@ sub reconnect
 
 	$drbds{outdated} = {
 		map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
-					{ quiet => 1 },
-					name	=> \@args,
-					cstate	=> ['^/connect/'],
-					disk	=> ['Outdated']
-			)
+			{ quiet => 1 },
+			name	=> \@args,
+			cstate	=> ['^/connect/'],
+			disk	=> ['Outdated']
+		)
 	};
 	$drbds{other} = {
 		map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
-					{ quiet => 1 },
-					name	=> \@args,
-					cstate	=> ['^/connect/'],
-					disk	=> ['^Outdated']
-				)
+			{ quiet => 1 },
+			name	=> \@args,
+			cstate	=> ['^/connect/'],
+			disk	=> ['^Outdated']
+		)
 	};
+
+	# Pre-populate %connect_tries to prevent going above $opts->{parallel}
+	%connect_tries = (
+		map { $_->{name} => 1 } ZHive::Device::Disk::DRBD->list(
+			{ quiet => 1 },
+			name	=> ['@all'],
+			cstate	=> ['SyncSource', 'SyncTarget']
+		)
+	);
 
 	my $event;
 	if (! open($event, "drbdsetup events |")) {

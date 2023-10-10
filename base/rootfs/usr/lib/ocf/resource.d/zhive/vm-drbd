@@ -195,6 +195,7 @@ use ZHive::API::Request;
 use ZHive::Common;
 use ZHive::Exception;
 use ZHive::Lock;
+use ZHive::Lock::DLM::Semaphore;
 use ZHive::Pacemaker;
 
 use POSIX;
@@ -317,7 +318,14 @@ if (defined($debug)) {
 
 my $z = ZHive->new();
 my $vm_name = $ocf->instance();
-my $vm = ZHive::VM->list(name => [$vm_name]);
+$0 = "vm-drbd[$vm_name:$action]";
+
+my $vm = ZHive::VM->get_vm_by_name($vm_name);
+if (! $vm) {
+	$ocf->exit_reason("VM $vm_name could not be instantiated");
+	exit OCF::ERR_INSTALLED;
+}
+
 my $vm_status = $vm->status();
 
 # if $vm is not defined, assume it needs its configuration synced.
@@ -511,12 +519,10 @@ sub migrate_to
 		return OCF::ERR_GENERIC;
 	}
 
-	my $s = ZHive::Lock::DLM::Semaphore->new(name => 'concurrent_migrations');
-	my $rs = ZHive::API::Client->new(host => $target_node)->api_set_obj($s);
-
-	# We down the remote first in case it throws to prevent incorrect
-	# local semaphore value. Reverse order below.
-	$rs->down();
+	my $sem_name = "concurrent_migrations-" . hostname() . "_$target_node";
+	my $s = ZHive::Lock::DLM::Semaphore->new(
+		name => $sem_name,
+		max_count => ZHive::Config->semaphores->concurrent_migrations());
 	$s->down();
 
 	my $exit;
@@ -529,7 +535,6 @@ sub migrate_to
 	};
 
 	$s->up();
-	$rs->up();
 
 	return $exit;
 }
@@ -553,17 +558,20 @@ sub __migrate_to
 		my $z_remote = $req->add($z);
 		$z_remote->drbd_import({ remote_host => hostname(), connect => 1 }, @needs_import);
 		async_send_requests($req);
-		$ocf->exit_reason("Waiting for DRBD import, will retry after sync: " . join(" ", @needs_import));
+		$ocf->log("Waiting for DRBD import, will retry after sync: " . join(" ", @needs_import));
+		$ocf->exit_reason("Waiting for DRBD import, will retry after sync");
 		return OCF::ERR_GENERIC;
 	}
 
 	if (! drbds_are_uptodate()) {
+		$ocf->log(OCF::ERR, "Not all of the DRBDs are UpToDate/UpToDate.");
 		$ocf->exit_reason("Not all of the DRBDs are UpToDate/UpToDate.");
 		return OCF::ERR_GENERIC;
 	}
 
 	drbd_allow_two_primaries(TRUE);
 
+	$req = ZHive::API::Request->new(host => $target_node);
 	my $remote_vm = $req->add($vm);
 	$remote_vm->config_sync();
 
@@ -580,7 +588,9 @@ sub __migrate_to
 	};
 
 	if ($failed || ! $req->result($ret)) {
-		$ocf->exit_reason("Failed to activate disks on $target_node: " . $e);
+		$req = ZHive::API::Request->new(host => $target_node);
+		$ocf->log(OCF::ERR, "Failed to activate disks on $target_node: $e");
+		$ocf->exit_reason("Failed to activate disks on $target_node");
 		$req->add($vm)->deactivate_disks();
 		async_send_requests($req);
 		drbd_allow_two_primaries(FALSE);
@@ -611,6 +621,7 @@ sub __migrate_to
 	};
 
 	if ($failed) {
+		$req = ZHive::API::Request->new(host => $target_node);
 		$ocf->log(OCF::ERR, "Failed to migrate to $target_node: $e");
 		$ocf->exit_reason("Failed to migrate to $target_node");
 		$req->add($vm)->deactivate_disks();
@@ -797,7 +808,10 @@ sub drbd_allow_two_primaries
 sub drbds_are_uptodate
 {
 	foreach my $drbd (@drbds) {
-		if (! $drbd->is_uptodate()) {
+		# We don't want to fail migration if the DRBD(s) are Connected
+		# but Diskless/UpToDate, because we want to migrate if it is
+		# diskless where it is running.
+		if (! ($drbd->is_connected() && $drbd->dstate() eq 'Diskless/UpToDate') && ! $drbd->is_uptodate()) {
 			return 0;
 		}
 	}

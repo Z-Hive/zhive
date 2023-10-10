@@ -218,7 +218,6 @@ sub can_deserialize
 		qr/^ZHive::Exception$/,
 		qr/^ZHive::VM(::Snapshot)?$/,
 		qr/^ZHive::Date(::Partial)?$/,
-		qr/^ZHive::Lock::DLM::Semaphore$/,
 		qr/^ZHive$/
 	];
 

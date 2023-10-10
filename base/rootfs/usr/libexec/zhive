@@ -33,14 +33,9 @@ pre_start()
 
 	perl -MZHive -e "ZHive::setup_varrun()"
 
-	# pre-starts might activate the thin volume group required by ZHive, so don't
-	# dot functions until after running the pre-start scripts or it will error.
 	for i in /etc/zhive/pre-start.d/*; do
 		[ -x "$i" ] && "$i"
 	done
-
-	# Functions must be dotted only after corosync has started.
-	. /etc/zhive/functions
 
 	# Test remote access to HV2 if more than one node
 	CFG_NODE_COUNT=0$(coro-query --cfg-node-count)
@@ -94,8 +89,6 @@ pre_start()
 
 start()
 {
-	. /etc/zhive/functions
-
 	zhive --check
 
 	while ! hv-list $(hostname) --online --quiet &> /dev/null; do
@@ -126,8 +119,6 @@ pre_stop()
 stop()
 {
 	pre_stop
-
-	. /etc/zhive/functions
 
 	pcs node attribute $(hostname) disable_migration=true
 

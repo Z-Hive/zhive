@@ -1206,8 +1206,8 @@ my $cmds = {
 					 return 0;
 				 }
 
-				 if (! ZHive::gpg_is_running()) {
-					 print STDERR "You must run `zv luks gpg unlock` prior to adding a password to a disk.\n";
+				 if (! ZHive::gpg_is_unlocked()) {
+					 print STDERR "You must run `zv gpg unlock` prior to adding a password to a disk.\n";
 					 return 0;
 				 }
 

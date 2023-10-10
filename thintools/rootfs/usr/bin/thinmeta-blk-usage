@@ -31,8 +31,7 @@ if [ -z "$VOLUME" ]; then
 	exit 1
 fi
 
-. /etc/zhive/functions
-
+# TODO: Query the poo block size to get the propery size
 BLK_SIZE="65536"
 
 if [ $((4294967295+1)) != 4294967296 ] || [ $((2147483647+1)) != 2147483648 ]; then
@@ -40,6 +39,7 @@ if [ $((4294967295+1)) != 4294967296 ] || [ $((2147483647+1)) != 2147483648 ]; t
     exit 1;
 fi
 
+LOCAL_THINMETA_DIR=$(perl -MZHive::Config -e 'print ZHive::Config->paths->thinmeta')
 VOLS=`find $LOCAL_THINMETA_DIR |grep $VOLUME || true`
 
 if [ -z "$VOLS" ]; then

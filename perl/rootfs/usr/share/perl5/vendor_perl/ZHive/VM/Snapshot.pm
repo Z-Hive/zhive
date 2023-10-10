@@ -382,7 +382,14 @@ sub get_disk_hosts
 	my $json = <$fh>;
 	close($fh);
 
-	my $hash = JSON::from_json($json);
+	my $hash;
+	
+	try {
+		$hash = JSON::from_json($json);
+	};
+	catch {
+		$self->throw("Failed to get disk hosts for " . $self->snapshot_name(), data => $json);
+	};
 
 	return { map { $_ => $hash->{$_}->{hosts} } keys(%$hash) };
 }

@@ -985,11 +985,14 @@ sub set_gpg_env
 	return 1;
 }
 
-sub gpg_is_running
+sub gpg_is_unlocked
 {
-	my $pid = _get_gpg_pid();
-	if ($pid) {
-		return kill(0, $pid) ? 1 : 0;
+	if (_gpg_agent_is_running()) {
+		my $keyinfo = _gpg_get_keyinfo();
+
+		if ($keyinfo->{CACHED} eq '1') {
+			return 1;
+		}
 	}
 
 	return 0;
@@ -1010,6 +1013,10 @@ sub gpg_unlock
 		_gpg_cleanup();
 	};
 
+	if (gpg_is_unlocked()) {
+		return 1;
+	}
+
 	require IO::Handle::Record;
 	require Term::ReadKey;
 
@@ -1026,10 +1033,6 @@ sub gpg_unlock
 
 	my $default_cache_ttl = 3600*24*365*10;
 	my $max_cache_ttl = 3600*24*365*10;
-
-	if (gpg_is_running()) {
-		return 1;
-	}
 
 	$gpg_cleanup = 1;
 
@@ -1062,24 +1065,30 @@ sub gpg_unlock
 	Term::ReadKey::ReadMode('restore');
 	print "\n";
 
-	my ($out, $err);
-	popen3([ 'gpg-agent',
-		'--pinentry-program', $pinentry,
-		'--default-cache-ttl', $default_cache_ttl,
-		'--max-cache-ttl', $max_cache_ttl,
-		'--daemon' ], undef, \$out, \$err);
+	my ($fh, $out, $err);
+	if (! _gpg_agent_is_running()) {
+		popen3([ 'gpg-agent',
+			'--pinentry-program', $pinentry,
+			'--default-cache-ttl', $default_cache_ttl,
+			'--max-cache-ttl', $max_cache_ttl,
+			'--daemon' ], undef, \$out, \$err);
 
-	if ($err) {
-		throw($err);
+		if ($err) {
+			throw($err);
+		}
+
+		# gpg-agent does not return environment variables 2.1 and later
+		if ($out) {
+			if (! open($fh, '>', $daemon_file)) {
+				throw("Failed to open $daemon_file: $!");
+			}
+
+			print $fh $out;
+			close($fh);
+		}
+		undef($out);
+		undef($err);
 	}
-
-	my $fh;
-	if (! open($fh, '>', $daemon_file)) {
-		throw("Failed to open $daemon_file: $!");
-	}
-
-	print $fh $out if $out;
-	close($fh);
 
 	set_gpg_env();
 
@@ -1188,53 +1197,83 @@ sub gpg_unlock
 	return 1;
 }
 
+# We need to separate gpg_is_unlocked() and _gpg_agent_is_running()
+# because if the agent is running but the key is not cached, we want
+# to cache the key, but we do not want to start a new agent.
+sub _gpg_agent_is_running
+{
+	my $pid = _get_gpg_pid();
+
+	return 0 unless $pid;
+	return kill(0, $pid) ? 1 : 0;
+}
+
 sub _get_gpg_pid
 {
-	my @version = _gpg_agent_version();
-	if (($version[0] == 2 && $version[1] >= 1) || $version[0] > 2) {
-		my ($socket, $pid, $err);
-		popen3(['gpgconf', '--list-dirs', 'agent-socket'], undef, \$socket, \$err);
-		if ($err) {
-			throw($err);
+	my $out = popen3(['gpg-connect-agent', 'getinfo pid', '/bye']);
+	chomp($out);
+
+	foreach my $line (split("\n", $out)) {
+		if ($line =~ m!^D\s+(\d+)$!) {
+			return $1;
 		}
-
-		chomp($socket);
-
-		if (-S $socket) {
-			popen3(['fuser', $socket], undef, \$pid, \$err);
-		}
-		else {
-			return undef;
-		}
-
-		if (! defined($pid)) {
-			return undef;
-		}
-
-		chomp($pid);
-		$pid =~ s!^($socket:)? !!;
-
-		return $pid;
-	}
-
-	eval { set_gpg_env() };
-	undef($@);
-
-	if ($ENV{GPG_AGENT_INFO} && $ENV{GPG_AGENT_INFO} =~ m!^[^:]+:(\d+):\d+$!) {
-		return $1;
 	}
 
 	return undef;
 }
 
-sub _gpg_cleanup
+sub _gpg_get_keyinfo
 {
-	if ($gpg_cleanup) {
-		if (defined($fifo) && -e $fifo) {
-			unlink($fifo);
-		}
-		gpg_lock();
+	my $keygrip = _gpg_get_keygrip();
+
+	my $out = popen3(['gpg-connect-agent', "keyinfo $keygrip", '/bye']);
+	chomp($out);
+
+	my ($info_line) = split("\n", $out);
+	my @info = split(' ', $info_line);
+
+	# Example keyinfo line
+	# S KEYINFO XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX D - - 1 P - - -
+	# See `gpg-connect-agent 'help keyinfo' /bye` for more information
+	my $info = {
+		TYPE		=> $info[3],
+		SERIALNO	=> $info[4],
+		IDSTR		=> $info[5],
+		CACHED		=> $info[6],
+		PROTECTION	=> $info[7],
+		FPR			=> $info[8],
+		TTL			=> $info[9],
+		FLAGS		=> $info[10]
+	};
+
+	return $info;
+}
+
+sub _gpg_get_keygrip
+{
+	my $user = shift;
+	$user //= ZHive::Config->gpg->default_user();
+
+	if (! defined($user)) {
+		throw("No user provided, cannot get keygrip");
 	}
+
+	my $out = popen3([qw/gpg --with-keygrip -k/, $user]);
+	chomp($out);
+
+	my $name_found = 0;
+	foreach my $line (split("\n", $out)) {
+		if ($line =~ m!$user!) {
+			$name_found = 1;
+			next;
+		}
+
+		if ($name_found && $line =~ m!^\s*Keygrip = (\w+)$!) {
+			return $1;
+		}
+	}
+	
+	throw("Could not find keygrip for $user");
 }
 
 sub _gpg_agent_version
@@ -1245,6 +1284,16 @@ sub _gpg_agent_version
 	}
 
 	return ();
+}
+
+sub _gpg_cleanup
+{
+	if ($gpg_cleanup) {
+		if (defined($fifo) && -e $fifo) {
+			unlink($fifo);
+		}
+		gpg_lock();
+	}
 }
 
 
@@ -1901,7 +1950,7 @@ sub vm_add_from_snapshot
 	my $vmname = $snap->get_name();
 
 	$new_name //= $vmname;
-	if (ZHive::VM->list({ quiet => 1 }, name => [$new_name])) {
+	if (ZHive::VM->get_vm_by_name($new_name)) {
 		$self->throw("$new_name already exists. aborting.");
 	}
 
@@ -2221,8 +2270,7 @@ sub vm_device_media
 {
 	my ($self, $opts, $vm_name, @match_filters) = @_;
 
-	my $vm = ZHive::VM->list(name => [$vm_name]);
-
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
@@ -2295,7 +2343,7 @@ sub vm_device_update
 {
 	my ($self, $opts, $vm_name, @filter) = @_;
 
-	my $vm = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
@@ -2362,7 +2410,7 @@ sub vm_config
 {
 	my ($self, $opts, $vm_name) = @_;
 
-	my $vm = ZHive::VM->list(name => [$vm_name]);
+	my $vm = ZHive::VM->get_vm_by_name($vm_name);
 	if (! $vm) {
 		$self->throw("Could not find VM $vm_name.");
 	}
@@ -3020,11 +3068,12 @@ L<ZHive::Device::Disk::DRBD> object.
 =item ZHive::set_gpg_env();
 
 Set the GPG_AGENT_INFO environment variable if the GPG agent is unlocked,
-otherwise throws.
+otherwise throws. Ignored if gnupg version is 2.1 or greater.
 
-=item my ZHive::gpg_is_running();
+=item my ZHive::gpg_is_unlocked();
 
-Returns 1 if the GPG agent is running, otherwise returns 0.
+Returns 1 if the GPG agent is running and the password is cached,
+otherwise returns 0.
 
 =item ZHive::gpg_lock();
 
