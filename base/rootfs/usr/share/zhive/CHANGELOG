@@ -1,3 +1,4 @@
+86b2c70 rpmbuild zhive-1.7-16.el9
 2088dad rpmbuild zhive-perl-1.7-18.el9
 7db4918 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 bf80b35 /usr/lib/ocf/resource.d/zhive/vm-drbd * Updated how $vm is obtained so it does not use ZHive::VM->list() * Added OCF::ERR_INSTALLED if $vm cannot be obtained * Updated how the migration semaphore is instantiated * Removed remote semaphore * Added $ocf->log() calls where exit_reason is assigned * Reinstantiated $req so that $req is not reused in __migrate_to() * Updated drbds_are_uptodate to only return 0 if it is not uptodate but   also not locally diskless, since we want locally diskless volumes to   allow migration to move to the non-diskless HV
