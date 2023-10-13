@@ -24,6 +24,8 @@ use ZHive::Exception;
 use strict;
 use warnings;
 
+our $_pid //= $$;
+
 sub _class_vars
 {
 	my $self = shift;
@@ -256,12 +258,26 @@ sub thindump
 
 	if ($pool_vol->held_metadata()) {
 		$pool_vol->dm_suspend();
-		$pool_vol->release_metadata_snap();
+		try {
+			$pool_vol->release_metadata_snap();
+		};
+		catch {
+			my $e = $@;
+			$pool_vol->dm_resume();
+			$e->throw();
+		};
 		$pool_vol->dm_resume();
 	}
 
 	$pool_vol->dm_suspend();
-	$pool_vol->reserve_metadata_snap();
+	try {
+		$pool_vol->reserve_metadata_snap();
+	};
+	catch {
+		my $e = $@;
+		$pool_vol->dm_resume();
+		$e->throw();
+	};
 	$pool_vol->dm_resume();
 
 	my $tmeta_tmp;
@@ -435,9 +451,22 @@ sub DESTROY
 {
 	my $self = shift;
 
-	if ($self->{_reserved_metadata}) {
+	# In thindump(), popen3 calls _parse_thin_dump_xml() and then
+	# exits. This causes DESTROY to be called before we want it to
+	# be called. To remedy this, we set $_pid to the parent pid and
+	# only run the relevant DESTROY code if it is being called from
+	# the parent.
+	if ($$ == $_pid && $self->{_reserved_metadata} && $self->held_metadata()) {
 		$self->dm_suspend();
-		$self->release_metadata_snap();
+		try {
+			$self->release_metadata_snap();
+		};
+		catch {
+			my $e = $@;
+			$self->dm_resume();
+			$e->throw();
+		};
+
 		$self->dm_resume();
 	}
 }

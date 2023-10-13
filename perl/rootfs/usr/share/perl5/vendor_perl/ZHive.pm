@@ -1001,10 +1001,12 @@ sub gpg_is_unlocked
 sub gpg_lock
 {
 	my $pid = _get_gpg_pid();
+
+	unlink(ZHive::Config->gpg->daemon_file());
+
 	if ($pid) {
 		kill(15, $pid);
 	}
-	unlink(ZHive::Config->gpg->daemon_file());
 }
 
 sub gpg_unlock
