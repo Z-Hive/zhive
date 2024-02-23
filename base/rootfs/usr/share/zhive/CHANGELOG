@@ -1,3 +1,4 @@
+e87c406 rpmbuild zhive-1.7-17.el9
 c90e5f8 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 64087be Various bug fixes and improvements
 711ad1f Updated TODO
