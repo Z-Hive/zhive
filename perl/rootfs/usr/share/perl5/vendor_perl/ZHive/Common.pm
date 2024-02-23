@@ -660,7 +660,7 @@ sub pipeline_exec
 			open(STDIN, '<&', $r_prev);
 			open(STDOUT, '>&', $w);
 			if (ref($p) eq 'ARRAY') {
-				exec(@$p);
+				exec_and_exit(@$p);
 			}
 			elsif (ref($p) eq 'CODE') {
 				$p->();
@@ -686,7 +686,7 @@ sub pipeline_exec
 
 	open(STDIN, '<&', $r_prev);
 
-	exec(@{ $pipe[0] });
+	exec_and_exit(@{ $pipe[0] });
 }
 
 sub popen
@@ -720,7 +720,7 @@ sub popen
 		if (!defined(&DB::sub)) {
 			POSIX::close($_) for 3 .. 25;
 		}
-		exec @args;
+		exec_and_exit(@args);
 	}
 
 	$SIG{CHLD} = $old_sigchld if defined($old_sigchld);
@@ -788,7 +788,7 @@ sub popen3
 				pipeline_exec(@$cmd);
 			}
 			else {
-				exec(@cmd);
+				exec_and_exit(@cmd);
 			}
 		}
 		elsif (ref($cmd) eq 'CODE') {
@@ -978,6 +978,15 @@ sub zhive_open
 		or throw("Failed to change ownership to $user: $!: " . join(',', @args));
 
 	return $fh;
+}
+
+# If you try to exec something that does not exist, then it appears as
+# though the function will continue instead of exiting.
+sub exec_and_exit
+{
+	exec(@_);
+
+	exit 1;
 }
 
 # OCF scripts invoked by Pacemaker will be killed by Pacemaker with

@@ -170,7 +170,7 @@ stop()
 
 	COUNT=1
 	while drbdadm role all 2> /dev/null |grep -q ^Primary; do
-		luks-gpg-close /dev/mapper/*-luks &> /dev/null
+		luks-close /dev/mapper/*-luks &> /dev/null
 		drbdadm secondary all 2> /dev/null
 		sleep 1
 		COUNT=$(($COUNT+1))
@@ -180,10 +180,10 @@ stop()
 		fi
 	done
 
-	RUNLEVEL=`runlevel |cut -d ' ' -f2`
-	if [ "$RUNLEVEL" = "0" ] || [ "$RUNLEVEL" = "6" ]; then
+	if [[ "$(systemctl is-system-running || true)" == "stopping" ]]; then
+		echo "System is shutting down, downing all DRBDs"
 		drbdadm down all
-		drbdadm sh-ll-dev all |xargs fsync
+		drbdadm sh-ll-dev all | xargs blockdev --flushbufs
 	fi
 }
 

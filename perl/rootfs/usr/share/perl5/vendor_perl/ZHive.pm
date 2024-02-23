@@ -263,7 +263,8 @@ sub add_pool
 		$data_lv->lvconvert({
 			type => 'thin-pool',
 			poolmetadata => $meta_lv,
-			chunksize => $args{chunksize}
+			chunksize => $args{chunksize},
+			zero => 'n' 
 		});
 
 		$pool = ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $vg, name => $args{poolname});

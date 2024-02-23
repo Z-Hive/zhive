@@ -257,28 +257,22 @@ sub thindump
 	}
 
 	if ($pool_vol->held_metadata()) {
-		$pool_vol->dm_suspend();
 		try {
 			$pool_vol->release_metadata_snap();
 		};
 		catch {
 			my $e = $@;
-			$pool_vol->dm_resume();
 			$e->throw();
 		};
-		$pool_vol->dm_resume();
 	}
 
-	$pool_vol->dm_suspend();
 	try {
 		$pool_vol->reserve_metadata_snap();
 	};
 	catch {
 		my $e = $@;
-		$pool_vol->dm_resume();
 		$e->throw();
 	};
-	$pool_vol->dm_resume();
 
 	my $tmeta_tmp;
 	my $dump_path = $meta_vol->get_mapper_path() . "-thindump";
@@ -457,17 +451,13 @@ sub DESTROY
 	# only run the relevant DESTROY code if it is being called from
 	# the parent.
 	if ($$ == $_pid && $self->{_reserved_metadata} && $self->held_metadata()) {
-		$self->dm_suspend();
 		try {
 			$self->release_metadata_snap();
 		};
 		catch {
 			my $e = $@;
-			$self->dm_resume();
 			$e->throw();
 		};
-
-		$self->dm_resume();
 	}
 }
 

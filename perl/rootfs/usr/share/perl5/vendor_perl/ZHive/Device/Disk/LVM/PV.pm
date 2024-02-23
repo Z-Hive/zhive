@@ -22,6 +22,7 @@ use strict;
 use warnings;
 
 use ZHive::Common;
+use ZHive::Lock;
 
 ################################################################################
 ### Class Methods ##############################################################
@@ -31,11 +32,16 @@ sub delete
 {
 	my $self = shift;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3(
 		[ qw/pvremove/, $self->get_path() ],
 		undef, \$txt, \$txt
 	);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

@@ -101,6 +101,7 @@ sub new
 	return $self;
 }
 
+our @luks;
 sub list
 {
 	my ($class, @args) = @_;
@@ -145,7 +146,7 @@ sub list
 		$c .= '::Snapshot';
 	}
 
-	my @luks = $c->_get_luks();
+	@luks = $c->_get_luks() if ! @luks;
 
 	my $luks;
 	foreach my $l (@luks) {

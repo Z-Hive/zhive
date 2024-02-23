@@ -115,6 +115,7 @@ sub _do_api_call
 		### Execute the request (RPC call):
 		$@ = '';
 
+		my $start = time();
 		print STDERR "==START== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
 
 		$retval = eval { [ $object->$function(@$args) ]; };
@@ -131,7 +132,8 @@ sub _do_api_call
 		# that exception.
 		$@ = '';
 
-		print STDERR "==DONE=== [" . hostname() . "] " . ref($object) . "->" . " $function\n";
+		my $elapsed = time() - $start;
+		print STDERR "==DONE=== [" . hostname() . "($elapsed)] " . ref($object) . "->" . " $function\n";
 
 		### Build and return response
 		$resp->{retval}            = $retval            if defined($retval);

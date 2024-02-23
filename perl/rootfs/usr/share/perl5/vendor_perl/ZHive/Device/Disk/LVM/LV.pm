@@ -23,6 +23,7 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
+use ZHive::Lock;
 use ZHive::Device::Disk::LVM;
 use ZHive::Device::Disk::LVM::VG;
 
@@ -249,17 +250,23 @@ sub lvconvert
 		$opts = shift(@args);
 	}
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3(
 		[ qw/lvconvert --force --yes/,
 			$opts->{type} ? ('--type', $opts->{type}) : (),
 			$opts->{poolmetadata} ? ('--poolmetadata', $opts->{poolmetadata}->get_path()) : (),
 			$opts->{chunksize} ? ('--chunksize', $opts->{chunksize}) : (),
+			$opts->{zero} ? ('--zero', $opts->{zero}) : (),
 			$self->get_path(),
 			#@args # Passing args could lead to the exploitation of lvconvert, so implement only if needed.
 		],
 		undef, \$txt, \$txt
 	);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -283,9 +290,14 @@ sub rename
 		$self->throw("You cannot pass a name with a date and tag since name overrides the name.");
 	}
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3([ 'lvrename', '-An', $self->{vg}->get_name() . '/' . $self->{name}, $name ],
 		undef, \$txt, \$txt);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -303,9 +315,14 @@ sub resize
 
 	return 1 if ! $size;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3([ 'lvresize', '-An', '-L', $size, $self->{vg}->get_name() . '/' . $self->{name} ],
 		undef, \$txt, \$txt);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -363,8 +380,13 @@ sub get_attrs
 {
 	my $self = shift;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my ($out, $err);
+
+	$lock->lock();
 	popen3([ qw/lvs -o lv_attr --noheading/, $self->get_path() ], undef, \$out, \$err);
+	$lock->unlock();
 
 	if ($? >> 8) {
 		$self->throw("Failed to get attributes", data => { ouput => $out, error => $err });
@@ -479,7 +501,11 @@ sub _lvchange
 		}
 	}
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
+	$lock->lock();
 	my $txt = popen('lvchange', @flags, $self->{vg}->get_name() . '/' . $self->{name});
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

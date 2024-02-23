@@ -1,0 +1,42 @@
+#!/bin/bash
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of ZHive.
+#
+# ZHive is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# ZHive is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
+
+start()
+{
+	/sbin/modprobe dlm
+	exec /usr/sbin/dlm_controld --foreground $DLM_CONTROLD_OPTS
+}
+
+stop()
+{
+	LOCKSPACES=$(/usr/sbin/dlm_tool ls | grep ^name | /usr/bin/awk '{print $2}')
+	for i in $LOCKSPACES; do
+		/usr/sbin/dlm_tool leave $i
+	done
+}
+
+case "$1" in
+	start)       start       ;;
+	stop)        stop        ;;
+	*)
+		echo "Action $ACTION not supported."
+		exit 1
+	;;
+esac
+
+exit 0

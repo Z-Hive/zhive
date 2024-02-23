@@ -256,6 +256,9 @@ sub async_send_requests
 
 			$s->remove($fd);
 		}
+
+		# TODO: We may wish to add a timeout here that adds
+		# $request_fds to the data portion of the exception.
 	} while (keys %request_fds);
 
 	# We have to process the collected results after finishing the file descriptor work
