@@ -36,8 +36,10 @@ echo
 #drbd-overview | egrep -i \"$DRBD_GREPFOR\" -A1
 #echo
 
-echo === Unusual state ===
-drbd-overview | grep -v UpToDate/UpToDate |grep -vP '(S|s)ync' | grep -v 'Unconfigured'
+unusual=\$(drbd-overview | grep -v UpToDate/UpToDate |grep -vP '(S|s)ync' | grep -v 'Unconfigured')
+count=\$(echo -n \"\$unusual\"|wc -l)
+echo \"=== Unusual state (\$count)  ===\"
+echo \"\$unusual\"
 echo
 
 echo === Unconfigured ===

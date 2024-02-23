@@ -22,6 +22,7 @@ use warnings;
 
 use ZHive::Common qw/popen3/;
 use ZHive::Exception;
+use ZHive::Lock;
 use ZHive::Device::Disk::LVM::LV;
 use ZHive::Device::Disk::LVM::LV::Thin;
 use ZHive::Device::Disk::LVM::LV::Thinpool;
@@ -76,7 +77,11 @@ sub pvcreate
 
 	my $path = ref($disk) ? $disk->get_path() : $disk;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3(
 		[ qw/pvcreate --force --yes/,
 			$opts->{metadatasize} ? ('--metadatasize', $opts->{metadatasize}) : (),
@@ -86,6 +91,8 @@ sub pvcreate
 		],
 		undef, \$txt, \$txt
 	);
+	$lock->unlock();
+
 	if ($? >> 8) {
 		throw("pvcreate returned error: $txt", data => [ $opts, $disk ]);
 	}
@@ -103,7 +110,11 @@ sub vgcreate
 
 	my @paths = map { ref($_) ? $_->get_path() : $_ } @pvs;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3(
 		[ qw/vgcreate --force --yes/,
 			$opts->{autobackup} ? ('--autobackup', $opts->{autobackup}) : (),
@@ -114,6 +125,8 @@ sub vgcreate
 		],
 		undef, \$txt, \$txt
 	);
+	$lock->unlock();
+
 	if ($? >> 8) {
 		throw("vgcreate returned error: $txt", data => [ $opts, \@pvs ]);
 	}
@@ -131,9 +144,15 @@ sub _lvs
 
 	my @args = @_;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my ($json, $err);
+
+	$lock->lock();
 	popen3([ qw/lvs --reportformat json/, @args ],
 			undef, \$json, \$err);
+	$lock->unlock();
+
 	if ($? >> 8) {
 		throw("lvs returned error: $err", data => \@args);
 	}
@@ -156,9 +175,15 @@ sub _vgs
 
 	my @args = @_;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my ($json, $err);
+
+	$lock->lock();
 	popen3([ qw/vgs --reportformat json/, @args ],
 			undef, \$json, \$err);
+	$lock->unlock();
+
 	if ($? >> 8) {
 		throw("vgs returned error: $err", data => \@args);
 	}

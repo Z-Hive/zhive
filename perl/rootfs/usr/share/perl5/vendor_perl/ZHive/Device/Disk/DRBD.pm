@@ -412,6 +412,9 @@ sub list
 					}
 				}
 			}
+			else {
+				throw("Failed to parse snapshot name");
+			}
 		}
 		else {
 			$drbd->{$name} = $status->{$name};
@@ -733,7 +736,7 @@ sub reconnect
 		}
 
 		if (keys(%connect_tries)) {
-			IO::Select::select($s, undef, undef, 1);
+			IO::Select::select($s, undef, undef, 0.1);
 		}
 	}
 

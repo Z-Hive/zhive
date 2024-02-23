@@ -55,6 +55,8 @@ Release:
 			* ZHive::Lock
 			* ZHive::HV
 
+* if list is used for single object fetching, evaluate if it is appropriate
+
 * Updated documentation for list() in DRBD
 
 * firewalld functions do not currently work (at least not in EL8)

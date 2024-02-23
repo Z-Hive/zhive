@@ -22,6 +22,7 @@ use strict;
 use warnings;
 
 use ZHive::Common;
+use ZHive::Lock;
 use ZHive::Exception;
 
 use POSIX qw(strftime);
@@ -192,7 +193,11 @@ sub lvcreate
 
 	my $thinpool = $self->{vg}->get_name() . '/' . $self->{name};
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3(
 		[ 'lvcreate',
 			'--autobackup', 'n',
@@ -203,6 +208,7 @@ sub lvcreate
  		],
 		undef, \$txt, \$txt
 	);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -216,10 +222,15 @@ sub lvcreate
 sub resize_meta
 {
 	my ($self, $size) = @_;
+
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
 	
 	my $txt;
+
+	$lock->lock();
 	popen3([ 'lvextend', '--poolmetadatasize', $size, $self->{vg}->get_name() . '/' . $self->{name} ],
 		undef, \$txt, \$txt);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

@@ -107,6 +107,7 @@ sub new
 	return $class->SUPER::new(%args);
 }
 
+# TODO: Add skip_block_zeroing when creating thinpool
 sub create
 {
 	my ($class, %args) = @_;
@@ -313,9 +314,6 @@ sub lvcreate
 	my $lv = $class->new(name => $args{name});
 
 	$lv->activate(skip_update => 1) if $args{activate};
-
-	use Data::Dumper;
-	print Dumper $lv;
 
 	return $lv;
 }

@@ -119,8 +119,8 @@ my $cmds = {
 		secondary		=> sub { exec(@ARGV) },
 		primary			=> sub { exec(@ARGV) },
 	},
-	'luks-gpg-open'		=> sub { exec(@ARGV) },
-	'luks-gpg-close'	=> sub { exec(@ARGV) },
+	'luks-open'			=> sub { exec(@ARGV) },
+	'luks-close'		=> sub { exec(@ARGV) },
 	'vm-attach'			=> sub { exec(@ARGV) },
 
 	'sh' => {

@@ -22,6 +22,7 @@ use strict;
 use warnings;
 
 use ZHive::Common;
+use ZHive::Lock;
 use ZHive::Device::Disk;
 
 use POSIX;
@@ -84,11 +85,16 @@ sub snapshot
 			}
 		} keys %flags;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3([ 'lvcreate', @flags, '--snapshot', $self->{vg}->get_name() . '/' . $self->{name} ],
 		undef,
 		\$txt,
 		\$txt);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);

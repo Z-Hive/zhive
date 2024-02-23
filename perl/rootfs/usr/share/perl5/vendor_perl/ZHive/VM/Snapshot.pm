@@ -362,33 +362,25 @@ sub get_metadata
 	my $json = <$fh>;
 	close($fh);
 
+	if (! $json) {
+		Warn("No JSON found in $path, skipping.");
+		return undef;
+	}
+
 	return JSON::from_json($json);
 }
 
 sub get_disk_hosts
 {
-	require JSON;
-
 	my $self = shift;
 
-	my $path = _snapshot_path() . "/" . $self->snapshot_name() . "/metadata.json";
-
-	my $fh;
-	if (! open($fh, '<', $path)) {
-		$self->throw("Unable to open $path: $!");
-	}
-
-	local $/;
-	my $json = <$fh>;
-	close($fh);
-
 	my $hash;
-	
 	try {
-		$hash = JSON::from_json($json);
+		$hash = $self->get_metadata();
 	};
 	catch {
-		$self->throw("Failed to get disk hosts for " . $self->snapshot_name(), data => $json);
+		Warn("Failed to get disk hosts for " . $self->snapshot_name());
+		return undef;
 	};
 
 	return { map { $_ => $hash->{$_}->{hosts} } keys(%$hash) };

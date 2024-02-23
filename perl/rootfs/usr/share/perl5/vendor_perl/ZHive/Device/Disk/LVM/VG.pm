@@ -23,6 +23,7 @@ use warnings;
 
 use ZHive::Common;
 use ZHive::Exception;
+use ZHive::Lock;
 use ZHive::Device::Disk::LVM;
 use ZHive::Device::Disk::LVM::PV;
 use ZHive::Device::Disk::LVM::LV;
@@ -64,7 +65,11 @@ sub lvcreate
 {
 	my ($self, %args) = @_;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3(
 		[ qw/lvcreate --autobackup n/,
 			'--name', $args{name},
@@ -74,6 +79,7 @@ sub lvcreate
 		],
 		undef, \$txt, \$txt
 	);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -89,7 +95,11 @@ sub delete
 {
 	my ($self, %args) = @_;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $txt;
+
+	$lock->lock();
 	popen3(
 		[ qw/vgremove/,
 			$args{force} ? ('--force') : ('-qq'),
@@ -97,6 +107,7 @@ sub delete
 		],
 		undef, \$txt, \$txt
 	);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
@@ -151,12 +162,17 @@ sub get_extent_size_kb
 {
 	my $self = shift;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $err;
+
+	$lock->lock();
 	my $ext_size = popen3([ 'vgs', $self->{name}, qw/-o vg_extent_size --noheading --units k/ ],
 		undef,
 		undef,
 		\$err
 	);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($err);
@@ -175,12 +191,17 @@ sub get_pvs
 
 	my $self = shift;
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
 	my $err;
+
+	$lock->lock();
 	my $json = popen3([ 'pvs', '-o', 'pv_name,vg_name', qw/--reportformat json/ ],
 		undef,
 		undef,
 		\$err
 	);
+	$lock->unlock();
 
 	if (($? >> 8) != 0) {
 		$self->throw($err);
@@ -208,7 +229,12 @@ sub get_vgbackup_hash
 	my ($fh, $tmp) = File::Temp::tempfile();
 	close($fh);
 
+	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
+
+	$lock->lock();
 	popen3(['vgcfgbackup', '--file', $tmp, $self->get_name()]);
+	$lock->unlock();
+
 	if (($? >> 8) != 0) {
 		$self->throw("Failed to get vgbackup: $!");
 	}

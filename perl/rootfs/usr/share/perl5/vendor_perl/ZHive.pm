@@ -263,7 +263,8 @@ sub add_pool
 		$data_lv->lvconvert({
 			type => 'thin-pool',
 			poolmetadata => $meta_lv,
-			chunksize => $args{chunksize}
+			chunksize => $args{chunksize},
+			zero => 'n' 
 		});
 
 		$pool = ZHive::Device::Disk::LVM::LV::Thinpool->new(vg => $vg, name => $args{poolname});
@@ -1001,10 +1002,12 @@ sub gpg_is_unlocked
 sub gpg_lock
 {
 	my $pid = _get_gpg_pid();
+
+	unlink(ZHive::Config->gpg->daemon_file());
+
 	if ($pid) {
 		kill(15, $pid);
 	}
-	unlink(ZHive::Config->gpg->daemon_file());
 }
 
 sub gpg_unlock
