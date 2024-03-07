@@ -1,3 +1,6 @@
+f38e47f Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+a65408a Added LUKs key piping in resize since it is now required.
+fdf4213 rpmbuild zhive-thintools-1.7-7.el9
 4cf1251 rpmbuild zhive-perl-1.7-21.el9
 e87c406 rpmbuild zhive-1.7-17.el9
 c90e5f8 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
