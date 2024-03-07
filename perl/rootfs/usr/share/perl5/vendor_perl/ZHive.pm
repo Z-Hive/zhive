@@ -1214,6 +1214,7 @@ sub _gpg_agent_is_running
 sub _get_gpg_pid
 {
 	my $out = popen3(['gpg-connect-agent', 'getinfo pid', '/bye']);
+	$out //= '';
 	chomp($out);
 
 	foreach my $line (split("\n", $out)) {
@@ -1262,6 +1263,7 @@ sub _gpg_get_keygrip
 	}
 
 	my $out = popen3([qw/gpg --with-keygrip -k/, $user]);
+	$out //= '';
 	chomp($out);
 
 	my $name_found = 0;

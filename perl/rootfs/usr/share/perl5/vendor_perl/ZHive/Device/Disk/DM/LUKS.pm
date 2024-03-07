@@ -520,10 +520,17 @@ sub resize
 		select(undef, undef, undef, .1);
 	}
 
-	my $txt = '';
-	popen3([ qw/cryptsetup resize/, $self->get_path() ], undef, \$txt, \$txt);
+	my $keyfile = $self->get_keyfile();
 
-	if (($? >> 8) != 0) {
+	my $txt = '';
+	popen3([
+			[ qw/gpg --quiet --batch --yes --no-tty --decrypt/, $keyfile ],
+			[ qw/cryptsetup resize/, $self->get_path(), qw/--key-file -/ ]
+		],
+		undef, \$txt, \$txt);
+	
+	my $rc = $?;
+	if (($rc >> 8) != 0) {
 		$self->throw($txt);
 	}
 }
