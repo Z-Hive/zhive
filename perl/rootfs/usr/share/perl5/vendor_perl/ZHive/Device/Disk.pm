@@ -470,7 +470,7 @@ sub in_use
 	my $dev = Cwd::abs_path($path);
 	my @links = File::Glob::bsd_glob("/proc/[0-9]*/fd/[0-9]*");
 	foreach my $link (@links) {
-		if (Cwd::abs_path($link) eq $dev) {
+		if (-e $link && Cwd::abs_path($link) eq $dev) {
 			my $pid = $link;
 			$pid =~ s!^/proc/!!;
 			$pid =~ s!/.*$!!;
