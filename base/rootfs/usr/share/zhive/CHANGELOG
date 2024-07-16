@@ -1,3 +1,6 @@
+4d9b5b7 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+22405ac Fixed hostname() issue in ZHive::Config
+334a654 rpmbuild zhive-perl-1.7-23.el9
 205e734 rpmbuild zhive-1.7-18.el9
 6d74e07 Merge branch 'v1.7-devel' of el7-dev:/usr/src/zhive-git into v1.7-devel
 df59203 Various bug fixes
