@@ -641,8 +641,9 @@ sub reconnect
 
 	while (1) {
 		@drbds = ();
-		push(@drbds, values(%{ $drbds{outdated} }));
-		push(@drbds, values(%{ $drbds{other} }));
+		# Sort keys by name, so they are always evaluated in the same order:
+		push(@drbds, map { $drbds{outdated}{$_} } sort(keys(%{ $drbds{outdated} })));
+		push(@drbds, map { $drbds{other}{$_} } sort(keys (%{ $drbds{other} })));
 		last if (!@drbds);
 
 		while ($s->can_read(0)) {
@@ -658,9 +659,10 @@ sub reconnect
 			}
 		}
 
+		my $drbd_status = sh_status();
 		foreach my $drbd (@drbds) {
 			my $name = $drbd->{name};
-			my $status = $drbd->status();
+			my $status = $drbd_status->{$name};
 
 			# If there is no status, the DRBD was probably deleted while this script was running.
 			if (! $status) {
@@ -720,6 +722,12 @@ sub reconnect
 					$connect_tries{$name}++;
 					$drbd->connect();
 					$start_time{$name} = time();
+				}
+				else {
+					# If we hit the parallel limit, then stop iterating over the DRBDs in the foreach(@drbds) so
+					# it can restart at the top of the while (1) and requery DRBDs in the order they were
+					# connected, hoping to find a connected DRBD early so it can start connecting others.
+					last
 				}
 			}
 			elsif ($status->{cstate} eq 'Connected' && "$status->{disk}/$status->{pdsk}" eq 'UpToDate/UpToDate') {
