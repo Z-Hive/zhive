@@ -1,3 +1,4 @@
+205e734 rpmbuild zhive-1.7-18.el9
 6d74e07 Merge branch 'v1.7-devel' of el7-dev:/usr/src/zhive-git into v1.7-devel
 df59203 Various bug fixes
 990cb21 Optimized drbd->reconnect()
