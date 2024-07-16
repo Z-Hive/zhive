@@ -24,6 +24,8 @@ use ZHive::Config;
 use ZHive::Common;
 use ZHive::Exception;
 
+use Sys::Hostname;
+
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
@@ -272,8 +274,6 @@ sub get_node_count
 
 sub get_nodeid
 {
-	require Sys::Hostname;
-
 	my $hostname = shift;
 	$hostname //= hostname();
 	my $member = get_member($hostname);
