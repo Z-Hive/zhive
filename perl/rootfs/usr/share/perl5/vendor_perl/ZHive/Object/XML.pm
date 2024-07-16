@@ -23,6 +23,8 @@ use warnings;
 
 use ZHive::Exception;
 
+use Storable;
+
 ################################################################################
 ### ZHive Internal Methods #################################################
 ################################################################################
@@ -414,8 +416,6 @@ sub hash_dedupe
 
 sub TO_JSON
 {
-	require Storable;
-
 	my $self = shift;
 
 	my $ret;
