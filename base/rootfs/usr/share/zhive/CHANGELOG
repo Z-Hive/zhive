@@ -1,3 +1,6 @@
+6ab16b6 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+7ef1ca3 Fixed issue with Storable in ZHive::Object::XML
+b5856a3 rpmbuild zhive-perl-1.7-24.el9
 4d9b5b7 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 22405ac Fixed hostname() issue in ZHive::Config
 334a654 rpmbuild zhive-perl-1.7-23.el9
