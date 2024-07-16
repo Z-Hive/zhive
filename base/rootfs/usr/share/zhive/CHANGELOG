@@ -1,3 +1,290 @@
+f38e47f Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+a65408a Added LUKs key piping in resize since it is now required.
+fdf4213 rpmbuild zhive-thintools-1.7-7.el9
+4cf1251 rpmbuild zhive-perl-1.7-21.el9
+e87c406 rpmbuild zhive-1.7-17.el9
+c90e5f8 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+64087be Various bug fixes and improvements
+711ad1f Updated TODO
+dcab88e ZHive * Moved unlink() in gpg_lock() so that gpg_lock() returns the result of   kill() rather than unlink()
+aafa79a rpmbuild zhive-perl-1.7-20.el9
+fda515d Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+4390c0e rpmbuild zhive-perl-1.7-19.el9
+b3e18e3 Fixed max_count issue in ZHive::Lock::DLM::Semaphore
+8b28bc5 rpmbuild zhive-thintools-1.7-6.el9
+86b2c70 rpmbuild zhive-1.7-16.el9
+2088dad rpmbuild zhive-perl-1.7-18.el9
+7db4918 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+bf80b35 /usr/lib/ocf/resource.d/zhive/vm-drbd * Updated how $vm is obtained so it does not use ZHive::VM->list() * Added OCF::ERR_INSTALLED if $vm cannot be obtained * Updated how the migration semaphore is instantiated * Removed remote semaphore * Added $ocf->log() calls where exit_reason is assigned * Reinstantiated $req so that $req is not reused in __migrate_to() * Updated drbds_are_uptodate to only return 0 if it is not uptodate but   also not locally diskless, since we want locally diskless volumes to   allow migration to move to the non-diskless HV
+00e69c0 Various improvements and fixes
+289714c Various improvements and fixes
+0ed93dd Added zhive_open() to open files with zhive:zhive ownership and updated thindump() to parse the XML
+3a0b333 Updated calls to ZHive::VM->list() to use ZHive::VM->get_vm_by_name() if only one name is passwed in ZHive
+3f329e0 Removed legacy_bash from ZHive::Config and cleaned up related scripts
+f24e8f4 rpmbuild zhive-perl-1.7-17.el9
+2bc1a70 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+966e0b1 Fixed ZHive::Lock::DLM::Semaphore includes
+5d393cd rpmbuild zhive-perl-1.7-16.el9
+b59500d Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+d49b92b Implementedl ZHive::Lock::DLM and moved ZHive::Lock::Semaphore to ZHive::Lock::DLM::Semaphore
+48c8c41 Various fixes
+de149f7 rpmbuild zhive-perl-1.7-15.el9
+ec61650 rpmbuild zhive-1.7-15.el9
+c753f74 rpmbuild zhive-perl-1.7-14
+5f000e7 rpmbuild zhive-1.7-14
+8dae6cc Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+65006ba Fixed VM snapshot deletion
+ecef8b8 rpmbuild zhive-perl-1.7-13
+3778267 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+22fc72c rpmbuild zhive-1.7-13.el9
+87c3776 rpmbuild zhive-perl-1.7-12
+c366a9c Fixed _get_gpg_pid()
+a19f378 rpmbuild zhive-perl-1.7-11
+ec9e017 rpmbuild zhive-thintools-1.7-5
+bfdbe49 rpmbuild zhive-1.7-12
+6a76ee8 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+7c26a78 Various fixes
+93fdb4a rpmbuild zhive-1.7-11.el9
+06a1dfa rpmbuild zhive-perl-1.7-10.el9
+4379e0c Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+b7bd7c5 Various fixes for EL9
+fb54ad1 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+4f4e559 Added Requires: perl(IO::Pty)' in perl-ZHive
+db0ff32 rpmbuild zhive-perl-1.7-9.el9
+028c8f7 rpmbuild zhive-1.7-10.el9
+039ca38 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+8fab320 Fixed requires issues in spec files
+c48251a rpmbuild zhive-1.7-9.el9
+97de62f Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
+2544e4d Added support for /usr/sbin scripts
+22470cd rpmbuild zhive-zram-1.7-4.el9
+5aed0ca rpmbuild zhive-perl-1.7-8.el9
+b4c86ce rpmbuild zhive-optimizations-1.7-4.el9
+993bc71 rpmbuild zhive-thintools-1.7-4.el9
+6bda3ff rpmbuild zhive-1.7-8.el9
+a70ec37 Added support for node->name in corosync.conf for Corosync version 3
+5afae21 Various fixes for EL8/EL9
+053ef37 Various updates across many classes. See below for more details.
+65cb3f2 Various updates
+1b41685 Updated TODO
+1218562 Various updates
+7eed6c1 Updated TODO
+fa5db27 Fixed requires and obsoletes in mkspecs
+d415a98 Lots of changes, see below for details.
+994f7dc Updated TODO
+b72e03e Updated documentation
+fd61972 Updated lock test suite, removed vg test suite since it is covered by lvm, and added template test suite.
+dc6f346 Updated documentation and test suite and misc changes
+e74e0fb Implimeneted thindump in DM::thinpool and a few other thinpool related updates
+76a526b Added _vgs()
+428023d Removed caching in _sysvirt_dom to resolve bug related to cached objects having a dead connection.
+7a2b7b8 Added is_filehandle() and updated pipeline_exec() and popen3() to use it
+e54d884 Added the ability to specify the cryptset options when calling luks-gpg-open
+9123241 Added check for host resolution when --add is specified in /usr/bin/zhive
+266fcf5 Added support for listing thin volumes for each pool using pool list
+d88ae91 Updated lv list to support filtering by thinpool
+af98553 Updated vm-stop to inform the user that destroy means force-stop
+753050b Disable thinmeta-stats by default in cron
+d0030fa Default to --show when no option is specified in vm-config
+78874b7 Moved Device::Disk::DM::LVM to Device::Disk::LVM
+bb594bc Updated TODO
+8cee8f4 Updated scripts and fixed some issues
+e78f8b0 ZHive::VM::Snapshot list() and get_orphans() refactor
+25579e7 ZHive::Common * Removed extra carriage return on a throw
+5baa523 Updated TODO
+13df6f7 Fixes to Request and Exception
+0224bf8 Added system logging functionality and fixed various issues
+8a6a140 Updated TODO
+5d54e7b Added zz-not-packaged/lv-mass-rename
+e0c71b9 Created variables for the last_dump file and pool for zz-not-packaged/hsync
+aaf535e Various bug fixes and progress on /usr/sbin/zv
+8315662 Updated TODO
+9bcc4b9 ZHive::Common * Added grandchild_wait_exit()
+c3f9889 Updated Sys::Virt alive test
+cbe625e Removed lv_add
+f977cce Sort device IDs to be in date order and write to temporary file and move into place to protect against process crashing
+aefe476 Create a temporary device mapper to bypass exclusive lock on reserve_metadata_snap in /usr/bin/thinmeta-dump
+8906607 Create man directory path in create-rpm
+6bba86a Added test for symlinks for %attr in mkspec
+6e61fe2 No longer rebless deleted objects
+ec2ceef Working on ZVM compatability and various bug fixes
+d21ee9d Updated TODO
+fdd629f Refined udev rules for ZVM and updated ZVM activate/deactivate appropriately and various bug fixes.
+0849bd5 Updated TODO
+61a6821 Updated ZVM::Thin paths to be in /dev/zvm/ and ZVM::Thin to only get its pool when requested instead of in new()
+81a70a5 Continued working on list functionality and bug fixes
+9fa964e List refactor continued
+e5e11dc Updated TODO
+82ff29b Changed object variables vm_name and hv_name to name
+7333f18 Removed vm_list() from ZHive, added ZHive::VM->list(), and reworked out a VM's status is retrieved.
+fc8b958 Added documentation for crm_mon() in ZHive::Pacemaker
+7d7f98b Updated behavior of map_keys() to be more consistent, added list() and a few other methods to ZHive::HV, and reworked ZHive::Pacemaker XML functions to use ZHive::Object::XML.
+a5086be Removed old drbd_list() function in ZHive and removed XML::Simple in ZHive::Device::Disk::DRBD and used ZHive::Object::XML instead.
+a636d02 ZHive::Device::Disk::DM * Wrappted dm_table() in detect_class() in a try block, as we want to   return an empty array, not throw if table entry does not exist.
+df2bcf1 ZHive::Common * Added functions name_filter(), _name_filter(), and option_filter()   to standardize list filtering for all classes.
+2f85da5 Continued working on ZVM
+c4bd953 ZHive::Common * Reworked pipeline_exec() and got it functioning * Fixed leaked_fd handling in popen3() and updated popen3() documentation
+590764d /usr/lib/systemd/system/zhive-apid.service * Corrected reload kill signal
+b834ace Bug fixes and rework of ZVM::ThinPool and DM integration
+2cb2e40 Added /var/lib/zhive/shared/templates/devices/disk/nvme
+1145d7c Working on ZVM refactor
+e805e9c Updated output formatting on /usr/bin/thinmeta-stats
+331f615 Fixed _detect_class bug related to active LUKS volume
+eff6b86 Added safety check to test disk in the event that a hypervisor with an active VM goes offline and needs to start on another hypervisor
+79fbf2f Working on DM class and sub classes
+be18d6f Added newline after each exception to make it easier to read chained exceptions
+c2c357f Removed defunct classes ZHive::Device::Disk::DM::Thin and ZHive::Device::Disk::DM::ThinPool
+a81c263 Fixed _crm_mon issue related to the failed state of a clone resource
+ff15458 Updated detect() in Disk, dm_create in DM and fleshed out DM::thinpool
+3cd3153 Fixed bug when specifying --orphans without --list or --delete
+7960036 Removed hardcoded references to /usr/src/zhive-git
+bc73c11 /usr/libexec/zhive-apid * Added backoff when trying to connect to sockets to reduce log noise * Updated reload to use SIGHUP instead of SIGUSR2
+e5ef25e Fixed typo in usage of /usr/bin/vm-snapshot
+7a19c7b Added parted as a requires for perl-ZHive
+fd4799c Fixed  typo in Disk.pm
+b1f3890 Renamed get_table calls to dm_table
+6fbe443 Updated zhive-configd to be more relaxed in the MOVED_TO regex
+e37de44 Deactivate ll_dev on luks->deactivate()
+efff405 ZHive::Device::Disk * When resizing a disk partition on GPT, the secondary header needs to be moved to the end of the disk, so added check to do this in resize_part()
+d90f64f Stopped ->deactivate() from chaining to ll_dev
+23f85bb Fixed off by one bug in resize_part in Disk
+bca2fca ZHive::Device * Return $xml instead of set_xml() in load_template() because it cannot return a twig during an API call because twigs do no serialize.
+056d2c5 ZHive::API * Implemented calling new() in API calls
+2c37168 * Fixed /usr/bin/vm-device calling convention when calling $z->vm_device_attach
+a6c39b7 Added object replacement in ZHive::API _deserialize in case an object was modified by an API call
+0048783 Added safety checks when attaching disks to VMs
+91af1a6 Updated call to from_template in vm-device
+ec01704 Added pvcreate, lvcreate, mkfs and partitioning support and added Disk::Partition for ZHive
+4c3de4b * Added API client support such that an API client does not need to be a hypervisor or member of Pacemaker
+6025df0 ZHive::Common * Set $raw_json to '{}' if reading an empty file in read_json
+5eafd54 Added '.' as an allowed character in snapshot tags
+8de82a9 * Added ZHive::Lock::Semaphore
+f279a79 ZHive::Corosync * Added node_online and query functions
+8250e69 Removed DRBD dependencies since 'or' constraint does not work in current RPM version
+eaeb16f Removed DRBD dependencies since 'or' constraint does not work in current RPM version
+c20778b Bumped release version and updated drbd-utils requires to allow 8.4 or 9.0
+8aba6b1 Fixed systemd service dependency ordering
+c3f386a Return 1 if no size is passed to resize in LV.pm
+473a4d7 Added stop logic that waits for all VMs to be shut down
+7fa3865 TODO
+937d0cb Reverted change for allow_stop and set allow_stop_once if allow-migrate is false
+f04d2cc Fixed typo in OCF script
+ee80793 Added support for allow_stop meta attribute
+cec76a4 TODO
+a3f2843 TODO
+32e9f45 Moved mgmt stuff into duet git
+230112d TODO
+c895e79 TODO
+47383f1 TODO
+95c9201 Added misc-unsaved
+35c1c3f Updated TODO and added zz-not-packaged/config-sync-fix
+2585550 Updated TODO
+ae4b723 Removed need for ssh-uri in domain.py for the mgmt package
+4449b5c /usr/libexec/zhive-apid * Made signal handler local to file
+5b6bb0d /usr/bin/zhive * Added 'use ZHive'
+d132fad Updated VM migration to default to direct instead of ssh-tunnelled
+68de641 TODO
+d57acdd Added zhive-check-standby when installing qemu or libvirt
+a868651 TODO
+ef0b69f Added mgmt virt-manager patch to mgmt
+0cd0d92 Added key sorting in lv-move-meta
+fdfcf72 Updated TODO
+3554dc1 * See 70d26ac058cc167f818555b14b72198a6d119f6a
+9c9b6f3 ZHive::Device::Disk * Only call Hive::VM::Snapshot->list() if list or delete is specified
+70d26ac ZHive::Object * Renamed _class_var_types -> class_var_types * Updated path_relative_t, path_t, name_t, and vm_name_t to use a global   regex $name in class_var_types
+bff4111 Added backtrace to API processing when result is not a hash
+80cb36b Updated TODO
+c7ab16a TODO
+e002abe Updated --orphans documentation in vm-snapshot
+638a2b6 Added debug output as a reminder to change variable name in ZVM
+624d65f TODO
+9c08d9b /usr/bin/lv-list * Minor code cleanup
+70b5e31 ZHive * Removed vm-drbd-dev from the supported OCF scripts
+0833744 ZHive::Pacemaker ZHive::Pacemaker::CIB * Pacemaker removed the ability to cleanup resources using a CIB file so   we collect a list of VMs to clean up and do so after the CIB is commited
+b0bf638 Added lv-delete-bulk and vg-refresh to zz-not-packaged
+226682e Added win2016 KVM template
+dcd4f45 ZHive::Config * Allow empty /etc/zhive/zhive.conf file
+99b770c Sanitized --memory option in vm-add
+836918b /usr/bin/vm-add * Fixed typo in usage
+d75a689 Fixed typo in pool-add and fixed corosync wait mechanism in /usr/libexec/zhive
+950a050 Updated TODO-MGMT
+0997931 Added TODO-MGMT
+272e03b TODO
+8bd6dca Refactored Pacemaker/CIB to deduplicate code and added cluster-wide locking for pcs operations
+a1cb2ba Updated /var/lib/zhive/shared/templates/devices/hostdev/usb
+c8da26e TODO
+de99948 Continued working on gen-htmldocs
+9feab4f added VM documentation
+c6b7d30 Updated documentation
+d9dca61 Finished writing script to generate HTML documentation from POD documentation
+adb35a8 Added documentation
+a33a20f Added gen-htmldocs
+41963b8 ZHive: * Fixed issue in drbd_import where lv_list wasn't being limited to a volume group.
+013ddd2 Updated TODO
+dd3f779 /usr/bin/vm-snapshot * Added --force option to force snapshot deletion without specifying   --tag * Fixed bug preventing deletion from working unless passing each   volume or specifying --name
+f60f8bd Fixed typo in vm-drbd stop()
+12017a5 Catch on-stop snapshot so as to warn but not error if it failes in vm-drbd
+e529dd6 Added vm_name_t and set vm_name to vm_name_t
+4075209 Reverted previous change
+307f304 Changed vm_name to name_t instead of hostname_t
+43dd29c Updated TODO
+936620e Do not initialize DRBD with create-md when importing from an existing snapshot; we assume it was already formatted
+0bde419 Updated TODO
+c646d0f ZHive::Corosync * Added node_online and query functions
+a4d4028 Fixed bug in /usr/libexec/thinmeta-dump-all
+7c78e07 Fixed bug in /usr/libexec/zhive-configd that ignored VMs with certain characters in their names
+3404867 Updated TODO
+7f70e0b /usr/bin/pool-add /usr/bin/pool-resize * Updated how pool meta size is calculated relative to the pool size
+10ced84 Updated TODO
+5022a07 Updated TODO
+ae0e92f Updated TODO
+a53490c Updated 'use JSON' to 'require JSON' within methods that use it.
+11badb0 Updated TODO
+28d372a ZHive::Device::Disk::DM::LUKS * Changed detect() to new() in format()
+69fd2be Updated TODO
+7ec22bb ZHive::VM * Updated _attach_devices() to attempt to attach live before config,   since libvirt does more sanity checks with live than it does with   config.
+4f3602e Updated TODO
+bc34ef0 Fixed bug where OCF script wasn't changing protocol back to B after migration
+763bf9e Added '.' as an allowed character in snapshot tags
+6507fed ZHive::Common * Set $raw_json to '{}' if reading an empty file in read_json
+a2fad29 Updated TODO
+3d708af Added ZHive::Device::Disk::DM::linear and ZHive::Device::Disk::DM::thin
+725bf9b * Added ZHive::Device::Disk::ZVM* * Fixed reference to ZVM in ZHive and ZHive::Device::Disk
+0fdf557 Added comment in get_options
+c01b0d3 Updated sync-from-testing
+8ffc140 Updated TODO
+d5f65e4 Added zz-not-packaged/lv-move-meta
+f52d181 Updated TODO
+0850b27 added zz-not-packaged/hsync
+36fc7ce Added /usr/share/zhive/guest-drivers/
+a57b349 /usr/bin/pool-resize * Fixed syntax error
+b9c9572 Updated TODO
+4eb9200 Updated documentation
+6815ef2 Updated TODO
+faeb92b /usr/bin/hv-unstandby * Cleaned up logic to prevent trying to clear a node attribute if   it doesn't exist, and skip running unstandby if it is not in   standby.
+9a0237e ZHive * Updated semaphore_init to process statically configured semaphores
+f5b3504 Updated TODO
+c26a844 * Added ZHive::Lock::Semaphore
+72e0c55 * Added RefuseManualStop=yes to systemd services managed by ZHive * Added Restart=always and RestartSec=1 to zhive-apid.service * Added Documentation=man:ZHive and ConditionKernelCommandLine=!zhive=0 to zhive.service
+6d8b02b Updated TODO
+5233db7 Updated TODO
+2e52f70 Added check to make sure we are on the master branch
+8d60a07 Fixed typo in libvirt_migrate
+dc624e8 Device::Disk::DM * Added deactivate(), get_options, and _build_options * Changed dm_create from a classful to classless call
+38af838 Updated TODO
+dd63d5e /usr/bin/hv-list * Fixed usage typo
+c03879b Updated TODO
+5253a4a Updated TODO
+5bdd3b8 Updated TODO
+fe10889 Updated TODO
+fca91dd Updated TODO
+995569f Added logo.dxf
+b7c3507 Updated TODO
+8fdd84b Added yum-plugin-universal-hooks script to prevent qemu/libvirt from updating while not in standby
+f83f673 * Bump version to 1.7
+3b64d0a ZHive * Updated get_pools to gather both DM::LVM::LV::Thinpool and DM::ThinPool   objects
+6519dba Added 'Requires: perl(DBD::SQLite)' to the perl mkspec
+a072b9f rpmbuild zhive-perl-1.6-4.el7
 9b45bd9 rpmbuild zhive-1.6-4.el7
 8cda762 added dmthin-notes
 39b8266 ZHive::Common * Added convert_to_bytes()
@@ -88,7 +375,7 @@ dd72b9f Rename from Redmirror to ZHive part 1: references within files * REDMIRR
 d41ce61 rpmbuild redmirror-luks-1.5-2.el7
 d1cb7f2 rpmbuild redmirror-perl-1.5-3
 fbf8262 rpmbuild redmirror-1.5-3.el7
-b6538d3 Redmirror::Device::Disk::LVM * Added field_data option to lv_list to populate a hashref field specified   from the 'fields' option
+b6538d3 Redmirror::Device::Disk::DM::LVM * Added field_data option to lv_list to populate a hashref field specified   from the 'fields' option
 67ef723 Updated TODO
 0c653dc rpmbuild redmirror-perl-1.5-2.el7
 719c121 rpmbuild redmirror-1.5-2.el7
@@ -109,7 +396,7 @@ b246793 rpmbuild redmirror-1.5-1.el7
 695433c Added drbd module checking in _drbdadm
 a5f97d7 Redmirror::Config * Fixed broken comment in _json_defaults()
 d38b774 Updated TODO
-b23290e Redmirror::Device::Disk::LVM::LV * Fix bug in new()
+b23290e Redmirror::Device::Disk::DM::LVM::LV * Fix bug in new()
 a549e7b rpmbuild redmirror-1.4-20
 81ab058 rpmbuild redmirror-perl-1.4-17
 f2de165 Updated TODO
@@ -117,7 +404,7 @@ b11c666 /usr/bin/pool-add /usr/bin/pool-list * Made executable
 84c4802 /usr/bin/pool-list * Added script
 289a0ac Updated TODO
 5cc5049 Fixed formatting issue in perl scripts pod2man
-6604ecb Redmirror::Device::Disk::LVM::LV * Removed @args at the end of lvconvert call * Changed poolmetadata argument to be an LV object instead of a path
+6604ecb Redmirror::Device::Disk::DM::LVM::LV * Removed @args at the end of lvconvert call * Changed poolmetadata argument to be an LV object instead of a path
 0a6b5b0 Updated TODO
 c9bc2da /usr/bin/pool-add * Wrote pool-add
 fe5a284 Updated TODO
@@ -167,7 +454,7 @@ f4b45ec /usr/bin/drbd-clone /usr/bin/drbd-delete * Updated option local to be lo
 8e7337a rpmbuild redmirror-perl-1.4-12
 83247bc Redmirror::Device::Disk::DRBD * Updated exception handling in ll_dev_snapshot to give more meaningful   error messages.
 d1b38d7 Updated TODO
-69ef077 Redmirror::Device::Disk::LVM::LV * Wrote activate and deactivate methods
+69ef077 Redmirror::Device::Disk::DM::LVM::LV * Wrote activate and deactivate methods
 2bc968c Re-organizing methods within class files
 801d659 Updated TODO
 811f744 Redmirror::Config * Fixed THINDUMP_REGEX regex and updated documentation for JSON in   redmirror.conf
@@ -378,7 +665,7 @@ ef20ee8 Removed drbd-snapshot-all
 6b23025 Updated TODO
 f268634 /usr/lib/ocf/resource.d/redmirror/vm-drbd * Added logic for power cycling when stop is issued
 bbd102f Updated TODO
-5d80764 Redmirror::Device::Disk::LVM * updated lv_list perldoc documentation
+5d80764 Redmirror::Device::Disk::DM::LVM * updated lv_list perldoc documentation
 208018e Updated TODO
 2f60c40 /usr/bin/vm-snapshot * Added support for --delete
 4f6ef8c Updated perldoc documentation
@@ -1180,3 +1467,87 @@ acd90f8 Added disk-ide.xml template
 d387db6 Added 10-redmirror-vmm-adjustments.conf to redmirror in lib/sysctl.d
 6782d35 Removed hardcoded node numbers
 902b652 Fixed issue where DRBD volumes were attempted to be set to Secondary before luks was closed
+ae47b6d Updated drbd-snapshot-all to delete metadumps when deleting LVs, updated functions
+4fab67a * Added redmirror-optimizations * Moved drbd-snapshot-all to /usr/libexec and cleaned it up
+f1e1724 Fixed up build scripts
+94dd747 Fixed build scripts for updated drbd handlers
+6149038 Updated which drbd handlers snapshot
+f720ad6 Added sshd as a requires for redmirror-pre-pacemaker.service, updated default thindump_regex
+9c6d9da Refactored drbd handlers to use a directory structure in /etc/drbd.d/handlers
+abd621b added snapshoting before/after drbd resync, renamed drbd-snapshot to lv-snapshot
+011146b Fixed typo in create-rpm and refactored drbd-snapshot-all to not parse from drbd resource file
+3eb3eb9 Fixed typo in create-rpm
+67767ba Moved /etc/redmirror/scripts to /etc/libexec
+9bb82d3 * Moved all scripts out of /etc/redmirror/bin and into /usr/bin * Added thin_metadump * Added cron.d config for snapshots and thin_metadump * Fixed up buildscripts to reflect change
+cdbc9e0 Fixed logic to determine the DRBD volume under luks in the event the volume isn't already unlocked
+6f2bebe Remove unused variable from vm-drbd
+6b92518 Refactored luks volumes to be unlocked per-volume instead of per-VM
+9f297f4 * Moved pre-start.d/99-drbd into libexec/redmirror prestart function * Removed location constraint from vm-start * Removed error redirect on a couple lines in vm-manage
+c1ccc19 Updated startup functions to wait for certain command sets to be available before proceeding.
+8cfa37f * Added perl-XML-Simple as a dependency * Fixed drbd-after-resync script to correctly detect a failed resource * Updated create-rpm and mkspec to include /var/cache/redmirror * Updated map-drbd-to-pcs to support a single resource configuration and 	added an error message in the event that the script failes to open the 	mapping file for writing.
+de95bf1 * Changed vm-drbd to be ocf::redmirror:vm-drbd from ocf::ewheelerinc:vm-drbd * Removed set -e from all functions * Updated vm-manage to support luks volumes on import as well as adding 'on-fail=block' to the migrate_to op * Fixed some verbage for the vm-drbd ocf script on ocf_exit_reason * Fixed typo in redmirror-pre-pacemaker.service script * Fixed up build scripts to reflect changes in file paths
+58cd273 Updated error verbage in functions, updated vm-drbd to give exit reason, minor update to redmirror startup, update to luks-gpg to output which resources are being cleaned up and to refuse unlock when pacemaker is not running unless --force is given
+8b93d4a Updated startup script
+26bacae Updated mkspec, selinux policy and create-rpm
+e21ece1 Refactored systemd scripts, updated selinux policy
+9cabc4b * Updated 99-drbd pre-start script to wait for other HV to be accessible and invalidate all drbd volumes that are primary on the remote side * Updated selinux policy * Fixed typo in /etc/redmirror/functions
+a397bd9 made redmirror depend on corosync instead of starting it itself
+3bd2869 * Cleaned up /etc/redmirror/functions * Changed a couple log output lines in the vm-drbd ocf script to be flagged as debug instead of info * Added pcs-init script
+76465d9 Bug fixes introduced from refactor.
+7e45f90 Excluded redmirror.conf from being packaged
+b63c9b8 * Added /etc/redmirror/functions * Removed /etc/redmirror/redmirror.conf * Refactored all Redmirror scripts to use /etc/redmirror/functions * Removed duplicated scripts * Added example configuration file * Added SELinux module
+b6ca4f6 Added redmirror-repo
+b6d6572 reorganized redmirror-git and removed unused build scripts
+f4b477a Added vm-timeouts script and moved virt-manager_git-diff to virt-manager-git
+eff3ce4 Added output of failed virsh (start|migrate) to log
+3b1e10f Fixed log to validate luks with vm-drbd
+0d8ad66 Suppressed errors when changing drbd role in ocf script
+bbbb399 updated vm-start to accept multiple VMs to start or keyword all. Minor logic change to luks-gpg
+3c07305 Updated luks-gpg-[genkey|open] to reflect what exists on HV1/2
+9be4e99 Refactored init script, removed ubuntu/debian support in scripts
+179a87e Added drbd-connect-all-slowly
+389af93 Updated drbd-after-resync script
+ad20eb2 Added drbd-after-resync script and map-drbd-to-pcs cache script
+a5c8a3a Updated vm-migrate script
+e999f76 Adjusted ocf resource to wait for the VM to be shut off after error checking instead of before
+eff9d6a Updated vm-manage, vm-drbd and luks-gpg-open
+95a52dc Added eval to drbd_change_role to allow quoted code to be run locally if necessary
+9462aa0 Added vm-list script
+53fd723 Updated spec file and vm-manage
+181727e Updated some scripts to improve migration behavior
+0006193 Added domblklist state file so that pacemaker knows which blocks need to be activated when resuming a saved state
+f0d4860 Fixed issue with saving vm state in vm-drbd
+795913a Finalized packaging prodecure
+b6aa19f Added drbd-udev to requires list for redmirror
+decc799 Fixed bug that didn't secondary drbd vols if luks couldn't be validated.
+c47851d Updated vm-drbd script to automatically detect luks volumes
+28e366e Refactoring how spec files are created
+276e146 moved packages around
+648a8d9 Added thintools, made usage text more uniform across all scripts
+afdeb3b Stopped tracking tar files
+af6c69a Changed verbage from cluster to virtual mirror, renamed folders
+2d28f95 Restructured redmirror git for separate packging
+adfec5b Added exit 1 to exit condition on stop function in init script
+b35e446 Fixed logic in luks-gpg, added CONFIG_NOREPLACE in the el6 and el7 spec files, added logic for drbd resource auto-detect for virtual machines
+60344dc Changed how the THINPOOL variable functioned, fixed bug in drbd-add
+b712ec2 Checked if allow-discards is supported with cryptsetup before running with the option
+0a90eac Added el6-spec, added  variable in redmirror.conf, fixed a couple bugs
+4713168 Updated create-tar script, el7-spec, moved drbd-git to a different directory, modified vm-cluster, drbd-add and the vm-drbd ocf script, updated init scripts
+25dcbed Updated systemd service script
+3181d17 Updated init scripts
+321e64a Refined scripts, started working on script to create tar appropriate to distro, added drbd-snapshot, drbd-snapshot-all and luks-gpg* scripts
+304254b Fixed up drbd checking logic and pcs cib staging
+3a3d2eb Made pcs resource definititon atomic with location constraints
+45f5f01 Added ability to specify host to run on for vm-cluster's import functionality
+8737bf5 Added proper locking for shutdown/startup to init script
+0ad29bf Changing logging to use logger
+5589a8d Refactored redmirror init script to use functions and logging
+d74bc64 Fixed tabbing in redmirror init script
+63a8c9e Added timeout to redmirror init script so that it will exit instead of looping forever
+7e6d33f Moved init/redmirror to init/redmirror-systemd and added the standard sysv version as init/redmirror
+a73d3a9 Added logic to always remove allow-two-primaries when not primary/primary and added secondary function call after migration finishes
+8c4436d Added migrate_to timeout on vm being added to cluster
+283bfd7 Added a couple sanity checks to vm-migrate
+09bfb90 added corosync.log excerpt.
+88cecaa Added systemd service scripts
+277d0ed initial
