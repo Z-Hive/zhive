@@ -23,6 +23,8 @@ use warnings;
 
 use DLM::Client qw/LKM_EXMODE LKF_NOQUEUE/;
 
+use ZHive::Exception;
+
 ################################################################################
 ### ZHive Internal Methods #####################################################
 ################################################################################
@@ -45,6 +47,21 @@ sub _class_vars_required
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
+
+sub new
+{
+	my ($class, %args) = @_;
+
+	if (! defined($args{name})) {
+		throw("Missing required argument name");
+	}
+
+	if (length($args{name}) > 60) {
+		throw("Name must be 60 characters or less");
+	}
+
+	return $class->SUPER::new(%args);
+}
 
 sub lock
 {

@@ -220,15 +220,15 @@ if (defined($opts{add})) {
 
 	zhive_api('--host', $host, 'disable_os_prober');
 
-	zhive_api('--host', $host, qw/systemctl enable zhive/);
-	zhive_api('--host', $host, qw/systemctl start zhive/);
+	zhive_api('--host', $host, qw/systemctl enable --now zhive/);
 
 	system(qw/systemctl reload zhive-apid/);
 
-	my $cib = ZHive::Pacemaker::CIB->new();
-	$cib->pcs(qw/property set --node/, $host, "api_pubkey=$host_api_pubkey");
-	$cib->pcs(qw/property set --node/, $host, "zhive_pubkey=$host_zhive_pubkey");
-	$cib->commit();
+	# TODO: --node is no longer supported, so find another way to do this
+	#my $cib = ZHive::Pacemaker::CIB->new();
+	#$cib->pcs(qw/property set --node/, $host, "api_pubkey=$host_api_pubkey");
+	#$cib->pcs(qw/property set --node/, $host, "zhive_pubkey=$host_zhive_pubkey");
+	#$cib->commit();
 
 	my $coro_hash = ZHive::Corosync->get_config_hash();
 	$z->update_corosync_all($coro_hash);
@@ -438,13 +438,25 @@ sub check
 	}
 
 
+	#### Check system.devices #############
+	if (-e '/etc/lvm/devices/system.devices') {
+		my $devices = popen("grep ^IDTYPE= /etc/lvm/devices/system.devices");
+		chomp($devices);
+		my @devices = split("\n", $devices);
+		if (scalar(@devices) == 1) {
+			print STDERR "WARNING: Only one device configured in system.devices. Make sure you add your data PV: lvmdevices --adddev /path/to/device\n";
+			$return = 0;
+		}
+	}
 	#### Check global_filter #############
-	my $global_filter = popen("grep -P '^[^#]*global_filter' /etc/lvm/lvm.conf");
-	chomp($global_filter);
+	else {
+		my $global_filter = popen("grep -P '^[^#]*global_filter' /etc/lvm/lvm.conf");
+		chomp($global_filter);
 
-	if (! $global_filter) {
-		print STDERR "WARNING: global_filter = [ ] must be set in /etc/lvm/lvm.conf\n";
-		$return = 0;
+		if (! $global_filter) {
+			print STDERR "WARNING: global_filter = [ ] must be set in /etc/lvm/lvm.conf\n";
+			$return = 0;
+		}
 	}
 
 

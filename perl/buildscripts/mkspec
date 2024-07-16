@@ -14,6 +14,7 @@ echo "Requires: zhive >= $VERSION"
 echo 'Requires: cryptsetup'
 echo 'Requires: perl'
 echo 'Requires: perl(DBD::SQLite)'
+echo 'Requires: perl(DLM::Client)'
 echo 'Requires: perl(IO::Handle::Record)'
 echo 'Requires: perl(IO::Pty)'
 echo 'Requires: perl(Socket6)'

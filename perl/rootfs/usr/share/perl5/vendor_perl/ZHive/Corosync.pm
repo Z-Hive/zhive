@@ -270,6 +270,31 @@ sub get_node_count
 	return $count;
 }
 
+sub get_nodeid
+{
+	require Sys::Hostname;
+
+	my $hostname = shift;
+	$hostname //= hostname();
+	my $member = get_member($hostname);
+
+	return $member->{nodeid};
+}
+
+sub get_node_by_id
+{
+	my $id = shift;
+
+	my $hash = get_config_hash();
+	foreach my $node (@{ $hash->{nodelist}->{node} }) {
+		if ($node->{nodeid} == $id) {
+			return $node;
+		}
+	}
+
+	return undef;
+}
+
 sub get_member
 {
 	my $node = shift;

@@ -1318,7 +1318,7 @@ sub update_corosync_all
 
 		# If the host is not online, update authkeys the next time it comes online.
 		if (! $hv->{hv_online}) {
-			ZHive::Pacemaker->pcs(qw/property set --node/, $hostname, 'update_authkeys=1');
+			ZHive::Pacemaker->pcs(qw/property set/, "update_authkeys=$hostname");
 			next;
 		}
 

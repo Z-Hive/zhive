@@ -25,6 +25,8 @@ Wants=zhive-apid.service
 Wants=zhive-configd.service
 Wants=zhive-pcs-alertd.service
 
+Requires=zhive-dlm.service
+
 After=pacemaker.service
 After=zhive-apid.service
 After=libvirt-guests.service

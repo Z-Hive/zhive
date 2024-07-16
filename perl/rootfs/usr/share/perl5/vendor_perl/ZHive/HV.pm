@@ -192,18 +192,7 @@ sub is_pingable
 	my $self = shift;
 
 	my $status = $self->status();
-	my $id = $status->{id};
-
-	use Data::Dumper;
-
-	my $node;
-
-	my $corosync_hash = ZHive::Corosync::get_config_hash();
-	foreach my $t(@{ $corosync_hash->{nodelist}->{node} }) {
-		if ($t->{nodeid} == $id) {
-			$node = $t;
-		}
-	}
+	my $node = ZHive::Corosync::get_node_by_id($status->{id});
 
 	if (! $node) {
 		$self->throw("Cannot find a configured node for " . $self->get_name());
