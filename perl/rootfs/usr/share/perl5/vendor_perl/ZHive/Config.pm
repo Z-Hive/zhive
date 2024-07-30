@@ -114,7 +114,7 @@ our $global_config = {
 			up_timeout			=> 900,
 		},
 	},
-	log => {
+	logging => {
 		level					=> LOG_INFO
 	},
 	thinmeta => {
