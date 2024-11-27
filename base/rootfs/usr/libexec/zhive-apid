@@ -57,9 +57,11 @@ local $SIG{HUP} = sub {
 		print STDERR "Reloading...\n";
 	};
 
-my $api_dir = ZHive::Config->paths->varrun() . '/api/';
+my $varrun = ZHive::Config->paths->varrun();
+my $api_dir =  "$varrun/api/";
 
 umask(077);
+mkdir($varrun);
 mkdir($api_dir);
 
 my $s = IO::Select->new();
@@ -266,7 +268,9 @@ while (1) {
 sub get_online_hvs
 {
 	my @hvs = ZHive::Config->api->hosts();
-	@hvs = ('@all') unless @hvs;
+	return @hvs if @hvs;
+
+	@hvs = ('@all');
 
 	do {
 		@hvs = map { $_->{name} } ZHive::HV->list(online => ['true'], name => \@hvs);
@@ -290,7 +294,7 @@ sub setup_hv_socket
 		Type	=> SOCK_STREAM(),
 		Local	=> "$api_dir/$hv.sock",
 		Listen	=> 10,
-	) or die $!;
+	) or die "$api_dir/$hv.sock: $!";
 
 	$s->add($server);
 	$hv_servers{$server} = {

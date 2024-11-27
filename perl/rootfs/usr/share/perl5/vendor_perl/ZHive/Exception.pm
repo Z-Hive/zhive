@@ -190,9 +190,9 @@ sub backtrace
 # Determine and return the configured loglevel
 sub loglevel
 {
-	require ZHive::Config;
+#	require ZHive::Config;
 
-	our $loglevel //= ZHive::Config->log->level();
+	our $loglevel //= LOG_INFO;
 
 	if ($loglevel >= LOG_DEBUG) {
 		# LOG_DEBUG = 7, which is equivalent to $DEBUG = 2,

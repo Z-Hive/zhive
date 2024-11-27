@@ -558,7 +558,9 @@ sub locate
 {
 	my $self = shift;
 
-	return ZHive::Pacemaker->locate($self->get_name());
+	$self->{location} = ZHive::Pacemaker->locate($self->get_name());
+
+	return $self->{location};
 }
 
 sub is_defined
