@@ -100,7 +100,7 @@ if [ "$PACKAGE" = 'zhive-repo' ]; then
 	gpg --armor --export > $TAR_PATH/etc/pki/rpm-gpg/RPM-GPG-KEY-zhive.org
 fi
 
-if [ $PACKAGE != 'zhive-repo' ] || [ $PACKAGE != 'zhive-perl' ]; then
+if [ $PACKAGE != 'zhive-repo' ] && [ $PACKAGE != 'zhive-perl' ]; then
 	if cd $TAR_PATH/usr/bin; then
 		SCRIPTS=$(ls)
 
