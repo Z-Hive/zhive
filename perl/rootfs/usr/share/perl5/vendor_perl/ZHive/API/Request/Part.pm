@@ -41,7 +41,13 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	if (ref($class)) {
+	if (ref($class) eq __PACKAGE__) {
+		my $part = $class;
+		my $class = $part->{obj};
+		$part->{obj} = $class->new(%args);
+		return $part;
+	}
+	elsif (ref($class)) {
 		throw("You may not call new using an API request.");
 	}
 

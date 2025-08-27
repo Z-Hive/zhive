@@ -231,11 +231,12 @@ sub AUTOLOAD {
 		exit 1;
 	}
 
-	my $ret = _autoload(@_);
+	my @ret = _autoload(@_);
 
 	$depth--;
 
-	return $ret;
+	return @ret if wantarray;
+	return $ret[0];
 }
 
 sub _autoload
