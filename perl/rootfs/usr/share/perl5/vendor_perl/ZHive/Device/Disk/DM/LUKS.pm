@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::DM';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive;
 use ZHive::Config;
 use ZHive::Common;
@@ -94,11 +96,7 @@ sub new
 		throw("You must specified either of ll_dev, name, or path to instantiate a LUKS object.");
 	}
 
-	my $self = $class->SUPER::new(%args);
-
-	$self->get_ll_dev() unless $self->{ll_dev};
-
-	return $self;
+	return $class->SUPER::new(%args);
 }
 
 our @luks;
@@ -400,6 +398,8 @@ sub activate
 {
 	my ($self, %opts) = @_;
 
+	my $force = delete($opts{force});
+
 	if (-b $self->get_path()) {
 		return 1;
 	}
@@ -426,7 +426,7 @@ sub activate
 		if (! $ll_dev) {
 			$self->throw("Failed to get lower level device.");
 		}
-		$ll_dev->activate();
+		$ll_dev->activate(force => $force);
 	}
 
 	ZHive::set_gpg_env();
@@ -486,6 +486,17 @@ sub deactivate
 {
 	my $self = shift;
 
+	return 1 unless $self->is_active();
+
+	# Get ll_dev before closing it since we need the volume to be
+	# active to get the ll_dev unless there is a JSON config.
+	my $ll_dev = $self->get_ll_dev();
+	if (! $ll_dev) {
+		$self->throw("Failed to get lower level device.");
+	}
+
+	my $uuid = $self->get_uuid();
+
 	if (-b $self->get_path()) {
 		my ($out, $err, $rc);
 
@@ -497,13 +508,9 @@ sub deactivate
 		}
 	}
 
-	my $ll_dev = $self->get_ll_dev();
-	if (! $ll_dev) {
-		$self->throw("Failed to get lower level device.");
-	}
 	$ll_dev->deactivate();
 
-	_lukslog($self->get_name(), $self->get_uuid(), "deactivate");
+	_lukslog($self->get_name(), $uuid, "deactivate");
 
 	return 1;
 }
@@ -515,9 +522,19 @@ sub resize
 	my $ll_dev = $self->get_ll_dev();
 	my $old_size = $ll_dev->getsize64();
 	$ll_dev->resize($size);
+	my $new_size = $ll_dev->getsize64();
 
-	while ($old_size <= $ll_dev->getsize64()) {
+	# This function can be called after ll_dev has already been
+	# resized, don't wait long for an update on size.
+	my $tries = 0;
+	while ($old_size == $new_size) {
 		select(undef, undef, undef, .1);
+		$new_size = $ll_dev->getsize64();
+
+		$tries++;
+		if ($tries > 10) {
+			last;
+		}
 	}
 
 	my $keyfile = $self->get_keyfile();
@@ -639,30 +656,39 @@ sub get_ll_dev
 {
 	my $self = shift;
 
-	# If there is no block device active and we have ll_dev populated, do nothing.
-	return $self->{ll_dev} if $self->{ll_dev};
-
 	# If there is a block device active, then we can get the ll_dev from dmsetup table.
 	if (-b $self->{path}) {
 		my @table = $self->dm_table();
 		$self->{ll_dev} = ZHive::Device::Disk->detect(major_minor => $table[0]->[6]);
 	}
+	# If there is no block device active and we have ll_dev populated, return ll_dev.
+	elsif ($self->{ll_dev}) {
+		return $self->{ll_dev};
+	}
 	else {
-		my $conf = ZHive::Config->paths->gpg->config_dir() . $self->get_name() . ".json";
-		if (! -e $conf) {
-			$self->throw("get_ll_dev: " . $self->get_name() .
-				" is not open and there is no config file! No way to determine ll_dev.");
-		}
-
-		my $json = read_json($conf);
-		if (! defined($json->{ll_dev})) {
-			$self->throw("Missing ll_dev from configuration file.");
-		}
-
-		$self->{ll_dev} = ZHive::Device::Disk->detect(path => $json->{ll_dev});
+		$self->{ll_dev} = $self->_get_ll_dev_json();
 	}
 
 	return $self->{ll_dev};
+}
+
+sub _get_ll_dev_json
+{
+	my $self = shift;
+
+	my $name = $self->get_name();
+	my $conf = ZHive::Config->paths->gpg->config_dir() . "/$name.json";
+	if (! -e $conf) {
+		$self->throw("_get_ll_dev_json: $name" .
+			" is not open and there is no config file $conf! No way to determine ll_dev.");
+	}
+
+	my $json = read_json($conf);
+	if (! defined($json->{ll_dev})) {
+		$self->throw("Missing ll_dev from configuration file.");
+	}
+
+	return ZHive::Device::Disk->detect(path => $json->{ll_dev});
 }
 
 sub pre_attach
@@ -670,6 +696,7 @@ sub pre_attach
 	my ($self, $vm) = @_;
 
 	if ($vm->is_active()) {
+		return 1 if $self->is_active();
 		my $ll_dev = $self->get_ll_dev();
 		$ll_dev->pre_attach($vm);
 		$self->activate();
@@ -694,15 +721,16 @@ sub get_uuid
 	my $ll_dev = $self->get_ll_dev();
 	my $ll_dev_is_active = $ll_dev->is_active();
 
-	$ll_dev->activate() if not $ll_dev_is_active;
+	$ll_dev->activate(force => 1) if not $ll_dev_is_active;
 
-	my $uuid = popen(qw!cryptsetup luksUUID!, $ll_dev->get_path());
+	my $path = $ll_dev->get_path();
+	my $uuid = popen(qw!cryptsetup luksUUID!, $path);
 	chomp($uuid);
 
 	$ll_dev->deactivate() if not $ll_dev_is_active;
 
-	if (! $uuid) {
-		$self->throw("Failed to get luksUUID from ll_dev " . $ll_dev->get_path());
+	if (! $uuid || $uuid =~ "does not exist or access denied") {
+		$self->throw("Failed to get luksUUID from ll_dev $path");
 	}
 
 	return $uuid;

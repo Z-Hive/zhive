@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::DRBD';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive;
 use ZHive::Config;
 use ZHive::Common;
@@ -110,10 +112,21 @@ sub _get_json
 	my $conf = ZHive::Config->paths->snapshots() . '/drbd/' . $self->get_name() . '.json';
 	if (! -e $conf) {
 		 $self->throw("get_ll_dev: " . $self->get_name() .
-		 	" is not open and there is no config file! No way to determine ll_dev.");
+		 	" is not open and there is no config file $conf! No way to determine ll_dev.");
 	}
 
 	return $self->{_json} = read_json($conf);
+}
+
+sub deactivate
+{
+	my $self = shift;
+	return $self->get_ll_dev()->deactivate();
+}
+
+sub is_active
+{
+	return 1;
 }
 
 1;

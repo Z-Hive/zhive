@@ -256,6 +256,12 @@ sub _detect_class
 		}
 
 		if ($args{path} =~ m!^/dev/drbd!) {
+			my $name = $args{path};
+			$name =~ s!^.*/!!;
+			if (ZHive::Device::Disk::_snapshot_name_valid($name)) {
+				return 'ZHive::Device::Disk::DRBD::Snapshot';
+			}
+
 			return 'ZHive::Device::Disk::DRBD';
 		}
 		elsif ($args{path} =~ m!^/+dev/+[^/]+/+[^/]+$!) {
@@ -271,6 +277,12 @@ sub _detect_class
 		# This if is the job of ZVM and would return ZHive::Device::Disk::ZVM::LUKS
 		# with a parent of ZHive::Device::Disk::DM::crypt
 		if ($args{path} =~ m!/mapper/.*-luks$!) {
+			my $name = $args{path};
+			$name =~ s!^.*/!!;
+			if (ZHive::Device::Disk::_snapshot_name_valid($name)) {
+				return 'ZHive::Device::Disk::DM::LUKS::Snapshot';
+			}
+
 			return 'ZHive::Device::Disk::DM::LUKS';
 		}
 

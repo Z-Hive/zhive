@@ -727,7 +727,7 @@ sub reconnect
 					# If we hit the parallel limit, then stop iterating over the DRBDs in the foreach(@drbds) so
 					# it can restart at the top of the while (1) and requery DRBDs in the order they were
 					# connected, hoping to find a connected DRBD early so it can start connecting others.
-					last
+					last;
 				}
 			}
 			elsif ($status->{cstate} eq 'Connected' && "$status->{disk}/$status->{pdsk}" eq 'UpToDate/UpToDate') {

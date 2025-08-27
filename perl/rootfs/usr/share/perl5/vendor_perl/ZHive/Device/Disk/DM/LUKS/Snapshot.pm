@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::DM::LUKS';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive;
 use ZHive::Config;
 use ZHive::Common;
@@ -30,31 +32,6 @@ use ZHive::Device::Disk::SnapshotFunctions;
 ################################################################################
 ### Class Methods ##############################################################
 ################################################################################
-
-sub get_ll_dev
-{
-	my $self = shift;
-
-	# If there is no block device active and we have ll_dev populated, do nothing.
-	return $self->{ll_dev} if $self->{ll_dev};
-
-	my $conf = ZHive::Config->paths->snapshots() . '/luks/' . $self->get_name() . '.json';
-	if (! -e $conf) {
-		$self->throw("get_ll_dev: " . $self->get_name() .
-			" is not open and there is no config file! No way to determine ll_dev.");
-	}
-
-	my $json = read_json($conf);
-	if (! defined($json->{ll_dev})) {
-		$self->throw("Missing ll_dev from configuration file.");
-	}
-
-	my $ll_dev = ZHive::Object->deserialize($json->{ll_dev});
-
-	$self->{ll_dev} = $ll_dev;
-
-	return $ll_dev;
-}
 
 sub delete
 {
@@ -70,6 +47,25 @@ sub delete
 	};
 
 	unlink(ZHive::Config->paths->snapshots() . '/luks/' . $self->get_name() . '.json');
+}
+
+sub _get_ll_dev_json
+{
+	my $self = shift;
+
+	my $name = $self->get_name();
+	my $conf = ZHive::Config->paths->snapshots() . "/luks/$name.json";
+	if (! -e $conf) {
+		$self->throw("_get_ll_dev_json: $name" .
+			" is not open and there is no config file $conf! No way to determine ll_dev.");
+	}
+
+	my $json = read_json($conf);
+	if (! defined($json->{ll_dev})) {
+		$self->throw("Missing ll_dev from configuration file.");
+	}
+
+	return ZHive::Object->deserialize($json->{ll_dev});
 }
 
 1;

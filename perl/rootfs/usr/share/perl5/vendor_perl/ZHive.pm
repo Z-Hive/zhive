@@ -21,6 +21,8 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Exception;
 use ZHive::Common;
 use ZHive::Config;
@@ -1197,6 +1199,9 @@ sub gpg_unlock
 
 	$gpg_cleanup = 0;
 
+	# TODO: Make this smarter and only cleanup VMs failed due to LUKS issues
+	ZHive->vm_cleanup('@all');
+
 	return 1;
 }
 
@@ -1318,6 +1323,7 @@ sub update_corosync_all
 
 		# If the host is not online, update authkeys the next time it comes online.
 		if (! $hv->{hv_online}) {
+			# TODO: Should update_authkeys be a JSON to accomodate multiple hosts?
 			ZHive::Pacemaker->pcs(qw/property set/, "update_authkeys=$hostname");
 			next;
 		}

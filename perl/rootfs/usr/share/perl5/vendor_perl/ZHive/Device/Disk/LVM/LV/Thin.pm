@@ -163,6 +163,49 @@ sub get_snapshots
 	return ZHive::Device::Disk::LVM::LV->list(%opts, snap_name => $self->get_name());
 }
 
+sub snapshot_pool_usage
+{
+	my ($self, %opts) = @_;
+
+	my $vol_name = $self->get_name();
+	my $meta_dir = ZHive::Config->paths->thinmeta();
+
+	my $pool = $self->get_pool();
+	my $blocksize = $pool->get_chunk_size();
+
+	my @volumes = ZHive::Device::Disk::LVM::LV->list(name => ['@all'], snap_name => $vol_name);
+	my %names = map { $_->get_name() => 1 } @volumes;
+
+	opendir(my $dh, $meta_dir)
+		or $self->throw("Failed to open directory: $!");
+	
+	my $thinmeta_regex = ZHive::Config->thinmeta->regex();
+	my @files = grep { /${thinmeta_regex}_[^_]+_$vol_name\.gz$/ } readdir($dh);
+	close($dh);
+
+	my @existing_files;
+	foreach my $file (sort @files) {
+		my $name = $file;
+		$name =~ s/\.gz$//;
+		if ($names{$name}) {
+			push(@existing_files, "$meta_dir/$file");
+		}
+	}
+
+	mkdir("$meta_dir/tmp");
+	my ($out, $err);
+	popen3([
+		[ 'zcat', @existing_files ],
+		[ 'awk', '-F', ':', '{print $3 ":" $2}' ],
+		[ 'sort', '-T', "$meta_dir/tmp", '-u' ],
+		[ 'perl', '-lne', 'my ($o, $c) = split /:/; my $blk_size = ' . $blocksize .'; my $cur_o = 0; while ($cur_o < $c) { print $o+$cur_o; $cur_o += $blk_size; }' ],
+		[ 'sort', '-T', "$meta_dir/tmp", '-u' ],
+		[ 'wc', '-l' ]
+	], undef, \$out, \$err);
+
+	return convert_to_unit($out * $blocksize, $opts{unit});
+}
+
 1;
 __END__
 
@@ -261,6 +304,22 @@ information
 
 Returns a list of all snapshots for $thin. %filters are the same as
 L<ZHive::Device::Disk::LVM::LV>->list()
+
+
+=item my $size = $thin->snapshot_pool_usage(%opts);
+
+Returns the total pool usage for $thin.
+
+Options:
+
+=over 4
+
+=item B<unit> I<unit>
+
+What unit to return the value in. Acceptable units are s, b, k, m, g,
+t, e. Defaults to b.
+
+=back
 
 =back
 

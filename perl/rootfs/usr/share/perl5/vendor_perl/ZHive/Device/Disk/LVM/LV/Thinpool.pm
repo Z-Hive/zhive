@@ -261,9 +261,7 @@ sub get_chunk_size
 	my $self = shift;
 
 	my $pool = $self->get_pool_vol();
-	my @table = $pool->dm_table();
-
-	return $table[0]->[5] << 9;
+	return $pool->get_blocksize_bytes();
 }
 
 sub get_meta_vol

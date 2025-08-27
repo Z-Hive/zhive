@@ -366,6 +366,14 @@ sub get_blocksize
 	return $table[0]->[5];
 }
 
+sub get_blocksize_bytes
+{
+	my $self = shift;
+
+	return $self->get_blocksize() * 512;
+}
+
+
 sub get_low_water_mark
 {
 	my $self = shift;
@@ -584,7 +592,12 @@ Returns the data volume for $thinpool as a L<ZHive::Device::Disk::DM> device
 Returns the blocksize of $thinpool. LVM calls this chunksize, but it is
 documented as blocksize in the kernel documentation thin-provisioning.txt.
 This is the allocation size of a single chunk mapped by the DM::thin
-metadata.
+metadata. Return value is in sectors.
+
+
+=item my $blocksize = $thinpool->get_blocksize_bytes();
+
+Calls $thinpool->get_blocksize() and returns the value in bytes.
 
 
 =item my $low_water_mark = $thinpool->get_low_water_mark();
