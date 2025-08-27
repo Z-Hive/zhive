@@ -1,3 +1,9 @@
+23148dc Merge branch 'v1.7-devel' of el7-dev:/usr/src/zhive-git into v1.7-devel
+0dfc788 ZHive * Disabled redefine warnings * Added ZHive->vm_cleanup('@all'); to gpg_unlock()
+5316b5a API improvements
+d0a778e Minor bug fixes
+a66f379 Fixed issue with Storable in ZHive::Object::XML
+e5a2392 rpmbuild zhive-perl-1.7-25.el9
 6ab16b6 Merge branch 'v1.7-devel' of /usr/src/zhive-git into v1.7-devel
 7ef1ca3 Fixed issue with Storable in ZHive::Object::XML
 b5856a3 rpmbuild zhive-perl-1.7-24.el9
