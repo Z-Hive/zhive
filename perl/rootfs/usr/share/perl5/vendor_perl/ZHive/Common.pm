@@ -23,6 +23,7 @@ use warnings;
 use ZHive::Exception;
 
 use Fcntl;
+use File::Path qw(make_path);
 use IO::Handle;
 use IO::Select;
 use MIME::Base64;
@@ -58,6 +59,8 @@ BEGIN {
 		randbytes_base64
 		read_json
 		zhive_open
+		zhive_write
+		zhive_mkdir
 	);
 	@EXPORT_OK = (@EXPORT);
 }
@@ -954,20 +957,19 @@ sub zhive_open
 	# be passed separately. As such, we need to parse the arguments
 	# manually.
 	if ($num_args == 1) {
-		open($fh, $args[0]);
+		open($fh, $args[0])
+			or throw("Failed to open: $!: " . join(',', @args));
 	}
 	elsif ($num_args == 2) {
-		open($fh, $args[0], $args[1]);
+		open($fh, $args[0], $args[1])
+			or throw("Failed to open: $!: " . join(',', @args));
 	}
 	elsif ($num_args == 3) {
-		open($fh, $args[0], $args[1], $args[2]);
+		open($fh, $args[0], $args[1], $args[2])
+			or throw("Failed to open: $!: " . join(',', @args));
 	}
 	else {
 		throw("Unsupported number of arguments to open() $num_args: " . join(',', @args));
-	}
-
-	if (($? >> 8) != 0) {
-		throw("Failed to open: $!: " . join(',', @args));
 	}
 	
 	my $user = ZHive::Config->perms->user();
@@ -978,6 +980,35 @@ sub zhive_open
 		or throw("Failed to change ownership to $user: $!: " . join(',', @args));
 
 	return $fh;
+}
+
+sub zhive_write
+{
+	my ($file, $contents) = @_;
+
+	if (-f $file) {
+		unlink($file);
+	}
+
+	my $fh = zhive_open('>', $file);
+	print $fh $contents;
+	close($fh);
+
+	return 1;
+}
+
+sub zhive_mkdir
+{
+	my ($dir, $mode) = @_;
+
+	$mode //= 0755;
+	my $hash = {
+		user => ZHive::Config->perms->user(),
+		group => ZHive::Config->perms->group(),
+		mode => $mode
+	};
+
+	return make_path($dir, $hash);
 }
 
 # If you try to exec something that does not exist, then it appears as
@@ -1309,5 +1340,23 @@ Returns a list of process IDs given I<$regex>.
 
 Opens a file with I<@args> being passed to open(), sets ownership to
 zhive:zhive, and returns the filehandle.
+
+
+=item my $ret = zhive_write(I<$file>, I<$contents>);
+
+Writes I<$contents> to I<$file> with zhive:zhive ownership.
+
+
+=item my $ret = zhive_mkdir(I<$path>[, $mode]);
+
+Creates a directory using File::Path::make_path with the user:group of zhive:zhive.
+
+=over 4
+
+=item B<mode> I<mode>
+
+The mode to use for permissions. Defaults to 0755.
+
+=back
 
 =back

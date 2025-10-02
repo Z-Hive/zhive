@@ -218,8 +218,8 @@ sub get_pubkey_zhive
 	my $key_dir = ZHive::Config->paths->varlib() . '/.ssh/';
 
 	if (! -f "$key_dir/id_ed25519") {
-		mkdir($key_dir);
-		chown($uid, $gid, $key_dir);
+		zhive_mkdir($key_dir);
+		chmod(0700, "$key_dir");
 
 		my $child = fork();
 		if (!$child) {
@@ -232,26 +232,21 @@ sub get_pubkey_zhive
 		} while $child > 0;
 	}
 
-	if (!open(FH, '<', $key_dir . '/id_ed25519.pub')) {
+	zhive_write("$key_dir/known_hosts", '');
+	chmod(0600, "$key_dir/known_hosts");
+
+	chown($uid, $gid, "$key_dir/id_ed25519");
+	chown($uid, $gid, "$key_dir/id_ed25519.pub");
+
+	my $fh;
+	if (!open($fh, '<', $key_dir . '/id_ed25519.pub')) {
 		syslog(LOG_ERR, "Failed to open pub keyfile $key_dir/id_ed25519.pub");
 		exit 1;
 	}
 
-	if (open(my $fh, '>>', "$key_dir/known_hosts")) {
-		close($fh);
-		chmod(0660, "$key_dir/known_hosts");
-		chown(0, $gid, "$key_dir/known_hosts");
-	}
-
-	chown(0, $gid, "$key_dir");
-	chmod(0750, "$key_dir");
-	chown(0, $gid, "$key_dir/id_ed25519");
-	chmod(0640, "$key_dir/id_ed25519");
-	chown(0, $gid, "$key_dir/id_ed25519.pub");
-
-	my $pubkey = <FH>;
+	my $pubkey = <$fh>;
 	print $pubkey;
-	close(FH);
+	close($fh);
 	exit 0;
 }
 

@@ -21,6 +21,7 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
+use ZHive::Corosync;
 use ZHive::Pacemaker;
 use ZHive::Common;
 use ZHive::Exception;
@@ -88,7 +89,7 @@ sub commit
 		}	
 	}
 
-	$self->_unlock();
+	$self->_unlock() if ZHive::Corosync::get_node_count > 1;
 
 	if ($ret != 0) {
 		$self->throw("Failed to commit cib file: $err");
@@ -110,7 +111,7 @@ sub DESTROY
 	# https://www.perlmonks.org/?node_id=891177
 	$self->{_lock} //= undef;
 
-	if (defined($self->{_lock})) {
+	if (defined($self->{_lock}) && ref($self->{_lock}) eq 'ZHive::Lock::DLM') {
 		$self->_unlock();
 	}
 
@@ -132,9 +133,11 @@ sub _unlock
 		$self->throw("_lock is not defined");
 	}
 
-	# Every unlock must delete the semaphore or destroy will unlock again
-	$self->{_lock}->unlock();
-	delete($self->{_lock});
+	# Every unlock must delete the semaphore or destroy will unlock
+	# again. We delete $self->{_lock} before unlocking in case unlock()
+	# throws, since DESTROY will try to unlock again otherwise.
+	my $lock = delete($self->{_lock});
+	$lock->unlock();
 }
 
 sub _init_tmpfile
@@ -145,8 +148,10 @@ sub _init_tmpfile
 		return $self->{_tmpfile};
 	}
 
-	$self->{_lock} //= ZHive::Pacemaker::_get_dc_lock();
-	$self->{_lock}->lock();
+	if (ZHive::Corosync::get_node_count > 1) {
+		$self->{_lock} //= ZHive::Pacemaker::_get_dc_lock();
+		$self->{_lock}->lock();
+	}
 
 	my ($fh, $filename) = tempfile();
 	ZHive::Pacemaker::_get_cib_xml($fh);

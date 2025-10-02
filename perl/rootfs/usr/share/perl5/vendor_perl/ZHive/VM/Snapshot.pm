@@ -21,8 +21,6 @@ use parent 'ZHive::VM';
 use strict;
 use warnings;
 
-use File::Path qw(make_path);
-
 use ZHive;
 use ZHive::Common;
 use ZHive::Config;
@@ -418,7 +416,7 @@ sub _snapshot_path
 	my $path = ZHive::Config->paths->snapshots() . 'vm/';
 
 	if (! -d $path) {
-		make_path($path);
+		zhive_mkdir($path);
 	}
 
 	return $path;
@@ -432,66 +430,15 @@ sub _save
 
 	my $snapshot_path = _snapshot_path();
 	if (! -d $snapshot_path) {
-		make_path($snapshot_path);
+		zhive_mkdir($snapshot_path);
 	}
 
 	my $dir = "$snapshot_path/" . $self->snapshot_name() . "/";
 
-	my $prev_umask = umask(ZHive::Config->perms->umask());
+	zhive_mkdir($dir);
 
-	make_path($dir);
-
-	umask($prev_umask);
-
-	_chown(ZHive::Config->perms->user(),
-		ZHive::Config->perms->group(),
-		$dir);
-
-	return $self->_save_file("$dir/libvirt.xml", $data{xml}) &&
-		$self->_save_file("$dir/metadata.json", JSON::to_json($data{metadata}, { pretty => 1 }));
-}
-
-sub _save_file
-{
-	my ($self, $file, $data) = @_;
-
-	my $prev_umask = umask(ZHive::Config->perms->umask());
-
-	open(my $out, '>', $file) ||
-		$self->throw("Cannot save VM XML to $file: $!");
-
-	print $out $data;
-
-	_chown(ZHive::Config->perms->user(),
-		ZHive::Config->perms->group(),
-		$file);
-
-	close($out);
-
-	umask($prev_umask);
-
-	return 1;
-}
-
-sub _chown
-{
-	my ($user, $group, @files) = @_;
-
-	my $uid = getpwnam($user);
-	if (!defined($uid)) {
-		throw("Cannot find user: " . $user);
-	}
-	my $gid = getgrnam($group);
-	if (!defined($gid)) {
-		throw("Cannot find group: " . $group);
-	}
-
-	my $ret = chown($uid, $gid, @files);
-	if ($ret != @files) {
-		throw("Unable to change ownership of " . @files - $ret . " files, possibly $files[0]: $!", data => \@files);
-	}
-
-	return $ret;
+	return zhive_write("$dir/libvirt.xml", $data{xml}) &&
+		zhive_write("$dir/metadata.json", JSON::to_json($data{metadata}, { pretty => 1 }));
 }
 
 sub _read_xml

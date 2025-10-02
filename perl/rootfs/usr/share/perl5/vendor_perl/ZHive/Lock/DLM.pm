@@ -68,7 +68,7 @@ sub lock
 	my ($self, $mode, $flags) = @_;
 
 	if (ref($self) eq __PACKAGE__ && $self->{_id}) {
-		$self->throw(ref($self) . ": You must release a lock before you can be granted a new one.");
+		$self->throw(__PACKAGE__ . ": You must release a lock before you can be granted a new one.");
 	}
 
 	$self->{_lock} //= $self->{name};
@@ -89,7 +89,7 @@ sub unlock
 	my $self = shift;
 
 	if (! $self->{_id}) {
-		$self->throw(ref($self) . ": You need to lock before you can unlock.");
+		$self->throw(__PACKAGE__ . ": You need to lock before you can unlock.");
 	}
 
 	if (DLM::Client::unlock_resource($self->{_id}) == 0) {

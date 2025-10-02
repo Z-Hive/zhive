@@ -122,7 +122,7 @@ our $global_config = {
 	},
 	paths => {
 		etc						=> '/etc/zhive/',
-		gpg	=> {
+		gpg => {
 			config_dir			=> '/var/lib/zhive/shared/luks/configs/',
 			key_dir				=> '/var/lib/zhive/shared/luks/keys/',
 		},

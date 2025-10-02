@@ -38,20 +38,20 @@ my %opts;
 GetOptions(
 	"check|c"		=> \$opts{check},
 	"init:s"		=> \$opts{init},
-	"client-init:s"	=> \$opts{client_init},
+	"client-init:s"		=> \$opts{client_init},
 	"add:s"			=> \$opts{add},
 	"remove:s"		=> \$opts{remove},
 	"name=s"		=> \$opts{name},
-	"authorize-ssh-key"		=> sub {
-									authorize_ssh_key(@ARGV);
-									exit 0;
-								}, # function will exit() on call
+	"authorize-ssh-key"	=> sub {
+					authorize_ssh_key(@ARGV);
+					exit 0;
+				}, # function will exit() on call
 	"set-corosync-conf=s"	=> sub {
-									set_corosync_conf($_[1]);
-									exit 0;
-								}, # function will exit() on call
+					set_corosync_conf($_[1]);
+					exit 0;
+				}, # function will exit() on call
 	
-	 "debug|D"           	=> sub { $ZHive::Exception::DEBUG++ }
+	 "debug|D"		=> sub { $ZHive::Exception::DEBUG++ }
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
 if ($opts{check}) {
@@ -64,6 +64,10 @@ if (! defined($opts{init}) && ! defined($opts{client_init})
 }
 
 if (defined($opts{init})) {
+	if ($opts{init} eq '') {
+		$opts{init} = hostname();
+	}
+
 	my ($first_host) = split(',', $opts{init});
 	if (! gethostbyname($first_host)) {
 		print STDERR "The host $first_host is not resolvable. Please check the name or add it to /etc/hosts or DNS.\n";
@@ -220,7 +224,8 @@ if (defined($opts{add})) {
 
 	zhive_api('--host', $host, 'disable_os_prober');
 
-	zhive_api('--host', $host, qw/systemctl enable --now zhive/);
+	zhive_api('--host', $host, qw/systemctl enable zhive/);
+	zhive_api('--host', $host, qw/systemctl start zhive/);
 
 	system(qw/systemctl reload zhive-apid/);
 
@@ -385,7 +390,12 @@ sub authorize_ssh_key
 	else {
 		my $dirname = $authorized_keys;
 		$dirname =~ s!/[^/]+$!!;
-		mkdir($dirname);
+		if ($user eq 'zhive') {
+			zhive_mkdir($dirname);
+		}
+		else {
+			mkdir($dirname);
+		}
 	}
 
 	if (open(my $fh, '>>', $authorized_keys)) {
@@ -397,9 +407,9 @@ sub authorize_ssh_key
 		return 0;
 	}
 
-	my $gid = getgrnam($user);
-	chmod(0640, $authorized_keys);
-	chown(0, $gid, $authorized_keys);
+	my ($login,$pass,$uid,$gid) = getpwnam($user);
+	chmod(0600, $authorized_keys);
+	chown($uid, $gid, $authorized_keys);
 
 	return 1;
 }

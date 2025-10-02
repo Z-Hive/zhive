@@ -19,6 +19,13 @@
 start()
 {
 	/sbin/modprobe dlm
+	if ! cat /proc/net/protocols | grep -qi sctp; then
+		echo "WARNING: SCTP is not supported, falling back to TCP"
+		if echo $DLM_CONTROLD_OPTS |grep -q protocol; then
+			DLM_CONTROLD_OPTS=$(echo $DLM_CONTROLD_OPTS |sed -E 's/--protocol [A-Za-z]+//')
+		fi
+		DLM_CONTROLD_OPTS="$DLM_CONTROLD_OPTS --protocol tcp"
+	fi
 	exec /usr/sbin/dlm_controld --foreground $DLM_CONTROLD_OPTS
 }
 

@@ -29,7 +29,6 @@ use ZHive::Common;
 use ZHive::Exception;
 
 use File::Copy;
-use File::Path qw(make_path);
 
 ################################################################################
 ### ZHive Internal Methods #####################################################
@@ -286,7 +285,7 @@ sub format
 		}
 
 		$keyfile = ZHive::Config->paths->gpg->key_dir() . "/$uuid.gpg";
-	} while (-f $keyfile);
+	} while (-f $keyfile); # We loop in case $uuid is already in use
 
 	my $user = $opts->{gpg_user};
 	$user //= ZHive::Config->gpg->default_user();
@@ -297,7 +296,7 @@ sub format
 
 	my ($out, $err);
 	popen3([ [ qw(dd if=/dev/urandom bs=1024 count=1) ], [ qw(base64 --wrap=0) ],
-			[ qw(gpg --quiet --batch --encrypt --local-user), $user, '--recipient', $user, '--output', $keyfile ] ],
+			[ qw(gpg --quiet --batch --encrypt --local-user), $user, '--recipient', $user ] ],
 		undef, \$out, \$err);
 	my $rc = $?;
 
@@ -305,6 +304,8 @@ sub format
 		$ll_dev->deactivate() if not $ll_dev_is_active;
 		throw("Failed to generate key for $ll_dev_name: $err");
 	}
+
+	zhive_write($keyfile, $out);
 
 	my $available_options = _get_cryptsetup_opts();
 	my $conf_opts = ZHive::Config->luks()->{config_hash};
@@ -776,14 +777,9 @@ sub _write_conf
 	$ll_dev_name =~ s!^.+/!!g;
 
 	my $conf = ZHive::Config->paths->gpg->config_dir() . "$ll_dev_name.json";
-	if (open(my $fh, '>', $conf)) {
-		print $fh JSON::to_json({ ll_dev => $ll_dev_path }, { pretty => 1 });
-		close($fh);
+	zhive_write($conf, JSON::to_json({ ll_dev => $ll_dev_path }, { pretty => 1 }));
 
-		return 1;
-	}
-
-	return 0;
+	return 1;
 }
 
 sub _is_ll_dev_luks
@@ -872,7 +868,7 @@ sub _snapshot_path
 	my $path = ZHive::Config->paths->snapshots() . 'luks/';
 
 	if (! -d $path) {
-		make_path($path);
+		zhive_mkdir($path);
 	}
 
 	return $path;

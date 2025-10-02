@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::API::Request;
 use ZHive::Common qw/popen popen3 randbytes_base64 option_filter/;
 use ZHive::Config;
@@ -30,7 +32,6 @@ use ZHive::Exception;
 use ZHive::Object::XML;
 use ZHive::Template;
 
-use File::Path qw(make_path);
 use Sys::Hostname;
 use IO::Select;
 use Socket;
@@ -1347,13 +1348,7 @@ sub snapshot
 			ll_devs => $host_devices
 		);
 
-		if (open(my $fh, '>', $snapshot_file)) {
-			print $fh JSON::to_json(\%hash, { pretty => 1, convert_blessed => 1 });
-			close($fh);
-		}
-		else {
-			$self->throw("Failed to write snapshot file");
-		}
+		zhive_write($snapshot_file, JSON::to_json(\%hash, { pretty => 1, convert_blessed => 1 }));
 
 		$ret = ZHive::Device::Disk::DRBD::Snapshot->new(name => $snapshot_name);
 	}
@@ -1617,7 +1612,7 @@ sub _snapshot_path
 	my $path = ZHive::Config->paths->snapshots() . 'drbd/';
 
 	if (! -d $path) {
-		make_path($path);
+		zhive_mkdir($path);
 	}
 
 	return $path;
