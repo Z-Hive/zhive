@@ -595,13 +595,7 @@ sub snapshot
 			ll_dev => $snapshot
 		);
 
-		if (open(my $fh, '>', $snapshot_file)) {
-			print $fh JSON::to_json(\%hash, { pretty => 1, convert_blessed => 1 });
-			close($fh);
-		}
-		else {
-			$self->throw("Failed to write snapshot file");
-		}
+		zhive_write($snapshot_file, JSON::to_json(\%hash, { pretty => 1, convert_blessed => 1 }));
 
 		$ret = ZHive::Device::Disk::DM::LUKS::Snapshot->new(name => $snapshot_name, ll_dev => $snapshot);
 	}
@@ -803,11 +797,8 @@ sub _lukslog
 
 	my $logfile = '/var/lib/zhive/shared/luks/log';
 
-	open(my $fh, '>>', $logfile)
-		or throw("Could not open LUKS logfile");
-
+	my $fh = zhive_open('>>', $logfile);
 	print $fh "$date: $note $name ($uuid)\n";
-
 	close($fh);
 
 	return 1;
