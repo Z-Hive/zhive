@@ -518,6 +518,30 @@ sub check
 		$return = 0;
 	}
 
+
+	#### Check /etc/drbd.d/global_common.conf #
+	my @handlers_to_check = qw(
+		after-resync-target
+		before-resync-source
+		before-resync-target
+		fence-peer
+		initial-split-brain
+		local-io-error
+		pri-lost
+		pri-lost-after-sb
+		pri-on-incon-degr
+		split-brain
+	);
+	my $drbd_handlers = popen("grep -P '^\\s+[a-z-]+ .*DIR=./etc/drbd.d/handlers' /etc/drbd.d/global_common.conf");
+	chomp($drbd_handlers);
+
+	foreach my $handler (@handlers_to_check) {
+		if (! grep(/(\n|^)\s+$handler "DIR='\/etc\/drbd\.d\/handlers\/$handler\.d\/';/, $drbd_handlers)) {
+			print STDERR "Missing or commented DRBD handler $handler\n";
+			$return = 0;
+		}
+	}
+
 	return $return;
 }
 

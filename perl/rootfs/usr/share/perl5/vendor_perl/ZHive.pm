@@ -990,6 +990,9 @@ sub set_gpg_env
 
 sub gpg_is_unlocked
 {
+	if (_gpg_is_keyless()) {
+		return 1;
+	}
 	if (_gpg_agent_is_running()) {
 		my $keyinfo = _gpg_get_keyinfo();
 
@@ -1199,7 +1202,6 @@ sub gpg_unlock
 
 	$gpg_cleanup = 0;
 
-	# TODO: Make this smarter and only cleanup VMs failed due to LUKS issues
 	ZHive->vm_cleanup('@all');
 
 	return 1;
@@ -1214,6 +1216,16 @@ sub _gpg_agent_is_running
 
 	return 0 unless $pid;
 	return kill(0, $pid) ? 1 : 0;
+}
+
+sub _gpg_is_keyless
+{
+	my $keyless = ZHive::Config->gpg->keyless();
+	if (defined($keyless) && ($keyless eq 'true' || $keyless eq 'True' || $keyless == 1)) {
+		return 1;
+	}
+
+	return 0;
 }
 
 sub _get_gpg_pid
@@ -1324,7 +1336,7 @@ sub update_corosync_all
 		# If the host is not online, update authkeys the next time it comes online.
 		if (! $hv->{hv_online}) {
 			# TODO: Should update_authkeys be a JSON to accomodate multiple hosts?
-			ZHive::Pacemaker->pcs(qw/property set/, "update_authkeys=$hostname");
+			ZHive::Pacemaker->pcs(qw/property set/, "update_authkeys=$hostname", "--force");
 			next;
 		}
 
@@ -1747,6 +1759,25 @@ sub vm_assign
 		$self->throw("No VMs found for the given names.");
 	}
 
+	# If the assignment is to be cleared, make sure there is an
+	# assignment to be cleared before getting a cluster lock.
+	if ($opts->{clear}) {
+		my $proceed = 0;
+		foreach my $vm (@vms) {
+			my $assignments = $vm->get_assignments();
+			foreach my $h (keys(%$assignments)) {
+				if ($assignments->{$h}->{$opts->{reason}}) {
+					$proceed = 1;
+					last;
+				}
+			}
+			last if $proceed;
+		}
+
+		return 0 unless $proceed;
+	}
+
+
 	my $cib = ZHive::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
@@ -1842,6 +1873,7 @@ sub vm_snapshot_delete
 
 	return 0 if !@vm_snapshot_names;
 
+	my @exceptions;
 	foreach my $snap_name (@vm_snapshot_names) {
 		my $snap;
 		if (ref($snap_name) eq 'ZHive::VM::Snapshot') {
@@ -1851,7 +1883,17 @@ sub vm_snapshot_delete
 			$snap = ZHive::VM::Snapshot->get_snapshot($snap_name);
 		}
 
-		$snap->delete();
+		try {
+			$snap->delete();
+		};
+		catch {
+			push(@exceptions, $@);
+			undef($@);
+		};
+	}
+
+	if (@exceptions) {
+		$self->throw("One or more snapshot failed to delete.", exception_list => \@exceptions);
 	}
 
 	return 1;

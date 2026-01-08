@@ -24,7 +24,7 @@ use warnings;
 no warnings 'redefine';
 
 use ZHive::API::Request;
-use ZHive::Common qw/popen popen3 randbytes_base64 option_filter/;
+use ZHive::Common qw/popen popen3 randbytes_base64 option_filter zhive_mkdir zhive_write/;
 use ZHive::Config;
 use ZHive::Corosync;
 use ZHive::Date;

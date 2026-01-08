@@ -331,7 +331,8 @@ my $cmds = {
 					if ($opts->{size}) {
 						$pool->resize($opts->{size});
 
-						$new_size = $pool->getsize64() . 'b';
+						my $tdata = $pool->get_data_vol();
+						$new_size = $tdata->getsize64() . 'b';
 						my $chunk_size = $pool->get_chunk_size();
 
 						# This limit may not be true, but it is the value reported by LVM when

@@ -24,6 +24,8 @@ use ZHive::Exception;
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 our $_pid //= $$;
 
 sub _class_vars
@@ -183,7 +185,29 @@ sub create_snap
 {
 	my ($self, $dev_id, $orig_id) = @_;
 
-	return $self->dm_message(0, "create_snap $dev_id $orig_id");
+	my $origin = ZHive::Device::Disk::DM::thin->new(dev_id => $orig_id);
+
+	my $active = $origin->is_active();
+	if ($active) {
+		$origin->dm_suspend();
+	}
+
+	my ($ret, $throw);
+	try {
+		$ret = $self->dm_message(0, "create_snap $dev_id $orig_id");
+	};
+	catch {
+		$throw = $@;
+		undef($@);
+	};
+
+	if ($active) {
+		$origin->dm_resume()
+	}
+
+	$self->throw($throw) if $throw;
+
+	return $ret;
 }
 
 sub delete_thin

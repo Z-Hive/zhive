@@ -24,9 +24,10 @@ use warnings;
 no warnings 'redefine';
 
 use ZHive;
-use ZHive::Config;
 use ZHive::Common;
+use ZHive::Config;
 use ZHive::Exception;
+use ZHive::Lock::DLM;
 
 use File::Copy;
 
@@ -275,6 +276,11 @@ sub format
 		}
 	}
 
+	my $keydir = ZHive::Config->paths->gpg->key_dir();
+	if (! -d $keydir) {
+		zhive_mkdir($keydir);
+	}
+
 	my ($keyfile, $uuid);
 	do {
 		$uuid = popen('uuidgen');
@@ -284,7 +290,7 @@ sub format
 			throw("Failed to generate UUID");
 		}
 
-		$keyfile = ZHive::Config->paths->gpg->key_dir() . "/$uuid.gpg";
+		$keyfile = "$keydir/$uuid.gpg";
 	} while (-f $keyfile); # We loop in case $uuid is already in use
 
 	my $user = $opts->{gpg_user};
@@ -770,7 +776,12 @@ sub _write_conf
 	my $ll_dev_name = $ll_dev_path;
 	$ll_dev_name =~ s!^.+/!!g;
 
-	my $conf = ZHive::Config->paths->gpg->config_dir() . "$ll_dev_name.json";
+	my $config_dir = ZHive::Config->paths->gpg->config_dir();
+	if (! -d $config_dir) {
+		zhive_mkdir($config_dir);
+	}
+
+	my $conf = "$config_dir/$ll_dev_name.json";
 	zhive_write($conf, JSON::to_json({ ll_dev => $ll_dev_path }, { pretty => 1 }));
 
 	return 1;
@@ -797,9 +808,19 @@ sub _lukslog
 
 	my $logfile = '/var/lib/zhive/shared/luks/log';
 
-	my $fh = zhive_open('>>', $logfile);
-	print $fh "$date: $note $name ($uuid)\n";
-	close($fh);
+	# The LUKS log can be written on any hypervisor, so obtain a
+	# cluster lock before proceeding.
+	my $l = ZHive::Lock::DLM->new(name => 'luks_log');
+	$l->lock();
+	try {
+		my $fh = zhive_open('>>', $logfile);
+		print $fh "$date: $note $name ($uuid)\n";
+		close($fh);
+	};
+	catch {
+		$l->unlock();
+		$@->throw();
+	};
 
 	return 1;
 }

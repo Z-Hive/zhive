@@ -602,13 +602,11 @@ sub __migrate_to
 	# can deactivate the disks on the source prior to resuming on the
 	# destination.
 	my $opts = 0;
+	my $ddom;
 	my $has_luks = $vm->has_luks();
 	if ($has_luks) {
 		$opts = Sys::Virt::Domain::MIGRATE_PAUSED;
-	}
 
-	my $ddom;
-	if ($has_luks) {
 		my $virt = Sys::Virt->new(uri => "qemu+ssh://$target_node/system?command=/usr/libexec/zhive-api.virsh");
 		$ddom = $virt->get_domain_by_name($ocf->instance());
 	}

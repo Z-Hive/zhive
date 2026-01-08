@@ -389,8 +389,6 @@ sub list
 
 sub assign
 {
-	require JSON;
-
 	my ($self, %args) = @_;
 
 	if (! $args{host} && ! $args{clear} && ! $args{'clear-all'}) {
@@ -407,10 +405,7 @@ sub assign
 		$self->throw("Reason is invalid, may only contain [a-zA-Z0-9-]: $args{reason}");
 	}
 
-	my $assignments = $cib->resource_attr(type => 'meta', key => 'assignments', resource => $self->get_name());
-	if (defined($assignments)) {
-		$assignments = JSON::from_json($assignments);
-	}
+	my $assignments = $self->get_assignments();
 
 	# Read in the current assignments and merge them into the json assignments,
 	# overriding any json in favor of active assignments.
@@ -448,6 +443,28 @@ sub assign
 	}
 
 	return 1;
+}
+
+sub get_assignments
+{
+	require JSON;
+
+	my ($self, %args) = @_;
+
+	my $assignments;
+
+	if ($args{cib}) {
+		$assignments = $args{cib}->resource_attr(type => 'meta', key => 'assignments', resource => $self->get_name());
+	}
+	else {
+		$assignments = ZHive::Pacemaker->resource_attr(type => 'meta', key => 'assignments', resource => $self->get_name());
+	}
+
+	if ($args{host}) {
+		return JSON::from_json($assignments->{$args{host}});
+	}
+
+	return JSON::from_json($assignments);
 }
 
 sub enable
@@ -2098,6 +2115,11 @@ Clear all assignments for $vm. Defaults is 0
 =back
 
 Returns 1 on success and throws on failure
+
+
+=item my $assignments = $vm->get_assignments();
+
+Returns a hashref of cluster assignments for $vm
 
 
 =item $vm->enable(I<%opts>);

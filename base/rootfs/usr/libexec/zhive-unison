@@ -69,7 +69,12 @@ sub launch_unison
 {
 	my $host = shift;
 
-	my $logfile = ZHive::Config->paths->logs() . "/unison/$host.log";
+	my $logdir = ZHive::Config->paths->logs() . "/unison";
+	if (! -d $logdir) {
+		zhive_mkdir($logdir);
+	}
+
+	my $logfile = "$logdir/$host.log";
 	if (open(my $log, '>>', $logfile)) {
 		close($log);
 	}

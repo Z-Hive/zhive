@@ -16,48 +16,13 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
+use ZHive::Common;
+
 use strict;
 use warnings;
-use IO::Handle;
 
 my $drbd = $ENV{'DRBD_RESOURCE'};
 my $disk = popen('drbdadm', 'sh-ll-dev', $drbd);
 chomp($disk);
 
-my $fh;
-if (-e $disk && open($fh, $disk)) {
-	$fh->sync;
-	close($fh);
-
-	exit 0;
-}
-else {
-	exit 1;
-}
-
-sub popen
-{
-	my @args = @_;
-	my $output = '';
-
-	my $child_pid = open(O, '-|');
-
-	if (!defined $child_pid) {
-		Error("Could not fork: $!(" . join(' ', @args) . ')');
-		return undef;
-	}
-
-	if ($child_pid) {
-		while (<O>) {
-			$output .= $_;
-		}
-		close(O);
-	}
-	else {
-		open STDERR, '>&', STDOUT;
-		close STDIN;
-		exec @args;
-	}
-
-	return $output;
-}
+exec('blockdev', '--flushbufs', $disk);

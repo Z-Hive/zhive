@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::LVM::LV';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Common;
 use ZHive::Lock;
 use ZHive::Exception;
@@ -223,12 +225,23 @@ sub resize_meta
 {
 	my ($self, $size) = @_;
 
+	my $vg_and_pool = $self->{vg}->get_name() . '/' . $self->{name};
+
+	my $pvs = $self->get_meta_pvs();
+	my $pv;
+	if (scalar(keys(%$pvs)) > 1) {
+		print STDERR "Warning: The metadata for $vg_and_pool is on multiple PVs: " . join(',', keys(%$pvs)) . "\n";
+	}
+	else {
+		$pv = (keys(%$pvs))[0];
+	}
+
 	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
 	
 	my $txt;
 
 	$lock->lock();
-	popen3([ 'lvextend', '--poolmetadatasize', $size, $self->{vg}->get_name() . '/' . $self->{name} ],
+	popen3([ 'lvextend', '--poolmetadatasize', $size, $vg_and_pool, defined($pv) ? $pv : () ],
 		undef, \$txt, \$txt);
 	$lock->unlock();
 
@@ -284,6 +297,25 @@ sub get_pool_vol
 	my $self = shift;
 
 	return ZHive::Device::Disk::DM::thinpool->new(path => $self->get_mapper_path() . '-tpool');
+}
+
+sub get_meta_pvs
+{
+	my $self = shift;
+
+	my $meta_vol = $self->get_meta_vol();
+
+	my %h;
+
+	my @devices = ZHive::Device::Disk::LVM::_lvs(qw/--all -o devices/, $meta_vol->get_path());
+	foreach my $device (@devices) {
+		if ($device->{devices} =~ m!^(/.+)\((\d+)\)!) {
+			push(@{ $h{$1} }, $2);
+		}
+		
+	}
+
+	return \%h;
 }
 
 1;
@@ -418,5 +450,11 @@ for $thinpool
 
 Returns the L<ZHive::Device::Disk::DM::thinpool> object of the pool volume
 for $thinpool
+
+
+=item my $pvs = $thinpool->get_meta_pvs();
+
+Returns a hashref of (/path/to/dev -> blocks) for all physical volumes
+the tmeta is contained on
 
 =back

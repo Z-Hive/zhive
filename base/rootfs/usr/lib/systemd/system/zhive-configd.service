@@ -20,7 +20,7 @@ Description=ZHive Libvirt XML Update Announcement Service
 RefuseManualStop=yes
 
 Before=pacemaker.service
-After=zhive-pre-pacemaker.service
+After=zhive-pre-pacemaker.service zhive-dlm.service
 
 [Install]
 WantedBy=multi-user.target
