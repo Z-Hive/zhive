@@ -1,3 +1,4 @@
+14dbd3be rpmbuild zhive-1.7-20
 1f93da77 Various ZHive improvements
 ce0d11d4 Added zhive_write/zhive_open where it was missed in previous commit
 c9711765 Updated everything that writes to /var/lib/zhive to save as zhive:zhive and resolved DLM issue related to SCTP not being available on some kernels.
