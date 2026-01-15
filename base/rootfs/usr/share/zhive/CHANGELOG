@@ -1,3 +1,5 @@
+dbee22e Updated _get_luks() to not fail if a json file is missing to resolve race condition with snapshot deletions
+8ff3452 Updated CHANGELOG
 fc6efb8 Broken changelog
 4f82740 rpmbuild zhive-1.7-21.el9
 daf1783 rpmbuild zhive-perl-1.7-38.el9
