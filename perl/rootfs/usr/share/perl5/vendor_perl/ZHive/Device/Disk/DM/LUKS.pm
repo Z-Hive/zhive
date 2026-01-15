@@ -225,7 +225,13 @@ sub _get_luks
 		my $name = $conf;
 		$name =~ s!\.json$!!;
 
-		push(@luks, $class->new(name => $name));
+		try {
+			my $luks = $class->new(name => $name);
+			push(@luks, $luks);
+		};
+		catch {
+			undef($@);
+		};
 	}
 
 	return @luks;
