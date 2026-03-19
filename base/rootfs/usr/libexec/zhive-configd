@@ -22,6 +22,7 @@ use warnings;
 use ZHive::Config;
 use ZHive::VM;
 use ZHive::Pacemaker::CIB;
+use ZHive::Exception;
 
 use File::Glob;
 
@@ -47,22 +48,18 @@ while (1) {
 	}
 
 	# If we found any, then announce the updates.
-	if (keys %vms_to_update) {
-		my $cib = ZHive::Pacemaker::CIB->new();
-
-		foreach my $vm_name (keys %vms_to_update) {
-			my $vm = eval { ZHive::VM->get_vm_by_name($vm_name) };
-			if (defined($vm)) {
-				print STDERR "Announcing VM configuration update: $vm_name\n";
-				$vm->_update_config_date(cib => $cib);
-			}
-			else {
-				print STDERR "Configuration update detected, but '$vm_name' is not a member of Pacemaker.\n";
-			}
-			delete($vms_to_update{$vm_name});
-		}
-
-		$cib->commit();
+	my $success = 0;
+	my $tries = 0;
+	while ($tries < 5 && ! $success) {
+		$tries += 1;
+		try {
+			run_update(\%vms_to_update);
+			$success = 1;
+		};
+		catch {
+			undef($@);
+			print STDERR "Failed to update, retrying...\n";
+		};
 	}
 
 	sleep 3;
@@ -83,4 +80,32 @@ sub skip_vm_update
 	}
 
 	return 0;
+}
+
+sub run_update
+{
+	my $vms_to_update = shift;
+
+	if (keys %$vms_to_update) {
+		my $cib = ZHive::Pacemaker::CIB->new();
+
+		foreach my $vm_name (keys(%$vms_to_update)) {
+			my $vm = eval { ZHive::VM->get_vm_by_name($vm_name) };
+			if (defined($vm)) {
+				print STDERR "Announcing VM configuration update: $vm_name\n";
+				$vm->_update_config_date(cib => $cib);
+			}
+			else {
+				print STDERR "Configuration update detected, but '$vm_name' is not a member of Pacemaker.\n";
+			}
+		}
+
+		$cib->commit();
+
+		# Delete after commit, in case the commit fails and we need to retry
+		foreach my $vm_name (keys(%$vms_to_update)) {
+			delete($vms_to_update->{$vm_name});
+		}
+
+	}
 }

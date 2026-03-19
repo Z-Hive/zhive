@@ -38,8 +38,6 @@
     <controller type='scsi' index='0' model='virtio-scsi'>
       <driver queues='4'/>
     </controller>
-    <controller type='scsi' index='1'>
-    </controller>
     <controller type='ide' index='0'>
     </controller>
     <controller type='usb' index='0'>
