@@ -828,6 +828,8 @@ sub _lukslog
 		$@->throw();
 	};
 
+	$l->unlock();
+
 	return 1;
 }
 

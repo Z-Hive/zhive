@@ -897,7 +897,7 @@ sub down
 	#   Requested state change failed by peer: Concurrent state changes detected and aborted (-19)
 	#   State change failed: (-10) State change was refused by peer node
 	_drbdadm('down', $self->{name});
-	system('udevadm', 'settle');
+	system(qw!udevadm settle --timeout=10!);
 
 	return 1;
 }
@@ -951,7 +951,7 @@ sub secondary
 {
 	my $self = shift;
 
-	system('udevadm', 'settle');
+	system(qw!udevadm settle --timeout=10!);
 	_drbdadm('secondary', $self->{name});
 	return 1;
 }

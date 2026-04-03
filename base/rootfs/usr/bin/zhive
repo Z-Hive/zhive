@@ -458,6 +458,8 @@ sub check
 			$return = 0;
 		}
 	}
+
+
 	#### Check global_filter #############
 	else {
 		my $global_filter = popen("grep -P '^[^#]*global_filter' /etc/lvm/lvm.conf");
@@ -532,6 +534,7 @@ sub check
 		pri-on-incon-degr
 		split-brain
 	);
+
 	my $drbd_handlers = popen("grep -P '^\\s+[a-z-]+ .*DIR=./etc/drbd.d/handlers' /etc/drbd.d/global_common.conf");
 	chomp($drbd_handlers);
 
@@ -539,6 +542,25 @@ sub check
 		if (! grep(/(\n|^)\s+$handler "DIR='\/etc\/drbd\.d\/handlers\/$handler\.d\/';/, $drbd_handlers)) {
 			print STDERR "Missing or commented DRBD handler $handler\n";
 			$return = 0;
+		}
+	}
+
+
+	#### Check bridge STP ################
+	my @stp_files = glob('/sys/class/net/*/bridge/stp_state');
+	foreach my $stp_file (@stp_files) {
+		if (open(my $fh, '<', $stp_file)) {
+			my $state = <$fh>;
+			close($fh);
+			chomp($state);
+
+			if ($state eq '1') {
+				my $bridge = $stp_file;
+				$bridge =~ s!^/sys/class/net/!!;
+				$bridge =~ s!/bridge/stp_state$!!;
+				print STDERR "WARNING: STP is enabled on bridge '$bridge'. STP causes delays during VM migration and is not recommended.\n";
+				$return = 0;
+			}
 		}
 	}
 

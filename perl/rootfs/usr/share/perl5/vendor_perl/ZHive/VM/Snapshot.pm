@@ -21,6 +21,8 @@ use parent 'ZHive::VM';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive;
 use ZHive::Common;
 use ZHive::Config;

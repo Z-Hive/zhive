@@ -20,6 +20,8 @@ package ZHive::Object;
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Exception;
 
 use overload

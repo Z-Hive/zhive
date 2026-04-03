@@ -544,6 +544,14 @@ sub __migrate_to
 {
 	my $target_node = shift;
 
+	# Verify all drives use cache='none' before migrating
+	my @bad_cache = $vm->check_disk_cache_mode(expected => 'none');
+	if (@bad_cache) {
+		$ocf->exit_reason("Disk(s) " . join(', ', @bad_cache) .
+			" do not have cache='none'. Migration aborted.");
+		return OCF::ERR_GENERIC;
+	}
+
 	$ocf->log(OCF::INFO, "Starting live migration to $target_node.");
 
 	my @needs_import;

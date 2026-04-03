@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::DM::thinpool';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use POSIX;
 
 use ZHive::Config;
@@ -596,7 +598,7 @@ sub activate
 
 	# Udev handles symlinking to /dev/zvm, so call udevadm settle to
 	# be sure it's available.
-	system(qw/udevadm settle/);
+	system('udevadm', 'settle', '--timeout=10', '--exit-if-exists=' . $self->get_path());
 
 	return 1;
 }

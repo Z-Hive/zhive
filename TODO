@@ -1,3 +1,5 @@
+TODO: make sure /etc/zhive and /var/lib/zhive are symlinks to git
+
 Release:
 	* Documentation:
 		* Add missing documentation:

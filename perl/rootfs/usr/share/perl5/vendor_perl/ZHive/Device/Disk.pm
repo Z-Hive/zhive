@@ -21,6 +21,8 @@ use parent 'ZHive::Device';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Common qw(popen popen3);
 use ZHive::Exception;
 use ZHive::Date;
@@ -657,7 +659,7 @@ sub resize_part
 		}
 	}
 
-	system(qw!udevadm settle!);
+	system(qw!udevadm settle --timeout=10!);
 
 	popen3([ "parted", $path, qw!--script unit MiB resizepart!, $num, $offset ],
 		undef, \$out, \$err);

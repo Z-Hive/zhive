@@ -21,6 +21,8 @@ use parent 'ZHive::Object::XML';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive;
 use ZHive::Config;
 use ZHive::Common;
@@ -1604,6 +1606,46 @@ sub get_disk_paths
 	return @paths;
 }
 
+## check_disk_cache_mode
+## Returns a list of disk target devices whose driver cache is not
+## set to the expected value.
+sub check_disk_cache_mode
+{
+	my ($self, %opts) = @_;
+
+	my $expected = $opts{expected};
+	if (! defined($expected)) {
+		$self->throw("check_disk_cache_mode requires 'expected' parameter.");
+	}
+
+	my @failures;
+	my @twigs = $self->get_twig()->first_child('devices')->children('disk');
+	foreach my $twig (@twigs) {
+
+		# Skip CD-ROM devices
+		my $device_attr = $twig->att('device');
+		if (defined($device_attr) && $device_attr eq 'cdrom') {
+			next;
+		}
+
+		my $target = $twig->first_child('target');
+		my $dev = defined($target) ? $target->att('dev') : 'unknown';
+
+		my $driver = $twig->first_child('driver');
+		if (! defined($driver)) {
+			push(@failures, $dev);
+			next;
+		}
+
+		my $cache = $driver->att('cache');
+		if (! defined($cache) || $cache ne $expected) {
+			push(@failures, $dev);
+		}
+	}
+
+	return @failures;
+}
+
 sub has_luks
 {
 	my $self = shift;
@@ -2684,5 +2726,23 @@ return C<sdb>.
 =item my @paths = $vm->get_disk_paths();
 
 Returns a list of the disk paths attached to $vm.
+
+
+=item my @failures = $vm->check_disk_cache_mode(I<%opts>);
+
+Returns a list of disk target device names (e.g. C<vda>, C<sdb>) whose
+driver cache mode does not match the expected value. CD-ROM devices are
+excluded from the check. Disks without a C<< <driver> >> element are
+included in the returned list.
+
+Options:
+
+=over 4
+
+=item B<expected> I<$cache_mode>
+
+The expected cache mode (e.g. C<none>). Required.
+
+=back
 
 =back

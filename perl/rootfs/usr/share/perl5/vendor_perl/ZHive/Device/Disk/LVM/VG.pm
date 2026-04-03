@@ -21,6 +21,8 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Common;
 use ZHive::Exception;
 use ZHive::Lock;

@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Exception;
 
 

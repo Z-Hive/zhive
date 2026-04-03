@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::DM::thin';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use DBI;
 
 use ZHive::Config;
@@ -203,7 +205,7 @@ sub activate
 
 	# Udev handles symlinking to /dev/zvm, so call udevadm settle to
 	# be sure it's available.
-	system(qw/udevadm settle/);
+	system('udevadm', 'settle', '--timeout=10', '--exit-if-exists=' . $self->get_path());
 
 	if (! $opts{skip_update}) {
 		my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -369,7 +371,7 @@ sub revert
 
 	$self->deactivate();
 
-	system(qw/udevadm settle/);
+	system(qw/udevadm settle --timeout=10/);
 
 	$self->rename(date => $backup_date, tag => $backup_tag);
 
