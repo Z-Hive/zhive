@@ -451,6 +451,28 @@ sub list
 			next;
 		}
 
+		# Resolve pool names to ll_dev paths and filter DRBDs
+		# whose lower level device is a member of the pool.
+		if ($filter eq 'pool') {
+			my $z = ZHive->new();
+			my @pools = $z->get_pools({ quiet => 1 }, name => $filters{$filter});
+			my @vol_paths;
+			foreach my $pool (@pools) {
+				push(@vol_paths, map { $_->get_path() }
+					$pool->lv_list(pool => [$pool->get_name()]));
+			}
+
+			$h->{ll_dev} = {
+				input => [ map { $drbd->{$_}->{ll_dev} } keys(%$drbd) ],
+				filter => \@vol_paths,
+				groupdir => "$base_groupdir/ll_dev",
+				noun => 'll_dev',
+				%$opts,
+				quiet => 1
+			};
+			next;
+		}
+
 		if (! $valid_filters->{$filter} ) {
 			throw("Invalid filter $filter");
 		}
@@ -606,12 +628,16 @@ sub reconnect
 
 	my $z = ZHive->new();
 
+	my @pool_filter;
+	@pool_filter = (pool => $opts->{pool}) if $opts->{pool};
+
 	$drbds{outdated} = {
 		map { $_->{name} => $_ } ZHive::Device::Disk::DRBD->list(
 			{ quiet => 1 },
 			name	=> \@args,
 			cstate	=> ['^/connect/'],
-			disk	=> ['Outdated']
+			disk	=> ['Outdated'],
+			@pool_filter
 		)
 	};
 	$drbds{other} = {
@@ -619,7 +645,8 @@ sub reconnect
 			{ quiet => 1 },
 			name	=> \@args,
 			cstate	=> ['^/connect/'],
-			disk	=> ['^Outdated']
+			disk	=> ['^Outdated'],
+			@pool_filter
 		)
 	};
 
@@ -1725,6 +1752,12 @@ ZHive::Config->limits->drbd_reconnect->timeout()
 How long to wait before trying an up command. Defaults to
 ZHive::Config->limits->drbd_reconnect->up_timeout()
 
+=item B<pool> I<arrayref>
+
+Filter DRBDs by pool. Accepts the same format as the B<name> filter
+(names, /regex/, @groups, ^negation). Resolved to lower level device
+paths via pool membership.
+
 =back
 
 
@@ -1780,6 +1813,12 @@ Filters DRBDs based on the array of names. Supports groups
 =item B<ll_dev> => [ I<$ll_dev1>[, I<$ll_dev2>, ...] ]
 
 Filters DRBDs based on the array of lower level devices
+
+=item B<pool> => [ I<$pool1>[, I<$pool2>, ...] ]
+
+Filters DRBDs by pool membership. Resolves pool names to their member
+volume paths and matches against lower level devices. Supports names,
+/regex/, @groups, and ^negation.
 
 =item B<role> => [ I<$role1>[, I<$role2>, ...] ]
 

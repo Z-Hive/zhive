@@ -1012,9 +1012,14 @@ my $cmds = {
 				"max-tries|m=i"		=> \$opts->{max_tries},
 				"up-timeout|u=i"	=> \$opts->{up_timeout},
 				"timeout|t=i"		=> \$opts->{timeout},
+				"pool|P=s"			=> \@{ $filter_opts->{pool} },
 			},
 			sub => sub {
 				my @args = @_;
+
+				if ($filter_opts->{pool} && @{ $filter_opts->{pool} }) {
+					$opts->{pool} = $filter_opts->{pool};
+				}
 
 				return ZHive::Device::Disk::DRBD->reconnect($opts, @args);
 			}
@@ -1035,6 +1040,7 @@ my $cmds = {
 				"peer-dstate=s" => \@{ $filter_opts->{pdsk} },
 				"cstate=s"      => \@{ $filter_opts->{cstate} },
 				"ll-dev=s"      => \@{ $filter_opts->{ll_dev} },
+				"pool|P=s"      => \@{ $filter_opts->{pool} },
 				"primary"       => sub { push(@{ $filter_opts->{role} }, 'Primary') },
 				"secondary"     => sub { push(@{ $filter_opts->{role} }, 'Secondary') },
 			},
@@ -2381,6 +2387,7 @@ group containing everything. You can negate an argument by prepending
                          volume. (default: 900)
   --timeout|-t    [num]  How long (in seconds) to wait for the peer to connect
                          before giving up (default: 30)
+  --pool|-P      <pool>  Filter DRBDs by pool (name|/regex/|@group).
 
   --help|-h              Print this help menu.
   --debug|-D             Add additional debugging information for errors.
@@ -2420,6 +2427,7 @@ the name or group. All groups are defined here:
   --primary               Locally primary
   --secondary             Locally secondary
   --ll-dev      <ll-dev>  Local lower level device
+  --pool|-P     <pool>    Filter by pool (name|/regex/|@group)
 
   --json                  Outputs as JSON
   --quiet|-q              Omits output
