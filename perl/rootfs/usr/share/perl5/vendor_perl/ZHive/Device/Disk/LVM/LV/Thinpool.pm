@@ -256,7 +256,7 @@ sub thindump
 {
 	# ZHive::Device::Disk::LVM::LV needs to be the parent class, but
 	# we also need to call thindump classfully for it to work properly
-	return ZHive::Device::Disk::DM::thinpool::thindump(@_);
+	return ZHive::Device::Disk::DM::Thinpool::thindump(@_);
 }
 
 sub get_lv_by_name
@@ -296,7 +296,7 @@ sub get_pool_vol
 {
 	my $self = shift;
 
-	return ZHive::Device::Disk::DM::thinpool->new(path => $self->get_mapper_path() . '-tpool');
+	return ZHive::Device::Disk::DM::Thinpool->new(path => $self->get_mapper_path() . '-tpool');
 }
 
 sub get_meta_pvs
@@ -420,7 +420,7 @@ Resize the metadata of $thinpool. Format for $size is [+]I<size>[m|UNIT]
 
 Dumps the metadata of the thin volumes in $thinpool
 
-See thindump() in L<ZHive::Device::Disk::DM::thinpool> for options
+See thindump() in L<ZHive::Device::Disk::DM::Thinpool> for options
 
 
 =item my $thin = $thinpool->get_lv_by_name($name);
@@ -448,7 +448,7 @@ for $thinpool
 
 =item my $poolvol = $thinpool->get_pool_vol();
 
-Returns the L<ZHive::Device::Disk::DM::thinpool> object of the pool volume
+Returns the L<ZHive::Device::Disk::DM::Thinpool> object of the pool volume
 for $thinpool
 
 

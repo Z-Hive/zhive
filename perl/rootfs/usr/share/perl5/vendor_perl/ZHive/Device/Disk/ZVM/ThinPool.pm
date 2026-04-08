@@ -16,7 +16,7 @@
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 package ZHive::Device::Disk::ZVM::ThinPool;
-use parent 'ZHive::Device::Disk::DM::thinpool';
+use parent 'ZHive::Device::Disk::DM::Thinpool';
 
 use strict;
 use warnings;
@@ -181,7 +181,7 @@ sub create
 	$zvm->begin($args{name});
 
 	if ($zvm->insert_device(\%device)) {
-		my $thinp = ZHive::Device::Disk::DM::thinpool->new(
+		my $thinp = ZHive::Device::Disk::DM::Thinpool->new(
 			name => 'zvm-' . $args{name},
 			meta_vol => $args{meta_vol},
 			data_vol => $args{data_vol},
@@ -681,7 +681,7 @@ ZHive::Device::Disk::ZVM::ThinPool - Manage device mapper thinpool objects.
 
 =head2 Parent
 
-L<ZHive::Device::Disk::DM::thinpool>
+L<ZHive::Device::Disk::DM::Thinpool>
 
 
 =head2 Methods
@@ -914,4 +914,4 @@ Deactivates all L<ZHive::Device::Disk::ZVM::Thin> in $pool and then
 deletes $pool. Fails if any L<ZHive::Device::Disk::ZVM::Thin> objects
 are in use.
 
-See L<ZHive::Device::Disk::DM::thinpool> for more available methods
+See L<ZHive::Device::Disk::DM::Thinpool> for more available methods

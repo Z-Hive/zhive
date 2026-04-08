@@ -16,7 +16,7 @@
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 package ZHive::Device::Disk::ZVM::Thin;
-use parent 'ZHive::Device::Disk::DM::thin';
+use parent 'ZHive::Device::Disk::DM::Thin';
 
 use strict;
 use warnings;
@@ -538,7 +538,7 @@ ZHive::Device::Disk::ZVM::Thin - Manage device mapper thin objects.
 
 =head2 Parent
 
-L<ZHive::Device::Disk::DM::thin>
+L<ZHive::Device::Disk::DM::Thin>
 
 
 =head2 Methods
@@ -735,4 +735,4 @@ $self->get_name());
 
 =back
 
-See L<ZHive::Device::Disk::DM::thin> for more available methods
+See L<ZHive::Device::Disk::DM::Thin> for more available methods
