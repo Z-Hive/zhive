@@ -2014,6 +2014,10 @@ sub vm_add_from_snapshot
 	}
 
 	my @interfaces = $snap->find_devices('interface');
+	foreach my $iface (@interfaces) {
+		$iface->delete_mac();
+	}
+
 	my @snap_disks = $snap->get_disks();
 
 	my @new_drbds = $self->_vm_clone_disks_from_snapshot(snapshot => $snap, new_name => $new_name);
