@@ -23,7 +23,7 @@
 
 package OCF;
 
-use Switch;
+use Sys::Syslog qw(:standard :macros);
 
 use strict;
 use warnings;
@@ -54,7 +54,12 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	return bless(\%args, $class);
+	my $self = bless(\%args, $class);
+
+	my $tag = $args{meta}->{agent} . "(" . $self->instance() . ")";
+	openlog($tag, "ndelay,pid", "daemon");
+
+	return $self;
 }
 
 sub reskey
@@ -83,21 +88,21 @@ sub log
 		return 1;
 	}
 
-	my $loglevel;
-	switch ($prio) {
-		case INFO	{ $loglevel = 'info' }
-		case ERR	{ $loglevel = 'err' }
-		case WARN	{ $loglevel = 'warning' }
-		case CRIT	{ $loglevel = 'critical' }
-		case DEBUG	{ $loglevel = 'info' }
-		else		{ $self->log(ERR, "Unsupported priority level $prio.") }
+	my %loglevel = (
+		INFO()	=> LOG_INFO,
+		ERR()	=> LOG_ERR,
+		WARN()	=> LOG_WARNING,
+		CRIT()	=> LOG_CRIT,
+		DEBUG()	=> LOG_INFO,
+	);
+
+	if (! defined($loglevel{$prio})) {
+		$self->log(ERR, "Unsupported priority level $prio.");
+		return 1;
 	}
 
-	my $tag = $self->{meta}->{agent} . "(" . $self->instance() . ")[$$]";
-	my $priority = "daemon.$loglevel";
 	foreach my $line (@lines) {
-		system('logger', '-t', "$tag", '-p', "$priority",
-			"$prio: $line");
+		syslog($loglevel{$prio}, "%s", "$prio: $line");
 	}
 
 	return 1;
@@ -121,9 +126,8 @@ sub is_true
 
 	return $ret unless $var;
 
-	switch ($var) {
-		case /^(yes|true|1|ja|on)$/i { $ret = 1 }
-		else { $ret = 0 }
+	if ($var =~ /^(yes|true|1|ja|on)$/i) {
+		$ret = 1;
 	}
 
 	return $ret;
@@ -200,7 +204,6 @@ use ZHive::Lock::DLM::Semaphore;
 use ZHive::Pacemaker;
 
 use POSIX;
-use Switch;
 use Sys::Hostname;
 use Sys::Virt;
 
@@ -336,20 +339,23 @@ if (! $vm->is_defined()) {
 
 my @drbds = $vm->get_drbd_disks();
 
-my ($sub, $exit);
-switch ($action) {
-	case 'start'		{ $sub = \&start }
-	case 'stop'			{ $sub = \&stop }
-	case 'migrate_to'	{ $sub = \&migrate_to }
-	case 'migrate_from'	{ $sub = \&migrate_from }
-	case 'validate-all'	{ $sub = \&validate_all }
-	case 'status'		{ $sub = \&status }
-	case 'monitor'		{ $sub = \&monitor }
-	else {
-		print "usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}\n";
-		exit OCF::ERR_ARGS;
-	}
+my %actions = (
+	start          => \&start,
+	stop           => \&stop,
+	migrate_to     => \&migrate_to,
+	migrate_from   => \&migrate_from,
+	'validate-all' => \&validate_all,
+	status         => \&status,
+	monitor        => \&monitor,
+);
+
+if (! exists $actions{$action}) {
+	print "usage: $0 {start|stop|status|monitor|migrate_to|migrate_from|meta-data|validate-all}\n";
+	exit OCF::ERR_ARGS;
 }
+
+my ($sub, $exit);
+$sub = $actions{$action};
 
 try {
 	$exit = $sub->();
