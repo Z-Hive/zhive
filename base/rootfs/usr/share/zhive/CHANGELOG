@@ -1,3 +1,4 @@
+e8b3e9c rpmbuild zhive-1.7-22
 534e671 Updated create-rpm
 7309c40 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 fc06724 Updated TODO and several other updates and bug fixes
