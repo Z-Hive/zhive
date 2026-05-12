@@ -21,6 +21,8 @@ use parent 'ZHive::VM';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive;
 use ZHive::Common;
 use ZHive::Config;
@@ -216,26 +218,29 @@ sub list
 		}
 	}
 
-	# Hash by name so that exclude_newest can be run for each VM independently
+	# Build Snapshot objects grouped by name in a single pass
 	my %snapshots;
-	foreach my $h (@snapshot_hashes) {
-		push(@{ $snapshots{$h->{name}} },
-			ZHive::VM::Snapshot->new(date => $h->{date}, tag => $h->{tag}, name => $h->{name}));
+	foreach my $snap_h (@snapshot_hashes) {
+		push(@{ $snapshots{$snap_h->{name}} },
+			ZHive::VM::Snapshot->new(
+				date => $snap_h->{date},
+				tag  => $snap_h->{tag},
+				name => $snap_h->{name}
+			));
 	}
 
-	# If $exclude_newest, sort the snapshots for each VM and remove the latest $exclude_newest
-	# snapshots
+	# Apply tag+name filters first so exclude_newest operates only on
+	# the filtered tag, not across all tags combined; keyed by snapshot
+	# name via overloaded stringification
+	my %filtered = map { $_ => 1 }
+		option_filter($h, map { @{ $snapshots{$_} } } keys(%snapshots));
+
 	my @ret;
 	foreach my $snap_name (keys(%snapshots)) {
-		my $temp_exclude = $exclude_newest;
-		@{ $snapshots{$snap_name} } = sort(@{ $snapshots{$snap_name} });
-		while (defined($temp_exclude) && $temp_exclude--) {
-			pop(@{ $snapshots{$snap_name} });
-		}
-		push(@ret, @{ $snapshots{$snap_name} });
+		my @group = sort(grep { $filtered{$_} } @{ $snapshots{$snap_name} });
+		splice(@group, @group >= $exclude_newest ? -$exclude_newest : 0) if $exclude_newest;
+		push(@ret, @group);
 	}
-
-	@ret = option_filter($h, @ret);
 
 	if ($get_orphans) {
 		my @lvs = ZHive->lv_list(name => ['@all']);

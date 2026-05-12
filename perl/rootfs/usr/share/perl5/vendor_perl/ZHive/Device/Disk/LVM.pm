@@ -20,6 +20,8 @@ package ZHive::Device::Disk::LVM;
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Common qw/popen3/;
 use ZHive::Exception;
 use ZHive::Lock;

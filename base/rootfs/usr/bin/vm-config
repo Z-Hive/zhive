@@ -165,7 +165,7 @@ sub show_boot_order
 		else {
 			print "  Boot device $index:\n";
 		}
-		foreach my $key (keys %$device) {
+		foreach my $key (sort keys %$device) {
 			print "\t$key=$device->{$key}\n";
 		}
 		$index++;

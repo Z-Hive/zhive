@@ -21,6 +21,8 @@ use parent 'ZHive::Object';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 # Exceptions are never equal and they are always not equal to anything
 # else. These objects are always unique.
 use overload

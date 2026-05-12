@@ -116,6 +116,10 @@ sub locate
 
 	chomp($loc) if defined($loc);
 
+	# crm_resource --locate may report multiple nodes for a failed resource,
+	# which is unreliable; return undef to indicate an unknown location.
+	return undef if defined($loc) && $loc =~ /\n/;
+
 	return $loc;
 }
 

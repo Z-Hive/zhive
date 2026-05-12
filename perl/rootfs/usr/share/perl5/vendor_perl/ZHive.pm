@@ -1720,7 +1720,13 @@ sub vm_migrate
 
 		my %waitfor_vms = %vms;
 		while (keys(%waitfor_vms)) {
-			my $event = $events->waitfor(alert_rsc => \%waitfor_vms, alert_task => '(migrate_(to|from)|stop)');
+			my $event = $events->waitfor({timeout => 5}, alert_rsc => \%waitfor_vms, alert_task => '(migrate_(to|from)|stop)');
+
+			# Timeout: re-check status in outer loop
+			if (!defined($event)) {
+				last;
+			}
+
 			my $rsc = $event->{alert_rsc};
 			if ($rsc) {
 				delete($waitfor_vms{$rsc});
@@ -2008,6 +2014,10 @@ sub vm_add_from_snapshot
 	}
 
 	my @interfaces = $snap->find_devices('interface');
+	foreach my $iface (@interfaces) {
+		$iface->delete_mac();
+	}
+
 	my @snap_disks = $snap->get_disks();
 
 	my @new_drbds = $self->_vm_clone_disks_from_snapshot(snapshot => $snap, new_name => $new_name);
@@ -3075,11 +3085,6 @@ Options:
 =item B<local_only> I<1>|I<0>
 
 Only revert the DRBD(s) locally. Default is 0.
-
-=item B<rsync_peer> I<1>|I<0>
-
-Resync the peer after reversion. This is useful when you are only
-reverting locally but need the DRBD(s) to be resynced. Default is 0.
 
 =item B<date> I<date>
 

@@ -21,6 +21,8 @@ use parent 'ZHive::Object::XML';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Exception;
 use ZHive::Template;
 use ZHive::Device::Disk;

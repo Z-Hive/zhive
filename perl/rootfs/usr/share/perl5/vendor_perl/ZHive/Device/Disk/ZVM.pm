@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::DM';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use DBI;
 
 use ZHive::Config;

@@ -16,10 +16,12 @@
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
 package ZHive::Device::Disk::ZVM::Thin;
-use parent 'ZHive::Device::Disk::DM::thin';
+use parent 'ZHive::Device::Disk::DM::Thin';
 
 use strict;
 use warnings;
+
+no warnings 'redefine';
 
 use DBI;
 
@@ -203,7 +205,7 @@ sub activate
 
 	# Udev handles symlinking to /dev/zvm, so call udevadm settle to
 	# be sure it's available.
-	system(qw/udevadm settle/);
+	system('udevadm', 'settle', '--timeout=10', '--exit-if-exists=' . $self->get_path());
 
 	if (! $opts{skip_update}) {
 		my $zvm = ZHive::Device::Disk::ZVM->new();
@@ -369,7 +371,7 @@ sub revert
 
 	$self->deactivate();
 
-	system(qw/udevadm settle/);
+	system(qw/udevadm settle --timeout=10/);
 
 	$self->rename(date => $backup_date, tag => $backup_tag);
 
@@ -536,7 +538,7 @@ ZHive::Device::Disk::ZVM::Thin - Manage device mapper thin objects.
 
 =head2 Parent
 
-L<ZHive::Device::Disk::DM::thin>
+L<ZHive::Device::Disk::DM::Thin>
 
 
 =head2 Methods
@@ -733,4 +735,4 @@ $self->get_name());
 
 =back
 
-See L<ZHive::Device::Disk::DM::thin> for more available methods
+See L<ZHive::Device::Disk::DM::Thin> for more available methods

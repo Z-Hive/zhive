@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Common qw/popen popen3/;
 use ZHive::Exception;
 
@@ -40,8 +42,8 @@ sub detect_class
 	return undef if ! @table;
 
 	my $type = $table[0]->[2];
-	return 'ZHive::Device::Disk::DM::thin' if ($type eq 'thin');
-	return 'ZHive::Device::Disk::DM::thinpool' if ($type eq 'thin-pool');
+	return 'ZHive::Device::Disk::DM::Thin' if ($type eq 'thin');
+	return 'ZHive::Device::Disk::DM::Thinpool' if ($type eq 'thin-pool');
 
 	$class->throw("DM $type not yet supported.");
 }

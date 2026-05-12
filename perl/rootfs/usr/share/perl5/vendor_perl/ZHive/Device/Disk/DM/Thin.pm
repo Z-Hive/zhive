@@ -15,11 +15,13 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::thin;
+package ZHive::Device::Disk::DM::Thin;
 use parent 'ZHive::Device::Disk::DM';
 
 use strict;
 use warnings;
+
+no warnings 'redefine';
 
 sub _class_vars
 {
@@ -149,14 +151,14 @@ __END__
 
 =head1 NAME
 
-ZHive::Device::Disk::DM::thin - Manage DM thin
+ZHive::Device::Disk::DM::Thin - Manage DM thin
 
 
 =head1 SYNOPSIS
 
-    use ZHive::Device::Disk::DM::thin;
+    use ZHive::Device::Disk::DM::Thin;
 
-    $thin = ZHive::Device::Disk::DM::thin->new(name => I<$name>);
+    $thin = ZHive::Device::Disk::DM::Thin->new(name => I<$name>);
     $thin->activate();
 
 
@@ -191,7 +193,7 @@ Resize $thin
 
 =item my $pool = $thin->get_pool();
 
-Returns the pool as a L<ZHive::Device::Disk::DM::thinpool> object
+Returns the pool as a L<ZHive::Device::Disk::DM::Thinpool> object
 
 
 =item my $dev_id = $thin->get_dev_id();

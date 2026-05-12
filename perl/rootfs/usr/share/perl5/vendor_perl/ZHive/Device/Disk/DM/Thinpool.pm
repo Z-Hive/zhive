@@ -280,24 +280,6 @@ sub thindump
 		$self->throw("$data_path does not exist. Is $self->{name} active?");
 	}
 
-	if ($pool_vol->held_metadata()) {
-		try {
-			$pool_vol->release_metadata_snap();
-		};
-		catch {
-			my $e = $@;
-			$e->throw();
-		};
-	}
-
-	try {
-		$pool_vol->reserve_metadata_snap();
-	};
-	catch {
-		my $e = $@;
-		$e->throw();
-	};
-
 	my $tmeta_tmp;
 	my $dump_path = $meta_vol->get_mapper_path() . "-thindump";
 	if (-e $dump_path) {
@@ -311,6 +293,24 @@ sub thindump
 
 	my @vols = $self->lv_list({ include_ids => 1 }, %args);
 	foreach my $vol (sort { $b->{dev_id} <=> $a->{dev_id} } @vols) {
+		if ($pool_vol->held_metadata()) {
+			try {
+				$pool_vol->release_metadata_snap();
+			};
+			catch {
+				my $e = $@;
+				$e->throw();
+			};
+		}
+
+		try {
+			$pool_vol->reserve_metadata_snap();
+		};
+		catch {
+			my $e = $@;
+			$e->throw();
+		};
+
 		my $gz_file = "$thinmeta_dir/" . $vol->get_name() . ".gz";
 
 		if (! -e $gz_file) {

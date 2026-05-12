@@ -21,6 +21,8 @@ use parent 'ZHive::Device::Disk::LVM::LV';
 use strict;
 use warnings;
 
+no warnings 'redefine';
+
 use ZHive::Common;
 use ZHive::Lock;
 use ZHive::Device::Disk;

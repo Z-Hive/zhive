@@ -1,3 +1,22 @@
+Potentially useful place for VM metadata:
+		More interesting places to hide system metadata that shows up in dmidecode:
+
+	  <sysinfo type='smbios'>
+		<bios>
+		  <entry name='vendor'>ZHive</entry>
+		</bios>
+		<system>
+		  <entry name='manufacturer'>www.zhive.org</entry>
+		  <entry name='product'>ZHive</entry>
+		  <entry name='serial'>1234567</entry>
+		  <entry name='family'>KVM</entry>
+		</system>
+	  </sysinfo>
+
+
+	07/20/2023 12:34 (America/Los_Angeles) - "Eric Wheeler" wrote:
+	FYI in case its useful: https://libvirt.org/formatdomain.html#general-metadata
+
 Release:
 	* Documentation:
 		* Add missing documentation:

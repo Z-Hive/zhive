@@ -66,7 +66,7 @@ pre_start()
 				continue
 			fi
 
-			udevadm settle
+			udevadm settle --timeout=10
 
 			# Outdate local volumes for each remote that is primary
 			for i in $(zhive-api --host "$host" drbd-list --role Primary @all); do
@@ -184,6 +184,12 @@ stop()
 		echo "System is shutting down, downing all DRBDs"
 		drbdadm down all
 		drbdadm sh-ll-dev all | xargs blockdev --flushbufs
+
+		perl -MZHive::Device::Disk::LVM::LV::Thinpool -e '
+			for my $pool (ZHive::Device::Disk::LVM::LV::Thinpool->list()) {
+				$pool->release_metadata_snap() if $pool->held_metadata();
+			}
+		'
 	fi
 }
 
