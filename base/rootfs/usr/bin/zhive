@@ -564,6 +564,43 @@ sub check
 		}
 	}
 
+
+	#### Check zhive.service enabled and started ####
+	my $zhive_enabled = popen("systemctl is-enabled zhive.service 2>&1");
+	chomp($zhive_enabled);
+	if ($zhive_enabled ne 'enabled') {
+		print STDERR "WARNING: zhive.service is not enabled (state: $zhive_enabled). Run: systemctl enable zhive.service\n";
+		$return = 0;
+	}
+
+	my $zhive_active = popen("systemctl is-active zhive.service 2>&1");
+	chomp($zhive_active);
+	if ($zhive_active ne 'active') {
+		print STDERR "WARNING: zhive.service is not running (state: $zhive_active). Run: systemctl start zhive.service\n";
+		$return = 0;
+	}
+
+
+	#### Check dependent services are active ####
+	my @dependent_services = qw(
+		corosync.service
+		pacemaker.service
+		zhive-pre-pacemaker.service
+		zhive-dlm.service
+		zhive-apid.service
+		zhive-configd.service
+		zhive-pcs-alertd.service
+	);
+
+	foreach my $svc (@dependent_services) {
+		my $svc_active = popen("systemctl is-active $svc 2>&1");
+		chomp($svc_active);
+		if ($svc_active ne 'active') {
+			print STDERR "WARNING: $svc is not running (state: $svc_active).\n";
+			$return = 0;
+		}
+	}
+
 	return $return;
 }
 

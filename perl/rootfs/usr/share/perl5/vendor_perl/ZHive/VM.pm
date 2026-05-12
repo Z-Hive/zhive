@@ -605,6 +605,15 @@ sub is_active
 {
 	my $self = shift;
 
+	my $location = $self->locate();
+	if (defined($location) && $location ne hostname()) {
+		my $req = ZHive::API::Request->new(host => $location);
+		my $r_vm = $req->add($self);
+		my $result = $r_vm->is_active();
+		async_send_requests($req);
+		return $req->result($result);
+	}
+
 	return ($self->state() =~ /RUNNING|BLOCKED|PAUSED|SUSPENDED/);
 }
 
@@ -1805,7 +1814,7 @@ sub libvirt_get_xml
 
 	my $xml;
 	try {
-		$xml = $dom->get_xml_description(Sys::Virt::Domain::XML_INACTIVE);
+		$xml = $dom->get_xml_description();
 	};
 	catch {
 		$self->throw("Unable to get XML description for $self->{name}");
