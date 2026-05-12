@@ -1,3 +1,14 @@
+534e671 Updated create-rpm
+7309c40 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
+fc06724 Updated TODO and several other updates and bug fixes
+ff6260d Added --pool|-P options to drbd-list and drbd-reconnect
+b164015 Removed Switch requirement and use Sys::Syslog instead of logger -t
+2cf0d21 Renamed lowercase class names to make the first letter uppercase
+92accdd Remove MAC addresses in vm-clone
+f7e5cd8 Various improvements and bug fixes
+c3055b4 Moved reserve/release to be per-volume in thindump
+80d8c70 Bug fix and kvm emulator update
+bbd0cf8 rpmbuild zhive-zram-1.7-5.el9
 12bb374 rpmbuild zhive-perl-1.7-39.el9
 dbee22e Updated _get_luks() to not fail if a json file is missing to resolve race condition with snapshot deletions
 8ff3452 Updated CHANGELOG
