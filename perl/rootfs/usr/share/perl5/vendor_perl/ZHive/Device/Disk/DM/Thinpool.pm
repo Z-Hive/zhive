@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
-package ZHive::Device::Disk::DM::thinpool;
+package ZHive::Device::Disk::DM::Thinpool;
 use parent 'ZHive::Device::Disk::DM';
 
 use ZHive::Common;
