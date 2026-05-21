@@ -1013,12 +1013,19 @@ my $cmds = {
 				"up-timeout|u=i"	=> \$opts->{up_timeout},
 				"timeout|t=i"		=> \$opts->{timeout},
 				"pool|P=s"			=> \@{ $filter_opts->{pool} },
+				"peer-role=s"		=> \@{ $filter_opts->{peer_role} },
+				"peer-primary"		=> sub { push(@{ $filter_opts->{peer_role} }, 'Primary') },
+				"peer-secondary"	=> sub { push(@{ $filter_opts->{peer_role} }, 'Secondary') },
+				"sort-by-size|s=s"	=> \$opts->{sort_by_size},
 			},
 			sub => sub {
 				my @args = @_;
 
 				if ($filter_opts->{pool} && @{ $filter_opts->{pool} }) {
 					$opts->{pool} = $filter_opts->{pool};
+				}
+				if ($filter_opts->{peer_role} && @{ $filter_opts->{peer_role} }) {
+					$opts->{peer_role} = $filter_opts->{peer_role};
 				}
 
 				return ZHive::Device::Disk::DRBD->reconnect($opts, @args);
@@ -2388,6 +2395,16 @@ group containing everything. You can negate an argument by prepending
   --timeout|-t    [num]  How long (in seconds) to wait for the peer to connect
                          before giving up (default: 30)
   --pool|-P      <pool>  Filter DRBDs by pool (name|/regex/|@group).
+  --peer-role   <role>   Filter by peer node role (Primary|Secondary).
+                         Queries the peer node directly; may be specified
+                         multiple times.
+  --peer-primary         Shorthand for --peer-role=Primary.
+  --peer-secondary       Shorthand for --peer-role=Secondary.
+  --sort-by-size|-s <asc|desc>
+                         Sort DRBDs by size before reconnecting. asc
+                         reconnects smallest first (default); desc
+                         reconnects largest first. DRBDs whose size cannot
+                         be determined are placed last.
 
   --help|-h              Print this help menu.
   --debug|-D             Add additional debugging information for errors.

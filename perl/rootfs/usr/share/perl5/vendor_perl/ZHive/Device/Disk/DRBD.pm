@@ -650,6 +650,67 @@ sub reconnect
 		)
 	};
 
+	# Filter by peer role by querying the peer node directly. The peer role
+	# is always Unknown in sh_status when DRBDs are disconnected, so we
+	# must ask the remote.
+	#
+	# TODO: This assumes each DRBD has exactly one remote peer (two-node
+	# cluster). If multi-peer DRBDs are ever used, get_remote_hosts() will
+	# throw in scalar context and the batching below would need to iterate
+	# over each peer host and define a match policy (e.g. any peer matches).
+	if ($opts->{peer_role}) {
+		my (%reqs, %status_parts);
+
+		foreach my $drbd (values(%{ $drbds{outdated} }), values(%{ $drbds{other} })) {
+			my $peer = $drbd->get_remote_hosts();
+			$reqs{$peer} //= ZHive::API::Request->new(host => $peer);
+			$status_parts{$drbd->{name}} = $reqs{$peer}->add($drbd)->status();
+		}
+
+		async_send_requests({ ignore_exceptions => 1 }, values(%reqs));
+
+		foreach my $name (keys(%status_parts)) {
+			my $e = ZHive::API::Request->result_ignored_exception($status_parts{$name});
+			if ($e) {
+				Warn("Could not get peer role for $name: $e->{message}");
+				delete($drbds{outdated}->{$name});
+				delete($drbds{other}->{$name});
+				next;
+			}
+
+			my $peer_status = ZHive::API::Request->result($status_parts{$name});
+			my $peer_role   = $peer_status ? $peer_status->{role} : 'Unknown';
+			if (! grep { lc($peer_role) eq lc($_) } @{ $opts->{peer_role} }) {
+				delete($drbds{outdated}->{$name});
+				delete($drbds{other}->{$name});
+			}
+		}
+	}
+
+	# Pre-compute sizes once before the loop to avoid repeated blockdev calls.
+	# Uses the ll_dev because the DRBD device itself may not yet be up.
+	# DRBDs whose size cannot be determined sort last regardless of direction.
+	my (%size, $sort_size);
+	if ($opts->{sort_by_size}) {
+		foreach my $drbd (values(%{ $drbds{outdated} }), values(%{ $drbds{other} })) {
+			try { $size{ $drbd->{name} } = $drbd->get_ll_dev()->get_size(); };
+			catch { undef($@); warn("Cannot get size for $drbd->{name}, will reconnect last."); };
+		}
+
+		$sort_size = sub {
+			my ($a, $b) = @_;
+			my $sa = $size{$a};
+			my $sb = $size{$b};
+
+			return  1 if ! defined($sa);
+			return -1 if ! defined($sb);
+
+			return $opts->{sort_by_size} eq 'desc'
+				? $sb <=> $sa
+				: $sa <=> $sb;
+		};
+	}
+
 	# Pre-populate %connect_tries to prevent going above $opts->{parallel}
 	%connect_tries = (
 		map { $_->{name} => 1 } ZHive::Device::Disk::DRBD->list(
@@ -669,9 +730,15 @@ sub reconnect
 
 	while (1) {
 		@drbds = ();
-		# Sort keys by name, so they are always evaluated in the same order:
-		push(@drbds, map { $drbds{outdated}{$_} } sort(keys(%{ $drbds{outdated} })));
-		push(@drbds, map { $drbds{other}{$_} } sort(keys (%{ $drbds{other} })));
+		# Sort keys by name, or by size when --sort-by-size is given:
+		if ($sort_size) {
+			push(@drbds, map { $drbds{outdated}{$_} } sort { $sort_size->($a, $b) } keys(%{ $drbds{outdated} }));
+			push(@drbds, map { $drbds{other}{$_}    } sort { $sort_size->($a, $b) } keys(%{ $drbds{other}    }));
+		}
+		else {
+			push(@drbds, map { $drbds{outdated}{$_} } sort(keys(%{ $drbds{outdated} })));
+			push(@drbds, map { $drbds{other}{$_}    } sort(keys(%{ $drbds{other}    })));
+		}
 		last if (!@drbds);
 
 		while ($s->can_read(0)) {
@@ -1757,6 +1824,13 @@ ZHive::Config->limits->drbd_reconnect->up_timeout()
 Filter DRBDs by pool. Accepts the same format as the B<name> filter
 (names, /regex/, @groups, ^negation). Resolved to lower level device
 paths via pool membership.
+
+=item B<sort_by_size> I<asc>|I<desc>
+
+Sort DRBDs by size before reconnecting. I<asc> reconnects smallest first;
+I<desc> reconnects largest first. DRBDs whose size cannot be determined
+are placed last regardless of direction. Sorting is stable within the
+Outdated-first, other-second priority groups.
 
 =back
 
