@@ -1,3 +1,8 @@
+917b188 lv/usage: new command with thinmeta error improvements
+cb2f574 Added 'su zhive zhive' to /etc/logrotate.d/zhive
+fa2ba32 drbd/reconnect: peer-role filter and sort-by-size option
+eac1d9e Fixed package name in /usr/share/perl5/vendor_perl/ZHive/Device/Disk/DM/Thinpool.pm
+806d725 rpmbuild zhive-1.7-23.el9
 1156f79 rpmbuild zhive-perl-1.7-41.el9
 3a0c203 rpmbuild zhive-perl-1.7-40
 e8b3e9c rpmbuild zhive-1.7-22
