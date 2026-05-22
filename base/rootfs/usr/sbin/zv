@@ -842,6 +842,8 @@ my $cmds = {
 				section => 'zv-lv-usage'
 			},
 			opts => {
+				"pool|P=s" => \@{ $filter_opts->{pool} },
+				"meta|m"   => \$opts->{meta},
 				"unit|u=s" => \$opts->{unit},
 			},
 			sub => sub {
@@ -871,6 +873,16 @@ my $cmds = {
 
 				my $unit = $opts->{unit} // 'g';
 
+				my ($col_text, $col_value);
+				if ($opts->{meta}) {
+					$col_text  = "Meta ($unit)";
+					$col_value = sub { $_[0]->snapshot_pool_meta_usage(unit => $unit) };
+				}
+				else {
+					$col_text  = "Usage ($unit)";
+					$col_value = sub { $_[0]->snapshot_pool_usage(unit => $unit) };
+				}
+
 				my $structure = {
 					columns => [
 						{
@@ -883,8 +895,8 @@ my $cmds = {
 							}
 						},
 						{
-							text => "Usage ($unit)",
-							value => sub { $_[0]->snapshot_pool_usage(unit => $unit) }
+							text  => $col_text,
+							value => $col_value
 						},
 					],
 					list => \@thin_lvs
@@ -2212,6 +2224,11 @@ group containing everything. You can negate an argument by prepending
 '^' to it.
 
 =head2 OPTIONS
+
+  --pool|-P <pool>  Filter volumes by thinpool name.
+
+  --meta|-m         Report metadata LV usage instead of data pool usage.
+                      Estimates B-tree leaf entry cost across all thinmeta files.
 
   --unit|-u <unit>  Unit for reported usage. Default is g.
                       Valid units: b, s, k, m, g, t, p, e.

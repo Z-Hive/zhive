@@ -165,15 +165,12 @@ sub get_snapshots
 	return ZHive::Device::Disk::LVM::LV->list(%opts, snap_name => $self->get_name());
 }
 
-sub snapshot_pool_usage
+sub _thinmeta_files
 {
-	my ($self, %opts) = @_;
+	my ($self) = @_;
 
 	my $vol_name = $self->get_name();
 	my $meta_dir = ZHive::Config->paths->thinmeta();
-
-	my $pool = $self->get_pool();
-	my $blocksize = $pool->get_chunk_size();
 
 	my @volumes = ZHive::Device::Disk::LVM::LV->list(name => ['@all'], snap_name => $vol_name);
 	my %names = map { $_->get_name() => 1 } @volumes;
@@ -195,6 +192,19 @@ sub snapshot_pool_usage
 		}
 	}
 
+	return @existing_files;
+}
+
+sub snapshot_pool_usage
+{
+	my ($self, %opts) = @_;
+
+	my $meta_dir = ZHive::Config->paths->thinmeta();
+	my $pool = $self->get_pool();
+	my $blocksize = $pool->get_chunk_size();
+
+	my @existing_files = $self->_thinmeta_files();
+
 	mkdir("$meta_dir/tmp");
 	my ($out, $err);
 	popen3([
@@ -207,6 +217,60 @@ sub snapshot_pool_usage
 	], undef, \$out, \$err);
 
 	return convert_to_unit($out * $blocksize, $opts{unit});
+}
+
+sub snapshot_pool_meta_usage
+{
+	my ($self, %opts) = @_;
+
+	my $pool = $self->get_pool();
+	my $blocksize = $pool->get_chunk_size();
+
+	my @existing_files = $self->_thinmeta_files();
+
+	my ($out, $err);
+	popen3([ 'zcat', @existing_files ], undef, \$out, \$err);
+
+	# Classify each line as a dm-btree range_mapping (8-byte key + 16-byte
+	# value = 24 bytes) or single_mapping (8-byte key + 8-byte value = 16
+	# bytes).  Multi-chunk lines are always range entries.  Single-chunk lines
+	# that are consecutive in both origin and data space collapse into one range
+	# entry; isolated single-chunk lines are counted as single entries.
+	my (@singles, $n_range);
+	$n_range = 0;
+	foreach my $line (split(/\n/, $out)) {
+		my ($origin, $length, $data) = split(/:/, $line);
+		if ($length > $blocksize) {
+			$n_range++;
+		}
+		else {
+			push(@singles, [ $origin, $data ]);
+		}
+	}
+
+	@singles = sort { $a->[0] <=> $b->[0] } @singles;
+
+	my ($n_single, $i) = (0, 0);
+	while ($i < scalar(@singles)) {
+		my $j = $i + 1;
+		while ($j < scalar(@singles)
+			&& $singles[$j][0] == $singles[$j - 1][0] + $blocksize
+			&& $singles[$j][1] == $singles[$j - 1][1] + $blocksize)
+		{
+			$j++;
+		}
+		if ($j - $i > 1) {
+			$n_range++;
+		}
+		else {
+			$n_single++;
+		}
+		$i = $j;
+	}
+
+	my $metadata_bytes = POSIX::ceil(($n_single * 16 + $n_range * 24) / (4096 - 32)) * 4096;
+
+	return convert_to_unit($metadata_bytes, $opts{unit});
 }
 
 1;
@@ -311,7 +375,32 @@ L<ZHive::Device::Disk::LVM::LV>->list()
 
 =item my $size = $thin->snapshot_pool_usage(%opts);
 
-Returns the total pool usage for $thin.
+Returns the total data pool usage for $thin including all snapshots.
+Unique pool blocks are counted by deduplicating across all volume and
+snapshot thinmeta mappings.
+
+Options:
+
+=over 4
+
+=item B<unit> I<unit>
+
+What unit to return the value in. Acceptable units are s, b, k, m, g,
+t, e. Defaults to b.
+
+=back
+
+
+=item my $size = $thin->snapshot_pool_meta_usage(%opts);
+
+Returns the estimated metadata LV usage for $thin including all snapshots.
+Each thinmeta line is classified as a dm-btree range_mapping (24 bytes: 8-byte
+key + 16-byte value) or single_mapping (16 bytes: 8-byte key + 8-byte value).
+Multi-chunk lines are always range entries.  Single-chunk lines that are
+consecutive in both origin and data space are collapsed into one range entry;
+isolated single-chunk lines remain as single entries.  The total byte cost is
+divided by the usable capacity of a 4096-byte metadata block (4064 bytes after
+the 32-byte node header) and rounded up to the nearest block.
 
 Options:
 
