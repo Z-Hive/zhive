@@ -179,7 +179,7 @@ sub snapshot_pool_usage
 	my %names = map { $_->get_name() => 1 } @volumes;
 
 	opendir(my $dh, $meta_dir)
-		or $self->throw("Failed to open directory: $!");
+		or $self->throw("Failed to open thinmeta directory $meta_dir: $!");
 	
 	my $thinmeta_regex = ZHive::Config->thinmeta->regex();
 	my @files = grep { /${thinmeta_regex}_[^_]+_$vol_name\.gz$/ } readdir($dh);

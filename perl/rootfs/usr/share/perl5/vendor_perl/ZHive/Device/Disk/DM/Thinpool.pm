@@ -269,6 +269,11 @@ sub thindump
 		$thinmeta_dir = ZHive::Config->paths->thinmeta();
 	}
 
+	if (! -d $thinmeta_dir) {
+		mkdir($thinmeta_dir)
+			or $self->throw("Failed to create thinmeta directory $thinmeta_dir: $!");
+	}
+
 	$args{name} //= ['@all'];
 
 	my $data_vol = $self->get_data_vol();
@@ -314,7 +319,8 @@ sub thindump
 		my $gz_file = "$thinmeta_dir/" . $vol->get_name() . ".gz";
 
 		if (! -e $gz_file) {
-			open(my $fh, '>', "$gz_file.tmp");
+			open(my $fh, '>', "$gz_file.tmp")
+			or $self->throw("Failed to create $gz_file.tmp: $!");
 
 			my $err;
 			popen3([ [ qw(thin_dump -f xml --dev-id), $vol->{dev_id},
