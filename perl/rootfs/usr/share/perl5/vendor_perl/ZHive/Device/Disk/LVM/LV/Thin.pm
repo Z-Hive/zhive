@@ -177,12 +177,13 @@ sub snapshot_pool_usage
 
 	my @volumes = ZHive::Device::Disk::LVM::LV->list(name => ['@all'], snap_name => $vol_name);
 	my %names = map { $_->get_name() => 1 } @volumes;
+	$names{$vol_name} = 1;
 
 	opendir(my $dh, $meta_dir)
 		or $self->throw("Failed to open thinmeta directory $meta_dir: $!");
-	
+
 	my $thinmeta_regex = ZHive::Config->thinmeta->regex();
-	my @files = grep { /${thinmeta_regex}_[^_]+_$vol_name\.gz$/ } readdir($dh);
+	my @files = grep { /${thinmeta_regex}_[^_]+_$vol_name\.gz$/ || /^${vol_name}\.gz$/ } readdir($dh);
 	close($dh);
 
 	my @existing_files;
