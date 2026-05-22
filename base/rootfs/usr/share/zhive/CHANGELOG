@@ -1,3 +1,6 @@
+ca856f9 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
+eaeedbc Fixed bug where origin volume was not included in snapshot_pool_usage()
+30ad2da rpmbuild zhive-perl-1.7-42.el9
 dffe965 rpmbuild zhive-1.7-24.el9
 917b188 lv/usage: new command with thinmeta error improvements
 cb2f574 Added 'su zhive zhive' to /etc/logrotate.d/zhive
