@@ -206,68 +206,70 @@ sub snapshot_pool_usage
 	my @existing_files = $self->_thinmeta_files();
 
 	mkdir("$meta_dir/tmp");
+
+	# Sort data-pool intervals by start offset, then merge overlapping ranges
+	# to count unique allocated bytes in O(n log n).
 	my ($out, $err);
 	popen3([
 		[ 'zcat', @existing_files ],
-		[ 'awk', '-F', ':', '{print $3 ":" $2}' ],
-		[ 'sort', '-T', "$meta_dir/tmp", '-u' ],
-		[ 'perl', '-lne', 'my ($o, $c) = split /:/; my $blk_size = ' . $blocksize .'; my $cur_o = 0; while ($cur_o < $c) { print $o+$cur_o; $cur_o += $blk_size; }' ],
-		[ 'sort', '-T', "$meta_dir/tmp", '-u' ],
-		[ 'wc', '-l' ]
+		[ 'awk', '-F', ':', '{print $3 " " $2}' ],
+		[ 'sort', '-T', "$meta_dir/tmp", '-k1,1n' ],
+		[ 'perl', '-e',
+			'my ($tot,$s,$e)=(0,undef,undef);' .
+			'while(<STDIN>){my($ds,$dl)=split;my $de=$ds+$dl;' .
+			'if(!defined $s){($s,$e)=($ds,$de)}' .
+			'elsif($ds<=$e){$e=$de if $de>$e}' .
+			'else{$tot+=$e-$s;($s,$e)=($ds,$de)}}' .
+			'$tot+=$e-$s if defined $s;print "$tot\n"'
+		],
 	], undef, \$out, \$err);
 
-	return convert_to_unit($out * $blocksize, $opts{unit});
+	return convert_to_unit($out + 0, $opts{unit});
 }
 
 sub snapshot_pool_meta_usage
 {
 	my ($self, %opts) = @_;
 
+	my $meta_dir = ZHive::Config->paths->thinmeta();
 	my $pool = $self->get_pool();
 	my $blocksize = $pool->get_chunk_size();
 
 	my @existing_files = $self->_thinmeta_files();
 
-	my ($out, $err);
-	popen3([ 'zcat', @existing_files ], undef, \$out, \$err);
+	mkdir("$meta_dir/tmp");
 
 	# Classify each line as a dm-btree range_mapping (8-byte key + 16-byte
 	# value = 24 bytes) or single_mapping (8-byte key + 8-byte value = 16
 	# bytes).  Multi-chunk lines are always range entries.  Single-chunk lines
 	# that are consecutive in both origin and data space collapse into one range
 	# entry; isolated single-chunk lines are counted as single entries.
-	my (@singles, $n_range);
-	$n_range = 0;
-	foreach my $line (split(/\n/, $out)) {
-		my ($origin, $length, $data) = split(/:/, $line);
-		if ($length > $blocksize) {
-			$n_range++;
-		}
-		else {
-			push(@singles, [ $origin, $data ]);
-		}
-	}
+	#
+	# awk prefixes each line with "0" (multi-chunk) or "1" (single-chunk) and
+	# emits origin and data fields; sort orders by type then origin so all
+	# range entries arrive before singles and singles arrive sorted for run
+	# detection.  The inline perl streams through without slurping all
+	# decompressed thinmeta into memory.
+	my ($out, $err);
+	popen3([
+		[ 'zcat', @existing_files ],
+		[ 'awk', '-F', ':', '-v', "bs=$blocksize",
+			'$2 > bs {print "0", $1, $3; next} {print "1", $1, $3}' ],
+		[ 'sort', '-T', "$meta_dir/tmp", '-k1,1n', '-k2,2n' ],
+		[ 'perl', '-e',
+			'my ($nr,$ns,$po,$pd,$rl,$bs)=(0,0,undef,undef,0,' . $blocksize . ');' .
+			'while(<STDIN>){chomp;my($t,$o,$d)=split;' .
+			'if($t==0){$nr++;next}' .
+			'if(defined $po&&$o==$po+$bs&&$d==$pd+$bs){$rl++}' .
+			'else{if(defined $po){if($rl>=1){$nr++}else{$ns++}}' .
+			'$rl=0;($po,$pd)=($o,$d)}' .
+			'}' .
+			'if(defined $po){if($rl>=1){$nr++}else{$ns++}}' .
+			'print "$ns $nr\n"'
+		],
+	], undef, \$out, \$err);
 
-	@singles = sort { $a->[0] <=> $b->[0] } @singles;
-
-	my ($n_single, $i) = (0, 0);
-	while ($i < scalar(@singles)) {
-		my $j = $i + 1;
-		while ($j < scalar(@singles)
-			&& $singles[$j][0] == $singles[$j - 1][0] + $blocksize
-			&& $singles[$j][1] == $singles[$j - 1][1] + $blocksize)
-		{
-			$j++;
-		}
-		if ($j - $i > 1) {
-			$n_range++;
-		}
-		else {
-			$n_single++;
-		}
-		$i = $j;
-	}
-
+	my ($n_single, $n_range) = split(/\s+/, $out);
 	my $metadata_bytes = POSIX::ceil(($n_single * 16 + $n_range * 24) / (4096 - 32)) * 4096;
 
 	return convert_to_unit($metadata_bytes, $opts{unit});
