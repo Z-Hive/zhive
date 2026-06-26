@@ -1,3 +1,5 @@
+drbd-clone needs to copy luks json config if it exists
+
 Potentially useful place for VM metadata:
 		More interesting places to hide system metadata that shows up in dmidecode:
 
