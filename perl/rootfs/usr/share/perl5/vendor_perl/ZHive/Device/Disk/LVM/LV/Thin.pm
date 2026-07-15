@@ -195,84 +195,210 @@ sub _thinmeta_files
 	return @existing_files;
 }
 
+# Per-pool result caches: pool_key → { vol_name → bytes }.  Populated on the
+# first call per pool via a single bulk pass over all thinmeta files, avoiding
+# a redundant LVM query and sort pipeline for each volume in the listing.
+my %_pool_usage_cache;
+my %_meta_usage_cache;
+
+# WORK IN PROGRESS: results are not reliable; do not use.
 sub snapshot_pool_usage
 {
 	my ($self, %opts) = @_;
 
-	my $meta_dir = ZHive::Config->paths->thinmeta();
-	my $pool = $self->get_pool();
-	my $blocksize = $pool->get_chunk_size();
+	my $pool     = $self->get_pool();
+	my $pool_key = $pool->get_name();
 
-	my @existing_files = $self->_thinmeta_files();
+	$self->_populate_pool_usage_cache($pool, $pool_key)
+		unless exists $_pool_usage_cache{$pool_key};
 
-	mkdir("$meta_dir/tmp");
-
-	# Sort data-pool intervals by start offset, then merge overlapping ranges
-	# to count unique allocated bytes in O(n log n).
-	my ($out, $err);
-	popen3([
-		[ 'zcat', @existing_files ],
-		[ 'awk', '-F', ':', '{print $3 " " $2}' ],
-		[ 'sort', '-T', "$meta_dir/tmp", '-k1,1n' ],
-		[ 'perl', '-e',
-			'my ($tot,$s,$e)=(0,undef,undef);' .
-			'while(<STDIN>){my($ds,$dl)=split;my $de=$ds+$dl;' .
-			'if(!defined $s){($s,$e)=($ds,$de)}' .
-			'elsif($ds<=$e){$e=$de if $de>$e}' .
-			'else{$tot+=$e-$s;($s,$e)=($ds,$de)}}' .
-			'$tot+=$e-$s if defined $s;print "$tot\n"'
-		],
-	], undef, \$out, \$err);
-
-	return convert_to_unit($out + 0, $opts{unit});
+	return convert_to_unit($_pool_usage_cache{$pool_key}{$self->get_name()} // 0, $opts{unit});
 }
 
+# WORK IN PROGRESS: results are not reliable; do not use.
 sub snapshot_pool_meta_usage
 {
 	my ($self, %opts) = @_;
 
-	my $meta_dir = ZHive::Config->paths->thinmeta();
-	my $pool = $self->get_pool();
-	my $blocksize = $pool->get_chunk_size();
+	my $pool     = $self->get_pool();
+	my $pool_key = $pool->get_name();
 
-	my @existing_files = $self->_thinmeta_files();
+	$self->_populate_meta_usage_cache($pool, $pool_key)
+		unless exists $_meta_usage_cache{$pool_key};
+
+	return convert_to_unit($_meta_usage_cache{$pool_key}{$self->get_name()} // 0, $opts{unit});
+}
+
+# Scan the thinmeta directory and map each file to the parent thin LV it
+# contributes to.  Snapshot files ({regex}_{tag}_{vol}.gz) contribute to vol;
+# volume files ({vol}.gz) contribute to themselves.  A single LV->list() call
+# is made; list() pre-populates _status on every object so the pool_lv field
+# is available via status() without additional lvs invocations.
+sub _all_thinmeta_files
+{
+	my ($self, $pool) = @_;
+
+	my $meta_dir       = ZHive::Config->paths->thinmeta();
+	my $thinmeta_regex = ZHive::Config->thinmeta->regex();
+	my $pool_name      = $pool->get_name();
+
+	my @all_lvs = ZHive::Device::Disk::LVM::LV->list(name => ['@all']);
+
+	my (%pool_parents, %all_lv_names);
+	foreach my $lv (@all_lvs) {
+		my $lv_name = $lv->get_name();
+		$all_lv_names{$lv_name} = 1;
+		my $lv_pool = $lv->status()->{pool_lv} // '';
+		$pool_parents{$lv_name} = 1 if $lv_pool eq $pool_name;
+	}
+
+	opendir(my $dh, $meta_dir)
+		or $self->throw("Failed to open thinmeta directory $meta_dir: $!");
+	my @entries = readdir($dh);
+	closedir($dh);
+
+	my %vol_files;
+	foreach my $file (sort @entries) {
+		next unless $file =~ /\.gz$/;
+
+		my $lv_name = $file;
+		$lv_name =~ s/\.gz$//;
+		next unless exists $all_lv_names{$lv_name};
+
+		# thinmeta_regex contains internal capture groups, so the volume name lands in
+		# $+ (last matched group) rather than $1.
+		my $parent = ($lv_name =~ /^${thinmeta_regex}_[^_]+_(.+)$/) ? $+ : $lv_name;
+		next unless exists $pool_parents{$parent};
+
+		push @{$vol_files{$parent}}, "$meta_dir/$file";
+	}
+
+	return %vol_files;
+}
+
+# Populate $_pool_usage_cache{$pool_key} for every thin LV in $pool.
+# All thinmeta files are read once; data-interval records (vol data_start
+# length) are written to a temp file, sorted by (vol, data_start), then piped
+# to a merge stage that sums unique allocated bytes per vol.
+sub _populate_pool_usage_cache
+{
+	my ($self, $pool, $pool_key) = @_;
+
+	my $meta_dir = ZHive::Config->paths->thinmeta();
 
 	mkdir("$meta_dir/tmp");
 
-	# Classify each line as a dm-btree range_mapping (8-byte key + 16-byte
-	# value = 24 bytes) or single_mapping (8-byte key + 8-byte value = 16
-	# bytes).  Multi-chunk lines are always range entries.  Single-chunk lines
-	# that are consecutive in both origin and data space collapse into one range
-	# entry; isolated single-chunk lines are counted as single entries.
-	#
-	# awk prefixes each line with "0" (multi-chunk) or "1" (single-chunk) and
-	# emits origin and data fields; sort orders by type then origin so all
-	# range entries arrive before singles and singles arrive sorted for run
-	# detection.  The inline perl streams through without slurping all
-	# decompressed thinmeta into memory.
+	my %vol_files = $self->_all_thinmeta_files($pool);
+
+	my $tmp = "$meta_dir/tmp/_pool_usage_$$.tmp";
+	open(my $tmp_fh, '>', $tmp)
+		or $self->throw("Cannot write $tmp: $!");
+
+	foreach my $vol_name (sort keys %vol_files) {
+		foreach my $file (@{$vol_files{$vol_name}}) {
+			open(my $gz_fh, '-|', 'zcat', $file) or next;
+			while (my $line = <$gz_fh>) {
+				chomp $line;
+				my (undef, $length, $data) = split(/:/, $line);
+				print $tmp_fh "$vol_name $data $length\n";
+			}
+			close($gz_fh);
+		}
+	}
+
+	close($tmp_fh);
+
 	my ($out, $err);
 	popen3([
-		[ 'zcat', @existing_files ],
-		[ 'awk', '-F', ':', '-v', "bs=$blocksize",
-			'$2 > bs {print "0", $1, $3; next} {print "1", $1, $3}' ],
-		[ 'sort', '-T', "$meta_dir/tmp", '-k1,1n', '-k2,2n' ],
+		[ 'sort', '-T', "$meta_dir/tmp", '-k1,1', '-k2,2n', $tmp ],
 		[ 'perl', '-e',
-			'my ($nr,$ns,$po,$pd,$rl,$bs)=(0,0,undef,undef,0,' . $blocksize . ');' .
-			'while(<STDIN>){chomp;my($t,$o,$d)=split;' .
-			'if($t==0){$nr++;next}' .
-			'if(defined $po&&$o==$po+$bs&&$d==$pd+$bs){$rl++}' .
-			'else{if(defined $po){if($rl>=1){$nr++}else{$ns++}}' .
-			'$rl=0;($po,$pd)=($o,$d)}' .
-			'}' .
-			'if(defined $po){if($rl>=1){$nr++}else{$ns++}}' .
-			'print "$ns $nr\n"'
+			'my (%tot,$cv,$s,$e);' .
+			'while(<STDIN>){chomp;my($v,$ds,$dl)=split;my $de=$ds+$dl;' .
+				'if(!defined $cv||$v ne $cv){' .
+					'if(defined $cv&&defined $s){$tot{$cv}//=0;$tot{$cv}+=$e-$s}' .
+					'$tot{$v}//=0;$cv=$v;$s=$ds;$e=$de}' .
+				'elsif($ds<=$e){$e=$de if $de>$e}' .
+				'else{$tot{$cv}+=$e-$s;$s=$ds;$e=$de}}' .
+			'if(defined $cv&&defined $s){$tot{$cv}+=$e-$s}' .
+			'print "$_ $tot{$_}\n" for keys %tot'
 		],
 	], undef, \$out, \$err);
 
-	my ($n_single, $n_range) = split(/\s+/, $out);
-	my $metadata_bytes = POSIX::ceil(($n_single * 16 + $n_range * 24) / (4096 - 32)) * 4096;
+	unlink($tmp);
 
-	return convert_to_unit($metadata_bytes, $opts{unit});
+	$_pool_usage_cache{$pool_key} = {};
+	foreach my $line (split(/\n/, $out)) {
+		next unless $line =~ /\S/;
+		my ($vol_name, $bytes) = split(/\s+/, $line);
+		$_pool_usage_cache{$pool_key}{$vol_name} = $bytes + 0;
+	}
+}
+
+# Populate $_meta_usage_cache{$pool_key} for every thin LV in $pool.
+#
+# dm-thin leaf nodes are shared between a thin device and its snapshots via
+# copy-on-write.  An entry that appears with the same (origin, length, data)
+# triplet in multiple thinmeta files occupies a single physical leaf node;
+# counting it per-file overcounts shared nodes.  sort -u on the raw
+# "origin:length:data" lines deduplicates shared entries while preserving
+# diverged entries where a write caused CoW (same origin, different data
+# block → two distinct physical nodes that must each be counted).
+#
+# After deduplication, classify each entry as a dm-btree range_mapping
+# (8-byte key + 16-byte value = 24 bytes) or single_mapping (8-byte key +
+# 8-byte value = 16 bytes).  Consecutive single-chunk entries adjacent in
+# both origin and data space collapse into one range entry; isolated
+# single-chunk entries are counted as single entries.
+sub _populate_meta_usage_cache
+{
+	my ($self, $pool, $pool_key) = @_;
+
+	my $meta_dir  = ZHive::Config->paths->thinmeta();
+	my $blocksize = $pool->get_chunk_size();
+
+	my %vol_files = $self->_all_thinmeta_files($pool);
+
+	mkdir("$meta_dir/tmp");
+
+	$_meta_usage_cache{$pool_key} = {};
+
+	foreach my $vol_name (sort keys %vol_files) {
+		my @files = @{$vol_files{$vol_name}};
+
+		if (! @files) {
+			$_meta_usage_cache{$pool_key}{$vol_name} = 0;
+			next;
+		}
+
+		my ($out, $err);
+		popen3([
+			[ 'zcat', @files ],
+			# Deduplicate on the full origin:length:data line before any
+			# reformatting.  Identical lines are shared physical leaf-node
+			# entries and must be counted only once.  Entries that diverged
+			# after a CoW write have different data values and sort to
+			# different lines, so they are preserved as separate entries.
+			[ 'sort', '-T', "$meta_dir/tmp", '-u' ],
+			[ 'awk', '-F', ':', '-v', "bs=$blocksize",
+				'$2>bs{print "0",$1,$3;next}{print "1",$1,$3}' ],
+			[ 'sort', '-T', "$meta_dir/tmp", '-k1,1n', '-k2,2n' ],
+			[ 'perl', '-e',
+				'my($nr,$ns,$po,$pd,$rl,$bs)=(0,0,undef,undef,0,' . $blocksize . ');' .
+				'while(<STDIN>){chomp;my($t,$o,$d)=split;' .
+				'if($t==0){$nr++;next}' .
+				'if(defined $po&&$o==$po+$bs&&$d==$pd+$bs){$rl++}' .
+				'else{if(defined $po){if($rl>=1){$nr++}else{$ns++}}' .
+				'$rl=0}' .
+				'($po,$pd)=($o,$d)}' .
+				'if(defined $po){if($rl>=1){$nr++}else{$ns++}}' .
+				'print "$ns $nr\n"'
+			],
+		], undef, \$out, \$err);
+
+		my ($n_single, $n_range) = split(/\s+/, $out);
+		$_meta_usage_cache{$pool_key}{$vol_name} =
+			POSIX::ceil(($n_single * 16 + $n_range * 24) / (4096 - 32)) * 4096;
+	}
 }
 
 1;
@@ -396,13 +522,17 @@ t, e. Defaults to b.
 =item my $size = $thin->snapshot_pool_meta_usage(%opts);
 
 Returns the estimated metadata LV usage for $thin including all snapshots.
-Each thinmeta line is classified as a dm-btree range_mapping (24 bytes: 8-byte
-key + 16-byte value) or single_mapping (16 bytes: 8-byte key + 8-byte value).
-Multi-chunk lines are always range entries.  Single-chunk lines that are
-consecutive in both origin and data space are collapsed into one range entry;
-isolated single-chunk lines remain as single entries.  The total byte cost is
-divided by the usable capacity of a 4096-byte metadata block (4064 bytes after
-the 32-byte node header) and rounded up to the nearest block.
+Thinmeta entries that appear identically (same origin, length, and data block)
+across multiple device files represent shared physical dm-thin B-tree leaf
+nodes and are deduplicated before counting.  Entries that diverged after a
+copy-on-write write (same origin, different data block) are kept as separate
+entries.  Each unique entry is classified as a dm-btree range_mapping (24
+bytes: 8-byte key + 16-byte value) or single_mapping (16 bytes: 8-byte key +
+8-byte value).  Multi-chunk lines are always range entries.  Single-chunk
+lines consecutive in both origin and data space are collapsed into one range
+entry; isolated single-chunk lines remain as single entries.  The total byte
+cost is divided by the usable capacity of a 4096-byte metadata block (4064
+bytes after the 32-byte node header) and rounded up to the nearest block.
 
 Options:
 

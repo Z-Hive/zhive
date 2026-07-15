@@ -836,81 +836,6 @@ my $cmds = {
 
 				return 1;
 			}
-		},
-		usage => {
-			help => {
-				section => 'zv-lv-usage'
-			},
-			opts => {
-				"pool|P=s" => \@{ $filter_opts->{pool} },
-				"meta|m"   => \$opts->{meta},
-				"unit|u=s" => \$opts->{unit},
-			},
-			sub => sub {
-				my @args = @_;
-
-				my $filters = split_names_paths(@args);
-				$filter_opts = { %$filter_opts, %$filters };
-
-				my @lvs = ZHive->lv_list({ quiet => 1 }, %$filter_opts);
-
-				if (! @lvs) {
-					return 0;
-				}
-
-				my @thin_lvs;
-				foreach my $lv (@lvs) {
-					if (ref($lv) ne 'ZHive::Device::Disk::LVM::LV::Thin') {
-						print STDERR $lv->get_path() . " is not an LVM thin volume; skipping.\n";
-						next;
-					}
-
-					# Snapshots are included in their parent volume's usage; skip them.
-					next if $lv->status()->{origin};
-
-					push(@thin_lvs, $lv);
-				}
-
-				if (! @thin_lvs) {
-					return 0;
-				}
-
-				my $unit = $opts->{unit} // 'g';
-
-				my ($col_text, $col_value);
-				if ($opts->{meta}) {
-					$col_text  = "Meta ($unit)";
-					$col_value = sub { $_[0]->snapshot_pool_meta_usage(unit => $unit) };
-				}
-				else {
-					$col_text  = "Usage ($unit)";
-					$col_value = sub { $_[0]->snapshot_pool_usage(unit => $unit) };
-				}
-
-				my $structure = {
-					columns => [
-						{
-							text => 'LV',
-							justify => 'left',
-							value => sub {
-								my $path = $_[0]->get_path();
-								$path =~ s!^/dev/!!;
-								return $path;
-							}
-						},
-						{
-							text  => $col_text,
-							value => $col_value
-						},
-					],
-					list => \@thin_lvs
-				};
-
-				my $listing = ZHive::Listing->new(structure => $structure);
-				$listing->print();
-
-				return 1;
-			}
 		}
 	},
 	drbd => {
@@ -1936,11 +1861,6 @@ Activate LVM and ZVM volumes
 
 Deactivate LVM and ZVM volumes
 
-=head3 usage
-
-Report the actual pool usage of thin volumes including all snapshots
-
-
 =head1 zv-lv-add
 
 =head2 SYNOPSIS
@@ -2205,40 +2125,6 @@ group containing everything. You can negate an argument by prepending
 
   --help|-h   Print this help menu.
   --debug|-D  Add additional debugging information for errors.
-
-
-=head1 zv-lv-usage
-
-=head2 SYNOPSIS
-
-zv lv usage [options] (name|/regex/|@group|path) [...]
-
-=head2 DESCRIPTION
-
-Report the actual LVM thin pool usage for each specified volume, including
-all of its snapshots. Usage is determined by counting unique blocks
-referenced across the volume and all its snapshots.
-
-=head2 ARGUMENTS
-
-(name|/regex/|@group|path) [...]
-
-Arguments can be listed as names, regex, @groups, or paths. @all is the
-group containing everything. You can negate an argument by prepending
-'^' to it.
-
-=head2 OPTIONS
-
-  --pool|-P <pool>  Filter volumes by thinpool name.
-
-  --meta|-m         Report metadata LV usage instead of data pool usage.
-                      Estimates B-tree leaf entry cost across all thinmeta files.
-
-  --unit|-u <unit>  Unit for reported usage. Default is g.
-                      Valid units: b, s, k, m, g, t, p, e.
-
-  --help|-h         Print this help menu.
-  --debug|-D        Add additional debugging information for errors.
 
 
 =head1 zv-drbd
