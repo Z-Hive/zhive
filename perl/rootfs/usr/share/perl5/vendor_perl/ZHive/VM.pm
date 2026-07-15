@@ -462,6 +462,8 @@ sub get_assignments
 		$assignments = ZHive::Pacemaker->resource_attr(type => 'meta', key => 'assignments', resource => $self->get_name());
 	}
 
+	return {} unless defined($assignments);
+
 	if ($args{host}) {
 		return JSON::from_json($assignments->{$args{host}});
 	}

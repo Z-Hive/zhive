@@ -445,12 +445,10 @@ sub drbd_add
 		my $name = $orig_name;
 
 		my $req_local = ZHive::API::Request->new(host => $local_host);
-		my $pool_local = $req_local->add($self)->get_pool($opts->{local_pool});
 
-		my ($req_remote, $pool_remote);
+		my ($req_remote);
 		if ($remote_host) {
 			$req_remote = ZHive::API::Request->new(host => $remote_host);
-			$pool_remote = $req_remote->add($self)->get_pool($opts->{remote_pool});
 		}
 
 		my ($ll_dev_local, $ll_dev_remote);
@@ -474,19 +472,23 @@ sub drbd_add
 				$name = $destname;
 			}
 
-			$snapshot_local = $pool_local->get_lv_by_name($snapshot);
+			# Find the snapshot LV by name rather than through a specific
+			# pool so the correct pool is used regardless of default.
+			$snapshot_local = $req_local->add('ZHive::Device::Disk::LVM::LV::Thin')->list(lv_name => [$snapshot]);
 			$ll_dev_local = $snapshot_local->snapshot(name => $name);
 
 			if ($remote_host) {
-				$snapshot_remote = $pool_remote->get_lv_by_name($snapshot);
+				$snapshot_remote = $req_remote->add('ZHive::Device::Disk::LVM::LV::Thin')->list(lv_name => [$snapshot]);
 				$ll_dev_remote = $snapshot_remote->snapshot(name => $name);
 			}
 
 		}
 		else {
+			my $pool_local = $req_local->add($self)->get_pool($opts->{local_pool});
 			$ll_dev_local = $req_local->add($pool_local)->lvcreate(name => $name, size => $opts->{size});
 
 			if ($remote_host) {
+				my $pool_remote = $req_remote->add($self)->get_pool($opts->{remote_pool});
 				$ll_dev_remote = $req_remote->add($pool_remote)->lvcreate(name => $name, size => $opts->{size});
 			}
 		}
@@ -2074,9 +2076,12 @@ sub _vm_clone_disks_from_snapshot
 	}
 
 	my @names;
+	my @is_luks;
 	my $i = 0;
 	foreach my $key (sort(keys(%ordered_disks))) {
 		my $disk = $ordered_disks{$key}->{obj};
+
+		push(@is_luks, ref($disk) eq 'ZHive::Device::Disk::DM::LUKS');
 
 		my $name = ZHive::Device::Disk::_snapshot_name(
 			name => $disk->get_name(),
@@ -2089,7 +2094,18 @@ sub _vm_clone_disks_from_snapshot
 		$i++;
 	}
 
-	return $self->drbd_add({ from_snapshot => 1 }, @names);
+	my @new_devs = $self->drbd_add({ from_snapshot => 1 }, @names);
+
+	# Clone LUKS configuration for encrypted disks so the cloned VM
+	# uses the same encryption key and opens as a LUKS volume.
+	for (my $j = 0; $j < @new_devs; $j++) {
+		if ($is_luks[$j]) {
+			ZHive::Device::Disk::DM::LUKS::_write_conf($new_devs[$j]->get_path());
+			$new_devs[$j] = ZHive::Device::Disk::DM::LUKS->new(ll_dev => $new_devs[$j]);
+		}
+	}
+
+	return @new_devs;
 }
 
 sub vm_add

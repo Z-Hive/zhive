@@ -864,6 +864,10 @@ my $cmds = {
 						print STDERR $lv->get_path() . " is not an LVM thin volume; skipping.\n";
 						next;
 					}
+
+					# Snapshots are included in their parent volume's usage; skip them.
+					next if $lv->status()->{origin};
+
 					push(@thin_lvs, $lv);
 				}
 

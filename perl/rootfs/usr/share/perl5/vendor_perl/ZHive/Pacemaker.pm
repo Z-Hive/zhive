@@ -111,6 +111,8 @@ sub locate
 	my ($loc, $err);
 	popen3([ qw/crm_resource --locate --quiet --resource/, $res ], undef, \$loc, \$err);
 	if (($? >> 8) != 0) {
+		# Resource not registered in Pacemaker; it has no location.
+		return undef if $err =~ /not found/;
 		throw("Failed to query location for $res: $err");
 	}
 

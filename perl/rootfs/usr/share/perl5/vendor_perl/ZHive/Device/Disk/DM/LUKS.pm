@@ -30,6 +30,7 @@ use ZHive::Exception;
 use ZHive::Lock::DLM;
 
 use File::Copy;
+use POSIX qw(SIGALRM);
 
 ################################################################################
 ### ZHive Internal Methods #####################################################
@@ -814,21 +815,34 @@ sub _lukslog
 
 	my $logfile = '/var/lib/zhive/shared/luks/log';
 
-	# The LUKS log can be written on any hypervisor, so obtain a
-	# cluster lock before proceeding.
+	# Use POSIX::sigaction with SA_RESTART cleared so SIGALRM reliably
+	# interrupts blocking DLM and shared filesystem calls. Log writes
+	# are best-effort and must not hold the DLM lock indefinitely.
+	my $old_action = POSIX::SigAction->new();
+	POSIX::sigaction(SIGALRM,
+		POSIX::SigAction->new(sub { die "luks_log_timeout\n" }, undef, 0),
+		$old_action);
+	alarm(30);
+
 	my $l = ZHive::Lock::DLM->new(name => 'luks_log');
-	$l->lock();
+	my $locked;
+
 	try {
+		$l->lock();
+		$locked = 1;
+
 		my $fh = zhive_open('>>', $logfile);
 		print $fh "$date: $note $name ($uuid)\n";
 		close($fh);
 	};
 	catch {
-		$l->unlock();
-		$@->throw();
+		undef($@);
 	};
 
-	$l->unlock();
+	alarm(0);
+	POSIX::sigaction(SIGALRM, $old_action);
+
+	$l->unlock() if $locked;
 
 	return 1;
 }
