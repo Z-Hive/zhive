@@ -52,6 +52,7 @@ fi
 echo 'Requires: inotify-tools'
 echo 'Requires: perl-common-sense'
 echo 'Requires: perl-JSON-XS'
+echo 'Requires: perl-Linux-Inotify2'
 echo 'Requires: perl-Types-Serialiser'
 echo 'Requires: perl-XML-LibXML'
 

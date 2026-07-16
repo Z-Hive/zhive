@@ -31,3 +31,4 @@ StandardError=journal
 Restart=on-failure
 
 ExecStart=/usr/libexec/zhive-configd
+ExecReload=/bin/kill -HUP $MAINPID

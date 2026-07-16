@@ -28,4 +28,4 @@ MAILTO=root
 # |  |  |  |  |
 # *  *  *  *  * user-name  command to be executed
 
-*/10 *  *  *  * root /usr/libexec/vm-config-sync @all &> /dev/null
+*/2 *  *  *  * root /usr/libexec/vm-config-sync @all &> /dev/null
