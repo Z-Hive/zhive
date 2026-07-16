@@ -219,8 +219,10 @@ vm_name
                            of devices. The keywords 'cdrom', 'net', and 'disk'
                            can be used, or you can state unique device IDs such
                            as 'sda' or a MAC address.
-  --memory-max|-M <mem>    Set the maximum memory (MiB).
-  --memory|-m     <mem>    Set the memory (MiB).
+  --memory-max|-M <mem>    Set the maximum memory. <mem> is a number in MiB or
+                           with a unit suffix (e.g. 8192 or 8g).
+  --memory|-m     <mem>    Set the memory. <mem> is a number in MiB or with a
+                           unit suffix (e.g. 4096 or 4g).
   --vcpus-max|-C  <vcpus>  Set the maxmum number of vcpus.
   --vcpus|-c      <vcpus>  Set the number of vcpus.
 

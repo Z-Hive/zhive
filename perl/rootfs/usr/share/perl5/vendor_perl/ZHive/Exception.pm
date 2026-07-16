@@ -82,8 +82,11 @@ $SIG{__DIE__} //=
 					die $_[0];
 				}
 				else {
-					# This is a ref, let is stringify
-					die _log(message => "$_[0]", obj => $_[0], severity => LOG_DEBUG);
+					# Only pass obj for ZHive::Object subclasses; opaque XS objects
+					# (e.g. Sys::Virt::Error) have no TO_JSON and cause a JSON
+					# serialization cascade when stored on the exception.
+					my $is_zhive = eval { $_[0]->isa('ZHive::Object') };
+					die _log(message => "$_[0]", ($is_zhive ? (obj => $_[0]) : ()), severity => LOG_DEBUG);
 				}
 			}
 			else {

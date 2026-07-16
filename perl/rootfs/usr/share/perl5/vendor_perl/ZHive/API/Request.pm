@@ -284,7 +284,12 @@ sub async_send_requests
 
 	if (@exceptions) {
 		if (@exceptions == 1) {
-			$exceptions[0]->throw();
+			if (ref($exceptions[0])) {
+				$exceptions[0]->throw();
+			}
+			else {
+				throw($exceptions[0]);
+			}
 		}
 		else {
 			throw(@exceptions . " exception(s) received while processing requests ^",

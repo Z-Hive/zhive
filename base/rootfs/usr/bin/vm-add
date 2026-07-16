@@ -84,10 +84,16 @@ if (! defined($vm_opts{template}->{memory})) {
 	pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 }
 
-if ($vm_opts{template}->{memory} !~ m!^\d+$!) {
-	print STDERR "Memory must be an integer (supplied value: '$vm_opts{template}->{memory}').\n";
+if ($vm_opts{template}->{memory} !~ m!^\d+(\.\d+)?[a-zA-Z]*$!) {
+	print STDERR "Memory must be a number with an optional unit suffix (e.g. 1024 or 4g). Supplied value: '$vm_opts{template}->{memory}'.\n";
 	exit 1;
 }
+
+# Convert human-readable sizes (e.g. '4g') to numeric MiB.
+$vm_opts{template}->{memory} = ZHive::Common::convert_to_unit($vm_opts{template}->{memory}, 'm')
+	if $vm_opts{template}->{memory} =~ /[a-zA-Z]/;
+$vm_opts{template}->{memory_max} = ZHive::Common::convert_to_unit($vm_opts{template}->{memory_max}, 'm')
+	if defined($vm_opts{template}->{memory_max}) && $vm_opts{template}->{memory_max} =~ /[a-zA-Z]/;
 
 my $sys_mem_mb = int(ZHive::Common::get_sys_mem_kb() / 1024);
 my $mem_max = int($sys_mem_mb * .8);
@@ -221,11 +227,13 @@ Add a virtual machine to be managed by ZHive
 =head2 Required:
 
   --name|-n            name       Virtual machine name
-  --memory|-m          memory_mb  VM memory in megabytes
+  --memory|-m          memory     VM memory as a number in MiB or with a unit
+                                  suffix (e.g. 1024 or 4g).
 
 =head2 Optional:
 
-  --memory-max|-M      memory_mb  VM maximum memory in megabytes
+  --memory-max|-M      memory     VM maximum memory in MiB or with a unit suffix
+                                  (e.g. 8192 or 8g).
                                   --memory-max defaults to 4x --memory.
   --vcpus-count|-c     vcpus      Number of virtual CPUs
   --vcpus-max-count|-C vcpus      Maximum number of virtual CPUs

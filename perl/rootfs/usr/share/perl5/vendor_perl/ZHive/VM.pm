@@ -925,7 +925,10 @@ sub libvirt_set_memory
 		($self, $opts, $mem) = @_;
 	}
 
-	# $mem is in MiB, but we need to convert it to KiB
+	# Accept human-readable sizes (e.g. '12g'); convert to numeric MiB first.
+	$mem = convert_to_unit($mem, 'm') if $mem =~ /[a-zA-Z]/;
+
+	# libvirt set_memory() takes KiB
 	$mem = $mem * 1024;
 
 	my $dom = $self->_sysvirt_dom();
@@ -976,6 +979,9 @@ sub set_memory
 {
 	my ($self, $mem) = @_;
 
+	# Accept human-readable sizes (e.g. '12g'); convert to numeric MiB.
+	$mem = convert_to_unit($mem, 'm') if $mem =~ /[a-zA-Z]/;
+
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('currentMemory');
 	$mem_twig->set_att('unit', 'MiB');
@@ -1010,6 +1016,9 @@ sub get_max_memory
 sub set_max_memory
 {
 	my ($self, $mem) = @_;
+
+	# Accept human-readable sizes (e.g. '16g'); convert to numeric MiB.
+	$mem = convert_to_unit($mem, 'm') if $mem =~ /[a-zA-Z]/;
 
 	my $twig = $self->get_twig();
 	my $mem_twig = $twig->first_child('memory');
