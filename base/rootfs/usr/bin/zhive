@@ -601,6 +601,139 @@ sub check
 		}
 	}
 
+	#### Check bcache writeback mode #####
+	foreach my $mode_file (glob('/sys/block/bcache*/bcache/cache_mode')) {
+		(my $bcache_dev = $mode_file) =~ s!^/sys/block/!!;
+		$bcache_dev =~ s!/bcache/cache_mode$!!;
+
+		if (open(my $fh, '<', $mode_file)) {
+			my $mode = <$fh>;
+			close($fh);
+			chomp($mode);
+
+			if ($mode !~ /\[writeback\]/) {
+				print STDERR "WARNING: $bcache_dev cache_mode is not writeback (currently: $mode). Recommend: echo writeback > /sys/block/$bcache_dev/bcache/cache_mode\n";
+				$return = 0;
+			}
+		}
+	}
+
+
+	#### Check LVM thin pool zeroing and tmeta placement #####
+	my $lvs_out = popen("lvs --noheadings --separator='|' -o lv_name,vg_name,lv_attr,zero 2>/dev/null");
+	chomp($lvs_out);
+
+	foreach my $line (split("\n", $lvs_out)) {
+		$line =~ s/^\s+|\s+$//g;
+		my ($lv_name, $vg_name, $lv_attr, $zero) = split(/\|/, $line);
+		next unless defined($lv_name) && defined($lv_attr);
+
+		my $lv_type = substr($lv_attr, 0, 1);
+
+		if ($lv_type eq 't' && defined($zero) && $zero eq 'z') {
+			print STDERR "WARNING: Thin pool $vg_name/$lv_name has zeroing enabled. Recommend: lvchange --zero n $vg_name/$lv_name\n";
+			$return = 0;
+		}
+	}
+
+
+	#### Check poolX_tmeta volumes reside on SSD #####
+	# thin-pool target lists meta and data devices on one line: name: start len thin-pool meta_maj:min data_maj:min ...
+	my $dmsetup_out = popen("dmsetup table 2>/dev/null");
+	chomp($dmsetup_out);
+
+	foreach my $line (split("\n", $dmsetup_out)) {
+		my ($dm_name, undef, undef, $type, $meta_major_minor) = split(/\s+/, $line);
+		next unless defined($type) && $type eq 'thin-pool';
+		next unless defined($meta_major_minor) && $meta_major_minor =~ /^\d+:\d+$/;
+
+		my $link = readlink("/sys/dev/block/$meta_major_minor");
+		next unless defined($link);
+		(my $dev = $link) =~ s!.*/!!;
+
+		my $rot_file = "/sys/block/$dev/queue/rotational";
+		if (!-e $rot_file) {
+			# Partition: find parent disk via sysfs hierarchy
+			my ($parent) = glob("/sys/block/*/$dev");
+			if (defined($parent)) {
+				(my $disk = $parent) =~ s!^/sys/block/!!;
+				$disk =~ s!/.*!!;
+				$rot_file = "/sys/block/$disk/queue/rotational";
+			}
+		}
+
+		if (open(my $fh, '<', $rot_file)) {
+			my $rot = <$fh>;
+			close($fh);
+			chomp($rot);
+
+			if ($rot ne '0') {
+				(my $display = $dm_name) =~ s/:$//;
+				print STDERR "WARNING: thin-pool $display tmeta resides on rotational device $dev. Move to an SSD for better performance.\n";
+				$return = 0;
+			}
+		}
+	}
+
+
+	#### Check bcache backing device queue settings #####
+	# Applies to bcache backing devices on hardware RAID with battery-backed cache.
+	# The hardware RAID card should be write-back; the kernel device should be write-through.
+	foreach my $bcache_dev_path (glob('/sys/block/bcache*')) {
+		(my $bcache_name = $bcache_dev_path) =~ s!.*/!!;
+
+		foreach my $slave_path (glob("$bcache_dev_path/slaves/*")) {
+			(my $slave = $slave_path) =~ s!.*/!!;
+
+			# Backing devices expose cache_mode in their sysfs bcache dir; cache-set devices do not
+			next unless -e "/sys/block/$slave/bcache/cache_mode";
+
+			my %queue_checks = (
+				write_cache => {
+					expected => 'write through',
+					msg      => "Recommend: echo 'write through' > /sys/block/$slave/queue/write_cache",
+				},
+				scheduler => {
+					expected_re => qr/\[kyber\]/,
+					msg         => "Recommend: echo kyber > /sys/block/$slave/queue/scheduler",
+				},
+				rotational => {
+					expected => '1',
+					msg      => "Recommend: echo 1 > /sys/block/$slave/queue/rotational",
+				},
+				nr_requests => {
+					expected => '2048',
+					msg      => "Recommend: echo 2048 > /sys/block/$slave/queue/nr_requests",
+				},
+			);
+
+			foreach my $setting (sort keys %queue_checks) {
+				my $check = $queue_checks{$setting};
+				my $queue_file = "/sys/block/$slave/queue/$setting";
+
+				if (open(my $fh, '<', $queue_file)) {
+					my $value = <$fh>;
+					close($fh);
+					chomp($value);
+
+					my $ok;
+					if (exists $check->{expected_re}) {
+						$ok = ($value =~ $check->{expected_re});
+					}
+					else {
+						$ok = ($value eq $check->{expected});
+					}
+
+					if (!$ok) {
+						print STDERR "WARNING: $bcache_name backing device $slave $setting is '$value'. $check->{msg}\n";
+						$return = 0;
+					}
+				}
+			}
+		}
+	}
+
+
 	return $return;
 }
 
