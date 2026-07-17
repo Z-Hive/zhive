@@ -2,6 +2,9 @@ ACTION!="change|add", GOTO="zvm_end"
 SUBSYSTEM!="block", GOTO="zvm_end"
 ENV{SYSTEMD_READY}=="?", GOTO="zvm_end"
 
+# Skip device-mapper devices that are not ZVM-managed
+ENV{DM_NAME}=="?*", ENV{DM_NAME}!="zvm-*", GOTO="zvm_end"
+
 ENV{PATH}="/usr/local/sbin:/usr/sbin:/usr/local/bin:/usr/bin"
 
 IMPORT{program}="/bin/sh -c '/usr/lib/udev/zvm --get-symlink'"
