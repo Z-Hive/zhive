@@ -2859,8 +2859,6 @@ I<$pool> is optional can be a full path, <pool>/<name>, a regular
 expression, or a group. You can also negate the argument by prepending
 '^'.
 
-=back
-
 
 =item my $pool = $z->add_pool(I<%opts>);
 
@@ -2909,6 +2907,8 @@ if the pool is 2t in size, then the metadata size is 2 * 1.1 = 2.2g
 The chunksize to use for the pool. This ranges from 64k to 1g and it
 must be divisible by 64k. If the thinpool is larger than 15.81t, you
 must choose a chunksize larger than 64k. Default is 64k.
+
+=back
 
 =back
 

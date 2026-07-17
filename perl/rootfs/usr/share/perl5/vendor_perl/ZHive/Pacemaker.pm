@@ -457,9 +457,9 @@ then you would do the following: type => 'op', key => 'start,timeout'
 
 Runs `crm_mon -r -X` and converts the XML to a hashref and returns it.
 
-=back
-
 
 =item my $bool = ZHive::Pacemaker::is_active()
 
 Returns 1 if the Pacemaker service is active, otherwise returns 0.
+
+=back

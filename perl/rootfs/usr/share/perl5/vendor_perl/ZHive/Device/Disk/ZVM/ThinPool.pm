@@ -906,8 +906,6 @@ Deactivate all L<ZHive::Device::Disk::ZVM::Thin> in $pool and then
 deactivate $pool. Fails if any L<ZHive::Device::Disk::ZVM::Thin>
 objects are in use.
 
-=back
-
 
 =item $pool->delete();
 
@@ -916,3 +914,5 @@ deletes $pool. Fails if any L<ZHive::Device::Disk::ZVM::Thin> objects
 are in use.
 
 See L<ZHive::Device::Disk::DM::Thinpool> for more available methods
+
+=back

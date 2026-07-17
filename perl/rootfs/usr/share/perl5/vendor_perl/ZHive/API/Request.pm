@@ -30,6 +30,7 @@ use strict;
 use warnings;
 
 =pod
+
 The request module is intended to provide parallelizable batch remote execution
 of requests.
 
