@@ -103,6 +103,7 @@ my $cmds = {
 				"json"		=> \$opts->{json},
 				"summary|s"	=> \$opts->{summary},
 				"quiet|q"	=> \$opts->{quiet},
+				"exclude-snapshots|x"	=> \$opts->{exclude_snapshots},
 
 				"type|t=s"	=> \$opts->{type},
 				"vg|g=s"	=> \@{ $filter_opts->{vg_name} }
@@ -188,7 +189,11 @@ my $cmds = {
 						},
 						{
 							text => 'Data%',
-							value => sub { $_[0]->status()->{data_percent} }
+							value => sub {
+								$opts->{exclude_snapshots}
+									? $_[0]->data_percent_excl_snapshots()
+									: $_[0]->status()->{data_percent}
+							}
 						},
 						{
 							text => 'Meta Size',
@@ -1710,9 +1715,11 @@ group containing everything. You can negate an argument by prepending
   --vg|-g   <vg>    List all pools in <vg>. if zvm is specifed, ZVM pools are listed
                       as well.
 
-  --json            List all pools as json. Mutually exclusive with --summary
-  --summary|-s      List non-dated snapshots in pool(s). Mutually exclusive with --json
-  --quiet|-q        Omits output
+  --json              List all pools as json. Mutually exclusive with --summary
+  --summary|-s        List non-dated snapshots in pool(s). Mutually exclusive with --json
+  --quiet|-q          Omits output
+  --exclude-snapshots|-x  Estimate Data% from active non-snapshot LVs only, as if
+                          no snapshots existed. Inactive volumes are not considered.
 
   --help|-h         Print this help menu.
   --debug|-D        Add additional debugging information for errors.

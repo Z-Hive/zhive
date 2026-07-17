@@ -174,6 +174,44 @@ sub lv_list
 	return @vols;
 }
 
+# Estimate pool data usage considering only active non-snapshot thin LVs.
+# For each active LV with no origin, approximates physical pool consumption as
+# (virtual size * data_percent / 100), then divides by pool size.
+sub data_percent_excl_snapshots
+{
+	my $self = shift;
+
+	my $pool_bytes = eval { $self->get_data_vol()->getsize64() };
+	return '' unless $pool_bytes;
+
+	my $vg_name   = $self->get_vg()->get_name();
+	my $pool_name = $self->get_name();
+
+	my @lv_data;
+	try {
+		@lv_data = ZHive::Device::Disk::LVM::_lvs(
+			'--units',   'b',
+			'--nosuffix',
+			'--select',  "vg_name=$vg_name&&pool_lv=$pool_name&&(lv_layout=linear||lv_layout=sparse)",
+			'--options', 'lv_name,lv_attr,lv_size,data_percent,origin');
+	};
+	catch {
+		undef($@);
+		return '';
+	};
+
+	my $used_bytes = 0;
+	for my $lv (@lv_data) {
+		my @attrs = split('', $lv->{lv_attr});
+		next unless $attrs[4] eq 'a';
+		next if $lv->{origin} ne '';
+		next if $lv->{data_percent} eq '';
+		$used_bytes += $lv->{lv_size} * $lv->{data_percent} / 100;
+	}
+
+	return sprintf('%.2f', $used_bytes / $pool_bytes * 100);
+}
+
 sub lvcreate
 {
 	my $self = shift;
@@ -387,6 +425,15 @@ following filter option:
 Include the DM device ID for each returned thin volume. Defaults to 0
 
 =back
+
+
+=item my $pct = $thinpool->data_percent_excl_snapshots();
+
+Estimates the Data% of $thinpool as if no snapshots existed. Queries
+active non-snapshot LVs only (identified by an empty C<origin> field)
+and approximates physical pool consumption as C<lv_size * data_percent
+/ 100> per LV. Returns the summed usage as a percentage of pool size,
+or C<''> if pool size is unavailable.
 
 
 =item my $lvthin = $thinpool->lvcreate(%opts);

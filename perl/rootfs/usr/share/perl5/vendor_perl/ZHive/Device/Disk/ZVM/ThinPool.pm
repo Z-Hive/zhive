@@ -472,6 +472,39 @@ sub lv_list
 	return ZHive->lv_list($opts, %filters, pool => [ $self->get_name() ]);
 }
 
+# Estimate pool data usage considering only active non-snapshot thin LVs.
+# For each active LV with no origin, approximates physical pool consumption as
+# (virtual size * data_percent / 100), then divides by pool size.
+sub data_percent_excl_snapshots
+{
+	my $self = shift;
+
+	my $pool_bytes = eval { $self->get_data_vol()->getsize64() };
+	return '' unless $pool_bytes;
+
+	my @thins;
+	try {
+		@thins = ZHive::Device::Disk::ZVM::Thin->list({ quiet => 1 }, pool => [$self->get_name()]);
+	};
+	catch {
+		undef($@);
+		return '';
+	};
+
+	my $used_bytes = 0;
+	for my $thin (@thins) {
+		my $status = $thin->status();
+		next unless $status->{active};
+		next if $status->{origin} ne '';
+		next if $status->{data_percent} eq '';
+		my $lv_bytes = eval { $thin->getsize64() };
+		next unless $lv_bytes;
+		$used_bytes += $lv_bytes * $status->{data_percent} / 100;
+	}
+
+	return sprintf('%.2f', $used_bytes / $pool_bytes * 100);
+}
+
 # 0 2097152 thin-pool 0 47/262144 20/16384 - rw no_discard_passdown queue_if_no_space
 sub status
 {
@@ -846,6 +879,15 @@ Filters thin volumes based on the array of names. Supports groups
 Filters thin volumes based on the array of paths.
 
 =back
+
+
+=item my $pct = $pool->data_percent_excl_snapshots();
+
+Estimates the Data% of $pool as if no snapshots existed. Lists active
+non-snapshot thin LVs (identified by an empty C<origin> in their status)
+and approximates physical pool consumption as C<lv_size * data_percent
+/ 100> per LV. Returns the summed usage as a percentage of pool size,
+or C<''> if pool size is unavailable.
 
 
 =item my $mapper_name = $pool->get_mapper_name();
