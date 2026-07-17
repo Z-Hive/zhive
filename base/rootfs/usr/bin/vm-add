@@ -164,6 +164,15 @@ foreach my $device (@ARGV) {
 my $z = ZHive->new();
 my $vm;
 
+# Default vcpus_max to the physical CPU count; newer libvirt rejects values
+# that exceed host topology.
+$vm_opts{template}->{vcpus_max} //= $z->libvirt()->get_node_info()->{cpus};
+
+if (defined($vm_opts{template}->{vcpus}) && $vm_opts{template}->{vcpus} > $vm_opts{template}->{vcpus_max}) {
+	print STDERR "vcpus ($vm_opts{template}->{vcpus}) exceeds vcpus-max ($vm_opts{template}->{vcpus_max}).\n";
+	exit 1;
+}
+
 if ($opts{from_snapshot}) {
 	if (@{ $opts{disks} }) {
 		print STDERR "You cannot specify --add-disk with --from-snapshot.\n";
