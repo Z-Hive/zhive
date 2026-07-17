@@ -1937,7 +1937,8 @@ sub vm_revert
 	my @vms = ZHive::VM->list(name => [ @vm_names, keys(%revert_to_vms) ]);
 
 	if ($opts->{destroy}) {
-		$self->vm_stop({ destroy => 1 }, map { $_->get_name() } @vms);
+		my @running = ZHive::VM->list(name => [ map { $_->get_name() } @vms ], active => ['true']);
+		$self->vm_stop({ destroy => 1 }, map { $_->get_name() } @running) if @running;
 	}
 
 	if (!@vms) {
