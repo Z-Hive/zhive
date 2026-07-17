@@ -1786,6 +1786,14 @@ sub vm_assign
 	}
 
 
+	if (defined($opts->{host})) {
+		my @hvs = ZHive::HV->list(name => [$opts->{host}]);
+
+		if (!@hvs) {
+			$self->throw("Host '$opts->{host}' is not a member of the cluster.");
+		}
+	}
+
 	my $cib = ZHive::Pacemaker::CIB->new();
 
 	foreach my $vm (@vms) {
