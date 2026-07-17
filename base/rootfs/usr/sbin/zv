@@ -974,11 +974,24 @@ my $cmds = {
 			opts => {
 				"date|d=s"      => sub { $opts->{date} = ZHive::Date->new(date => $_[1]) },
 				"tag|t=s"       => \$opts->{tag},
+				"snapshot|s=s"  => sub {
+					my $snap = $_[1];
+					if ($snap =~ /^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_([^_]+)_(.+)$/) {
+						$opts->{date}      = ZHive::Date->new(date => $1);
+						$opts->{tag}       = $2;
+						$opts->{snap_drbd} = $3;
+					}
+					else {
+						die "Invalid snapshot name: $snap\n";
+					}
+				},
 				"local-only|l"  => \$opts->{local_only},
 				"resync-peer|r" => \$opts->{resync_peer},
 			},
 			sub => sub {
 				my @args = @_;
+
+				push(@args, $opts->{snap_drbd}) if defined($opts->{snap_drbd});
 
 				my @drbds = ZHive::Device::Disk::DRBD->list(name => \@args);
 
@@ -2324,10 +2337,14 @@ drbd_name [...]
 
 =head2 OPTIONS
 
-=head3 Required:
+=head3 Required (one of):
 
-  --date|-d <date>  Date of the snapshot from which to revert.
-  --tag|-t  <tag>   Tag of the snapshot from which to revert.
+  --date|-d <date>        Date of the snapshot from which to revert.
+  --tag|-t  <tag>         Tag of the snapshot from which to revert.
+
+  --snapshot|-s <name>    Full snapshot name (e.g. 2026-07-17_03-00-01_hourly_drbd_0).
+                          Parses and sets the date, tag, and DRBD name in one argument.
+                          The DRBD name argument may be omitted when this option is used.
 
 =head2 Optional:
 
