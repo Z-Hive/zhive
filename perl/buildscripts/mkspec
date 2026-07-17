@@ -53,3 +53,6 @@ echo '%defattr (-, root, root)'
 echo '/usr/share/perl5/vendor_perl/XML/LibXML/Simple.pm'
 echo '/usr/share/perl5/vendor_perl/ZHive.pm'
 echo '/usr/share/perl5/vendor_perl/ZHive'
+for MAN_DOC in $MAN_DOCS; do
+echo "$MAN_DOC"
+done

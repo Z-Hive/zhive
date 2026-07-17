@@ -28,7 +28,7 @@ sub resolve_man_page_link {
 	}
 
 	my $page_link = '';
-	if (bsd_glob("*/*/usr/bin/$page") || bsd_glob("*/*/usr/libexec/$page")) {
+	if (bsd_glob("*/*/usr/bin/$page") || bsd_glob("*/*/usr/sbin/$page") || bsd_glob("*/*/usr/libexec/$page")) {
 		$page_link = "$prefix/$page.html";
 	}
 	else {
@@ -109,19 +109,65 @@ $convert->batch_convert('./perl/rootfs/usr/share/perl5/vendor_perl', "$dest/html
 # We have to glob in this order, because there is a /usr/libexec/zhive that does not have documentation.
 # This should be renamed at some point
 my @files;
-push(@files, bsd_glob("*/*/usr/libexec/*"), bsd_glob("*/*/usr/bin/*"));
+push(@files, bsd_glob("*/*/usr/libexec/*"), bsd_glob("*/*/usr/bin/*"), bsd_glob("*/*/usr/sbin/*"));
+
+my $CSS_HEADER = '<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />'
+               . '<link rel="stylesheet" title="24fdf32c61a50bb7ac9aa589d956d3a1a6c41a2e" type="text/css"'
+               . ' href="https://metacpan.org/_assets/24fdf32c61a50bb7ac9aa589d956d3a1a6c41a2e.css" media="all" >';
+
+# Render each =head1 section of zv as a separate HTML page named by the command it documents.
+# Section names follow the pattern zv-lv-list; the command name is the section name with zv- stripped.
+# The bare "zv" section is rendered as zv.html.
+sub render_zv_sections {
+	my ($file, $dest) = @_;
+
+	open(my $src, '<', $file) or die "$file: $!";
+	my $content = do { local $/; <$src> };
+	close($src);
+
+	my ($pod_content) = ($content =~ /^__END__\n(.*)/ms);
+	$pod_content //= $content;
+
+	my @sections = split(/(?=^=head1\b)/m, $pod_content);
+	for my $section (@sections) {
+		my ($section_name) = ($section =~ /^=head1\s+([a-z][a-z0-9-]*)\s*$/m) or next;
+		(my $cmd = $section_name) =~ s/^zv-//;
+
+		my $html;
+		my $p = My::Pod->new();
+		$p->index(1);
+		$p->anchor_items(1);
+		$p->output_string(\$html);
+		$p->default_title($cmd);
+		$p->html_header_tags($CSS_HEADER);
+		$p->parse_string_document($section);
+
+		open(my $fh, '>', "$dest/html/man/man8/$cmd.html")
+			or die "$dest/html/man/man8/$cmd.html: $!";
+		print $fh "$html\n";
+		close($fh);
+	}
+}
 
 foreach my $file (@files) {
+	next if -l $file;
+
 	my $filename = $file;
 	$filename =~ s!^.*/!!;
+
+	if ($filename eq 'zv') {
+		render_zv_sections($file, $dest);
+		next;
+	}
+
 	my $html;
 	my $pod = My::Pod->new();
 
 	$pod->index(1);
 	$pod->anchor_items(1);
 	$pod->output_string(\$html);
-	$pod->default_title($file);
-	$pod->html_header_tags('<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" /><link rel="stylesheet" title="24fdf32c61a50bb7ac9aa589d956d3a1a6c41a2e" type="text/css" href="https://metacpan.org/_assets/24fdf32c61a50bb7ac9aa589d956d3a1a6c41a2e.css" media="all" >');
+	$pod->default_title($filename);
+	$pod->html_header_tags($CSS_HEADER);
 	$pod->parse_file($file);
 	open(my $fh, '>', "$dest/html/man/man8/$filename.html")
 		or die "$dest/html/man/man8/$filename.html: $!";
