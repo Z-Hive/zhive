@@ -22,6 +22,7 @@ use warnings;
 use ZHive::Corosync;
 
 use Getopt::Long qw(:config bundling);
+use Sys::Hostname;
 use Pod::Usage;
 
 my %opts;
@@ -38,40 +39,36 @@ GetOptions(
 	"joined-node-count"	=> \$opts{joined_node_count},
 ) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
 
+$opts{host} //= hostname();
+
 if ($opts{cfg_node_count}) {
 	print ZHive::Corosync::get_node_count() . "\n";
 }
 elsif ($opts{joined_node_count}) {
 	print ZHive::Corosync::get_node_count('joined') . "\n";
 }
-elsif ($opts{host}) {
-	if (defined($opts{status})) {
-		my $member = ZHive::Corosync::get_member($opts{host});
-		if (! $member) {
-			print STDERR "Unknown member $opts{host}\n";
-			exit 1;
-		}
-
-		print $member->{status} . "\n";
-	}
-	elsif (defined($opts{online})) {
-		if (ZHive::Corosync::node_online($opts{host})) {
-			exit 0;
-		}
-		else {
-			print STDERR "$opts{host}: Status unknown.\n";
-			exit 1;
-		}
-	}
-	else {
-		print STDERR "Missing host query specifier.\n";
-		pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
-	}
-}
 elsif ($opts{list_hosts}) {
 	my $members = ZHive::Corosync::get_members();
 	foreach my $member (sort(keys(%$members))) {
 		print "$member\n";
+	}
+}
+elsif (defined($opts{status})) {
+	my $member = ZHive::Corosync::get_member($opts{host});
+	if (! $member) {
+		print STDERR "Unknown member $opts{host}\n";
+		exit 1;
+	}
+
+	print $member->{status} . "\n";
+}
+elsif (defined($opts{online})) {
+	if (ZHive::Corosync::node_online($opts{host})) {
+		exit 0;
+	}
+	else {
+		print STDERR "$opts{host}: Status unknown.\n";
+		exit 1;
 	}
 }
 else {
@@ -105,8 +102,9 @@ NONE
 
 =head1 OPTIONS
 
-  --host <host> --status  Display the join status of <host>
-  --host <host> --online  Returns 0 if online, 1 of offline
+  --host <host>           Host to query. Default: local node.
+  --status                Display the join status of --host
+  --online                Exits true if --host is online, false if offline
   --list-hosts            List configured hosts
   --joined-node-count     Number of joined nodes
   --cfg-node-count        Number of configured nodes
