@@ -103,13 +103,13 @@ sub new
 	$args{data_vol} = ZHive::Device::Disk::VOID->new(path => $device->{segments}[0]->{args}[1]);
 	$args{blocksize} = $device->{segments}[0]->{args}[2];
 	$args{low_water_mark} = $device->{segments}[0]->{args}[3];
+	$args{features} = ['skip_block_zeroing'];
 
 	delete($args{id});
 
 	return $class->SUPER::new(%args);
 }
 
-# TODO: Add skip_block_zeroing when creating thinpool
 sub create
 {
 	my ($class, %args) = @_;
@@ -185,7 +185,8 @@ sub create
 			name => 'zvm-' . $args{name},
 			meta_vol => $args{meta_vol},
 			data_vol => $args{data_vol},
-			blocksize => $args{blocksize}
+			blocksize => $args{blocksize},
+			features => ['skip_block_zeroing']
 		);
 
 		if ($thinp->create()) {
