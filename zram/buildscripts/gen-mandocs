@@ -1,0 +1,65 @@
+#!/bin/bash
+
+TAR_PATH=$1
+
+if [ -z "$TAR_PATH" ]; then
+	echo "Usage: $(basename $0) TAR_PATH" >&2
+	exit 1
+fi
+
+ROOTFS=$(dirname $(realpath $0))/../rootfs
+MAN_DOCS=''
+
+if [ -d "$ROOTFS/usr/bin" ]; then
+	for SCRIPT in $(ls "$ROOTFS/usr/bin"); do
+		[ -L "$ROOTFS/usr/bin/$SCRIPT" ] && continue
+		MAN=$(pod2man --section=8 "$ROOTFS/usr/bin/$SCRIPT")
+		RET=$?
+		if [ 0$RET -eq 0 ]; then
+			MAN_DOC="/usr/share/man/man8/${SCRIPT}.8.gz"
+			mkdir -p "$TAR_PATH/$(dirname $MAN_DOC)"
+			echo "$MAN" | gzip > "$TAR_PATH$MAN_DOC"
+			MAN_DOCS="$MAN_DOCS $MAN_DOC"
+		fi
+	done
+else
+	echo >&2 "WARNING: Could not pod2man usr/bin"
+fi
+
+if [ -d "$ROOTFS/usr/sbin" ]; then
+	for SCRIPT in $(ls "$ROOTFS/usr/sbin"); do
+		[ -L "$ROOTFS/usr/sbin/$SCRIPT" ] && continue
+
+		if [ "$SCRIPT" = 'zv' ]; then
+			# zv contains one =head1 section per subcommand; generate a
+			# separate man page for each section, named by stripping zv- prefix
+			ZV_SECTIONS=$(perl -ne 'print "$1\n" if /^=head1 ([a-z][a-z0-9-]*)$/' "$ROOTFS/usr/sbin/$SCRIPT")
+			for SECTION in $ZV_SECTIONS; do
+				CMD="${SECTION#zv-}"
+				MAN_DOC="/usr/share/man/man8/${CMD}.8.gz"
+				mkdir -p "$TAR_PATH/$(dirname $MAN_DOC)"
+				perl -0777 -ne '
+					my ($pod) = /^__END__\n(.*)/ms or ($pod = $_);
+					my @s = split /(?=^=head1\b)/m, $pod;
+					for (@s) { print if /^=head1\s+'"$SECTION"'\s*$/m }
+				' "$ROOTFS/usr/sbin/$SCRIPT" \
+				| pod2man --name="$CMD" --section=8 --center=ZHive --release '' \
+				| gzip > "$TAR_PATH$MAN_DOC"
+				MAN_DOCS="$MAN_DOCS $MAN_DOC"
+			done
+		else
+			MAN=$(pod2man --section=8 "$ROOTFS/usr/sbin/$SCRIPT")
+			RET=$?
+			if [ 0$RET -eq 0 ]; then
+				MAN_DOC="/usr/share/man/man8/${SCRIPT}.8.gz"
+				mkdir -p "$TAR_PATH/$(dirname $MAN_DOC)"
+				echo "$MAN" | gzip > "$TAR_PATH$MAN_DOC"
+				MAN_DOCS="$MAN_DOCS $MAN_DOC"
+			fi
+		fi
+	done
+else
+	echo >&2 "WARNING: Could not pod2man usr/sbin"
+fi
+
+echo $MAN_DOCS

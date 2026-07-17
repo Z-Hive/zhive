@@ -1,0 +1,33 @@
+#!/bin/bash
+
+TAR_PATH=$1
+
+if [ -z "$TAR_PATH" ]; then
+	echo "Usage: $(basename $0) TAR_PATH" >&2
+	exit 1
+fi
+
+ROOTFS=$(dirname $(realpath $0))/../rootfs
+PERL_VENDOR="$ROOTFS/usr/share/perl5/vendor_perl"
+MAN3="$TAR_PATH/usr/share/man/man3"
+MAN5="$TAR_PATH/usr/share/man/man5"
+mkdir -p "$MAN3" "$MAN5"
+
+if cd "$PERL_VENDOR"; then
+	while IFS= read -r -d '' PM; do
+		PM="${PM#./}"
+		MODULE=$(echo "$PM" | sed 's|\.pm$||; s|/|::|g')
+		pod2man --name="$MODULE" --section=3 --center=ZHive --release '' "$PM" \
+			| gzip > "$MAN3/${MODULE}.3pm.gz" 2>/dev/null
+		[ -s "$MAN3/${MODULE}.3pm.gz" ] || rm -f "$MAN3/${MODULE}.3pm.gz"
+
+		# ZHive::Config also serves as the zhive.conf(5) configuration reference
+		if [ "$MODULE" = 'ZHive::Config' ]; then
+			pod2man --name='zhive.conf' --section=5 --center=ZHive --release '' "$PM" \
+				| gzip > "$MAN5/zhive.conf.5.gz" 2>/dev/null
+			[ -s "$MAN5/zhive.conf.5.gz" ] || rm -f "$MAN5/zhive.conf.5.gz"
+		fi
+	done < <(find . -name '*.pm' -print0)
+else
+	echo >&2 "WARNING: Could not cd to perl vendor directory"
+fi
