@@ -606,7 +606,7 @@ sub reconnect
 		$opts = shift(@args);
 	}
 
-	my (%drbds, @drbds, %connect_tries, %up_start_time, %upped, %start_time);
+	my (%drbds, @drbds, %connect_tries, %up_start_time, %start_time);
 
 	# Defaults
 	$opts->{parallel}	//= ZHive::Config->limits->drbd_reconnect->parallel();
@@ -767,7 +767,7 @@ sub reconnect
 
 			# Wait for the ll_dev to become available and give up after $opts->{up_timeout} seconds.
 			$up_start_time{$name} //= time();
-			if (! defined($upped{$name}) && $status->{cstate} eq 'Unconfigured') {
+			if ($status->{cstate} eq 'Unconfigured') {
 				if ((time() - $up_start_time{$name}) > $opts->{up_timeout}) {
 					print STDERR "Failed to up $name after $opts->{up_timeout} seconds.\n";
 					remove($name);
@@ -787,7 +787,6 @@ sub reconnect
 						remove($name);
 					};
 					next if $failed;
-					$upped{$name} = 1;
 				}
 
 				next;
