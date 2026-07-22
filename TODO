@@ -27,10 +27,6 @@ Release:
 			* Add section in each perl package for overloaded functions for organizational purposes
 			* Methods intended to be overloaded in base classes should be in their own section of the package
 		* Perldoc todo:
-			* ZHive
-				* update_corosync_all
-				* update_corosync
-			* ZHive::Corosync
 			* ZHive::API
 			* ZHive::API::Client
 			* ZHive::API::Client::Socket
@@ -38,7 +34,6 @@ Release:
 			* ZHive::API::Request::Part
 			* ZHive::API::Server
 			* ZHive::API::Server::HTTPD
-			* ZHive::Exception
 			* zhive (fix up usage)
 				* Pod sections
 					* INSTALLATION
@@ -75,6 +70,8 @@ Release:
 			* ZHive::Object
 			* ZHive::Lock
 			* ZHive::HV
+			* ZHive::Corosync
+			* ZHive::Exception
 
 * if list is used for single object fetching, evaluate if it is appropriate
 
@@ -86,13 +83,7 @@ Release:
 
 * Deduplicate code for --exclude-newest in zv
 
-
-
-* implement ::Snapshot for disk objects that can be snapshot
-* Create a Disk::SnapshotFunctions class that implemenets wrapper functions common to all disk snapshot classes and look into importing them into the ::Snapshot namespace for each class
 * Update VM::Snapshot to fix name and disk paths
-
-* Ignore --destroy in vm-revert if VM is not running
 
 * Make sure vm-drbd has the latest XML before start
 
@@ -124,8 +115,6 @@ Release:
 	Test that SSH keys are being properly distributed
 
 * semapahores: Do semaphore timeouts needs cleanup after a migration kill? And what to do about grandchildren that never exit but hold a lock?  is this even a possible scenario?
-
-* coro-query: Make --host default to localhost() so that --host can be optional
 
 * *-revert:
 	Allow conversion with specifying full snapshot name
