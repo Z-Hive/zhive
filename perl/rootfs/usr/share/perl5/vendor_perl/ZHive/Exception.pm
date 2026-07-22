@@ -481,3 +481,117 @@ sub stringify
 
 1;
 __END__
+
+=head1 NAME
+
+ZHive::Exception - Exception handling and logging for ZHive
+
+
+=head1 SYNOPSIS
+
+    use ZHive::Exception;
+
+    try {
+        throw("Something went wrong", data => \%info);
+    };
+    catch {
+        Warn("Caught exception: $_");
+    };
+
+
+=head2 Parent
+
+L<ZHive::Object>
+
+
+=head2 Exported Functions
+
+=over 4
+
+=item try { BLOCK };
+
+Evaluates the given block and catches any exceptions thrown within it. Returns
+the result of the block if successful. Must be followed by a catch block to
+handle exceptions.
+
+
+=item catch { BLOCK };
+
+Handles exceptions from a preceding try block. The exception is available in
+C<$_> and C<$@>. The block is only executed if an exception was thrown.
+
+
+=item throw(I<$message>[, I<%opts>]);
+
+Throws an exception with the given message. Creates a ZHive::Exception object
+and dies with it.
+
+Options:
+
+=over 4
+
+=item B<data> I<$data>
+
+Arbitrary data to attach to the exception for debugging.
+
+=item B<obj> I<$obj>
+
+An object related to the exception.
+
+=item B<severity> I<$level>
+
+Syslog severity level (e.g. LOG_ERR, LOG_WARNING). Defaults to LOG_DEBUG.
+
+=back
+
+
+=item Log(I<$message>[, I<%opts>]);
+
+Logs a message without throwing an exception. Accepts the same options as throw().
+
+
+=item Warn(I<$message>[, I<%opts>]);
+
+Logs a warning message. Accepts the same options as throw(). This is the
+default handler for Perl warnings.
+
+=back
+
+
+=head2 Methods
+
+=over 4
+
+=item my $exception = ZHive::Exception->new(I<%args>);
+
+Creates a new exception object. Typically not called directly - use throw() instead.
+
+
+=item my $msg = $exception->message();
+
+Returns the exception message string.
+
+
+=item backtrace();
+
+Prints a stack backtrace to STDERR. Can be triggered by sending SIGUSR2 to
+the process.
+
+
+=item my $level = loglevel(I<$level>);
+
+Gets or sets the logging level when running as a daemon. Returns the current level.
+
+
+=item $exception->print();
+
+Prints the exception to STDERR with stack trace and debugging information,
+controlled by the $ZHive::Exception::DEBUG level.
+
+
+=item my $str = $exception->stringify();
+
+Returns a string representation of the exception including message, stack
+trace, and attached data, formatted according to the DEBUG level.
+
+=back

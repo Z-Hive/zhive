@@ -1359,4 +1359,21 @@ The mode to use for permissions. Defaults to 0755.
 
 =back
 
+
+=item exec_and_exit(I<@cmd>);
+
+Execute I<@cmd> and exit. This function ensures the process actually exits
+after exec(), even if the exec() fails (which would otherwise cause the
+function to continue executing).
+
+
+=item grandchild_wait_exit();
+
+Fork a grandchild process to avoid being killed by Pacemaker's SIGKILL when
+OCF scripts exceed their timeout. The grandchild process is orphaned (not a
+child of the OCF script), so Pacemaker cannot kill it. The parent blocks
+until the grandchild exits by reading from a leaked pipe file descriptor.
+This allows OCF scripts to launch long-running operations that survive
+script timeout while still waiting for completion.
+
 =back

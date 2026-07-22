@@ -3136,10 +3136,11 @@ Only delete the DRBD(s) locally. Default is 0.
 =back
 
 
-=item my $vm = $z->drbd_get_vms(I<$drbd>);
+=item my @vms = $z->drbd_get_vms(I<$drbd>);
 
-Returns a VM object if $drbd is attached to said VM. $drbd is a
-L<ZHive::Device::Disk::DRBD> object.
+Returns an array of L<ZHive::VM> objects that are attached to the given
+I<$drbd>, which is a L<ZHive::Device::Disk::DRBD> object. Returns an empty
+array if no VMs are found.
 
 =back
 
@@ -3153,10 +3154,10 @@ L<ZHive::Device::Disk::DRBD> object.
 Set the GPG_AGENT_INFO environment variable if the GPG agent is unlocked,
 otherwise throws. Ignored if gnupg version is 2.1 or greater.
 
-=item my ZHive::gpg_is_unlocked();
+=item my $bool = ZHive::gpg_is_unlocked();
 
 Returns 1 if the GPG agent is running and the password is cached,
-otherwise returns 0.
+otherwise returns 0. Also returns 1 if no GPG key is configured (keyless mode).
 
 =item ZHive::gpg_lock();
 
@@ -3179,6 +3180,15 @@ password if set.
 Updates corosync with I<$hashref>, which you can get from
 L<ZHive::Corosync>->get_config_hash(). This function also makes sure
 all hypervisors have up-to-date SSH and API keys.
+
+
+=item $z->update_corosync(I<$hashref>);
+
+Updates the local corosync configuration and SSH authorized keys files with
+I<$hashref>. Writes corosync configuration, updates root and zhive user SSH
+authorized_keys with API and ZHive public keys from all hypervisors, and
+reloads zhive-apid if it is running. Does not reload corosync itself - see
+update_corosync_all() for that.
 
 =back
 

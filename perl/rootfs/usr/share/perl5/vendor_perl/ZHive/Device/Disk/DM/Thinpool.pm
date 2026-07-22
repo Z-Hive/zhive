@@ -639,4 +639,10 @@ Returns the low_water_mark of $thinpool
 
 Returns an array of the features of $thinpool
 
+
+=item my $pool = $thinpool->get_pool_vol();
+
+Returns the thin pool object itself. This method exists for API compatibility
+with other pool volume types that may have separate pool and volume objects.
+
 =back

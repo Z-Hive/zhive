@@ -556,4 +556,39 @@ Returns 1 if I<$hostname> is online, otherwise returns 0.
 
 Returns the result of corosync-cmapctl as a hashref.
 
+
+=item my $version = Corosync::get_version();
+
+Returns the major version number of the installed Corosync package by parsing
+the output of corosync -v.
+
+
+=item my $count = Corosync::get_node_count([I<$joined>]);
+
+Returns the total number of nodes in the cluster. If I<$joined> is true, returns
+only the count of joined nodes. Calls get_members() internally.
+
+
+=item my $nodeid = Corosync::get_nodeid([I<$hostname>]);
+
+Returns the node ID for the specified I<$hostname>. If I<$hostname> is not provided,
+uses the local hostname.
+
+
+=item my $node = Corosync::get_node_by_id(I<$id>);
+
+Returns the node configuration hashref for the given node I<$id>, or undef if not found.
+
+
+=item my $member = Corosync::get_member(I<$node>);
+
+Returns the member information hashref for the specified I<$node> from the cluster
+membership data.
+
+
+=item my $members = Corosync::get_members();
+
+Returns a hashref containing all cluster members with their current status information.
+The structure is keyed by node name with values containing nodeid and status.
+
 =back

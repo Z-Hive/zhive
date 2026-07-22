@@ -48,7 +48,6 @@ sub _class_api_methods
 {
 	return [
 		qw(
-			migrate
 			assign
 			enable
 			disable
@@ -2331,10 +2330,15 @@ Returns a hashref of status information for $vm returned from
 ZHive::Pacemaker->crm_mon();
 
 
-=item $vm->config_sync();
+=item my $ret = $vm->config_sync();
 
-Determines which hypervisor contains the most up-to-date information
-and synchronizes the XML config of $vm to all other hypervisors.
+Synchronizes the VM configuration from Pacemaker metadata to the local libvirt
+XML file. Compares the last configuration update timestamp stored in Pacemaker
+with the local XML file modification time. If the Pacemaker version is newer,
+retrieves the updated configuration from the hypervisor where the VM was last
+updated.
+
+Returns 2 if the local config is already up-to-date, 1 if successfully synchronized.
 
 
 =item $vm->delete(I<%opts>);
@@ -2764,5 +2768,6 @@ Options:
 The expected cache mode (e.g. C<none>). Required.
 
 =back
+
 
 =back

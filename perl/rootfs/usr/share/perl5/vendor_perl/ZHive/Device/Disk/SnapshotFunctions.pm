@@ -69,3 +69,42 @@ sub _call_super
 
 1;
 __END__
+
+=head1 NAME
+
+ZHive::Device::Disk::SnapshotFunctions - Shared functions for snapshot disk classes
+
+
+=head1 SYNOPSIS
+
+    use ZHive::Device::Disk::SnapshotFunctions;
+
+    $snapshot->activate(force => 1);
+
+
+=head2 Parent
+
+L<ZHive::Device::Disk>
+
+
+=head2 Methods
+
+=over 4
+
+=item $snapshot->activate(I<%opts>);
+
+Activates a snapshot device by calling the parent class activate method.
+Requires the force option to be set to prevent accidental activation.
+
+Options:
+
+=over 4
+
+=item B<force> I<1>
+
+Required. Must be set to 1 to activate the snapshot. This is a safety
+mechanism to prevent accidental snapshot activation.
+
+=back
+
+=back

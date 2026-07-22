@@ -152,9 +152,11 @@ Get the ending offset of $part
 Get the size of $part in MiB
 
 
-=item my $info = $part->get_info();
+=item my $info = $part->get_part_info();
 
-Get a hashref of partition information for $part
+Get a hashref of partition information for $part. The hashref includes keys:
+start (starting offset in MiB), end (ending offset in MiB), size (size in MiB),
+and type (partition table type).
 
 
 =item my $partnum = $part->get_part_num();

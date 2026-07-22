@@ -124,6 +124,28 @@ L<ZHive::Lock::DLM>
 
 =over 4
 
+=item my $s = ZHive::Lock::DLM::Semaphore->new(I<%args>);
+
+Creates a new semaphore object. The semaphore limit is looked up from
+L<ZHive::Config>C<< ->semaphores->$name() >> if I<max_count> is not provided.
+
+Arguments:
+
+=over 4
+
+=item B<name> I<$name>
+
+Required. The name of the semaphore, used to look up the concurrency limit
+from ZHive::Config if I<max_count> is not specified.
+
+=item B<max_count> I<$n>
+
+Optional. The maximum number of concurrent holders of this semaphore.
+Defaults to the value of C<< ZHive::Config->semaphores->$name() >>.
+
+=back
+
+
 =item $s->down();
 
 Decrement the semaphore by one

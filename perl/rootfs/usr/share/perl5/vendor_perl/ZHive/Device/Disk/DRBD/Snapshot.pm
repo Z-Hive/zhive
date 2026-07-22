@@ -142,3 +142,50 @@ ZHive::Device::Disk::DRBD::Snapshot - Manage DM LUKS snapshot objects
 	use ZHive::Device::Disk::DRBD::Snapshot;
 
 	my $snapshot = ZHive::Device::Disk::DRBD::Snapshot->new(date => I<$date>, tag => I<$tag>, name => I<$name>);
+
+
+=head2 Parent
+
+L<ZHive::Device::Disk::DRBD>
+
+
+=head2 Methods
+
+=over 4
+
+=item $snapshot->from_snapshot(I<%opts>);
+
+Creates a new device from this snapshot. Currently prints the snapshot
+configuration in JSON format for debugging purposes.
+
+
+=item my $config = $snapshot->get_config();
+
+Returns the DRBD configuration hashref stored in the snapshot metadata file.
+
+
+=item my $ll_dev = $snapshot->get_ll_dev();
+
+Returns the lower-level device object for this DRBD snapshot. The lower-level
+device is retrieved from the snapshot metadata file for the local hostname and
+deserialized into the appropriate ZHive::Device object.
+
+
+=item $snapshot->delete();
+
+Deletes the DRBD snapshot by removing the underlying lower-level device snapshots
+on all hosts and removing the snapshot metadata file. Continues even if some
+lower-level devices are already gone.
+
+
+=item $snapshot->deactivate();
+
+Deactivates the snapshot by deactivating its lower-level device.
+
+
+=item my $bool = $snapshot->is_active();
+
+Returns 1 to indicate the snapshot is considered active. DRBD snapshots are
+always reported as active.
+
+=back

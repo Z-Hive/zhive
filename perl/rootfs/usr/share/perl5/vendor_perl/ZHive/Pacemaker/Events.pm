@@ -171,11 +171,12 @@ L<ZHive::Object>
 
 =over 4
 
-=item my $events = ZHive::Events->new();
+=item my $events = ZHive::Pacemaker::Events->new();
 
-Note that you must instantiate the object (connect) before any Pacemaker
-operations that you will be waiting for so that they are not missed in
-a race. The C<new> method does this.
+Creates a new Pacemaker events listener object and connects to the Pacemaker
+alert socket to receive events. You must instantiate this object before any
+Pacemaker operations that you will be waiting for, to avoid missing events in
+a race condition.
 
 
 =item my $event = $events->waitfor([I<$opts>, ]I<%args>);
