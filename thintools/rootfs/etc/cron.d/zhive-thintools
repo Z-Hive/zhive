@@ -55,6 +55,9 @@ MAILTO=root
 30  1  1  *  * root vm-snapshot --quiet --delete --exclude-newest 13 --tag monthly $(vm-list --assignment $(hostname) @snapshot_monthly)
 40  1 31 12  * root vm-snapshot --quiet --delete --exclude-newest  3 --tag yearly  $(vm-list --assignment $(hostname) @snapshot_yearly)
 
+# Cleanup Pools
+24  *  *  *  * root pool-cleanup @all
+
 # DRBD handler cleanup
 50  1  *  *  * root lvremove --force -An $(lv-list --noheading --path-only --exclude-newest 3 --tag after-resync-target @all) &> /dev/null
  0  2  *  *  * root lvremove --force -An $(lv-list --noheading --path-only --exclude-newest 3 --tag before-resync-target @all) &> /dev/null
