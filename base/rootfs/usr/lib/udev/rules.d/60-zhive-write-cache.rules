@@ -1,0 +1,13 @@
+ACTION!="add|change", GOTO="zhive_write_cache_end"
+SUBSYSTEM!="block", GOTO="zhive_write_cache_end"
+
+# Set write-through cache policy on DRBD and dm-thin devices to prevent
+# double-buffering with lower-level caches.
+
+# DRBD devices
+KERNEL=="drbd[0-9]*", ATTR{queue/write_cache}="write through"
+
+# dm-thin pool and thin volume devices
+KERNEL=="dm-[0-9]*", ENV{DM_TARGET_TYPES}=="thin*", ATTR{queue/write_cache}="write through"
+
+LABEL="zhive_write_cache_end"
