@@ -267,8 +267,29 @@ sub crm_mon
 			# Cloned resources are missed above, don't populate their failure state.
 			next unless defined($resources->{$res});
 
-			$resources->{$res}->{failed} = 'true';
-			$resources->{$res}->{failure_reason} = $hash->{failures}->{failure}->{$key}->{exitreason};
+			my $f      = $hash->{failures}->{failure}->{$key};
+			my $reason = $f->{exitreason};
+
+			# Pacemaker 2.1.9 does not capture OCF exit reasons from stderr.
+			# The resource agent stores the failure reason as a reboot-scoped
+			# node attribute (zhive-failure-<rsc>) so we can surface it here.
+			if (!$reason) {
+				my $node_attrs = $hash->{node_attributes}->{node}->{$f->{node}} // {};
+				$reason = $node_attrs->{"zhive-failure-$res"};
+			}
+
+			# Final fallback: construct a readable message from the task, node,
+			# and numeric exit status that are always present in the failure record.
+			if (!$reason) {
+				my $task   = $f->{task}          // 'operation';
+				my $node   = $f->{node}          // '';
+				my $status = $f->{'exit-status'} // '';
+				$reason    = $task . ($node   ? " on $node"     : '')
+				                   . ($status ? " (exit $status)" : ' failed');
+			}
+
+			$resources->{$res}->{failed}         = 'true';
+			$resources->{$res}->{failure_reason} = $reason;
 		}
 	}
 

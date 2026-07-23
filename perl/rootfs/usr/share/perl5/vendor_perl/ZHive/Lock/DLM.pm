@@ -89,7 +89,7 @@ sub unlock
 	my $self = shift;
 
 	if (! $self->{_id}) {
-		$self->throw(__PACKAGE__ . ": You need to lock before you can unlock.");
+		return 0;
 	}
 
 	if (DLM::Client::unlock_resource($self->{_id}) == 0) {
@@ -103,6 +103,16 @@ sub unlock
 ################################################################################
 ### Overloaded Methods #########################################################
 ################################################################################
+
+sub DESTROY
+{
+	my $self = shift;
+
+	# Only attempt unlock if we actually hold the lock; unlock() throws when
+	# _id is absent, which surfaces as a warning during global destruction.
+	return unless $self->{_id};
+	eval { $self->unlock() };
+}
 
 1;
 __END__

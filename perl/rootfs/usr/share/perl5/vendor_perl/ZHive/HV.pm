@@ -214,7 +214,7 @@ sub api_is_accessible
 
 	my $req = ZHive::API::Request->new(host => $self->get_name());
 	my $z = ZHive->new();
-	my $is_active = $req->add($z)->is_active();
+	my $is_active = $req->add($z)->is_apid_active();
 
 	my $ret = 1;
 	try {

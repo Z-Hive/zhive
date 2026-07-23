@@ -38,6 +38,7 @@ if (!@vm_names) {
 }
 
 my $z = ZHive->new();
+$opts{restore_on_failure} = 1;
 $z->vm_migrate(\%opts, @vm_names);
 
 exit 0;

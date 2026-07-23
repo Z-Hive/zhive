@@ -237,13 +237,23 @@ sub async_send_requests
 		};
 		catch {
 			Warn("Failed to send JSON to $req->{host}");
+			foreach my $req_ref (@{ $req->{_req_list} }) {
+				$req_ref->{_result} = [undef];
+			}
+			$req->{_req_list} = [];
+			$req->{req_serial}++;
 		};
 	}
 
+	my $timeout = $args{timeout} // 30;
 	my @results;
 
-	do {
-		IO::Select->select($s, undef, undef, undef);
+	while (keys %request_fds) {
+		my @ready = IO::Select->select($s, undef, undef, $timeout);
+
+		# Timeout or select error: stop waiting for remaining requests.
+		last if !@ready || !@{$ready[0]};
+
 		my @readers = $s->can_read(0);
 		foreach my $fd (@readers) {
 			my $req = $request_fds{$fd};
@@ -257,10 +267,19 @@ sub async_send_requests
 
 			$s->remove($fd);
 		}
+	}
 
-		# TODO: We may wish to add a timeout here that adds
-		# $request_fds to the data portion of the exception.
-	} while (keys %request_fds);
+	# For any requests that timed out, store undef results so that result()
+	# returns undef (falsy) rather than throwing "Request has no result!".
+	foreach my $fd (keys %request_fds) {
+		my $req = $request_fds{$fd};
+		Warn("Timed out waiting for API response from $req->{host}");
+		foreach my $req_ref (@{ $req->{_req_list} }) {
+			$req_ref->{_result} = [undef];
+		}
+		$req->{_req_list} = [];
+		$req->{req_serial}++;
+	}
 
 	# We have to process the collected results after finishing the file descriptor work
 	# so we don't leave any remote APIs with incomplete requests. Unfortunately this means
@@ -368,6 +387,13 @@ sub _process_json
 		delete($req_ref->{obj});
 
 		$i++;
+	}
+
+	# Any parts not covered by the response (truncated reply, empty JSON, or
+	# early exit on error) receive a undef result so that result() returns undef
+	# instead of throwing "Request has no result!".
+	for my $j ($i .. $#{ $self->{_req_list} }) {
+		$self->{_req_list}->[$j]->{_result} //= [undef];
 	}
 
 	# Clear the request list and increment the serial to prevent the old request parts

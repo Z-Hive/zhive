@@ -95,6 +95,16 @@ sub is_active
 	return 0;
 }
 
+sub is_apid_active
+{
+	system(qw/systemctl --quiet is-active zhive-apid.service/);
+	if (($? >> 8) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 
 ################################################################################
 ### Pool Methods ###############################################################
@@ -1620,6 +1630,10 @@ sub vm_migrate
 	my @vms = ZHive::VM->list(name => \@vm_names, active => ['true']);
 	my $vm_status = ZHive::VM::status();
 
+	# Capture original running locations before any CIB changes so that after a
+	# migration failure we can verify and restore to the correct host.
+	my %original_nodes = map { $_->get_name() => $vm_status->{$_->get_name()}->{node} } @vms;
+
 	if (!@vms) {
 		$self->throw("No running VMs found in a clean state for the given name(s). Make sure that the VM(s) are not failed or unmanaged");
 	}
@@ -1693,6 +1707,16 @@ sub vm_migrate
 		$vm->assign(host => $vm_assignments{$vmname}, cib => $cib);
 	}
 
+	# Verify API accessibility on each target host before committing. An
+	# inaccessible API causes a Pacemaker probe timeout of up to 5 minutes.
+	my %target_names = map { $vm_assignments{$_} => 1 } keys %vm_assignments;
+	foreach my $target_name (keys %target_names) {
+		my ($target_hv) = grep { $_->get_name() eq $target_name } @hvs;
+		if ($target_hv && ! $target_hv->api_is_accessible()) {
+			$self->throw("API on target host '$target_name' is not accessible; cannot migrate");
+		}
+	}
+
 	# We must have the events connection open before committing or the event might
 	# show up before we "waitfor" it.
 	my $events = ZHive::Pacemaker::Events->new();
@@ -1703,15 +1727,18 @@ sub vm_migrate
 
 	my %vms = map { $_->get_name() => 1 } @vms;
 	my @failed_vms;
+	my %migrated_vms;
 
 	do {
 		@vms = ZHive::VM->list(name => [ keys(%vms) ], active => ['true']);
 		$vm_status = ZHive::VM::status();
 		foreach my $vm (@vms) {
-			my $vmname = $vm->get_name();
+			my $vmname   = $vm->get_name();
+			my $assigned = $vm_status->{$vmname}->{assigned_node} // '';
 			$vm->{_status} = $vm_status->{$vmname};
 
-			if ($vm_status->{$vmname}->{node} eq $vm_status->{$vmname}->{assigned_node}) {
+			if ($assigned && $vm_status->{$vmname}->{node} eq $assigned) {
+				$migrated_vms{$vmname} = 1;
 				delete($vms{$vmname});
 			}
 			elsif ($vm_status->{$vmname}->{failed} eq 'true') {
@@ -1736,15 +1763,49 @@ sub vm_migrate
 		}
 	} while (keys(%vms));
 
-	# If any VMs failed, reassign them to where they are running and clean up:
-	foreach my $vm (@failed_vms) {
-		$vm->assign(host => $vm_status->{$vm->get_name()}->{node}, cib => $cib);
-		$vm->cleanup(cib => $cib);
+	# Verify each VM actually reached its intended target. A failed migrate_to
+	# may cause Pacemaker to clear the location constraint and keep the VM on
+	# the source, satisfying node==assigned_node without recording a failure.
+	# VMs that are not running anywhere (empty node) are also treated as failed.
+	$vm_status = ZHive::VM::status();
+	my %already_failed = map { $_->get_name() => 1 } @failed_vms;
+	foreach my $vmname (keys %vm_assignments) {
+		next if $already_failed{$vmname};
+		next if $migrated_vms{$vmname};
+		my $status = $vm_status->{$vmname};
+		next unless defined($status);
+		my $current_node = $status->{node} // '';
+		if ($current_node ne $vm_assignments{$vmname}) {
+			my ($vm_obj) = ZHive::VM->list(name => [$vmname]);
+			next unless defined($vm_obj);
+			$vm_obj->{_status} = $status;
+			push(@failed_vms, $vm_obj);
+		}
 	}
-	eval { $cib->commit() };
+
+	# Clean up leftover Pacemaker failure state from the failed migration.
+	# When restore_on_failure is set, also reassign each VM back to its
+	# original node. A fresh CIB is used so the epoch reflects the
+	# post-failure CIB state rather than the pre-migration snapshot in $cib.
+	foreach my $vm (@failed_vms) {
+		my $vmname = $vm->get_name();
+		if ($opts->{restore_on_failure}) {
+			my $assign_to    = $original_nodes{$vmname};
+			my $recovery_cib = ZHive::Pacemaker::CIB->new();
+			$vm->assign(host => $assign_to, cib => $recovery_cib) if $assign_to;
+			$vm->cleanup(cib => $recovery_cib);
+			eval { $recovery_cib->commit() };
+		}
+		else {
+			$vm->cleanup();
+		}
+	}
 
 	if (@failed_vms) {
-		$self->throw("The following VM(s) failed to migrate: " . join(' ', map { $_->get_name() } @failed_vms), data => \@failed_vms);
+		$self->throw("The following VM(s) failed to migrate: " . join(', ', map {
+			my $reason = $_->{_status}->{failure_reason};
+			$reason ? $_->get_name() . " ($reason)" : $_->get_name()
+		} @failed_vms), data => \@failed_vms);
 	}
 
 	return 1;
@@ -2841,6 +2902,12 @@ run this method first.
 =item ZHive::is_active();
 
 Returns 1 if ZHive is active, otherwise returns 0.
+
+
+=item ZHive::is_apid_active();
+
+Returns 1 if the ZHive API daemon (zhive-apid.service) is active, otherwise
+returns 0.
 
 =back
 

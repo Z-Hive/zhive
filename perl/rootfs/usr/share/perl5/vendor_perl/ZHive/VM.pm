@@ -1908,7 +1908,7 @@ sub _assignment_update
 	foreach my $h (keys %$assignments) {
 		if (!keys %{ $assignments->{$h} }) {
 			if (defined($res_constraints->{$h}->{id})) {
-				$cib->pcs(qw/constraint location remove/, $res_constraints->{$h}->{id});
+				$cib->pcs(qw/constraint remove/, $res_constraints->{$h}->{id});
 			}
 			delete $assignments->{$h};
 		}
