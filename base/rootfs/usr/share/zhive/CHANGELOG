@@ -1,3 +1,31 @@
+a070eac base: fix: pod2man errors and duplicate %files entry for templates symlink
+6c5c17a base/buildscripts: fix: duplicate %files entries and missing udev rule
+bbfb74c vm-top: add interactive VM monitor with lifecycle timestamps
+4beb2b9 vm-migrate: fix failure detection, assignment, and API timeout handling
+16ff03b udev: add write-through cache policy rule for drbd and dm-thin
+ac0a82d Added pool-cleanup to /etc/cron.d/zhive-thintools
+58b48ff Added /usr/share/zhive/scripts/slic-dump.sh
+e6c733e TODO: remove completed items
+f0c11e6 perl: doc: audit and fix missing and incorrect perldoc across ZHive modules
+fb7df66 coro-query: default --host to local node for --status and --online
+3f4c878 drbd: fix: remove %upped guard causing reconnect hang on disk failure
+3f79f2a vm: fix: skip vm_stop in vm_revert when VMs are already stopped
+6102ff9 vm: fix: validate host against cluster members in vm-assign
+ce6d504 pool/list: add --exclude-snapshots option to pool-list
+4415d30 vm: fix: cap vcpus_max at physical CPU count on vm-add
+8c26928 udev: skip non-ZVM device-mapper devices in zvm rules
+15e103f buildscripts: add gen-mandocs scripts for all packages
+f14536e buildscripts: extract man page generation into per-package gen-mandocs scripts
+09486fe zv: drbd revert: add --snapshot option to accept full snapshot name
+c2e6f93 docs: generate per-command man pages and fix gen-htmldocs
+ab3385d zvm: pool-add: create thin-pool with skip_block_zeroing
+d3f47d0 zhive: check: add performance checks
+7089693 configd: replace polling with inotify and add reload support
+449d684 vm: fix memory size handling to accept human-readable sizes
+892692c lv/usage: disable command and mark functions as work in progress
+846a820 misc: fix: lukslog timeout, drbd snapshot lookup, luks clone, pacemaker, vm
+45205ed Updated TODO
+78e8559 rpmbuild zhive-perl-1.7-45.el9
 fd6211e Improved performance of algorithms in snapshot_pool_usage() and snapshot_pool_meta_usage()
 a3de07b rpmbuild zhive-1.7-25.el9
 d57ce8c rpmbuild zhive-perl-1.7-44.el9
