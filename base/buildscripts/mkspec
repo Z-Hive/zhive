@@ -116,7 +116,7 @@ echo '/etc/modules-load.d/zhive-drbd.conf'
 echo '/etc/modules-load.d/zhive-dlm.conf'
 echo '/etc/yum/universal-hooks/multi_pkgs/pretrans/libvirt__WILDCARD__/zhive-check-standby'
 echo '/etc/yum/universal-hooks/multi_pkgs/pretrans/qemu__WILDCARD__/zhive-check-standby'
-echo '/etc/zhive'
+echo '%dir /etc/zhive'
 echo "%attr(-, zhive, zhive) /etc/zhive/groups"
 echo "%attr(-, zhive, zhive) /etc/zhive/templates"
 for i in `find etc/zhive/templates ! -type d`; do
@@ -125,10 +125,8 @@ done
 echo '%config(noreplace) /etc/zhive/ssh/ssh_config'
 echo '/etc/systemd/system/pacemaker.service.d/zhive-override.conf'
 echo '/usr/lib/ocf/resource.d/zhive'
-echo '/var/lib/zhive'
-echo '%attr(-, zhive, zhive) /var/lib/zhive/shared'
 echo '%attr(-, zhive, zhive) /var/lib/zhive'
-echo '%attr(-, zhive, zhive) /var/log/zhive'
+echo '%dir %attr(-, zhive, zhive) /var/log/zhive'
 echo '%attr(-, zhive, zhive) /var/log/zhive/unison'
 for SCRIPT in $SCRIPTS; do
 if [ -L "usr/bin/$SCRIPT" ]; then
@@ -167,6 +165,7 @@ echo '/usr/lib/systemd/system/zhive-pcs-alertd.service'
 echo '/usr/lib/systemd/system/zhive-pre-pacemaker.service'
 echo '/usr/lib/systemd/system/zhive.service'
 echo '/usr/lib/systemd/system/zhive-unison.service'
+echo '/usr/lib/udev/rules.d/60-zhive-write-cache.rules'
 echo '/usr/lib/udev/rules.d/65-zvm.rules'
 echo '/usr/lib/udev/zvm'
 echo '/usr/share/doc/zhive'
