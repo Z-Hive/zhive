@@ -1,3 +1,8 @@
+bc948fe Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
+e2f3cc6 api: fix: timeout detection and add heartbeat pings to api-worker
+1b24fd5 ZHive::Pacemaker::CIB: apply lrm_resource cleanups atomically with CIB push
+4304e70 vm-top: fix: column misalignment caused by EN DASH placeholder
+f55c5e1 rpmbuild zhive-1.7-30.el9
 c1761a6 vm-top: fix: virtqemud log spam, sort, migrate, DRBD display
 26a82fc rpmbuild zhive-1.7-29.el9
 188e5a9 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
