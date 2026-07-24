@@ -119,7 +119,7 @@ echo '/etc/yum/universal-hooks/multi_pkgs/pretrans/qemu__WILDCARD__/zhive-check-
 echo '%dir /etc/zhive'
 echo "%attr(-, zhive, zhive) /etc/zhive/groups"
 echo "%attr(-, zhive, zhive) /etc/zhive/templates"
-for i in `find etc/zhive/templates ! -type d`; do
+for i in `find etc/zhive/templates -type f`; do
 echo "%config(noreplace) /$i"
 done
 echo '%config(noreplace) /etc/zhive/ssh/ssh_config'

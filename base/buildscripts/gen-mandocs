@@ -13,6 +13,7 @@ MAN_DOCS=''
 if [ -d "$ROOTFS/usr/bin" ]; then
 	for SCRIPT in $(ls "$ROOTFS/usr/bin"); do
 		[ -L "$ROOTFS/usr/bin/$SCRIPT" ] && continue
+		grep -q '^=\(head\|pod\|over\|encoding\)' "$ROOTFS/usr/bin/$SCRIPT" || continue
 		MAN=$(pod2man --section=8 "$ROOTFS/usr/bin/$SCRIPT")
 		RET=$?
 		if [ 0$RET -eq 0 ]; then
