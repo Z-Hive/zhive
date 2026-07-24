@@ -1,3 +1,4 @@
+b0e4dc9 rpmbuild zhive-1.7-31.el9
 bc948fe Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 e2f3cc6 api: fix: timeout detection and add heartbeat pings to api-worker
 1b24fd5 ZHive::Pacemaker::CIB: apply lrm_resource cleanups atomically with CIB push
