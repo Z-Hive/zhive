@@ -1,4 +1,7 @@
+37e7396 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
+047b85c rpmbuild zhive-perl-1.7-48.el9
 6488dd7 rpmbuild zhive-1.7-33.el9
+c0ff349 api: fix: replace server-side pings with client-side liveness check
 874cd07 rpmbuild zhive-1.7-32.el9
 c0d9598 api: fix: use forked process for heartbeat pings instead of SIGALRM
 70c73c2 rpmbuild zhive-perl-1.7-47.el9
