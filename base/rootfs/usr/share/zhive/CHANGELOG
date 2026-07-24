@@ -1,3 +1,6 @@
+ff55d85 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
+8f72fce thintools: fix: pod2man noise for scripts without POD and spurious sbin warning
+1d2ab16 rpmbuild zhive-1.7-26.el9
 a070eac base: fix: pod2man errors and duplicate %files entry for templates symlink
 6c5c17a base/buildscripts: fix: duplicate %files entries and missing udev rule
 bbfb74c vm-top: add interactive VM monitor with lifecycle timestamps
