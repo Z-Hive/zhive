@@ -1,3 +1,4 @@
+cde0d26 rpmbuild zhive-1.7-34.el9
 37e7396 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 047b85c rpmbuild zhive-perl-1.7-48.el9
 6488dd7 rpmbuild zhive-1.7-33.el9
