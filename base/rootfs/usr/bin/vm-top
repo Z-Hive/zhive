@@ -57,6 +57,31 @@ my %g_snap_cache;     # {vmname => last_snapshot_epoch}
 my $g_redraw    = 1;
 my $_pipe_buf   = ''; # accumulation buffer for pipe reads
 
+# Column definitions: label, sprintf format, post-column separator, sort direction,
+# and sort-key extractor($_[0]=name, $_[1]=vm hashref). Asc columns sort lexically;
+# desc columns sort numerically with undef treated as -1 (sorted last).
+my @SORT_COLS = (
+	{ label => 'VM NAME',      fmt => '%-20s', sep => ' ',  dir => 'asc',
+	  key => sub { $_[0] } },
+	{ label => 'NODE',         fmt => '%-10s', sep => ' ',  dir => 'asc',
+	  key => sub { $_[1]{pcs_node}      // '' } },
+	{ label => 'PCS',          fmt => '%-11s', sep => ' ',  dir => 'asc',
+	  key => sub { $_[1]{pcs_role}      // '' } },
+	{ label => 'LIBVIRT',      fmt => '%-21s', sep => ' ',  dir => 'asc',
+	  key => sub { $_[1]{libvirt_state} // '' } },
+	{ label => 'CPU%',         fmt => '%5s',   sep => '  ', dir => 'desc',
+	  key => sub { $_[1]{cpu_pct}       // -1 } },
+	{ label => 'MEM USED/TOT', fmt => '%-13s', sep => ' ',  dir => 'desc',
+	  key => sub { $_[1]{mem_rss_mib}   // -1 } },
+	{ label => 'IOPS',         fmt => '%5s',   sep => '  ', dir => 'desc',
+	  key => sub { $_[1]{iops}          // -1 } },
+	{ label => 'READ/s',       fmt => '%-9s',  sep => ' ',  dir => 'desc',
+	  key => sub { $_[1]{blk_rd_bps}    // -1 } },
+	{ label => 'WRITE/s',      fmt => '%-9s',  sep => '',   dir => 'desc',
+	  key => sub { $_[1]{blk_wr_bps}    // -1 } },
+);
+my $g_sort_col = 0;
+
 ################################################################################
 ### Options ####################################################################
 ################################################################################
@@ -254,12 +279,20 @@ sub render_screen
 	my $vms       = $state->{vms}       // {};
 	my $localhost = $state->{localhost} // $HOSTNAME;
 
-	# Rebuild VM order if the set changed
+	# Detect VM set changes (by sorted name) to preserve selection index
 	my @names = sort keys %$vms;
-	if (join("\0", @names) ne join("\0", @g_vm_order)) {
-		@g_vm_order = @names;
-		$g_selected = 0 if $g_selected > $#g_vm_order;
+	if (join("\0", @names) ne join("\0", sort @g_vm_order)) {
+		$g_selected = 0 if $g_selected >= scalar(@names);
 	}
+
+	# Sort display order by the active column
+	my $sc = $SORT_COLS[$g_sort_col];
+	@g_vm_order = sort {
+		my $ka = $sc->{key}->($a, $vms->{$a} // {});
+		my $kb = $sc->{key}->($b, $vms->{$b} // {});
+		$sc->{dir} eq 'asc' ? ($ka cmp $kb || $a cmp $b)
+		                    : ($kb <=> $ka || $a cmp $b);
+	} @names;
 
 	my $out = "\033[H";  # move to top-left; overwrite in place
 
@@ -267,13 +300,16 @@ sub render_screen
 	my @t  = localtime(time());
 	my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d",
 		$t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1], $t[0]);
-	$out .= colored('vm-top', 'bold white') . "  $localhost  $ts  ";
-	$out .= colored('[j/k]', 'bold') . ' select  ';
-	$out .= colored('[d]', 'bold') . 'estroy  ';
+	$out .= colored('vm-top', 'bold white') . "  $localhost  $ts";
+	$out .= "\033[K\n";
+
+	# Shortcut hints line
 	$out .= colored('[s]', 'bold') . 'tart  ';
 	$out .= colored('[r]', 'bold') . 'eboot  ';
+	$out .= 's' . colored('[t]', 'bold') . 'op  ';
 	$out .= colored('[m]', 'bold') . 'igrate  ';
 	$out .= colored('[S]', 'bold') . 'napshot  ';
+	$out .= colored('[C]', 'bold') . 'leanup  ';
 	$out .= colored('[q]', 'bold') . 'uit';
 	$out .= "\033[K\n";
 
@@ -300,12 +336,14 @@ sub render_screen
 	}
 	$out .= "\033[K\n";
 
-	# Column headers
-	$out .= colored(
-		sprintf("  %-20s %-10s %-11s %-21s %5s  %-13s %5s  %-9s %-9s",
-			'VM NAME', 'NODE', 'PCS', 'LIBVIRT', 'CPU%',
-			'MEM USED/TOT', 'IOPS', 'READ/s', 'WRITE/s'),
-		'bold white');
+	# Column headers; active sort column highlighted in cyan
+	$out .= '  ';
+	for my $i (0 .. $#SORT_COLS) {
+		my $col   = $SORT_COLS[$i];
+		my $color = ($i == $g_sort_col) ? 'bold cyan' : 'bold white';
+		$out .= colored(sprintf($col->{fmt}, $col->{label}), $color);
+		$out .= $col->{sep};
+	}
 	$out .= "\033[K\n";
 
 	# VM rows
@@ -658,7 +696,7 @@ sub _worker_collect
 
 				my ($rd_bytes, $wr_bytes, $rd_req, $wr_req) = (0, 0, 0, 0);
 				foreach my $target (@disk_targets) {
-					my $bs = eval { $dom->get_block_stats($target) };
+					my $bs = eval { $dom->block_stats($target) };
 					next unless $bs;
 					$rd_bytes += $bs->{rd_bytes} // 0;
 					$wr_bytes += $bs->{wr_bytes} // 0;
@@ -809,18 +847,45 @@ sub _run_action
 	}
 }
 
+sub _run_vm_action
+{
+	my $code = shift;
+
+	if (!defined(my $pid = fork())) {
+		return;
+	}
+	elsif ($pid == 0) {
+		$code->();
+		exit 0;
+	}
+}
+
 sub _action_reboot
 {
 	my $name = shift;
 	_run_action(qw(vm-stop --reboot), $name);
 }
 
-sub _action_destroy
+sub _action_stop
 {
 	my $name = shift;
 
-	if (_confirm("Destroy (force-stop) $name?")) {
-		_run_action(qw(vm-stop --destroy --force), $name);
+	print "\nStop $name: [s]hutdown  [d]estroy  [c]ancel: ";
+	my $key = ReadKey(0);
+	$g_redraw = 1;
+
+	if (!defined $key || lc($key) eq 'c') {
+		return;
+	}
+	elsif (lc($key) eq 's') {
+		_run_vm_action(sub {
+			ZHive::VM->new(name => $name)->disable();
+		});
+	}
+	elsif (lc($key) eq 'd') {
+		_run_vm_action(sub {
+			ZHive::VM->new(name => $name)->disable(destroy => 1);
+		});
 	}
 }
 
@@ -834,6 +899,17 @@ sub _action_snapshot
 {
 	my $name = shift;
 	_run_action('vm-snapshot', $name);
+}
+
+sub _action_cleanup
+{
+	my $name = shift;
+
+	if (_confirm("Cleanup (clear fail state) $name?")) {
+		_run_vm_action(sub {
+			ZHive::VM->new(name => $name)->cleanup();
+		});
+	}
 }
 
 sub _action_migrate
@@ -860,11 +936,19 @@ sub handle_key
 		$g_selected-- if $g_selected > 0;
 		$g_redraw = 1;
 	}
+	elsif ($key eq "\033[C") {
+		$g_sort_col++ if $g_sort_col < $#SORT_COLS;
+		$g_redraw = 1;
+	}
+	elsif ($key eq "\033[D") {
+		$g_sort_col-- if $g_sort_col > 0;
+		$g_redraw = 1;
+	}
 	elsif ($key eq 'r' && @g_vm_order) {
 		_action_reboot($g_vm_order[$g_selected]);
 	}
-	elsif ($key eq 'd' && @g_vm_order) {
-		_action_destroy($g_vm_order[$g_selected]);
+	elsif ($key eq 't' && @g_vm_order) {
+		_action_stop($g_vm_order[$g_selected]);
 	}
 	elsif ($key eq 's' && @g_vm_order) {
 		my $name   = $g_vm_order[$g_selected];
@@ -877,6 +961,9 @@ sub handle_key
 	}
 	elsif ($key eq 'S' && @g_vm_order) {
 		_action_snapshot($g_vm_order[$g_selected]);
+	}
+	elsif ($key eq 'C' && @g_vm_order) {
+		_action_cleanup($g_vm_order[$g_selected]);
 	}
 	elsif ($key eq 'm' && @g_vm_order) {
 		_action_migrate($g_vm_order[$g_selected]);
@@ -993,13 +1080,14 @@ Print this help.
 
 =head1 HOTKEYS
 
-  j / ↓   Select next VM
-  k / ↑   Select previous VM
-  d       Destroy (force-stop) selected VM — prompts for confirmation
+  ↓ / ↑   Select next / previous VM
+  ← / →   Cycle sort column; text columns sort ascending, stat columns descending
   s       Start selected VM — only active when VM is Stopped or Failed in Pacemaker
   r       Reboot selected VM
+  t       Stop selected VM — prompts for shutdown mode (shutdown / destroy / cancel)
   m       Migrate selected VM — prompts for destination node
   S       Snapshot selected VM
+  C       Cleanup selected VM — clears Pacemaker fail state; prompts for confirmation
   q       Quit
 
 
