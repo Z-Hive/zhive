@@ -546,7 +546,7 @@ sub _extract_disk_targets
 
 sub _worker_collect
 {
-	my ($prev_stats, $prev_time, $snap_cache, $snap_mtime, $disk_target_cache) = @_;
+	my ($prev_stats, $prev_time, $snap_cache, $snap_mtime) = @_;
 
 	my $now = time();
 
@@ -609,6 +609,8 @@ sub _worker_collect
 			is_local           => $is_local ? 1 : 0,
 		);
 
+		my %attached_drbd_names;
+
 		# Libvirt stats only for VMs running on this node
 		if ($is_local && $virt && ($pcs->{active} // '') eq 'true') {
 			my $dom = eval { $virt->get_domain_by_name($vm_name) };
@@ -643,15 +645,19 @@ sub _worker_collect
 					$vm{mem_total_mib} = int(($info->{maxMem} // 0) / 1024);
 				}
 
-				# Block I/O: cache disk target names (rarely change while VM runs)
-				unless (exists $disk_target_cache->{$vm_name}) {
-					my $xml = eval { $dom->get_xml_description() };
-					$disk_target_cache->{$vm_name} = $xml
-						? [_extract_disk_targets($xml)] : [];
+				# Refresh disk info each tick to reflect hot-attach/detach
+				my $xml = eval { $dom->get_xml_description() };
+				if ($xml) {
+					my $vm_obj = ZHive::VM->new(name => $vm_name);
+					$vm_obj->set_xml($xml);
+					%attached_drbd_names = map { $_->get_name() => 1 }
+						eval { $vm_obj->get_drbd_disks() };
 				}
 
+				my @disk_targets = $xml ? _extract_disk_targets($xml) : ();
+
 				my ($rd_bytes, $wr_bytes, $rd_req, $wr_req) = (0, 0, 0, 0);
-				foreach my $target (@{ $disk_target_cache->{$vm_name} }) {
+				foreach my $target (@disk_targets) {
 					my $bs = eval { $dom->get_block_stats($target) };
 					next unless $bs;
 					$rd_bytes += $bs->{rd_bytes} // 0;
@@ -677,9 +683,9 @@ sub _worker_collect
 			}
 		}
 
-		# DRBD resources: matched by naming convention <vmname>_<N>
+		# DRBD resources: only those currently attached to the VM's block devices
 		my @vm_drbds;
-		foreach my $res (sort grep { /^\Q$vm_name\E_\d+$/ } keys %$drbd_all) {
+		foreach my $res (sort grep { $attached_drbd_names{$_} } keys %$drbd_all) {
 			my $d = $drbd_all->{$res};
 			push @vm_drbds, {
 				name      => $res,
@@ -734,8 +740,6 @@ sub run_worker
 	my $prev_time  = 0;
 	my %snap_cache;
 	my $snap_mtime = 0;
-	my %disk_target_cache;
-
 	# Prime snapshot cache before entering the loop so display has data immediately
 	_refresh_snapshot_cache(\%snap_cache, $SNAP_DIR);
 	$snap_mtime = (stat($SNAP_DIR))[9] // 0;
@@ -745,7 +749,7 @@ sub run_worker
 
 		my $data = eval {
 			_worker_collect(\%prev_stats, \$prev_time,
-				\%snap_cache, \$snap_mtime, \%disk_target_cache)
+				\%snap_cache, \$snap_mtime)
 		};
 		if ($@) {
 			$data = {
