@@ -66,7 +66,7 @@ my @SORT_COLS = (
 	{ label => 'NODE',         fmt => '%-10s', sep => ' ',  dir => 'asc',
 	  key => sub { $_[1]{pcs_node}      // '' } },
 	{ label => 'PCS',          fmt => '%-11s', sep => ' ',  dir => 'asc',
-	  key => sub { $_[1]{pcs_role}      // '' } },
+	  key => sub { ($_[1]{pcs_failed} // 'false') eq 'true' ? 'Failed' : ($_[1]{pcs_role} // '') } },
 	{ label => 'LIBVIRT',      fmt => '%-21s', sep => ' ',  dir => 'asc',
 	  key => sub { $_[1]{libvirt_state} // '' } },
 	{ label => 'CPU%',         fmt => '%5s',   sep => '  ', dir => 'desc',
@@ -285,13 +285,16 @@ sub render_screen
 		$g_selected = 0 if $g_selected >= scalar(@names);
 	}
 
-	# Sort display order by the active column
+	# Sort display order by the active column; stopped/failed VMs always last
 	my $sc = $SORT_COLS[$g_sort_col];
 	@g_vm_order = sort {
+		my $sa = (($vms->{$a}{pcs_role} // '') =~ /^(Started|Migrating)$/) ? 0 : 1;
+		my $sb = (($vms->{$b}{pcs_role} // '') =~ /^(Started|Migrating)$/) ? 0 : 1;
 		my $ka = $sc->{key}->($a, $vms->{$a} // {});
 		my $kb = $sc->{key}->($b, $vms->{$b} // {});
-		$sc->{dir} eq 'asc' ? ($ka cmp $kb || $a cmp $b)
-		                    : ($kb <=> $ka || $a cmp $b);
+		$sa <=> $sb
+			|| ($sc->{dir} eq 'asc' ? ($ka cmp $kb || $a cmp $b)
+			                        : ($kb <=> $ka || $a cmp $b));
 	} @names;
 
 	my $out = "\033[H";  # move to top-left; overwrite in place
@@ -447,8 +450,10 @@ sub render_screen
 		if (@$drbds) {
 			foreach my $d (@$drbds) {
 				my $color    = _drbd_color($d->{cstate}, $d->{disk}, $d->{pdsk});
-				my $drbd_str = sprintf("  %-22s %-16s %s/%s",
-					$d->{name}, $d->{cstate}, $d->{disk}, $d->{pdsk});
+				my $drbd_str = sprintf("  %-22s %-16s %-21s %s/%s",
+					$d->{name}, $d->{cstate},
+					"$d->{role}/$d->{peer}",
+					$d->{disk}, $d->{pdsk});
 				if ($d->{cstate} =~ /^(Sync|Verify)/ && defined $d->{sync_pct}) {
 					$drbd_str .= sprintf("  %.1f%%", $d->{sync_pct});
 					$drbd_str .= '  ' . _fmt_kbps($d->{sync_kbps})
@@ -569,9 +574,9 @@ sub _extract_disk_targets
 	my $xml = shift;
 	my @targets;
 
-	# Match <target dev='vda'/> style entries; excludes CD-ROM targets which
-	# return zero block stats but do not cause errors.
-	while ($xml =~ /<target\s+dev=["']([^"']+)["']/g) {
+	# Match <target dev='vda'/> only within <disk> elements; network interfaces
+	# also have <target dev='vnetN'/> which block_stats() rejects as invalid.
+	while ($xml =~ /<disk\b[^>]*>.*?<target\s+dev=["']([^"']+)["']/gs) {
 		push @targets, $1;
 	}
 
@@ -648,6 +653,21 @@ sub _worker_collect
 		);
 
 		my %attached_drbd_names;
+
+		# For remote VMs, populate DRBD names from the local libvirt definition.
+		# The domain is defined on both nodes even when running on the other.
+		if (!$is_local && $virt) {
+			my $dom = eval { $virt->get_domain_by_name($vm_name) };
+			if ($dom) {
+				my $xml = eval { $dom->get_xml_description() };
+				if ($xml) {
+					my $vm_obj = ZHive::VM->new(name => $vm_name);
+					$vm_obj->set_xml($xml);
+					%attached_drbd_names = map { $_->get_name() => 1 }
+						eval { $vm_obj->get_drbd_disks() };
+				}
+			}
+		}
 
 		# Libvirt stats only for VMs running on this node
 		if ($is_local && $virt && ($pcs->{active} // '') eq 'true') {
@@ -863,7 +883,10 @@ sub _run_vm_action
 sub _action_reboot
 {
 	my $name = shift;
-	_run_action(qw(vm-stop --reboot), $name);
+
+	if (_confirm("Reboot $name?")) {
+		_run_action(qw(vm-stop --reboot), $name);
+	}
 }
 
 sub _action_stop
@@ -905,18 +928,40 @@ sub _action_cleanup
 {
 	my $name = shift;
 
-	if (_confirm("Cleanup (clear fail state) $name?")) {
-		_run_vm_action(sub {
-			ZHive::VM->new(name => $name)->cleanup();
-		});
-	}
+	_run_vm_action(sub {
+		ZHive::VM->new(name => $name)->cleanup();
+	});
 }
 
 sub _action_migrate
 {
-	my $name = shift;
-	my $dest = _prompt("Migrate $name to node: ");
-	_run_action('vm-migrate', $name, $dest) if $dest;
+	my $name     = shift;
+	my $cur_node = ($g_state{vms}{$name} // {})->{pcs_node} // '';
+	my @nodes    = sort grep { $_ ne $cur_node }
+	                    keys %{ $g_state{node_states} // {} };
+
+	my $dest;
+	if (@nodes == 1) {
+		# Two-node cluster: destination is unambiguous
+		$dest = $nodes[0];
+	}
+	elsif (@nodes > 1) {
+		print "\nMigrate $name to:\n";
+		for my $i (0 .. $#nodes) {
+			printf("  [%d] %s\n", $i + 1, $nodes[$i]);
+		}
+		print "  [c] cancel\n> ";
+
+		my $key = ReadKey(0);
+		$g_redraw = 1;
+		return unless defined $key && $key =~ /^[1-9]$/ && $key <= @nodes;
+		$dest = $nodes[$key - 1];
+	}
+	else {
+		return;
+	}
+
+	_run_action('vm-migrate', '--host', $dest, $name);
 }
 
 ################################################################################
