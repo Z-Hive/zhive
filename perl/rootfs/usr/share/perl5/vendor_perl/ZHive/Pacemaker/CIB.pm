@@ -74,6 +74,10 @@ sub commit
 		$self->throw("You must add an action before committing.");
 	}
 
+	# Remove lrm_resource history for all queued cleanups directly in the
+	# staged CIB file so they are committed in the same cibadmin push below.
+	$self->_apply_cleanups();
+
 	# If Pacemaker ever changes its format, you might need to use `pcs cib-push $filename` instead,
 	# but currently this is faster:
 	my $err;
@@ -82,12 +86,6 @@ sub commit
 
 	unlink($self->{_tmpfile});
 	delete($self->{_tmpfile});
-
-	if ($self->{_to_cleanup}) {
-		foreach my $vm (@{ $self->{_to_cleanup} }) {
-			ZHive::Pacemaker->_crm_resource('--resource', $vm, '--cleanup');
-		}	
-	}
 
 	$self->_unlock() if ZHive::Corosync::get_node_count > 1;
 
@@ -138,6 +136,28 @@ sub _unlock
 	# throws, since DESTROY will try to unlock again otherwise.
 	my $lock = delete($self->{_lock});
 	$lock->unlock();
+}
+
+sub _apply_cleanups
+{
+	my $self = shift;
+
+	return unless $self->{_to_cleanup};
+
+	require XML::Twig;
+
+	my %to_cleanup = map { $_ => 1 } @{ $self->{_to_cleanup} };
+
+	my $twig = XML::Twig->new();
+	$twig->parsefile($self->{_tmpfile});
+
+	for my $lrm_resource ($twig->root()->descendants('lrm_resource')) {
+		if ($to_cleanup{ $lrm_resource->att('id') }) {
+			$lrm_resource->delete();
+		}
+	}
+
+	$twig->print_to_file($self->{_tmpfile});
 }
 
 sub _init_tmpfile
