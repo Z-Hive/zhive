@@ -1,3 +1,4 @@
+6488dd7 rpmbuild zhive-1.7-33.el9
 874cd07 rpmbuild zhive-1.7-32.el9
 c0d9598 api: fix: use forked process for heartbeat pings instead of SIGALRM
 70c73c2 rpmbuild zhive-perl-1.7-47.el9
