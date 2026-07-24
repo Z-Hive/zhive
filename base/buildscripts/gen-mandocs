@@ -33,10 +33,10 @@ if [ -d "$ROOTFS/usr/sbin" ]; then
 
 		if [ "$SCRIPT" = 'zv' ]; then
 			# zv contains one =head1 section per subcommand; generate a
-			# separate man page for each section, named by stripping zv- prefix
+			# separate man page for each section using the full section name
 			ZV_SECTIONS=$(perl -ne 'print "$1\n" if /^=head1 ([a-z][a-z0-9-]*)$/' "$ROOTFS/usr/sbin/$SCRIPT")
 			for SECTION in $ZV_SECTIONS; do
-				CMD="${SECTION#zv-}"
+				CMD="$SECTION"
 				MAN_DOC="/usr/share/man/man8/${CMD}.8.gz"
 				mkdir -p "$TAR_PATH/$(dirname $MAN_DOC)"
 				if [ "$CMD" = 'zv' ]; then
