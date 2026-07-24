@@ -239,6 +239,8 @@ sub async_send_requests
 			Warn("Failed to send JSON to $req->{host}");
 			foreach my $req_ref (@{ $req->{_req_list} }) {
 				$req_ref->{_result} = [undef];
+				$req_ref->{_ignored_exception} = ZHive::Exception->new(
+					message => "Failed to send API request to $req->{host}");
 			}
 			$req->{_req_list} = [];
 			$req->{req_serial}++;
@@ -246,13 +248,19 @@ sub async_send_requests
 	}
 
 	my $timeout = $args{timeout} // 30;
+
+	# Poll interval for checking per-connection idle timeouts. Shorter than
+	# $timeout so we can react promptly without relying on a single select call.
+	my $interval = ($timeout < 5) ? $timeout : 5;
+
+	my %last_activity;
 	my @results;
 
-	while (keys %request_fds) {
-		my @ready = IO::Select->select($s, undef, undef, $timeout);
+	# Initialize idle timers at the moment each request is sent.
+	$last_activity{$_} = time() foreach keys %request_fds;
 
-		# Timeout or select error: stop waiting for remaining requests.
-		last if !@ready || !@{$ready[0]};
+	while (keys %request_fds) {
+		IO::Select->select($s, undef, undef, $interval);
 
 		my @readers = $s->can_read(0);
 		foreach my $fd (@readers) {
@@ -260,25 +268,42 @@ sub async_send_requests
 			my $api = $request_apis{$fd};
 			my $json = $api->_json_receive();
 
+			# Heartbeat ping from the api-worker: reset idle timer and keep waiting.
+			if ($json eq '{"ping":1}') {
+				$last_activity{$fd} = time();
+				next;
+			}
+
 			push(@results, { req => $req, api => $api, json => $json });
 
 			delete $request_fds{$fd};
 			delete $request_apis{$fd};
+			delete $last_activity{$fd};
 
 			$s->remove($fd);
 		}
-	}
 
-	# For any requests that timed out, store undef results so that result()
-	# returns undef (falsy) rather than throwing "Request has no result!".
-	foreach my $fd (keys %request_fds) {
-		my $req = $request_fds{$fd};
-		Warn("Timed out waiting for API response from $req->{host}");
-		foreach my $req_ref (@{ $req->{_req_list} }) {
-			$req_ref->{_result} = [undef];
+		# Expire any connection that has been idle for longer than $timeout seconds.
+		# A connection is alive as long as it sends pings; silence means unresponsive.
+		my $now = time();
+		foreach my $fd (keys %request_fds) {
+			next if $now - $last_activity{$fd} < $timeout;
+
+			my $req = $request_fds{$fd};
+			Warn("Timed out waiting for API response from $req->{host}");
+			foreach my $req_ref (@{ $req->{_req_list} }) {
+				$req_ref->{_result} = [undef];
+				$req_ref->{_ignored_exception} = ZHive::Exception->new(
+					message => "Timed out waiting for API response from $req->{host}");
+			}
+			$req->{_req_list} = [];
+			$req->{req_serial}++;
+
+			delete $request_fds{$fd};
+			delete $request_apis{$fd};
+			delete $last_activity{$fd};
+			$s->remove($fd);
 		}
-		$req->{_req_list} = [];
-		$req->{req_serial}++;
 	}
 
 	# We have to process the collected results after finishing the file descriptor work

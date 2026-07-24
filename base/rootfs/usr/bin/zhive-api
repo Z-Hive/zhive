@@ -325,9 +325,16 @@ sub api_worker
 
 	my $api = ZHive::API::Server->new();
 	while (defined(my $json = <STDIN>)) {
+		# Send a heartbeat ping every 10 seconds while processing so the client
+		# can distinguish a live-but-busy worker from one that has stopped responding.
+		local $SIG{ALRM} = sub { print '{"ping":1}' . "\n"; alarm(10); };
+		alarm(10);
 		try {
-			print $api->_do_api_call($json) . "\n";
+			my $ret = $api->_do_api_call($json);
+			alarm(0);
+			print $ret . "\n";
 		};
+		alarm(0);
 		catch {
 			local $ZHive::Exception::DEBUG = 3;
 			print STDERR "$@\nJSON: $json";
