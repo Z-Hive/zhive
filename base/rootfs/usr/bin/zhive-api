@@ -325,35 +325,9 @@ sub api_worker
 
 	my $api = ZHive::API::Server->new();
 	while (defined(my $json = <STDIN>)) {
-		# Fork a child to send heartbeat pings every 10 seconds. SIGALRM is not
-		# used because Perl defers signal delivery to opcode boundaries, so it
-		# never fires while the parent is blocked inside a C extension call such
-		# as a libvirt snapshot operation. A separate process is not subject to
-		# that constraint.
-		my $ping_pid = fork();
-		if (defined($ping_pid) && !$ping_pid) {
-			local $SIG{TERM} = sub { POSIX::_exit(0); };
-			while (1) {
-				sleep(10);
-				print '{"ping":1}' . "\n";
-			}
-			POSIX::_exit(0);
-		}
-
-		my $result;
 		try {
-			$result = $api->_do_api_call($json);
+			print $api->_do_api_call($json) . "\n";
 		};
-		my $saved_at = $@;
-
-		# Terminate the ping child before writing the response to prevent
-		# interleaving on the shared STDOUT file descriptor.
-		if (defined($ping_pid) && $ping_pid > 0) {
-			kill('TERM', $ping_pid);
-			waitpid($ping_pid, 0);
-		}
-
-		$@ = $saved_at;
 		catch {
 			local $ZHive::Exception::DEBUG = 3;
 			print STDERR "$@\nJSON: $json";
@@ -363,8 +337,6 @@ sub api_worker
 			# with more info.
 			print '[{ "exception":"SEE LOGS: uncaught exception in _do_api_call" }]' . "\n";
 		};
-
-		print $result . "\n" if defined($result);
 	}
 	exit;
 }

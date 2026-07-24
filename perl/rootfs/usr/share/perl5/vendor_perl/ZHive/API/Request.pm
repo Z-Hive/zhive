@@ -268,12 +268,6 @@ sub async_send_requests
 			my $api = $request_apis{$fd};
 			my $json = $api->_json_receive();
 
-			# Heartbeat ping from the api-worker: reset idle timer and keep waiting.
-			if ($json eq '{"ping":1}') {
-				$last_activity{$fd} = time();
-				next;
-			}
-
 			push(@results, { req => $req, api => $api, json => $json });
 
 			delete $request_fds{$fd};
@@ -283,13 +277,28 @@ sub async_send_requests
 			$s->remove($fd);
 		}
 
-		# Expire any connection that has been idle for longer than $timeout seconds.
-		# A connection is alive as long as it sends pings; silence means unresponsive.
+		# After $timeout idle seconds, verify the API endpoint is still accepting
+		# connections before declaring it unresponsive. A successful connection
+		# means the server is alive but still processing; reset the idle timer
+		# and keep waiting. Only silence from a non-connectable endpoint is a
+		# true timeout.
 		my $now = time();
 		foreach my $fd (keys %request_fds) {
 			next if $now - $last_activity{$fd} < $timeout;
 
 			my $req = $request_fds{$fd};
+
+			my $api_alive = eval {
+				ZHive::API::Client->new(host => $req->{host})->_get_fd();
+				1;
+			};
+			$@ = '';
+
+			if ($api_alive) {
+				$last_activity{$fd} = $now;
+				next;
+			}
+
 			Warn("Timed out waiting for API response from $req->{host}");
 			foreach my $req_ref (@{ $req->{_req_list} }) {
 				$req_ref->{_result} = [undef];
