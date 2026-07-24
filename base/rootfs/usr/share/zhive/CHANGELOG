@@ -1,3 +1,5 @@
+f300d28 buildscripts: fix: zv man pages conflict with system package names
+4765dc1 rpmbuild zhive-perl-1.7-46.el9
 881cceb perl: fix: man pages generated but not included in %files
 846974c rpmbuild zhive-thintools-1.7-8.el9
 ff55d85 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
