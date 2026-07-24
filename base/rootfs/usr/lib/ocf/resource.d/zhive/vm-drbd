@@ -116,6 +116,12 @@ sub exit_reason
 
 	$self->log(ERR, $msg);
 	print STDERR "$ENV{OCF_EXIT_REASON_PREFIX}$msg\n";
+
+	# Pacemaker 2.1.9 does not capture OCF exit reasons from stderr.
+	# Store the reason as a reboot-scoped node attribute so ZHive
+	# can surface it via crm_mon node_attributes.
+	my $rsc = $ENV{OCF_RESOURCE_INSTANCE} // '';
+	system('crm_attribute', '-l', 'reboot', '-n', "zhive-failure-$rsc", '-v', $msg) if $rsc;
 }
 
 sub is_true
@@ -201,6 +207,7 @@ use ZHive::Corosync;
 use ZHive::Exception;
 use ZHive::Lock;
 use ZHive::Lock::DLM::Semaphore;
+use ZHive::VM::State;
 use ZHive::Pacemaker;
 
 use POSIX;
@@ -414,6 +421,9 @@ sub __start
 		$vm->deactivate_disks();
 		exit OCF::ERR_GENERIC;
 	};
+
+	eval { ZHive::VM::State->write(vm => $vm_name, field => 'last_started') };
+	$ocf->log(OCF::WARN, "VM::State last_started write failed: $@") if $@;
 }
 
 sub stop
@@ -451,6 +461,8 @@ sub stop
 		$vm->libvirt_destroy();
 		$vm->deactivate_disks();
 
+		eval { ZHive::VM::State->write(vm => $vm_name, field => 'last_stopped') };
+		$ocf->log(OCF::WARN, "VM::State last_stopped write failed: $@") if $@;
 		return OCF::SUCCESS;
 	}
 
@@ -479,6 +491,9 @@ sub stop
 
 	# If we successfully shutdown the VM:
 	if (status() == OCF::NOT_RUNNING) {
+		eval { ZHive::VM::State->write(vm => $vm_name, field => 'last_stopped') };
+		$ocf->log(OCF::WARN, "VM::State last_stopped write failed: $@") if $@;
+
 		if ($ocf->is_true(meta('power_cycle_once'))) {
 			ZHive::Pacemaker->pcs(qw/resource enable/, $ocf->instance);
 			ZHive::Pacemaker->pcs(qw/resource meta/, $ocf->instance, 'power_cycle_once=');
@@ -506,6 +521,8 @@ sub stop
 		$vm->libvirt_destroy();
 		$vm->deactivate_disks();
 		$vm->snapshot(tag => 'on-destroy');
+		eval { ZHive::VM::State->write(vm => $vm_name, field => 'last_stopped') };
+		$ocf->log(OCF::WARN, "VM::State last_stopped write failed: $@") if $@;
 		return OCF::SUCCESS;
 	}
 
@@ -606,7 +623,7 @@ sub __migrate_to
 	if ($failed || ! $req->result($ret)) {
 		$req = ZHive::API::Request->new(host => $target_node);
 		$ocf->log(OCF::ERR, "Failed to activate disks on $target_node: $e");
-		$ocf->exit_reason("Failed to activate disks on $target_node");
+		$ocf->exit_reason("Failed to activate disks on $target_node" . ($e ? ": " . (ref($e) ? $e->message() : $e) : ""));
 		$req->add($vm)->deactivate_disks();
 		async_send_requests($req);
 		drbd_allow_two_primaries(FALSE);
@@ -637,7 +654,7 @@ sub __migrate_to
 	if ($failed) {
 		$req = ZHive::API::Request->new(host => $target_node);
 		$ocf->log(OCF::ERR, "Failed to migrate to $target_node: $e");
-		$ocf->exit_reason("Failed to migrate to $target_node");
+		$ocf->exit_reason("Failed to migrate to $target_node" . ($e ? ": " . (ref($e) ? $e->message() : $e) : ""));
 		$req->add($vm)->deactivate_disks();
 		try { async_send_requests($req); };
 		return OCF::ERR_GENERIC;
@@ -651,6 +668,8 @@ sub __migrate_to
 		$ddom->resume();
 	}
 
+	eval { ZHive::VM::State->write(vm => $vm_name, field => 'last_migrated_out') };
+	$ocf->log(OCF::WARN, "VM::State last_migrated_out write failed: $@") if $@;
 	return OCF::SUCCESS;
 }
 
@@ -663,6 +682,8 @@ sub migrate_from
 	$ocf->log(OCF::INFO, "Live migration from from " .
 		meta("migrate_source") . " succeeded.");
 
+	eval { ZHive::VM::State->write(vm => $vm_name, field => 'last_migrated_in') };
+	$ocf->log(OCF::WARN, "VM::State last_migrated_in write failed: $@") if $@;
 	return OCF::SUCCESS;
 }
 

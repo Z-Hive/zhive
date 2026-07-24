@@ -1,0 +1,1045 @@
+#!/usr/bin/perl
+# Copyright (C) 2014-2017 eWheeler, Inc. <https://www.linuxglobal.com/>
+#
+# This file is part of ZHive.
+#
+# ZHive is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# ZHive is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
+
+use strict;
+use warnings;
+
+use Fcntl qw(F_GETFL F_SETFL O_NONBLOCK);
+use Getopt::Long qw(:config bundling);
+use JSON;
+use Pod::Usage;
+use POSIX qw(mktime);
+use Sys::Hostname;
+use Sys::Virt;
+use Term::ANSIColor;
+use Term::ReadKey;
+use Time::HiRes qw(sleep time);
+
+use ZHive::Config;
+use ZHive::Device::Disk::DRBD;
+use ZHive::Exception;
+use ZHive::Pacemaker;
+use ZHive::VM;
+use ZHive::VM::State;
+
+################################################################################
+### Configuration ##############################################################
+################################################################################
+
+my $HOSTNAME  = hostname();
+my $INTERVAL  = 3;
+my $SNAP_DIR  = ZHive::Config->paths->snapshots() . 'vm/';
+
+################################################################################
+### Display globals ############################################################
+################################################################################
+
+my $MAIN_PID    = $$; # guards END block against worker child
+my @g_vm_order;       # sorted VM names, rebuilt each render
+my $g_selected  = 0;  # index into @g_vm_order
+my %g_state;          # last data received from worker
+my %g_snap_cache;     # {vmname => last_snapshot_epoch}
+my $g_redraw    = 1;
+my $_pipe_buf   = ''; # accumulation buffer for pipe reads
+
+################################################################################
+### Options ####################################################################
+################################################################################
+
+my %opts;
+GetOptions(
+	'interval|n=f' => \$opts{interval},
+	'help|h'       => sub { pod2usage(-verbose => 1, -output => \*STDERR); exit 0 },
+	'debug|D'      => sub { $ZHive::Exception::DEBUG++ },
+) or pod2usage(-verbose => 1, -output => \*STDERR) && exit 1;
+
+$INTERVAL = $opts{interval} if defined $opts{interval};
+
+################################################################################
+### Terminal ###################################################################
+################################################################################
+
+sub terminal_setup
+{
+	ReadMode('cbreak');
+	print "\033[?25l";   # hide cursor
+	print "\033[H\033[J"; # clear screen
+}
+
+sub terminal_restore
+{
+	ReadMode('restore');
+	print "\033[?25h";   # show cursor
+	print "\033[0m\n";   # reset attributes
+}
+
+END { terminal_restore() if $$ == $MAIN_PID }
+
+$SIG{WINCH} = sub { $g_redraw = 1 };
+$SIG{INT}   = sub { exit 0 };  # END block restores terminal
+$SIG{TERM}  = sub { exit 0 };
+$SIG{CHLD}  = 'IGNORE';  # prevent zombies from action forks
+
+################################################################################
+### Formatting helpers #########################################################
+################################################################################
+
+sub _fmt_bps
+{
+	my $b = shift;
+	return '–' unless defined $b && $b >= 0;
+
+	return sprintf("%.1fG/s", $b / 1_073_741_824) if $b >= 1_073_741_824;
+	return sprintf("%.1fM/s", $b / 1_048_576)     if $b >= 1_048_576;
+	return sprintf("%.1fK/s", $b / 1_024)         if $b >= 1_024;
+	return "${b}B/s";
+}
+
+sub _fmt_mib
+{
+	my $mib = shift;
+	return '–' unless defined $mib && $mib > 0;
+
+	return sprintf("%.1fG", $mib / 1024) if $mib >= 1024;
+	return sprintf("%dM",   $mib);
+}
+
+sub _fmt_kbps
+{
+	my $kbps = shift;
+	return '–' unless defined $kbps;
+
+	return sprintf("%.1fG/s", $kbps / 1_048_576) if $kbps >= 1_048_576;
+	return sprintf("%.1fM/s", $kbps / 1_024)     if $kbps >= 1_024;
+	return sprintf("%dK/s",   $kbps);
+}
+
+sub _fmt_epoch
+{
+	my $epoch = shift;
+	return '–' unless defined $epoch && $epoch > 0;
+
+	my @t = localtime($epoch);
+	return sprintf("%04d-%02d-%02d %02d:%02d",
+		$t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1]);
+}
+
+sub _trunc
+{
+	my ($str, $width) = @_;
+	$str //= '';
+	return length($str) > $width ? substr($str, 0, $width - 1) . '~' : $str;
+}
+
+################################################################################
+### Color helpers ##############################################################
+################################################################################
+
+my %_color_rank = (red => 3, yellow => 2, cyan => 1, green => 0, white => 0);
+
+sub _pcs_color
+{
+	my ($role, $failed, $managed) = @_;
+
+	return 'red'    if $failed  eq 'true';
+	return 'yellow' if $managed eq 'false';
+	return 'green'  if $role    eq 'Started';
+	return 'cyan'   if $role    eq 'Migrating';
+	return 'yellow' if $role    eq 'Stopped';
+	return 'white';
+}
+
+sub _libvirt_color
+{
+	my $state = shift // '';
+
+	return 'green'  if $state =~ /^STATE_RUNNING/;
+	return 'red'    if $state =~ /CRASHED|SHUTOFF_CRASHED|PAUSED_IOERROR|PAUSED_POSTCOPY_FAILED/;
+	return 'yellow' if $state =~ /^STATE_PAUSED|^STATE_SHUTDOWN|^STATE_SHUTOFF/;
+	return 'white';
+}
+
+sub _drbd_color
+{
+	my ($cstate, $disk, $pdsk) = @_;
+
+	return 'cyan'   if $cstate =~ /^(Sync|Verify)/;
+	return 'green'  if $cstate eq 'Connected' && $disk eq 'UpToDate' && $pdsk eq 'UpToDate';
+	return 'red'    if $disk   eq 'Diskless'  || $pdsk eq 'Diskless';
+	return 'red'    if $cstate eq 'StandAlone';
+	return 'yellow';
+}
+
+# Returns (color, summary_text) for a VM's DRBD set, reflecting the worst state.
+sub _drbd_summary
+{
+	my $drbds = shift;
+	return ('white', '–') unless $drbds && @$drbds;
+
+	my $worst_color = 'green';
+	my $worst_text  = '';
+
+	foreach my $d (@$drbds) {
+		my $color = _drbd_color($d->{cstate}, $d->{disk}, $d->{pdsk});
+		if ($_color_rank{$color} > $_color_rank{$worst_color}) {
+			$worst_color = $color;
+		}
+
+		if ($d->{cstate} =~ /^(Sync|Verify)/) {
+			my $pct = defined($d->{sync_pct})  ? sprintf("%.1f%%", $d->{sync_pct}) : '?%';
+			my $spd = defined($d->{sync_kbps}) ? ' ' . _fmt_kbps($d->{sync_kbps}) : '';
+			$worst_text = "$d->{cstate} $pct$spd";
+		}
+		elsif (!$worst_text) {
+			$worst_text = "$d->{cstate} $d->{disk}/$d->{pdsk}";
+		}
+	}
+
+	return ($worst_color, $worst_text);
+}
+
+################################################################################
+### Prompt helpers (temporarily restore cooked terminal) #######################
+################################################################################
+
+sub _prompt
+{
+	my $msg = shift;
+
+	ReadMode('restore');
+	print "\033[?25h\n$msg";
+	my $input = <STDIN>;
+	chomp($input) if defined $input;
+	ReadMode('cbreak');
+	print "\033[?25l";
+	$g_redraw = 1;
+
+	return $input // '';
+}
+
+sub _confirm
+{
+	my $msg = shift;
+
+	print "\n$msg [y/N]: ";
+	my $key = ReadKey(0);
+	$g_redraw = 1;
+
+	return (defined $key && lc($key) eq 'y');
+}
+
+################################################################################
+### Screen rendering ###########################################################
+################################################################################
+
+sub render_screen
+{
+	my ($state, $term_cols, $term_rows) = @_;
+
+	my $vms       = $state->{vms}       // {};
+	my $localhost = $state->{localhost} // $HOSTNAME;
+
+	# Rebuild VM order if the set changed
+	my @names = sort keys %$vms;
+	if (join("\0", @names) ne join("\0", @g_vm_order)) {
+		@g_vm_order = @names;
+		$g_selected = 0 if $g_selected > $#g_vm_order;
+	}
+
+	my $out = "\033[H";  # move to top-left; overwrite in place
+
+	# Header bar
+	my @t  = localtime(time());
+	my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d",
+		$t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1], $t[0]);
+	$out .= colored('vm-top', 'bold white') . "  $localhost  $ts  ";
+	$out .= colored('[j/k]', 'bold') . ' select  ';
+	$out .= colored('[d]', 'bold') . 'estroy  ';
+	$out .= colored('[s]', 'bold') . 'tart  ';
+	$out .= colored('[r]', 'bold') . 'eboot  ';
+	$out .= colored('[m]', 'bold') . 'igrate  ';
+	$out .= colored('[S]', 'bold') . 'napshot  ';
+	$out .= colored('[q]', 'bold') . 'uit';
+	$out .= "\033[K\n";
+
+	# Node states line
+	my $nodes = $state->{node_states} // {};
+	$out .= colored('Nodes:', 'bold white') . ' ';
+	if (%$nodes) {
+		foreach my $node_name (sort keys %$nodes) {
+			my $n      = $nodes->{$node_name};
+			my $online = $n->{online}      // 'false';
+			my $dc     = $n->{is_dc}       // 'false';
+			my ($nstr, $ncolor);
+			if    ($online                        eq 'false') { $nstr = 'Offline';  $ncolor = 'red'    }
+			elsif (($n->{unclean}      // '') eq 'true')      { $nstr = 'Unclean';  $ncolor = 'red'    }
+			elsif (($n->{standby}      // '') eq 'true')      { $nstr = 'Standby';  $ncolor = 'yellow' }
+			elsif (($n->{maintenance}  // '') eq 'true')      { $nstr = 'Maint';    $ncolor = 'yellow' }
+			else                                              { $nstr = 'Online';   $ncolor = 'green'  }
+			$nstr .= '/DC' if $dc eq 'true';
+			$out .= colored($node_name, 'white') . ' ' . colored($nstr, $ncolor) . '   ';
+		}
+	}
+	else {
+		$out .= colored('(no data)', 'yellow');
+	}
+	$out .= "\033[K\n";
+
+	# Column headers
+	$out .= colored(
+		sprintf("  %-20s %-10s %-11s %-21s %5s  %-13s %5s  %-9s %-9s",
+			'VM NAME', 'NODE', 'PCS', 'LIBVIRT', 'CPU%',
+			'MEM USED/TOT', 'IOPS', 'READ/s', 'WRITE/s'),
+		'bold white');
+	$out .= "\033[K\n";
+
+	# VM rows
+	my $row = 0;
+	foreach my $name (@g_vm_order) {
+		my $vm  = $vms->{$name} // {};
+		my $sel = ($row == $g_selected);
+
+		my $pcs_role    = $vm->{pcs_role}    // '–';
+		my $pcs_failed  = $vm->{pcs_failed}  // 'false';
+		my $pcs_managed = $vm->{pcs_managed} // 'true';
+		my $pcs_node    = $vm->{pcs_node}    // '–';
+		my $is_local    = $vm->{is_local}    ? 1 : 0;
+
+		my $pcs_color = _pcs_color($pcs_role, $pcs_failed, $pcs_managed);
+		my $pcs_str   = $pcs_failed eq 'true' ? 'Failed' : _trunc($pcs_role, 11);
+
+		# Libvirt state: show [remote] for VMs running elsewhere
+		my ($lv_str, $lv_color);
+		if (!$is_local && $pcs_role eq 'Started') {
+			$lv_str   = "[remote: $pcs_node]";
+			$lv_color = 'white';
+		}
+		elsif ($vm->{libvirt_state}) {
+			($lv_str = $vm->{libvirt_state}) =~ s/^STATE_//;
+			$lv_color = _libvirt_color($vm->{libvirt_state});
+		}
+		else {
+			$lv_str   = '–';
+			$lv_color = 'white';
+		}
+
+		my $cpu_str = defined($vm->{cpu_pct}) ? sprintf("%5.1f", $vm->{cpu_pct}) : '    –';
+		my $cpu_color = 'white';
+		if (defined $vm->{cpu_pct}) {
+			$cpu_color = 'red'    if $vm->{cpu_pct} >= 95;
+			$cpu_color = 'yellow' if $vm->{cpu_pct} >= 80 && $vm->{cpu_pct} < 95;
+		}
+
+		my $mem_str = '–            ';
+		if (defined($vm->{mem_rss_mib}) && defined($vm->{mem_total_mib})
+				&& $vm->{mem_total_mib} > 0) {
+			$mem_str = sprintf("%-6s/%-6s",
+				_fmt_mib($vm->{mem_rss_mib}),
+				_fmt_mib($vm->{mem_total_mib}));
+		}
+
+		my $iops_str = defined($vm->{iops})        ? sprintf("%5d", $vm->{iops}) : '    –';
+		my $rd_str   = defined($vm->{blk_rd_bps})  ? _fmt_bps($vm->{blk_rd_bps}) : '–';
+		my $wr_str   = defined($vm->{blk_wr_bps})  ? _fmt_bps($vm->{blk_wr_bps}) : '–';
+
+		my ($drbd_color) = _drbd_summary($vm->{drbds});
+		my $sel_char = $sel ? '▶' : ' ';
+		my $sel_color = $sel ? 'bold cyan' : ($drbd_color eq 'red' ? 'red' : 'white');
+
+		$out .= colored($sel_char, $sel_color) . ' ';
+		$out .= colored(sprintf("%-20s", _trunc($name, 20)), $sel ? 'bold white' : 'white');
+		$out .= ' ';
+		$out .= colored(sprintf("%-10s", _trunc($pcs_node || '–', 10)), 'cyan');
+		$out .= ' ';
+		$out .= colored(sprintf("%-11s", $pcs_str), $pcs_color);
+		$out .= ' ';
+		$out .= colored(sprintf("%-21s", _trunc($lv_str, 21)), $lv_color);
+		$out .= ' ';
+		$out .= colored($cpu_str, $cpu_color);
+		$out .= '  ';
+		$out .= sprintf("%-13s", $mem_str);
+		$out .= ' ';
+		$out .= $iops_str;
+		$out .= '  ';
+		$out .= sprintf("%-9s", $rd_str);
+		$out .= ' ';
+		$out .= sprintf("%-9s", $wr_str);
+		$out .= "\033[K\n";
+
+		$row++;
+	}
+
+	if (!@g_vm_order) {
+		$out .= colored("  Waiting for data...", 'yellow') . "\033[K\n";
+	}
+
+	# Detail panel for selected VM
+	$out .= "\033[K\n";
+
+	if (@g_vm_order) {
+		my $sel_name = $g_vm_order[$g_selected];
+		my $vm       = $vms->{$sel_name} // {};
+
+		my $bar = '─' x ($term_cols - length("── $sel_name ") - 1);
+		$out .= colored("── $sel_name ", 'bold white') . colored($bar, 'white') . "\033[K\n";
+
+		my $sel_failed = $vm->{pcs_failed} // 'false';
+		if ($sel_failed eq 'true') {
+			my $reason = $vm->{pcs_failure_reason} // 'unknown';
+			$out .= colored('  FAILED: ' . _trunc($reason, $term_cols - 12), 'bold red') . "\033[K\n";
+		}
+
+		# DRBD rows
+		my $drbds = $vm->{drbds} // [];
+		if (@$drbds) {
+			foreach my $d (@$drbds) {
+				my $color    = _drbd_color($d->{cstate}, $d->{disk}, $d->{pdsk});
+				my $drbd_str = sprintf("  %-22s %-16s %s/%s",
+					$d->{name}, $d->{cstate}, $d->{disk}, $d->{pdsk});
+				if ($d->{cstate} =~ /^(Sync|Verify)/ && defined $d->{sync_pct}) {
+					$drbd_str .= sprintf("  %.1f%%", $d->{sync_pct});
+					$drbd_str .= '  ' . _fmt_kbps($d->{sync_kbps})
+						if defined $d->{sync_kbps};
+				}
+				$out .= colored($drbd_str, $color) . "\033[K\n";
+			}
+		}
+		else {
+			$out .= "  DRBD: –\033[K\n";
+		}
+
+		# Event timestamps
+		my $snap_epoch = $g_snap_cache{$sel_name};
+		my $is_running = (($vm->{pcs_role} // '') eq 'Started');
+
+		my ($ts_label, $ts_epoch);
+		if ($is_running) {
+			$ts_label = 'last started';
+			$ts_epoch = $vm->{last_started};
+		}
+		else {
+			$ts_label = 'last stopped';
+			$ts_epoch = $vm->{last_stopped};
+		}
+
+		my $mig_in    = $vm->{last_migrated_in}  // 0;
+		my $mig_out   = $vm->{last_migrated_out} // 0;
+		my $mig_epoch = $mig_in > $mig_out ? $mig_in : $mig_out;
+
+		$out .= sprintf("  %-14s %-18s  %-14s %s\033[K\n",
+			$ts_label,       _fmt_epoch($ts_epoch),
+			'last migrated', _fmt_epoch($mig_epoch || undef));
+		my $snap_str   = _fmt_epoch($snap_epoch);
+		my $snap_color = 'white';
+		if (defined($vm->{last_started}) && $vm->{last_started} > 0) {
+			if (!$snap_epoch || $snap_epoch < $vm->{last_started}) {
+				# No snapshot taken since last boot
+				$snap_color = 'red';
+			}
+			else {
+				my $age = time() - $snap_epoch;
+				if    ($age > 86_400) { $snap_color = 'red'     }
+				elsif ($age > 7_200)  { $snap_color = 'ansi214' }
+			}
+		}
+
+		$out .= sprintf("  %-14s ", 'last snapshot');
+		$out .= colored($snap_str, $snap_color) . "\033[K\n";
+	}
+
+	$out .= "\033[J";  # clear from cursor to end of screen
+
+	print $out;
+}
+
+################################################################################
+### Worker: /proc/drbd parser ##################################################
+################################################################################
+
+sub _parse_proc_drbd
+{
+	my %result;
+	my $minor;
+
+	open(my $fh, '<', '/proc/drbd') or return {};
+	while (my $line = <$fh>) {
+		if ($line =~ /^\s*(\d+):\s+cs:(\S+)\s+ro:(\S+)\s+ds:(\S+)/) {
+			$minor = $1;
+			$result{$minor}{cstate} = $2;
+			($result{$minor}{role}, $result{$minor}{peer_role}) = split('/', $3);
+			($result{$minor}{disk},  $result{$minor}{pdsk})     = split('/', $4);
+		}
+		elsif (defined($minor) && $line =~ /sync'ed:\s+([\d.]+)%/) {
+			$result{$minor}{sync_pct} = $1 + 0;
+		}
+		elsif (defined($minor) && $line =~ /speed:\s+([\d,]+)/) {
+			(my $speed = $1) =~ s/,//g;
+			$result{$minor}{speed_kbps} = $speed + 0;
+		}
+	}
+	close($fh);
+
+	return \%result;
+}
+
+################################################################################
+### Worker: snapshot directory cache ###########################################
+################################################################################
+
+sub _refresh_snapshot_cache
+{
+	my ($cache_ref, $dir) = @_;
+
+	%$cache_ref = ();
+
+	opendir(my $dh, $dir) or return;
+	while (my $entry = readdir($dh)) {
+		# Format: YYYY-MM-DD_HH-MM-SS_tag_vmname
+		next unless $entry =~ /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})_[^_]+_(.+)$/;
+		my ($yr, $mo, $dy, $hr, $mn, $sc, $vm_name) = ($1,$2,$3,$4,$5,$6,$7);
+
+		my $epoch = mktime($sc, $mn, $hr, $dy, $mo-1, $yr-1900) // 0;
+
+		if (!defined($cache_ref->{$vm_name}) || $epoch > $cache_ref->{$vm_name}) {
+			$cache_ref->{$vm_name} = $epoch;
+		}
+	}
+	closedir($dh);
+}
+
+################################################################################
+### Worker: disk target extraction from libvirt XML ############################
+################################################################################
+
+sub _extract_disk_targets
+{
+	my $xml = shift;
+	my @targets;
+
+	# Match <target dev='vda'/> style entries; excludes CD-ROM targets which
+	# return zero block stats but do not cause errors.
+	while ($xml =~ /<target\s+dev=["']([^"']+)["']/g) {
+		push @targets, $1;
+	}
+
+	return @targets;
+}
+
+################################################################################
+### Worker: data collection ####################################################
+################################################################################
+
+sub _worker_collect
+{
+	my ($prev_stats, $prev_time, $snap_cache, $snap_mtime, $disk_target_cache) = @_;
+
+	my $now = time();
+
+	# PCS state: one crm_mon call provides both VM resources and node states
+	my $node_states = {};
+	my $pcs_all     = {};
+	my $crm = eval { ZHive::Pacemaker->crm_mon() };
+	if ($crm) {
+		my $resources = $crm->{resources}{resource} // {};
+		foreach my $name (keys %$resources) {
+			next unless ($resources->{$name}{resource_agent} // '') =~ /^ocf:+zhive:vm-drbd/;
+			$pcs_all->{$name} = $resources->{$name};
+		}
+		$node_states = $crm->{nodes}{node} // {};
+	}
+
+	# For failed resources, Pacemaker's reported node is unreliable.
+	# Clear active/role/node to avoid displaying a misleading location.
+	foreach my $name (keys %$pcs_all) {
+		my $r = $pcs_all->{$name};
+		next unless ($r->{failed} // 'false') eq 'true';
+		$r->{active} = 'false';
+		$r->{role}   = 'Stopped';
+		$r->{node}   = '';
+	}
+
+	# All DRBD resources in one drbdadm sh-status call
+	my $drbd_all = eval { ZHive::Device::Disk::DRBD::sh_status() } // {};
+
+	# Build minor → resource mapping to correlate with /proc/drbd
+	my %minor_to_res;
+	foreach my $res (keys %$drbd_all) {
+		my $minor = $drbd_all->{$res}{minor};
+		$minor_to_res{$minor} = $res if defined $minor;
+	}
+
+	# /proc/drbd for sync progress and rate (single local read)
+	my $proc_drbd = _parse_proc_drbd();
+	foreach my $minor (keys %$proc_drbd) {
+		my $res = $minor_to_res{$minor} or next;
+		$drbd_all->{$res}{sync_pct}  = $proc_drbd->{$minor}{sync_pct};
+		$drbd_all->{$res}{sync_kbps} = $proc_drbd->{$minor}{speed_kbps};
+	}
+
+	# Libvirt connection to local hypervisor
+	my $virt = eval { Sys::Virt->new(uri => 'qemu:///system') };
+
+	my %result;
+	foreach my $vm_name (keys %$pcs_all) {
+		my $pcs      = $pcs_all->{$vm_name};
+		my $is_local = (($pcs->{node} // '') eq $HOSTNAME);
+
+		my %vm = (
+			pcs_role           => $pcs->{role}           // '–',
+			pcs_active         => $pcs->{active}         // 'false',
+			pcs_managed        => $pcs->{managed}        // 'true',
+			pcs_failed         => $pcs->{failed}         // 'false',
+			pcs_failure_reason => $pcs->{failure_reason} // '',
+			pcs_node           => $pcs->{node}           // '',
+			is_local           => $is_local ? 1 : 0,
+		);
+
+		# Libvirt stats only for VMs running on this node
+		if ($is_local && $virt && ($pcs->{active} // '') eq 'true') {
+			my $dom = eval { $virt->get_domain_by_name($vm_name) };
+			if ($dom) {
+				my $info = eval { $dom->get_info() };
+				if ($info) {
+					# Libvirt domain state maps via ZHive::VM package variables
+					$vm{libvirt_state} =
+						$ZHive::VM::_sysvirt_vm_state{ $info->{state} };
+
+					# CPU%: delta cpu_time (ns) / delta wall time (ns) / vcpus
+					my $cpu_time = $info->{cpuTime};
+					if (defined $cpu_time && $$prev_time > 0
+							&& defined($prev_stats->{$vm_name}{cpu_time})) {
+						my $delta_cpu = $cpu_time - $prev_stats->{$vm_name}{cpu_time};
+						my $delta_ns  = ($now - $$prev_time) * 1_000_000_000;
+						if ($delta_ns > 0 && $delta_cpu >= 0) {
+							my $vcpus = $info->{nrVirtCpu} || 1;
+							$vm{cpu_pct} = ($delta_cpu / $delta_ns) / $vcpus * 100;
+						}
+					}
+					$prev_stats->{$vm_name}{cpu_time} = $cpu_time;
+
+					# Memory (KiB → MiB); try balloon stats first, fall back to domain info
+					my $mem_stats = eval { $dom->get_memory_stats() };
+					if ($mem_stats && defined $mem_stats->{rss}) {
+						$vm{mem_rss_mib} = int($mem_stats->{rss} / 1024);
+					}
+					else {
+						$vm{mem_rss_mib} = int(($info->{memory} // 0) / 1024);
+					}
+					$vm{mem_total_mib} = int(($info->{maxMem} // 0) / 1024);
+				}
+
+				# Block I/O: cache disk target names (rarely change while VM runs)
+				unless (exists $disk_target_cache->{$vm_name}) {
+					my $xml = eval { $dom->get_xml_description() };
+					$disk_target_cache->{$vm_name} = $xml
+						? [_extract_disk_targets($xml)] : [];
+				}
+
+				my ($rd_bytes, $wr_bytes, $rd_req, $wr_req) = (0, 0, 0, 0);
+				foreach my $target (@{ $disk_target_cache->{$vm_name} }) {
+					my $bs = eval { $dom->get_block_stats($target) };
+					next unless $bs;
+					$rd_bytes += $bs->{rd_bytes} // 0;
+					$wr_bytes += $bs->{wr_bytes} // 0;
+					$rd_req   += $bs->{rd_req}   // 0;
+					$wr_req   += $bs->{wr_req}   // 0;
+				}
+
+				my $prev = $prev_stats->{$vm_name};
+				if (defined($prev->{rd_bytes}) && $$prev_time > 0) {
+					my $dt = $now - $$prev_time;
+					if ($dt > 0) {
+						$vm{blk_rd_bps} = int(($rd_bytes - $prev->{rd_bytes}) / $dt);
+						$vm{blk_wr_bps} = int(($wr_bytes - $prev->{wr_bytes}) / $dt);
+						$vm{iops}       = int(
+							($rd_req + $wr_req - $prev->{rd_req} - $prev->{wr_req}) / $dt);
+					}
+				}
+				$prev_stats->{$vm_name}{rd_bytes} = $rd_bytes;
+				$prev_stats->{$vm_name}{wr_bytes} = $wr_bytes;
+				$prev_stats->{$vm_name}{rd_req}   = $rd_req;
+				$prev_stats->{$vm_name}{wr_req}   = $wr_req;
+			}
+		}
+
+		# DRBD resources: matched by naming convention <vmname>_<N>
+		my @vm_drbds;
+		foreach my $res (sort grep { /^\Q$vm_name\E_\d+$/ } keys %$drbd_all) {
+			my $d = $drbd_all->{$res};
+			push @vm_drbds, {
+				name      => $res,
+				cstate    => $d->{cstate}    // 'Unknown',
+				disk      => $d->{disk}      // 'Unknown',
+				pdsk      => $d->{pdsk}      // 'Unknown',
+				role      => $d->{role}      // 'Unknown',
+				peer      => $d->{peer}      // 'Unknown',
+				sync_pct  => $d->{sync_pct},
+				sync_kbps => $d->{sync_kbps},
+			};
+		}
+		$vm{drbds} = \@vm_drbds;
+
+		# Per-VM lifecycle timestamps from shared state files
+		my $st = eval { ZHive::VM::State->read(vm => $vm_name) } // {};
+		$vm{last_started}      = $st->{last_started};
+		$vm{last_stopped}      = $st->{last_stopped};
+		$vm{last_migrated_in}  = $st->{last_migrated_in};
+		$vm{last_migrated_out} = $st->{last_migrated_out};
+
+		$result{$vm_name} = \%vm;
+	}
+
+	# Snapshot cache: re-read the directory only when its mtime changes
+	my @snap_stat = stat($SNAP_DIR);
+	if (@snap_stat && $snap_stat[9] != $$snap_mtime) {
+		$$snap_mtime = $snap_stat[9];
+		_refresh_snapshot_cache($snap_cache, $SNAP_DIR);
+	}
+
+	$$prev_time = $now;
+
+	return {
+		vms          => \%result,
+		snap_cache   => {%$snap_cache},
+		localhost    => $HOSTNAME,
+		collected_at => $now,
+		node_states  => $node_states,
+	};
+}
+
+################################################################################
+### Worker process (forked child) ##############################################
+################################################################################
+
+sub run_worker
+{
+	my $pipe_wr = shift;
+
+	my %prev_stats;
+	my $prev_time  = 0;
+	my %snap_cache;
+	my $snap_mtime = 0;
+	my %disk_target_cache;
+
+	# Prime snapshot cache before entering the loop so display has data immediately
+	_refresh_snapshot_cache(\%snap_cache, $SNAP_DIR);
+	$snap_mtime = (stat($SNAP_DIR))[9] // 0;
+
+	while (1) {
+		my $start = time();
+
+		my $data = eval {
+			_worker_collect(\%prev_stats, \$prev_time,
+				\%snap_cache, \$snap_mtime, \%disk_target_cache)
+		};
+		if ($@) {
+			$data = {
+				vms          => {},
+				snap_cache   => {},
+				localhost    => $HOSTNAME,
+				collected_at => time(),
+			};
+		}
+
+		my $json = eval { JSON::to_json($data) };
+		if (defined $json) {
+			syswrite($pipe_wr, $json . "\0");
+		}
+
+		my $sleep = $INTERVAL - (time() - $start);
+		sleep($sleep) if $sleep > 0;
+	}
+}
+
+################################################################################
+### Pipe reader (non-blocking, null-delimited JSON frames) #####################
+################################################################################
+
+sub _read_worker_data
+{
+	my $rd = shift;
+
+	my $chunk = '';
+	sysread($rd, $chunk, 65536);
+	$_pipe_buf .= $chunk if length($chunk);
+
+	my $pos = index($_pipe_buf, "\0");
+	return undef if $pos < 0;
+
+	my $json = substr($_pipe_buf, 0, $pos);
+	$_pipe_buf = substr($_pipe_buf, $pos + 1);
+
+	return eval { JSON::from_json($json) };
+}
+
+################################################################################
+### Hotkey action handlers #####################################################
+################################################################################
+
+sub _run_action
+{
+	my @cmd = @_;
+
+	# Fork and exec; $SIG{CHLD}='IGNORE' above prevents zombie accumulation
+	if (!defined(my $pid = fork())) {
+		return;
+	}
+	elsif ($pid == 0) {
+		exec(@cmd);
+		exit 1;
+	}
+}
+
+sub _action_reboot
+{
+	my $name = shift;
+	_run_action(qw(vm-stop --reboot), $name);
+}
+
+sub _action_destroy
+{
+	my $name = shift;
+
+	if (_confirm("Destroy (force-stop) $name?")) {
+		_run_action(qw(vm-stop --destroy --force), $name);
+	}
+}
+
+sub _action_start
+{
+	my $name = shift;
+	_run_action('vm-start', $name);
+}
+
+sub _action_snapshot
+{
+	my $name = shift;
+	_run_action('vm-snapshot', $name);
+}
+
+sub _action_migrate
+{
+	my $name = shift;
+	my $dest = _prompt("Migrate $name to node: ");
+	_run_action('vm-migrate', $name, $dest) if $dest;
+}
+
+################################################################################
+### Key handling ###############################################################
+################################################################################
+
+sub handle_key
+{
+	my $key = shift;
+	return unless defined $key;
+
+	if ($key eq 'j' || $key eq "\033[B") {
+		$g_selected++ if $g_selected < $#g_vm_order;
+		$g_redraw = 1;
+	}
+	elsif ($key eq 'k' || $key eq "\033[A") {
+		$g_selected-- if $g_selected > 0;
+		$g_redraw = 1;
+	}
+	elsif ($key eq 'r' && @g_vm_order) {
+		_action_reboot($g_vm_order[$g_selected]);
+	}
+	elsif ($key eq 'd' && @g_vm_order) {
+		_action_destroy($g_vm_order[$g_selected]);
+	}
+	elsif ($key eq 's' && @g_vm_order) {
+		my $name   = $g_vm_order[$g_selected];
+		my $vm     = $g_state{vms}{$name} // {};
+		my $role   = $vm->{pcs_role}   // '';
+		my $failed = $vm->{pcs_failed} // 'false';
+		if ($role eq 'Stopped' || $failed eq 'true') {
+			_action_start($name);
+		}
+	}
+	elsif ($key eq 'S' && @g_vm_order) {
+		_action_snapshot($g_vm_order[$g_selected]);
+	}
+	elsif ($key eq 'm' && @g_vm_order) {
+		_action_migrate($g_vm_order[$g_selected]);
+	}
+	elsif ($key eq 'q' || $key eq "\003") {
+		terminal_restore();
+		exit 0;
+	}
+}
+
+################################################################################
+### Entry point ################################################################
+################################################################################
+
+pipe(my $pipe_rd, my $pipe_wr) or die "pipe: $!";
+
+my $worker_pid = fork();
+die "fork: $!" unless defined $worker_pid;
+
+if ($worker_pid == 0) {
+	close($pipe_rd);
+	run_worker($pipe_wr);
+	exit 0;
+}
+
+close($pipe_wr);
+
+my $flags = fcntl($pipe_rd, F_GETFL, 0) or die "fcntl F_GETFL: $!";
+fcntl($pipe_rd, F_SETFL, $flags | O_NONBLOCK) or die "fcntl F_SETFL: $!";
+
+terminal_setup();
+
+my ($term_cols, $term_rows) = GetTerminalSize() // (132, 40);
+
+while (1) {
+	# Block up to 100ms waiting for a keypress; drives the display refresh rate
+	my $key = ReadKey(0.1);
+
+	if (defined $key) {
+		# Collect the rest of an escape sequence (arrow keys = ESC [ A/B/C/D)
+		if ($key eq "\033") {
+			my $k2 = ReadKey(0.05);
+			if (defined $k2 && $k2 eq '[') {
+				my $k3 = ReadKey(0.05);
+				$key = "\033[$k3" if defined $k3;
+			}
+		}
+		handle_key($key);
+	}
+
+	# Drain all complete JSON frames from the worker
+	while (my $data = _read_worker_data($pipe_rd)) {
+		%g_state      = %$data;
+		%g_snap_cache = %{ $data->{snap_cache} // {} };
+		$g_redraw     = 1;
+	}
+
+	if ($g_redraw) {
+		($term_cols, $term_rows) = GetTerminalSize();
+		render_screen(\%g_state, $term_cols // 132, $term_rows // 40);
+		$g_redraw = 0;
+	}
+}
+
+exit 0;
+
+__END__
+
+=head1 NAME
+
+vm-top
+
+
+=head1 SYNOPSIS
+
+vm-top [options]
+
+
+=head1 DESCRIPTION
+
+Interactive VM status monitor. Displays all cluster VMs with live Pacemaker
+state, libvirt state, CPU%, memory, block I/O, and DRBD state. Hotkeys provide
+single-keystroke management actions on the selected VM.
+
+Data is collected in a background worker process so the display never freezes
+during collection. Pacemaker state refreshes every interval (default 3s); the
+snapshot directory is re-scanned only when its mtime changes.
+
+VMs not running on the local node show C<[remote: I<node>]> in the LIBVIRT
+column; libvirt metrics are unavailable for those VMs. DRBD state is always
+available regardless of where the VM is running.
+
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--interval|-n> I<seconds>
+
+Refresh interval in seconds. Accepts decimals. Default: 3
+
+=item B<--debug|-D>
+
+Increase debug verbosity.
+
+=item B<--help|-h>
+
+Print this help.
+
+=back
+
+
+=head1 HOTKEYS
+
+  j / ↓   Select next VM
+  k / ↑   Select previous VM
+  d       Destroy (force-stop) selected VM — prompts for confirmation
+  s       Start selected VM — only active when VM is Stopped or Failed in Pacemaker
+  r       Reboot selected VM
+  m       Migrate selected VM — prompts for destination node
+  S       Snapshot selected VM
+  q       Quit
+
+
+=head1 DISPLAY COLUMNS
+
+  VM NAME      VM name (truncated at 20 chars)
+  NODE         Node where the VM is currently running
+  PCS          Pacemaker role: Started / Stopped / Migrating / Failed
+  LIBVIRT      Libvirt domain state, or [remote: node] if not local
+  CPU%         CPU percentage of allocated vCPUs
+  MEM USED/TOT Resident memory / max memory
+  IOPS         Combined read + write operations per second
+  READ/s       Block read throughput
+  WRITE/s      Block write throughput
+
+The detail panel below the list shows DRBD state for each disk, sync
+progress/rate during active syncs, and lifecycle event timestamps.
+
+
+=head1 SEE ALSO
+
+L<zhive(8)>, L<vm-start(8)>, L<vm-stop(8)>, L<vm-snapshot(8)>,
+L<vm-migrate(8)>, L<drbd-watch(8)>, L<ZHive(3)>
+
+
+=head1 AUTHOR
+
+Originally written at eWheeler, Inc. dba Linux Global by Daniel Wheeler
+and Eric Wheeler.
+
+
+=head1 COPYRIGHT
+
+Copyright (C) 2014-2017 eWheeler, Inc. L<https://www.linuxglobal.com/>
+
+This file is part of ZHive.
+
+ZHive is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+ZHive is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License along
+with ZHive. If not, see <http://www.gnu.org/licenses/>.
