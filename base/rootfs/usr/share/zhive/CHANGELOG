@@ -1,3 +1,5 @@
+c0d9598 api: fix: use forked process for heartbeat pings instead of SIGALRM
+70c73c2 rpmbuild zhive-perl-1.7-47.el9
 b0e4dc9 rpmbuild zhive-1.7-31.el9
 bc948fe Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 e2f3cc6 api: fix: timeout detection and add heartbeat pings to api-worker
