@@ -403,6 +403,14 @@ sub _process_json
 
 	my $results = eval { JSON::from_json($json) } || [];
 
+	if (ref($results) ne 'ARRAY') {
+		warn "Request.pm _process_json: expected ARRAY from JSON, got " . ref($results) . "; json=" . substr($json // '(undef)', 0, 200);
+	}
+
+	# _do_api_call returns a hash (not array) for single-request format requests.
+	# Wrap it so the loop below works uniformly for both response formats.
+	$results = [$results] if ref($results) eq 'HASH';
+
 	my $e;
 	my $i = 0;
 	foreach my $result (@$results) {
