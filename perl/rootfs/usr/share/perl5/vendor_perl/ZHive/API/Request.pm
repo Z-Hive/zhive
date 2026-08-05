@@ -254,6 +254,7 @@ sub async_send_requests
 	my $interval = ($timeout < 5) ? $timeout : 5;
 
 	my %last_activity;
+	my %timeout_strikes;
 	my @results;
 
 	# Initialize idle timers at the moment each request is sent.
@@ -273,6 +274,7 @@ sub async_send_requests
 			delete $request_fds{$fd};
 			delete $request_apis{$fd};
 			delete $last_activity{$fd};
+			delete $timeout_strikes{$fd};
 
 			$s->remove($fd);
 		}
@@ -281,7 +283,9 @@ sub async_send_requests
 		# connections before declaring it unresponsive. A successful connection
 		# means the server is alive but still processing; reset the idle timer
 		# and keep waiting. Only silence from a non-connectable endpoint is a
-		# true timeout.
+		# true timeout. Three consecutive failed probes are required before
+		# declaring timeout so that a single transient connect error does not
+		# abort a request the remote side is still processing.
 		my $now = time();
 		foreach my $fd (keys %request_fds) {
 			next if $now - $last_activity{$fd} < $timeout;
@@ -296,8 +300,12 @@ sub async_send_requests
 
 			if ($api_alive) {
 				$last_activity{$fd} = $now;
+				$timeout_strikes{$fd} = 0;
 				next;
 			}
+
+			$timeout_strikes{$fd}++;
+			next if $timeout_strikes{$fd} < 3;
 
 			Warn("Timed out waiting for API response from $req->{host}");
 			foreach my $req_ref (@{ $req->{_req_list} }) {
@@ -311,6 +319,7 @@ sub async_send_requests
 			delete $request_fds{$fd};
 			delete $request_apis{$fd};
 			delete $last_activity{$fd};
+			delete $timeout_strikes{$fd};
 			$s->remove($fd);
 		}
 	}
@@ -402,6 +411,14 @@ sub _process_json
 	my ($self, $client, $json) = @_;
 
 	my $results = eval { JSON::from_json($json) } || [];
+
+	if (ref($results) ne 'ARRAY') {
+		warn "Request.pm _process_json: expected ARRAY from JSON, got " . ref($results) . "; json=" . substr($json // '(undef)', 0, 200);
+	}
+
+	# _do_api_call returns a hash (not array) for single-request format requests.
+	# Wrap it so the loop below works uniformly for both response formats.
+	$results = [$results] if ref($results) eq 'HASH';
 
 	my $e;
 	my $i = 0;
