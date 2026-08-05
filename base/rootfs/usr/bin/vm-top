@@ -101,7 +101,8 @@ my @SORT_COLS = (
 	      return sprintf("%-13s", '-') unless defined($vm->{mem_rss_mib})
 	                                      && defined($vm->{mem_alloc_mib})
 	                                      && $vm->{mem_alloc_mib} > 0;
-	      sprintf("%-13s", sprintf("%-6s/%-6s",
+	      # Right-align each half so decimals line up within each segment
+	      sprintf("%-13s", sprintf("%6s/%6s",
 	          _fmt_mib($vm->{mem_rss_mib}), _fmt_mib($vm->{mem_alloc_mib}))) } },
 
 	{ label => 'IOPS',          fmt => '%5s',   sep => '  ', dir => 'desc',
@@ -112,37 +113,37 @@ my @SORT_COLS = (
 	          ? (defined($vm->{iops_total}) ? sprintf("%5s", _fmt_count($vm->{iops_total})) : '    -')
 	          : (defined($vm->{iops})       ? sprintf("%5d", $vm->{iops})                   : '    -') } },
 
-	{ label => 'READ/s',        fmt => '%-9s',  sep => ' ',  dir => 'desc',
+	{ label => 'READ/s',        fmt => '%9s',   sep => ' ',  dir => 'desc',
 	  key    => sub { $g_cumulative ? ($_[1]{blk_rd_bytes} // -1) : ($_[1]{blk_rd_bps} // -1) },
 	  render => sub {
 	      my ($name, $vm) = @_;
 	      my $str = $g_cumulative ? _fmt_bytes($vm->{blk_rd_bytes})
 	                              : (defined($vm->{blk_rd_bps}) ? _fmt_bps($vm->{blk_rd_bps}) : '-');
-	      sprintf("%-9s", $str) } },
+	      sprintf("%9s", $str) } },
 
-	{ label => 'WRITE/s',       fmt => '%-9s',  sep => ' ',  dir => 'desc',
+	{ label => 'WRITE/s',       fmt => '%9s',   sep => ' ',  dir => 'desc',
 	  key    => sub { $g_cumulative ? ($_[1]{blk_wr_bytes} // -1) : ($_[1]{blk_wr_bps} // -1) },
 	  render => sub {
 	      my ($name, $vm) = @_;
 	      my $str = $g_cumulative ? _fmt_bytes($vm->{blk_wr_bytes})
 	                              : (defined($vm->{blk_wr_bps}) ? _fmt_bps($vm->{blk_wr_bps}) : '-');
-	      sprintf("%-9s", $str) } },
+	      sprintf("%9s", $str) } },
 
-	{ label => 'NET RX/s',      fmt => '%-9s',  sep => ' ',  dir => 'desc',
+	{ label => 'NET RX/s',      fmt => '%9s',   sep => ' ',  dir => 'desc',
 	  key    => sub { $g_cumulative ? ($_[1]{net_rx_bytes} // -1) : ($_[1]{net_rx_bps} // -1) },
 	  render => sub {
 	      my ($name, $vm) = @_;
 	      my $str = $g_cumulative ? _fmt_bytes($vm->{net_rx_bytes})
 	                              : (defined($vm->{net_rx_bps}) ? _fmt_bps($vm->{net_rx_bps}) : '-');
-	      sprintf("%-9s", $str) } },
+	      sprintf("%9s", $str) } },
 
-	{ label => 'NET TX/s',      fmt => '%-9s',  sep => '',   dir => 'desc',
+	{ label => 'NET TX/s',      fmt => '%9s',   sep => '',   dir => 'desc',
 	  key    => sub { $g_cumulative ? ($_[1]{net_tx_bytes} // -1) : ($_[1]{net_tx_bps} // -1) },
 	  render => sub {
 	      my ($name, $vm) = @_;
 	      my $str = $g_cumulative ? _fmt_bytes($vm->{net_tx_bytes})
 	                              : (defined($vm->{net_tx_bps}) ? _fmt_bps($vm->{net_tx_bps}) : '-');
-	      sprintf("%-9s", $str) } },
+	      sprintf("%9s", $str) } },
 );
 my $g_sort_col = 0;
 
@@ -198,7 +199,7 @@ sub _fmt_bps
 	return sprintf("%.1fG/s", $b / 1_073_741_824) if $b >= 1_073_741_824;
 	return sprintf("%.1fM/s", $b / 1_048_576)     if $b >= 1_048_576;
 	return sprintf("%.1fK/s", $b / 1_024)         if $b >= 1_024;
-	return "${b}B/s";
+	return sprintf("%.1fB/s", $b);
 }
 
 sub _fmt_mib
@@ -207,7 +208,7 @@ sub _fmt_mib
 	return '-' unless defined $mib && $mib > 0;
 
 	return sprintf("%.1fG", $mib / 1024) if $mib >= 1024;
-	return sprintf("%dM",   $mib);
+	return sprintf("%.1fM", $mib);
 }
 
 sub _fmt_kbps
@@ -246,7 +247,7 @@ sub _fmt_bytes
 	return sprintf("%.1fG", $b / 1_073_741_824) if $b >= 1_073_741_824;
 	return sprintf("%.1fM", $b / 1_048_576)     if $b >= 1_048_576;
 	return sprintf("%.1fK", $b / 1_024)         if $b >= 1_024;
-	return "${b}B";
+	return sprintf("%.1fB", $b);
 }
 
 # Format a raw operation/request count with K/M/G suffix (for cumulative IOPS)
