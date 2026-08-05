@@ -49,36 +49,100 @@ my $SNAP_DIR  = ZHive::Config->paths->snapshots() . 'vm/';
 ### Display globals ############################################################
 ################################################################################
 
-my $MAIN_PID    = $$; # guards END block against worker child
-my @g_vm_order;       # sorted VM names, rebuilt each render
-my $g_selected  = 0;  # index into @g_vm_order
-my %g_state;          # last data received from worker
-my %g_snap_cache;     # {vmname => last_snapshot_epoch}
-my $g_redraw    = 1;
-my $_pipe_buf   = ''; # accumulation buffer for pipe reads
+my $MAIN_PID       = $$; # guards END block against worker child
+my @g_vm_order;          # sorted VM names, rebuilt each render
+my $g_selected     = 0;  # index into @g_vm_order
+my $g_selected_name = ''; # name of selected VM (pins across re-sorts)
+my $g_scroll_top   = 0;  # first visible list row
+my $g_col_scroll   = 0;  # first scrollable column index (cols 1+ scroll)
+my $g_cumulative   = 0;  # 0=rates, 1=cumulative totals
+my $g_screen       = 'main'; # 'main' or 'detail'
+my $g_prev_screen  = '';     # previous screen; full clear issued on transition
+my $g_detail_vm    = ''; # VM name shown in detail screen
+my $g_detail_scroll = 0; # scroll offset in detail screen
+my %g_state;             # last data received from worker
+my %g_snap_cache;        # {vmname => last_snapshot_epoch}
+my $g_redraw       = 1;
+my $_pipe_buf      = ''; # accumulation buffer for pipe reads
 
 # Column definitions: label, sprintf format, post-column separator, sort direction,
-# and sort-key extractor($_[0]=name, $_[1]=vm hashref). Asc columns sort lexically;
-# desc columns sort numerically with undef treated as -1 (sorted last).
+# sort-key extractor($_[0]=name $_[1]=vm), and render callback($_[0]=name $_[1]=vm $_[2]=sel).
+# Asc columns sort lexically; desc columns sort numerically with undef treated as -1.
 my @SORT_COLS = (
-	{ label => 'VM NAME',      fmt => '%-20s', sep => ' ',  dir => 'asc',
-	  key => sub { $_[0] } },
-	{ label => 'NODE',         fmt => '%-10s', sep => ' ',  dir => 'asc',
-	  key => sub { $_[1]{pcs_node}      // '' } },
-	{ label => 'PCS',          fmt => '%-11s', sep => ' ',  dir => 'asc',
-	  key => sub { ($_[1]{pcs_failed} // 'false') eq 'true' ? 'Failed' : ($_[1]{pcs_role} // '') } },
-	{ label => 'LIBVIRT',      fmt => '%-21s', sep => ' ',  dir => 'asc',
-	  key => sub { $_[1]{libvirt_state} // '' } },
-	{ label => 'CPU%',         fmt => '%5s',   sep => '  ', dir => 'desc',
-	  key => sub { $_[1]{cpu_pct}       // -1 } },
-	{ label => 'MEM USED/TOT', fmt => '%-13s', sep => ' ',  dir => 'desc',
-	  key => sub { $_[1]{mem_rss_mib}   // -1 } },
-	{ label => 'IOPS',         fmt => '%5s',   sep => '  ', dir => 'desc',
-	  key => sub { $_[1]{iops}          // -1 } },
-	{ label => 'READ/s',       fmt => '%-9s',  sep => ' ',  dir => 'desc',
-	  key => sub { $_[1]{blk_rd_bps}    // -1 } },
-	{ label => 'WRITE/s',      fmt => '%-9s',  sep => '',   dir => 'desc',
-	  key => sub { $_[1]{blk_wr_bps}    // -1 } },
+	{ label => 'VM NAME',       fmt => '%-20s', sep => ' ',  dir => 'asc',
+	  key    => sub { $_[0] },
+	  render => sub {
+	      my ($name, $vm, $sel) = @_;
+	      colored(sprintf("%-20s", _trunc($name, 20)), $sel ? 'bold white' : 'white') } },
+
+	# Collapsed node/pcs/libvirt: node name colored by combined status
+	{ label => 'NODE',          fmt => '%-14s', sep => ' ',  dir => 'asc',
+	  key    => sub { $_[1]{pcs_node} // '' },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      my $c = _node_status_color($vm);
+	      colored(sprintf("%-14s", _trunc($vm->{pcs_node} || '-', 14)), $c) } },
+
+	{ label => 'CPU%',          fmt => '%5s',   sep => '  ', dir => 'desc',
+	  key    => sub { $_[1]{cpu_pct} // -1 },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      my $c = 'white';
+	      if (defined $vm->{cpu_pct}) {
+	          $c = 'red'    if $vm->{cpu_pct} >= 95;
+	          $c = 'yellow' if $vm->{cpu_pct} >= 80 && $vm->{cpu_pct} < 95;
+	      }
+	      colored(defined($vm->{cpu_pct}) ? sprintf("%5.1f", $vm->{cpu_pct}) : '    -', $c) } },
+
+	{ label => 'MEM USE/ALLOC', fmt => '%-13s', sep => ' ',  dir => 'desc',
+	  key    => sub { $_[1]{mem_rss_mib} // -1 },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      return sprintf("%-13s", '-') unless defined($vm->{mem_rss_mib})
+	                                      && defined($vm->{mem_alloc_mib})
+	                                      && $vm->{mem_alloc_mib} > 0;
+	      sprintf("%-13s", sprintf("%-6s/%-6s",
+	          _fmt_mib($vm->{mem_rss_mib}), _fmt_mib($vm->{mem_alloc_mib}))) } },
+
+	{ label => 'IOPS',          fmt => '%5s',   sep => '  ', dir => 'desc',
+	  key    => sub { $_[1]{iops} // -1 },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      $g_cumulative
+	          ? (defined($vm->{iops_total}) ? sprintf("%5d", $vm->{iops_total}) : '    -')
+	          : (defined($vm->{iops})       ? sprintf("%5d", $vm->{iops})       : '    -') } },
+
+	{ label => 'READ/s',        fmt => '%-9s',  sep => ' ',  dir => 'desc',
+	  key    => sub { $_[1]{blk_rd_bps} // -1 },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      my $str = $g_cumulative ? _fmt_bytes($vm->{blk_rd_bytes})
+	                              : (defined($vm->{blk_rd_bps}) ? _fmt_bps($vm->{blk_rd_bps}) : '-');
+	      sprintf("%-9s", $str) } },
+
+	{ label => 'WRITE/s',       fmt => '%-9s',  sep => ' ',  dir => 'desc',
+	  key    => sub { $_[1]{blk_wr_bps} // -1 },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      my $str = $g_cumulative ? _fmt_bytes($vm->{blk_wr_bytes})
+	                              : (defined($vm->{blk_wr_bps}) ? _fmt_bps($vm->{blk_wr_bps}) : '-');
+	      sprintf("%-9s", $str) } },
+
+	{ label => 'NET RX/s',      fmt => '%-9s',  sep => ' ',  dir => 'desc',
+	  key    => sub { $_[1]{net_rx_bps} // -1 },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      my $str = $g_cumulative ? _fmt_bytes($vm->{net_rx_bytes})
+	                              : (defined($vm->{net_rx_bps}) ? _fmt_bps($vm->{net_rx_bps}) : '-');
+	      sprintf("%-9s", $str) } },
+
+	{ label => 'NET TX/s',      fmt => '%-9s',  sep => '',   dir => 'desc',
+	  key    => sub { $_[1]{net_tx_bps} // -1 },
+	  render => sub {
+	      my ($name, $vm) = @_;
+	      my $str = $g_cumulative ? _fmt_bytes($vm->{net_tx_bytes})
+	                              : (defined($vm->{net_tx_bps}) ? _fmt_bps($vm->{net_tx_bps}) : '-');
+	      sprintf("%-9s", $str) } },
 );
 my $g_sort_col = 0;
 
@@ -102,15 +166,17 @@ $INTERVAL = $opts{interval} if defined $opts{interval};
 sub terminal_setup
 {
 	ReadMode('cbreak');
-	print "\033[?25l";   # hide cursor
-	print "\033[H\033[J"; # clear screen
+	print "\033[?25l";    # hide cursor
+	print "\033[?1049h";  # enter alternate screen buffer (no scrollback)
+	print "\033[H\033[J"; # clear alternate screen
 }
 
 sub terminal_restore
 {
 	ReadMode('restore');
-	print "\033[?25h";   # show cursor
-	print "\033[0m\n";   # reset attributes
+	print "\033[?25h";    # show cursor
+	print "\033[?1049l";  # leave alternate screen buffer, restore normal screen
+	print "\033[0m\n";    # reset attributes
 }
 
 END { terminal_restore() if $$ == $MAIN_PID }
@@ -169,6 +235,26 @@ sub _trunc
 	my ($str, $width) = @_;
 	$str //= '';
 	return length($str) > $width ? substr($str, 0, $width - 1) . '~' : $str;
+}
+
+# Format raw byte count without /s suffix (for cumulative mode)
+sub _fmt_bytes
+{
+	my $b = shift;
+	return '-' unless defined $b && $b >= 0;
+
+	return sprintf("%.1fG", $b / 1_073_741_824) if $b >= 1_073_741_824;
+	return sprintf("%.1fM", $b / 1_048_576)     if $b >= 1_048_576;
+	return sprintf("%.1fK", $b / 1_024)         if $b >= 1_024;
+	return "${b}B";
+}
+
+# Return the display width of a column including its separator
+sub _col_display_width
+{
+	my $col = shift;
+	my ($fw) = $col->{fmt} =~ /(\d+)/;
+	return ($fw // 5) + length($col->{sep});
 }
 
 ################################################################################
@@ -238,6 +324,35 @@ sub _drbd_summary
 	return ($worst_color, $worst_text);
 }
 
+# Combined PCS + libvirt status color for the collapsed NODE column.
+# Green = pcs Started and libvirt agrees (or remote VM trusted via PCS).
+# Red   = pcs failed, or local VM where pcs/libvirt states disagree.
+# Yellow = stopped or unmanaged.
+# Cyan  = migrating.
+sub _node_status_color
+{
+	my ($vm) = @_;
+	my $pcs_role    = $vm->{pcs_role}    // '';
+	my $pcs_failed  = $vm->{pcs_failed}  // 'false';
+	my $pcs_managed = $vm->{pcs_managed} // 'true';
+	my $lv_state    = $vm->{libvirt_state} // '';
+
+	return 'red'    if $pcs_failed eq 'true';
+	return 'cyan'   if $pcs_role eq 'Migrating';
+
+	if ($pcs_role eq 'Started') {
+		# For local VMs verify libvirt agrees; remote VMs trust PCS
+		if ($vm->{is_local} && $lv_state ne '' && $lv_state !~ /^STATE_RUNNING/) {
+			return 'red';   # pcs/libvirt mismatch
+		}
+		return 'green';
+	}
+
+	return 'yellow' if $pcs_role eq 'Stopped';
+	return 'yellow' if $pcs_managed eq 'false';
+	return 'white';
+}
+
 ################################################################################
 ### Prompt helpers (temporarily restore cooked terminal) #######################
 ################################################################################
@@ -279,13 +394,8 @@ sub render_screen
 	my $vms       = $state->{vms}       // {};
 	my $localhost = $state->{localhost} // $HOSTNAME;
 
-	# Detect VM set changes (by sorted name) to preserve selection index
+	# Sort display order; stopped/failed VMs always last
 	my @names = sort keys %$vms;
-	if (join("\0", @names) ne join("\0", sort @g_vm_order)) {
-		$g_selected = 0 if $g_selected >= scalar(@names);
-	}
-
-	# Sort display order by the active column; stopped/failed VMs always last
 	my $sc = $SORT_COLS[$g_sort_col];
 	@g_vm_order = sort {
 		my $sa = (($vms->{$a}{pcs_role} // '') =~ /^(Started|Migrating)$/) ? 0 : 1;
@@ -297,13 +407,60 @@ sub render_screen
 			                        : ($kb <=> $ka || $a cmp $b));
 	} @names;
 
+	# Pin selection by name: find the selected VM's new row index after re-sort
+	if ($g_selected_name ne '' && @g_vm_order) {
+		my %pos = map { $g_vm_order[$_] => $_ } 0 .. $#g_vm_order;
+		$g_selected = $pos{$g_selected_name} if defined $pos{$g_selected_name};
+	}
+	$g_selected = $#g_vm_order if $g_selected > $#g_vm_order;
+	$g_selected = 0            if $g_selected < 0;
+	$g_selected_name = @g_vm_order ? $g_vm_order[$g_selected] : '';
+
+	# Compute bottom panel height for selected VM
+	my $sel_vm     = @g_vm_order ? ($vms->{$g_vm_order[$g_selected]} // {}) : {};
+	my $drbd_count = scalar(@{ $sel_vm->{drbds} // [] }) || 1;
+	my $fail_line  = ($sel_vm->{pcs_failed} // 'false') eq 'true' ? 1 : 0;
+
+	# bottom: blank + rule + [fail] + drbd rows + timestamps + snapshot = 4+fail+drbd
+	my $bottom_rows = @g_vm_order ? 4 + $fail_line + $drbd_count : 1;
+	my $header_rows = 4;  # header bar + hints + nodes + column labels
+	my $avail_rows  = $term_rows - $header_rows - $bottom_rows;
+	$avail_rows = 1 if $avail_rows < 1;
+
+	# Scroll list to keep selected row visible
+	$g_scroll_top = $g_selected                       if $g_selected < $g_scroll_top;
+	$g_scroll_top = $g_selected - $avail_rows + 1     if $g_selected >= $g_scroll_top + $avail_rows;
+	$g_scroll_top = 0                                 if $g_scroll_top < 0;
+
+	# Determine which columns are visible given terminal width and col scroll offset.
+	# Column 0 (VM NAME) is always shown; cols 1+ scroll horizontally.
+	my $prefix_width = 2;  # '▶ '
+	my $col0_width   = _col_display_width($SORT_COLS[0]);
+	my $remain       = $term_cols - $prefix_width - $col0_width;
+	my $max_scroll   = $#SORT_COLS > 0 ? $#SORT_COLS - 1 : 0;
+	$g_col_scroll    = 0           if $g_col_scroll < 0;
+	$g_col_scroll    = $max_scroll if $g_col_scroll > $max_scroll;
+
+	my @visible_cols = (0);
+	my $used = 0;
+	for my $ci ($g_col_scroll + 1 .. $#SORT_COLS) {
+		my $w = _col_display_width($SORT_COLS[$ci]);
+		last if $used + $w > $remain;
+		push @visible_cols, $ci;
+		$used += $w;
+	}
+
+	my $can_scroll_left  = $g_col_scroll > 0;
+	my $can_scroll_right = (@visible_cols == 0 || $visible_cols[-1] < $#SORT_COLS);
+
 	my $out = "\033[H";  # move to top-left; overwrite in place
 
 	# Header bar
 	my @t  = localtime(time());
 	my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d",
 		$t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1], $t[0]);
-	$out .= colored('vm-top', 'bold white') . "  $localhost  $ts";
+	my $cumul_ind = $g_cumulative ? colored(' [CUMUL]', 'bold yellow') : '';
+	$out .= colored('vm-top', 'bold white') . "  $localhost  $ts" . $cumul_ind;
 	$out .= "\033[K\n";
 
 	# Shortcut hints line
@@ -313,6 +470,9 @@ sub render_screen
 	$out .= colored('[m]', 'bold') . 'igrate  ';
 	$out .= colored('[S]', 'bold') . 'napshot  ';
 	$out .= colored('[C]', 'bold') . 'leanup  ';
+	$out .= colored('[c]', 'bold') . 'umul  ';
+	$out .= colored('[<][>]', 'bold') . 'sort  ';
+	$out .= colored('[Enter]', 'bold') . 'detail  ';
 	$out .= colored('[q]', 'bold') . 'uit';
 	$out .= "\033[K\n";
 
@@ -322,14 +482,14 @@ sub render_screen
 	if (%$nodes) {
 		foreach my $node_name (sort keys %$nodes) {
 			my $n      = $nodes->{$node_name};
-			my $online = $n->{online}      // 'false';
-			my $dc     = $n->{is_dc}       // 'false';
+			my $online = $n->{online}     // 'false';
+			my $dc     = $n->{is_dc}      // 'false';
 			my ($nstr, $ncolor);
-			if    ($online                        eq 'false') { $nstr = 'Offline';  $ncolor = 'red'    }
-			elsif (($n->{unclean}      // '') eq 'true')      { $nstr = 'Unclean';  $ncolor = 'red'    }
-			elsif (($n->{standby}      // '') eq 'true')      { $nstr = 'Standby';  $ncolor = 'yellow' }
-			elsif (($n->{maintenance}  // '') eq 'true')      { $nstr = 'Maint';    $ncolor = 'yellow' }
-			else                                              { $nstr = 'Online';   $ncolor = 'green'  }
+			if    ($online                       eq 'false') { $nstr = 'Offline'; $ncolor = 'red'    }
+			elsif (($n->{unclean}     // '') eq 'true')      { $nstr = 'Unclean'; $ncolor = 'red'    }
+			elsif (($n->{standby}     // '') eq 'true')      { $nstr = 'Standby'; $ncolor = 'yellow' }
+			elsif (($n->{maintenance} // '') eq 'true')      { $nstr = 'Maint';   $ncolor = 'yellow' }
+			else                                             { $nstr = 'Online';  $ncolor = 'green'  }
 			$nstr .= '/DC' if $dc eq 'true';
 			$out .= colored($node_name, 'white') . ' ' . colored($nstr, $ncolor) . '   ';
 		}
@@ -337,110 +497,63 @@ sub render_screen
 	else {
 		$out .= colored('(no data)', 'yellow');
 	}
+	# Horizontal scroll indicator
+	$out .= colored(' <', 'bold cyan') if $can_scroll_left;
+	$out .= colored(' >', 'bold cyan') if $can_scroll_right;
 	$out .= "\033[K\n";
 
 	# Column headers; active sort column highlighted in cyan
 	$out .= '  ';
-	for my $i (0 .. $#SORT_COLS) {
-		my $col   = $SORT_COLS[$i];
-		my $color = ($i == $g_sort_col) ? 'bold cyan' : 'bold white';
+	foreach my $ci (@visible_cols) {
+		my $col   = $SORT_COLS[$ci];
+		my $color = ($ci == $g_sort_col) ? 'bold cyan' : 'bold white';
 		$out .= colored(sprintf($col->{fmt}, $col->{label}), $color);
 		$out .= $col->{sep};
 	}
 	$out .= "\033[K\n";
 
-	# VM rows
-	my $row = 0;
-	foreach my $name (@g_vm_order) {
-		my $vm  = $vms->{$name} // {};
-		my $sel = ($row == $g_selected);
-
-		my $pcs_role    = $vm->{pcs_role}    // '-';
-		my $pcs_failed  = $vm->{pcs_failed}  // 'false';
-		my $pcs_managed = $vm->{pcs_managed} // 'true';
-		my $pcs_node    = $vm->{pcs_node}    // '-';
-		my $is_local    = $vm->{is_local}    ? 1 : 0;
-
-		my $pcs_color = _pcs_color($pcs_role, $pcs_failed, $pcs_managed);
-		my $pcs_str   = $pcs_failed eq 'true' ? 'Failed' : _trunc($pcs_role, 11);
-
-		# Libvirt state: show [remote] for VMs running elsewhere
-		my ($lv_str, $lv_color);
-		if (!$is_local && $pcs_role eq 'Started') {
-			$lv_str   = "[remote: $pcs_node]";
-			$lv_color = 'white';
-		}
-		elsif ($vm->{libvirt_state}) {
-			($lv_str = $vm->{libvirt_state}) =~ s/^STATE_//;
-			$lv_color = _libvirt_color($vm->{libvirt_state});
-		}
-		else {
-			$lv_str   = '-';
-			$lv_color = 'white';
-		}
-
-		my $cpu_str = defined($vm->{cpu_pct}) ? sprintf("%5.1f", $vm->{cpu_pct}) : '    -';
-		my $cpu_color = 'white';
-		if (defined $vm->{cpu_pct}) {
-			$cpu_color = 'red'    if $vm->{cpu_pct} >= 95;
-			$cpu_color = 'yellow' if $vm->{cpu_pct} >= 80 && $vm->{cpu_pct} < 95;
-		}
-
-		my $mem_str = '-            ';
-		if (defined($vm->{mem_rss_mib}) && defined($vm->{mem_total_mib})
-				&& $vm->{mem_total_mib} > 0) {
-			$mem_str = sprintf("%-6s/%-6s",
-				_fmt_mib($vm->{mem_rss_mib}),
-				_fmt_mib($vm->{mem_total_mib}));
-		}
-
-		my $iops_str = defined($vm->{iops})        ? sprintf("%5d", $vm->{iops}) : '    -';
-		my $rd_str   = defined($vm->{blk_rd_bps})  ? _fmt_bps($vm->{blk_rd_bps}) : '-';
-		my $wr_str   = defined($vm->{blk_wr_bps})  ? _fmt_bps($vm->{blk_wr_bps}) : '-';
+	# VM rows: only render the window between g_scroll_top and avail_rows
+	my $rendered = 0;
+	for my $row ($g_scroll_top .. $#g_vm_order) {
+		last if $rendered >= $avail_rows;
+		my $name = $g_vm_order[$row];
+		my $vm   = $vms->{$name} // {};
+		my $sel  = ($row == $g_selected);
 
 		my ($drbd_color) = _drbd_summary($vm->{drbds});
-		my $sel_char = $sel ? '▶' : ' ';
+		my $sel_char  = $sel ? '▶' : ' ';
 		my $sel_color = $sel ? 'bold cyan' : ($drbd_color eq 'red' ? 'red' : 'white');
 
 		$out .= colored($sel_char, $sel_color) . ' ';
-		$out .= colored(sprintf("%-20s", _trunc($name, 20)), $sel ? 'bold white' : 'white');
-		$out .= ' ';
-		$out .= colored(sprintf("%-10s", _trunc($pcs_node || '-', 10)), 'cyan');
-		$out .= ' ';
-		$out .= colored(sprintf("%-11s", $pcs_str), $pcs_color);
-		$out .= ' ';
-		$out .= colored(sprintf("%-21s", _trunc($lv_str, 21)), $lv_color);
-		$out .= ' ';
-		$out .= colored($cpu_str, $cpu_color);
-		$out .= '  ';
-		$out .= sprintf("%-13s", $mem_str);
-		$out .= ' ';
-		$out .= $iops_str;
-		$out .= '  ';
-		$out .= sprintf("%-9s", $rd_str);
-		$out .= ' ';
-		$out .= sprintf("%-9s", $wr_str);
+		foreach my $ci (@visible_cols) {
+			my $col = $SORT_COLS[$ci];
+			$out .= $col->{render}->($name, $vm, $sel);
+			$out .= $col->{sep};
+		}
 		$out .= "\033[K\n";
-
-		$row++;
+		$rendered++;
 	}
 
 	if (!@g_vm_order) {
 		$out .= colored("  Waiting for data...", 'yellow') . "\033[K\n";
 	}
 
-	# Detail panel for selected VM
-	$out .= "\033[K\n";
+	# Clear the gap between the VM list and the bottom panel, then anchor the
+	# bottom panel to the last $bottom_rows lines of the terminal.
+	my $bottom_start = $term_rows - $bottom_rows + 1;
+	$out .= "\033[J";  # clear from current cursor to end of screen (erases gap + old bottom)
+	$out .= sprintf("\033[%d;1H", $bottom_start);
 
 	if (@g_vm_order) {
 		my $sel_name = $g_vm_order[$g_selected];
 		my $vm       = $vms->{$sel_name} // {};
 
-		my $bar = '─' x ($term_cols - length("── $sel_name ") - 1);
-		$out .= colored("── $sel_name ", 'bold white') . colored($bar, 'white') . "\033[K\n";
+		my $bar_len = $term_cols - length("── $sel_name ") - 1;
+		$bar_len    = 0 if $bar_len < 0;
+		$out .= colored("── $sel_name ", 'bold white')
+		      . colored('─' x $bar_len, 'white') . "\033[K\n";
 
-		my $sel_failed = $vm->{pcs_failed} // 'false';
-		if ($sel_failed eq 'true') {
+		if (($vm->{pcs_failed} // 'false') eq 'true') {
 			my $reason = $vm->{pcs_failure_reason} // 'unknown';
 			$out .= colored('  FAILED: ' . _trunc($reason, $term_cols - 12), 'bold red') . "\033[K\n";
 		}
@@ -456,8 +569,7 @@ sub render_screen
 					$d->{disk}, $d->{pdsk});
 				if ($d->{cstate} =~ /^(Sync|Verify)/ && defined $d->{sync_pct}) {
 					$drbd_str .= sprintf("  %.1f%%", $d->{sync_pct});
-					$drbd_str .= '  ' . _fmt_kbps($d->{sync_kbps})
-						if defined $d->{sync_kbps};
+					$drbd_str .= '  ' . _fmt_kbps($d->{sync_kbps}) if defined $d->{sync_kbps};
 				}
 				$out .= colored($drbd_str, $color) . "\033[K\n";
 			}
@@ -466,10 +578,9 @@ sub render_screen
 			$out .= "  DRBD: -\033[K\n";
 		}
 
-		# Event timestamps
+		# Event timestamps and snapshot age
 		my $snap_epoch = $g_snap_cache{$sel_name};
 		my $is_running = (($vm->{pcs_role} // '') eq 'Started');
-
 		my ($ts_label, $ts_epoch);
 		if ($is_running) {
 			$ts_label = 'last started';
@@ -487,26 +598,157 @@ sub render_screen
 		$out .= sprintf("  %-14s %-18s  %-14s %s\033[K\n",
 			$ts_label,       _fmt_epoch($ts_epoch),
 			'last migrated', _fmt_epoch($mig_epoch || undef));
-		my $snap_str   = _fmt_epoch($snap_epoch);
+
 		my $snap_color = 'white';
 		if (defined($vm->{last_started}) && $vm->{last_started} > 0) {
 			if (!$snap_epoch || $snap_epoch < $vm->{last_started}) {
-				# No snapshot taken since last boot
 				$snap_color = 'red';
 			}
 			else {
 				my $age = time() - $snap_epoch;
-				if    ($age > 86_400) { $snap_color = 'red'     }
-				elsif ($age > 7_200)  { $snap_color = 'ansi214' }
+				$snap_color = 'red'     if $age > 86_400;
+				$snap_color = 'ansi214' if $age > 7_200 && $age <= 86_400;
 			}
 		}
-
 		$out .= sprintf("  %-14s ", 'last snapshot');
-		$out .= colored($snap_str, $snap_color) . "\033[K\n";
+		$out .= colored(_fmt_epoch($snap_epoch), $snap_color) . "\033[K\n";
 	}
 
 	$out .= "\033[J";  # clear from cursor to end of screen
+	print $out;
+}
 
+################################################################################
+### VM detail screen ###########################################################
+################################################################################
+
+sub render_vm_detail
+{
+	my ($name, $state, $term_cols, $term_rows) = @_;
+
+	my $vm = ($state->{vms} // {})->{$name} // {};
+
+	my $out = "\033[H";
+
+	# Header bar with VM name
+	my $hdr_bar = '─' x ($term_cols - length("── $name ─ detail ") - 1);
+	$hdr_bar    = '' if length($hdr_bar) < 0;
+	$out .= colored("── $name ", 'bold white')
+	      . colored("─ detail $hdr_bar", 'white') . "\033[K\n";
+
+	# Shortcut hints
+	my $cumul_ind = $g_cumulative ? colored(' [CUMUL]', 'bold yellow') : '';
+	$out .= colored('[q]', 'bold') . 'back  ';
+	$out .= colored('[j][k]', 'bold') . 'scroll  ';
+	$out .= colored('[c]', 'bold') . 'umul  ';
+	$out .= colored('[s]', 'bold') . 'tart  ';
+	$out .= colored('[r]', 'bold') . 'eboot  ';
+	$out .= 's' . colored('[t]', 'bold') . 'op  ';
+	$out .= colored('[m]', 'bold') . 'igrate  ';
+	$out .= colored('[S]', 'bold') . 'napshot' . $cumul_ind;
+	$out .= "\033[K\n";
+
+	# Resource usage row (always visible at top); respects cumulative toggle
+	my $cpu_str  = defined($vm->{cpu_pct}) ? sprintf("%.1f%%", $vm->{cpu_pct}) : '-';
+	my $mem_str  = (defined($vm->{mem_rss_mib}) && defined($vm->{mem_alloc_mib}))
+	                   ? _fmt_mib($vm->{mem_rss_mib}) . '/' . _fmt_mib($vm->{mem_alloc_mib}) : '-';
+	my $iops_str = $g_cumulative
+	    ? (defined($vm->{iops_total}) ? "$vm->{iops_total}"          : '-')
+	    : (defined($vm->{iops})       ? "$vm->{iops}"                : '-');
+	my $rd_str   = $g_cumulative ? _fmt_bytes($vm->{blk_rd_bytes})
+	             : (defined($vm->{blk_rd_bps}) ? _fmt_bps($vm->{blk_rd_bps}) : '-');
+	my $wr_str   = $g_cumulative ? _fmt_bytes($vm->{blk_wr_bytes})
+	             : (defined($vm->{blk_wr_bps}) ? _fmt_bps($vm->{blk_wr_bps}) : '-');
+	my $rx_str   = $g_cumulative ? _fmt_bytes($vm->{net_rx_bytes})
+	             : (defined($vm->{net_rx_bps}) ? _fmt_bps($vm->{net_rx_bps}) : '-');
+	my $tx_str   = $g_cumulative ? _fmt_bytes($vm->{net_tx_bytes})
+	             : (defined($vm->{net_tx_bps}) ? _fmt_bps($vm->{net_tx_bps}) : '-');
+	$out .= sprintf("  CPU: %-7s  MEM: %-13s  IOPS: %-6s  I/O: %s r  %s w  NET: %s rx  %s tx\033[K\n",
+		$cpu_str, $mem_str, $iops_str, $rd_str, $wr_str, $rx_str, $tx_str);
+
+	# Status line: node + PCS role + libvirt state
+	my $node_color = _node_status_color($vm);
+	my $pcs_node   = $vm->{pcs_node} // '-';
+	my $pcs_role   = $vm->{pcs_role} // '-';
+	my $pcs_failed = $vm->{pcs_failed} // 'false';
+	my $lv_str     = $vm->{libvirt_state} // '';
+	$lv_str =~ s/^STATE_//;
+	$out .= '  Node: ' . colored(sprintf("%-14s", _trunc($pcs_node, 14)), $node_color);
+	$out .= sprintf("  PCS: %-12s  Libvirt: %s", $pcs_role, $lv_str || '-');
+	if ($pcs_failed eq 'true') {
+		my $reason = $vm->{pcs_failure_reason} // 'unknown';
+		$out .= '  ' . colored("FAILED: $reason", 'bold red');
+	}
+	$out .= "\033[K\n";
+
+	# Separator before scrollable content
+	$out .= colored('  ' . '─' x ($term_cols - 2), 'white') . "\033[K\n";
+
+	# Build scrollable content lines
+	my @lines;
+
+	# DRBD disks section
+	push @lines, colored('DRBD Disks:', 'bold white');
+	my $drbds = $vm->{drbds} // [];
+	if (@$drbds) {
+		foreach my $d (@$drbds) {
+			my $color = _drbd_color($d->{cstate}, $d->{disk}, $d->{pdsk});
+			my $line  = sprintf("  %-22s %-16s %-21s %s/%s",
+				$d->{name}, $d->{cstate},
+				"$d->{role}/$d->{peer}",
+				$d->{disk}, $d->{pdsk});
+			if ($d->{cstate} =~ /^(Sync|Verify)/ && defined $d->{sync_pct}) {
+				$line .= sprintf("  %.1f%%", $d->{sync_pct});
+				$line .= '  ' . _fmt_kbps($d->{sync_kbps}) if defined $d->{sync_kbps};
+			}
+			push @lines, colored($line, $color);
+		}
+	}
+	else {
+		push @lines, '  (no DRBD disks)';
+	}
+
+	# Lifecycle events section
+	push @lines, '';
+	push @lines, colored('Lifecycle Events:', 'bold white');
+	my $mig_in    = $vm->{last_migrated_in}  // 0;
+	my $mig_out   = $vm->{last_migrated_out} // 0;
+	my $mig_epoch = $mig_in > $mig_out ? $mig_in : $mig_out;
+	push @lines, sprintf("  %-18s %s", 'last started',  _fmt_epoch($vm->{last_started}));
+	push @lines, sprintf("  %-18s %s", 'last stopped',  _fmt_epoch($vm->{last_stopped}));
+	push @lines, sprintf("  %-18s %s", 'last migrated', _fmt_epoch($mig_epoch || undef));
+
+	# Snapshots section
+	push @lines, '';
+	push @lines, colored('Snapshots:', 'bold white');
+	my @snaps = _list_vm_snapshots($name);
+	if (@snaps) {
+		foreach my $snap (reverse @snaps) {
+			push @lines, sprintf("  %s  %s", _fmt_epoch($snap->{epoch}), $snap->{tag});
+		}
+	}
+	else {
+		push @lines, '  (none)';
+	}
+
+	# Render scrollable content within available rows
+	my $fixed_rows = 5;  # header + hints + resources + status + separator
+	my $avail      = $term_rows - $fixed_rows;
+	$avail = 1 if $avail < 1;
+
+	my $max_scroll = scalar(@lines) - $avail;
+	$max_scroll    = 0 if $max_scroll < 0;
+	$g_detail_scroll = $max_scroll if $g_detail_scroll > $max_scroll;
+	$g_detail_scroll = 0           if $g_detail_scroll < 0;
+
+	my $end_idx = $g_detail_scroll + $avail - 1;
+	$end_idx    = $#lines if $end_idx > $#lines;
+
+	for my $i ($g_detail_scroll .. $end_idx) {
+		$out .= $lines[$i] . "\033[K\n";
+	}
+
+	$out .= "\033[J";
 	print $out;
 }
 
@@ -581,6 +823,44 @@ sub _extract_disk_targets
 	}
 
 	return @targets;
+}
+
+################################################################################
+### Worker: network interface extraction from libvirt XML ######################
+################################################################################
+
+sub _extract_iface_targets
+{
+	my $xml = shift;
+	my @ifaces;
+
+	# Match <target dev='vnetN'/> inside <interface> elements only
+	while ($xml =~ /<interface\b[^>]*>.*?<target\s+dev=["']([^"']+)["']/gs) {
+		push @ifaces, $1;
+	}
+
+	return @ifaces;
+}
+
+################################################################################
+### Snapshot directory listing for a single VM #################################
+################################################################################
+
+sub _list_vm_snapshots
+{
+	my $vm_name = shift;
+	my @snaps;
+
+	opendir(my $dh, $SNAP_DIR) or return ();
+	while (my $entry = readdir($dh)) {
+		next unless $entry =~ /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})_([^_]+)_\Q$vm_name\E$/;
+		my ($yr, $mo, $dy, $hr, $mn, $sc, $tag) = ($1,$2,$3,$4,$5,$6,$7);
+		my $epoch = mktime($sc, $mn, $hr, $dy, $mo-1, $yr-1900) // 0;
+		push @snaps, { epoch => $epoch, tag => $tag };
+	}
+	closedir($dh);
+
+	return sort { $a->{epoch} <=> $b->{epoch} } @snaps;
 }
 
 ################################################################################
@@ -700,7 +980,7 @@ sub _worker_collect
 					else {
 						$vm{mem_rss_mib} = int(($info->{memory} // 0) / 1024);
 					}
-					$vm{mem_total_mib} = int(($info->{maxMem} // 0) / 1024);
+					$vm{mem_alloc_mib} = int(($info->{memory} // 0) / 1024);
 				}
 
 				# Refresh disk info each tick to reflect hot-attach/detach
@@ -734,10 +1014,34 @@ sub _worker_collect
 							($rd_req + $wr_req - $prev->{rd_req} - $prev->{wr_req}) / $dt);
 					}
 				}
+				$vm{blk_rd_bytes} = $rd_bytes;
+				$vm{blk_wr_bytes} = $wr_bytes;
+				$vm{iops_total}   = $rd_req + $wr_req;
 				$prev_stats->{$vm_name}{rd_bytes} = $rd_bytes;
 				$prev_stats->{$vm_name}{wr_bytes} = $wr_bytes;
 				$prev_stats->{$vm_name}{rd_req}   = $rd_req;
 				$prev_stats->{$vm_name}{wr_req}   = $wr_req;
+
+				# Network throughput: sum rx/tx bytes across all VM interfaces
+				my @ifaces       = $xml ? _extract_iface_targets($xml) : ();
+				my ($rx_bytes, $tx_bytes) = (0, 0);
+				foreach my $iface (@ifaces) {
+					my $is = eval { $dom->interface_stats($iface) };
+					next unless $is;
+					$rx_bytes += $is->{rx_bytes} // 0;
+					$tx_bytes += $is->{tx_bytes} // 0;
+				}
+				if (defined($prev->{rx_bytes}) && $$prev_time > 0) {
+					my $dt = $now - $$prev_time;
+					if ($dt > 0) {
+						$vm{net_rx_bps} = int(($rx_bytes - $prev->{rx_bytes}) / $dt);
+						$vm{net_tx_bps} = int(($tx_bytes - $prev->{tx_bytes}) / $dt);
+					}
+				}
+				$vm{net_rx_bytes} = $rx_bytes;
+				$vm{net_tx_bytes} = $tx_bytes;
+				$prev_stats->{$vm_name}{rx_bytes} = $rx_bytes;
+				$prev_stats->{$vm_name}{tx_bytes} = $tx_bytes;
 			}
 		}
 
@@ -973,20 +1277,91 @@ sub handle_key
 	my $key = shift;
 	return unless defined $key;
 
+	# Detail screen navigation
+	if ($g_screen eq 'detail') {
+		if ($key eq 'j' || $key eq "\033[B") {
+			$g_detail_scroll++;
+			$g_redraw = 1;
+		}
+		elsif ($key eq 'k' || $key eq "\033[A") {
+			$g_detail_scroll-- if $g_detail_scroll > 0;
+			$g_redraw = 1;
+		}
+		elsif ($key eq 'q' || $key eq "\033" || $key eq "\033[D") {
+			$g_screen = 'main';
+			$g_redraw = 1;
+		}
+		elsif ($key eq 'c') {
+			$g_cumulative = $g_cumulative ? 0 : 1;
+			$g_redraw = 1;
+		}
+		elsif ($key eq 'r' && $g_detail_vm) {
+			_action_reboot($g_detail_vm);
+		}
+		elsif ($key eq 't' && $g_detail_vm) {
+			_action_stop($g_detail_vm);
+		}
+		elsif ($key eq 's' && $g_detail_vm) {
+			my $vm     = ($g_state{vms} // {})->{$g_detail_vm} // {};
+			my $role   = $vm->{pcs_role}   // '';
+			my $failed = $vm->{pcs_failed} // 'false';
+			if ($role eq 'Stopped' || $failed eq 'true') {
+				_action_start($g_detail_vm);
+			}
+		}
+		elsif ($key eq 'S' && $g_detail_vm) {
+			_action_snapshot($g_detail_vm);
+		}
+		elsif ($key eq 'm' && $g_detail_vm) {
+			_action_migrate($g_detail_vm);
+		}
+		return;
+	}
+
+	# Main screen navigation
 	if ($key eq 'j' || $key eq "\033[B") {
-		$g_selected++ if $g_selected < $#g_vm_order;
+		if ($g_selected < $#g_vm_order) {
+			$g_selected++;
+			$g_selected_name = $g_vm_order[$g_selected];
+		}
 		$g_redraw = 1;
 	}
 	elsif ($key eq 'k' || $key eq "\033[A") {
-		$g_selected-- if $g_selected > 0;
+		if ($g_selected > 0) {
+			$g_selected--;
+			$g_selected_name = $g_vm_order[$g_selected];
+		}
 		$g_redraw = 1;
 	}
-	elsif ($key eq "\033[C") {
+	elsif ($key eq '>' || $key eq '.') {
 		$g_sort_col++ if $g_sort_col < $#SORT_COLS;
 		$g_redraw = 1;
 	}
-	elsif ($key eq "\033[D") {
+	elsif ($key eq '<' || $key eq ',') {
 		$g_sort_col-- if $g_sort_col > 0;
+		$g_redraw = 1;
+	}
+	elsif ($key eq "\033[C") {
+		# Right arrow: scroll columns right (show later columns)
+		$g_col_scroll++;
+		$g_redraw = 1;
+	}
+	elsif ($key eq "\033[D") {
+		# Left arrow: scroll columns left
+		$g_col_scroll-- if $g_col_scroll > 0;
+		$g_redraw = 1;
+	}
+	elsif ($key eq "\r" || $key eq "\n") {
+		# Enter: open detail screen for selected VM
+		if (@g_vm_order) {
+			$g_detail_vm     = $g_vm_order[$g_selected];
+			$g_detail_scroll = 0;
+			$g_screen        = 'detail';
+			$g_redraw        = 1;
+		}
+	}
+	elsif ($key eq 'c') {
+		$g_cumulative = $g_cumulative ? 0 : 1;
 		$g_redraw = 1;
 	}
 	elsif ($key eq 'r' && @g_vm_order) {
@@ -1043,20 +1418,28 @@ terminal_setup();
 
 my ($term_cols, $term_rows) = GetTerminalSize() // (132, 40);
 
-while (1) {
-	# Block up to 100ms waiting for a keypress; drives the display refresh rate
-	my $key = ReadKey(0.1);
+my $stdin_vec = '';
+vec($stdin_vec, fileno(STDIN), 1) = 1;
 
-	if (defined $key) {
-		# Collect the rest of an escape sequence (arrow keys = ESC [ A/B/C/D)
-		if ($key eq "\033") {
-			my $k2 = ReadKey(0.05);
-			if (defined $k2 && $k2 eq '[') {
-				my $k3 = ReadKey(0.05);
-				$key = "\033[$k3" if defined $k3;
+while (1) {
+	# Use Perl's select() instead of ReadKey(timeout): unlike ReadKey's internal
+	# C loop, Perl's select builtin does not restart on EINTR, so SIGWINCH
+	# properly interrupts the wait and allows immediate resize detection.
+	select(my $ready = $stdin_vec, undef, undef, 0.1);
+
+	if (vec($ready, fileno(STDIN), 1)) {
+		my $key = ReadKey(-1);
+		if (defined $key) {
+			# Collect the rest of an escape sequence (arrow keys = ESC [ A/B/C/D)
+			if ($key eq "\033") {
+				my $k2 = ReadKey(0.05);
+				if (defined $k2 && $k2 eq '[') {
+					my $k3 = ReadKey(0.05);
+					$key = "\033[$k3" if defined $k3;
+				}
 			}
+			handle_key($key);
 		}
-		handle_key($key);
 	}
 
 	# Drain all complete JSON frames from the worker
@@ -1066,9 +1449,29 @@ while (1) {
 		$g_redraw     = 1;
 	}
 
+	# Detect terminal resize independently of SIGWINCH
+	my ($new_cols, $new_rows) = GetTerminalSize();
+	$new_cols //= 132;
+	$new_rows //= 40;
+	if ($new_cols != $term_cols || $new_rows != $term_rows) {
+		$term_cols = $new_cols;
+		$term_rows = $new_rows;
+		print "\033[H\033[J"; # clear alternate screen before redraw at new size
+		$g_redraw  = 1;
+	}
+
 	if ($g_redraw) {
-		($term_cols, $term_rows) = GetTerminalSize();
-		render_screen(\%g_state, $term_cols // 132, $term_rows // 40);
+		# Full clear on screen transition to remove stale content from the previous screen
+		if ($g_screen ne $g_prev_screen) {
+			print "\033[H\033[J";
+			$g_prev_screen = $g_screen;
+		}
+		if ($g_screen eq 'detail') {
+			render_vm_detail($g_detail_vm, \%g_state, $term_cols, $term_rows);
+		}
+		else {
+			render_screen(\%g_state, $term_cols, $term_rows);
+		}
 		$g_redraw = 0;
 	}
 }
@@ -1125,31 +1528,53 @@ Print this help.
 
 =head1 HOTKEYS
 
-  ↓ / ↑   Select next / previous VM
-  ← / →   Cycle sort column; text columns sort ascending, stat columns descending
-  s       Start selected VM — only active when VM is Stopped or Failed in Pacemaker
-  r       Reboot selected VM
-  t       Stop selected VM — prompts for shutdown mode (shutdown / destroy / cancel)
-  m       Migrate selected VM — prompts for destination node
-  S       Snapshot selected VM
-  C       Cleanup selected VM — clears Pacemaker fail state; prompts for confirmation
-  q       Quit
+=head2 Main Screen
+
+  ↓ / j     Select next VM
+  ↑ / k     Select previous VM
+  ← / →     Scroll columns left / right (when content exceeds terminal width)
+  < / >     Cycle sort column left / right
+  Enter     Open VM detail screen for selected VM
+  c         Toggle cumulative mode (show totals instead of per-second rates)
+  s         Start selected VM — only when Stopped or Failed in Pacemaker
+  r         Reboot selected VM
+  t         Stop selected VM — prompts for shutdown mode
+  m         Migrate selected VM — prompts for destination node
+  S         Snapshot selected VM
+  C         Cleanup selected VM — clears Pacemaker fail count
+  q         Quit
+
+=head2 VM Detail Screen
+
+  ↓ / j     Scroll down
+  ↑ / k     Scroll up
+  q / Esc   Return to main screen
+  s r t m S Same VM actions as the main screen
 
 
 =head1 DISPLAY COLUMNS
 
-  VM NAME      VM name (truncated at 20 chars)
-  NODE         Node where the VM is currently running
-  PCS          Pacemaker role: Started / Stopped / Migrating / Failed
-  LIBVIRT      Libvirt domain state, or [remote: node] if not local
-  CPU%         CPU percentage of allocated vCPUs
-  MEM USED/TOT Resident memory / max memory
-  IOPS         Combined read + write operations per second
-  READ/s       Block read throughput
-  WRITE/s      Block write throughput
+  VM NAME       VM name (truncated at 20 chars)
+  NODE          Node where the VM runs; color encodes combined PCS+libvirt status:
+                  green  = PCS Started, libvirt agrees (or remote VM)
+                  red    = PCS failed, or local PCS/libvirt state mismatch
+                  yellow = Stopped or unmanaged
+                  cyan   = Migrating
+  CPU%          CPU percentage of allocated vCPUs
+  MEM USE/ALLOC Resident memory (balloon RSS) / currently allocated memory
+  IOPS          Combined read+write I/O operations per second (or total in cumulative mode)
+  READ/s        Block read throughput (or total bytes in cumulative mode)
+  WRITE/s       Block write throughput (or total bytes in cumulative mode)
+  NET RX/s      Network receive throughput (or total bytes in cumulative mode)
+  NET TX/s      Network transmit throughput (or total bytes in cumulative mode)
 
-The detail panel below the list shows DRBD state for each disk, sync
-progress/rate during active syncs, and lifecycle event timestamps.
+The summary panel at the bottom of the main screen shows DRBD state for each
+disk, sync progress/rate during active syncs, and lifecycle event timestamps.
+Snapshot age is color-coded: white = fresh, orange = over 2 h, red = over 24 h
+or no snapshot since last boot.
+
+The VM detail screen shows a full snapshot list, all DRBD disks, lifecycle
+event timestamps, and live resource usage pinned at the top.
 
 
 =head1 SEE ALSO
