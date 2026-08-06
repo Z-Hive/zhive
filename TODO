@@ -108,8 +108,6 @@ Release:
 		vm_2 (was foo-data)
 		vm_1
 
-* vm-migrate: Skip migration and emit a warning if allow-migration=false
-
 * zhive:
 	Fix up usage to denote that either (or both) of --init and --add are required.
 	Test that SSH keys are being properly distributed
