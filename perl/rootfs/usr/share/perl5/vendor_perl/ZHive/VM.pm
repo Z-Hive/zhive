@@ -1595,17 +1595,21 @@ sub get_next_disk_letter
 	# 2. Get their target dev (e.g. sda).
 	# 3. Cut off the prefix (leaving the suffix "a").
 	# 4. Convert the suffix to an integer and sort.
-	# 5. Get the last element, increment it, and convert back to a string.
+	# 5. Walk the sorted list to find the first gap.
 	# 6. Return
 	my @twigs = $self->get_twig()->first_child('devices')->children('disk');
 	my @targets = map { $_->first_child('target')->att('dev') } @twigs;
 	@targets = grep { /^$bus_prefix/ } @targets;
 	@targets = map { atoi26(substr($_, length($bus_prefix))) } @targets;
 	@targets = sort { $a <=> $b } @targets;
-	my $last = pop(@targets);
-	$last //= 0;
 
-	return $bus_prefix . itoa26($last+1);
+	my $next = 1;
+	foreach my $n (@targets) {
+		last if $n != $next;
+		$next++;
+	}
+
+	return $bus_prefix . itoa26($next);
 }
 
 sub get_disk_paths
@@ -2742,9 +2746,8 @@ I<Example>: my $config = $vm->get_pcs_attr(type => 'instance', key => 'config');
 
 =item my $disk_letter = $vm->get_next_disk_letter(I<$bus>);
 
-Given I<$bus>, return the next disk letter. For example, if you pass
-C<scsi>, and you have one SCSI disk attached as C<sda>, this method will
-return C<sdb>.
+Given I<$bus>, return the first unused disk letter for that bus. For
+example, if C<sdb> is present but C<sda> is not, returns C<sda>.
 
 
 =item my @paths = $vm->get_disk_paths();

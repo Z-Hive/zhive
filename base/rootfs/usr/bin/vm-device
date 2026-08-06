@@ -158,6 +158,13 @@ Attach a disk or device to the specified VM using device templates. See
   The format of each parameter is:
     [/etc/zhive/templates/devices/]type[/name][:VAR=VAL,...]
 
+  Variables may also be specified positionally (without VAR=), in which
+  case they are assigned to arg0, arg1, etc.:
+
+    type:val0,val1   =>   arg0=val0, arg1=val1
+
+  Run the template to see which arg names it expects.
+
 =head2 vm-detach (same as vm-device -d)
 
   vm_name filter1 [filter2 ...]
@@ -180,6 +187,17 @@ Attach a disk or device to the specified VM using device templates. See
   --delete-attr    <attr.path>      Delete the attr.path.
   --config-only|-c                  Only update the VM's startup config.
   --print-xml-only|-X               Print the VM XML instead of updating.
+
+  The attr.path format matches the keys shown by --list (e.g.
+  interface.mac.address or disk.target.dev).  --type|-t is required to
+  restrict selection to a single device type.  If more than one device of
+  that type is attached, supply additional positional filter arguments
+  after vm_name to match a specific device:
+
+    vm-device -t interface -u interface.mac.address=NEW \
+        vm_name interface.mac.address=OLD
+
+  To find the correct attr.path values for a device, use --list.
 
 
 =head2 vm-detach

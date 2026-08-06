@@ -282,6 +282,12 @@ Parses a string in the format of foo:var1=val1[,var2=val2[,...]] and
 stores the results in a hash ({ type => 'foo', var1 => 'val1', var2 =>
 'val2' }). Returns a hashref.
 
+Values supplied without a variable name are assigned to I<arg0>, I<arg1>,
+etc. in order:
+
+  foo:val0,var1=val1,val2  =>  { type=>'foo', arg0=>'val0',
+                                 var1=>'val1', arg1=>'val2' }
+
 
 =item my $vars = parse_options(I<$string>);
 

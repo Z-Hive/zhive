@@ -1660,6 +1660,17 @@ sub vm_migrate
 
 	my $cib = ZHive::Pacemaker::CIB->new();
 
+	@vms = grep {
+		my $allow_migrate = $_->get_pcs_attr(type => 'meta', key => 'allow-migrate');
+		if (defined($allow_migrate) && ($allow_migrate eq 'false' || $allow_migrate eq '0')) {
+			warn "Skipping " . $_->get_name() . ": allow-migrate=$allow_migrate.\n";
+			0;
+		}
+		else {
+			1;
+		}
+	} @vms;
+
 	my %vm_assignments;
 	foreach my $vm (@vms) {
 		my $vmname = $vm->get_name();
@@ -3573,18 +3584,23 @@ I<@match_list> is not required. Default is 0.
 Update the device (selected by I<@match_filter>) attached to I<$vm_name>
 using the information provided by I<$opts>.
 
+I<@match_filter> is a list of dot.path=value strings in the same format
+produced by C<get_dot_hash()>. Each element must match at least one
+attribute of the target device. Throws if more than one device matches.
+
 Options:
 
 =over 4
 
 =item B<type> I<type>
 
-Type of device (e.g. disk or interface) being updated. This is used in
-conjunction with I<@match_filter> to determine the exact device to update.
+Type of device (e.g. disk or interface) being updated. Required when the
+VM has more than one type of device attached; combined with I<@match_filter>
+to select exactly one device.
 
-=item B<updated> I<\@update_strings>
+=item B<update> I<\@update_strings>
 
-An arrayref of dot.path=val strings used to updated a device.
+An arrayref of dot.path=val strings used to update a device.
 
 =item B<delete> I<\@delete_strings>
 
@@ -3592,7 +3608,7 @@ An array of dot.path strings used to delete attributes of a device.
 
 =item B<get_xml_only> I<1>|I<0>
 
-After making the changes to the devince's twig, return what would be
+After making the changes to the device's twig, return what would be
 updated rather than issuing the update. Default is 0.
 
 =item B<config_only> I<1>|I<0>
