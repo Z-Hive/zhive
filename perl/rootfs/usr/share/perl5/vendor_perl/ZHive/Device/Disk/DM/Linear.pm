@@ -22,3 +22,29 @@ use strict;
 use warnings;
 
 __END__
+
+=head1 NAME
+
+ZHive::Device::Disk::DM::Linear - Manage device-mapper linear target devices
+
+
+=head1 SYNOPSIS
+
+    use ZHive::Device::Disk::DM::Linear;
+
+    my $dev = ZHive::Device::Disk::DM::Linear->new(%opts);
+
+
+=head2 Parent
+
+L<ZHive::Device::Disk::DM>
+
+
+=head2 Methods
+
+All methods are inherited from L<ZHive::Device::Disk::DM>.
+
+=over 4
+
+=back
+

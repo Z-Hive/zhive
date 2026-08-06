@@ -164,3 +164,93 @@ sub help
 }
 
 1;
+__END__
+
+=head1 NAME
+
+ZHive::Cmd - Command dispatch and help formatting for ZHive CLI tools
+
+
+=head1 SYNOPSIS
+
+    use ZHive::Cmd;
+
+    ZHive::Cmd::process_command(\%cmds, \%opts, \%filter_opts, @ARGV);
+
+
+=head2 Methods
+
+=over 4
+
+=item ZHive::Cmd::process_command(I<\%cmds>, I<\%opts>, I<\%filter_opts>, I<@args>);
+
+Walks the command tree I<\%cmds> using the leading elements of I<@args> to select
+a sub-command, then calls C<GetOptionsFromArray> to parse any options registered
+for that sub-command before invoking its handler.
+
+I<\%opts> and I<\%filter_opts> are shared option-variable hashrefs populated by
+C<GetOptionsFromArray>; undefined or empty-array entries are removed before the
+handler is called.
+
+Each node in I<\%cmds> is a hashref with the following keys:
+
+=over 4
+
+=item B<sub> I<\&handler>
+
+Required. Coderef invoked with the remaining positional arguments after options
+are consumed.
+
+=item B<opts> I<%options>
+
+Options hash passed directly to C<GetOptionsFromArray>. Keys are option
+specification strings; values are scalar or array refs into I<\%opts> or
+I<\%filter_opts>.
+
+=item B<help> I<\%help>
+
+Help descriptor passed to C<help()> when C<--help|-h> is given or parsing fails.
+
+=item B<args> I<$bool>
+
+If true (the default), the handler requires at least one positional argument.
+When no arguments remain after option parsing, C<help()> is printed and 0 is
+returned.
+
+=back
+
+Returns the return value of the handler, or 0 on usage error.
+
+
+=item ZHive::Cmd::help(I<\%help>);
+
+Prints a formatted usage block to STDOUT. I<\%help> is a hashref with the
+following keys:
+
+=over 4
+
+=item B<section> I<$section>
+
+If set, delegates to C<pod2usage> with the named POD section name.
+
+=item B<usage> I<\@lines>
+
+List of usage synopsis lines printed under C<Usage:>.
+
+=item B<args> I<\@lines>
+
+List of positional argument descriptions printed under C<Arguments:>.
+
+=item B<options> I<\%opts>
+
+Hashref with optional keys B<required> and B<optional>, each an arrayref of
+option descriptors, and B<notes>, an arrayref of free-form note lines printed
+after the option table. Each option descriptor is a hashref with keys B<opt>
+(the option string), B<arg> (the metavar), and B<desc> (the description).
+
+=back
+
+Returns 1.
+
+=back
+

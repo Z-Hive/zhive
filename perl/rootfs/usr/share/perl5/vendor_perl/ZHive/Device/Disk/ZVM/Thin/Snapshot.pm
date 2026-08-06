@@ -27,3 +27,35 @@ use ZHive::Device::Disk::SnapshotFunctions;
 
 1;
 __END__
+
+=head1 NAME
+
+ZHive::Device::Disk::ZVM::Thin::Snapshot - Manage ZVM thin-provisioned snapshot devices
+
+
+=head1 SYNOPSIS
+
+    use ZHive::Device::Disk::ZVM::Thin::Snapshot;
+
+    my $snapshot = ZHive::Device::Disk::ZVM::Thin::Snapshot->new(%opts);
+
+
+=head2 Parent
+
+L<ZHive::Device::Disk::ZVM::Thin>
+
+
+=head2 Methods
+
+Device and lifecycle methods are inherited from L<ZHive::Device::Disk::ZVM::Thin>.
+Snapshot activation is provided by L<ZHive::Device::Disk::SnapshotFunctions>.
+
+=over 4
+
+=item $snapshot->activate(force => 1);
+
+Activates the snapshot device. The C<force> option is required. See
+L<ZHive::Device::Disk::SnapshotFunctions>.
+
+=back
+
