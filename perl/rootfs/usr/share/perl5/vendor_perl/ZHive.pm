@@ -2337,7 +2337,7 @@ sub vm_delete
 		$self->throw(
 			"Exceptions were found while deleting VMs. Depending on what went wrong, " .
 			"it may be necessary to manually delete disk(s) using drbd-delete(8).",
-			data => \@exceptions
+			exception_list => \@exceptions
 		);
 	}
 

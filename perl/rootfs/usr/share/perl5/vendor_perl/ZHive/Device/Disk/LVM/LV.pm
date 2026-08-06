@@ -520,6 +520,15 @@ sub _lvchange
 ### Overloaded Methods #########################################################
 ################################################################################
 
+sub snapshot
+{
+	my $self = shift;
+
+	$self->throw(
+		$self->{vg}->get_name() . "/" . $self->{name} .
+		" is an LV and does not support snapshotting.");
+}
+
 1;
 __END__
 
