@@ -46,12 +46,34 @@ Release:
 			* ZHive --- Not up to date!  Read the top section, examples are missing...
 			* what is qcow-import(8) referenced in zhive?
 		* Perldoc up to date:
+			* ZHive::Cmd
+			* ZHive::Listing
+			* ZHive::Common::ArrayUtils
+			* ZHive::Lock::DLM
+			* ZHive::Lock::DLM::Semaphore
+			* ZHive::VM::State
+			* ZHive::Device::Disk::DRBD::Snapshot
+			* ZHive::Device::Disk::DM::Linear
+			* ZHive::Device::Disk::DM::Thin
+			* ZHive::Device::Disk::DM::Thinpool
+			* ZHive::Device::Disk::DM::LUKS::Snapshot
+			* ZHive::Device::Disk::LVM::LV::Thin::Snapshot
+			* ZHive::Device::Disk::LVM::PV
+			* ZHive::Device::Disk::LVM::VG
+			* ZHive::Device::Disk::Partition
+			* ZHive::Device::Disk::SnapshotFunctions
+			* ZHive::Device::Disk::VOID
+			* ZHive::Device::Disk::ZVM
+			* ZHive::Device::Disk::ZVM::Thin
+			* ZHive::Device::Disk::ZVM::Thin::Snapshot
+			* ZHive::Device::Disk::ZVM::ThinPool
 			* ZHive::Device::Disk::LVM::LV::Thinpool
 			* ZHive::Device::Disk::LVM::LV::Thin
 			* ZHive::Device::Disk::LVM::LV
 			* ZHive::Device::Disk::LVM
 			* ZHive::Device::Disk::DM::LUKS
 			* ZHive::Device::Disk::DM
+			* ZHive::Device::Disk::DRBD
 			* ZHive::Device::Disk::Removable
 			* ZHive::Device::Disk
 			* ZHive::Device::Interface
@@ -115,23 +137,8 @@ Release:
 * semapahores: Do semaphore timeouts needs cleanup after a migration kill? And what to do about grandchildren that never exit but hold a lock?  is this even a possible scenario?
 
 * *-revert:
-	Allow conversion with specifying full snapshot name
 	Support for DRBDs in disconnected state
 	Error if object being reverted does not exist
-
-* vm-device:
-	Update vm-device documentation to talk about arg0 and support tabbing of variable names
-	Is it possible to get zhive to re-order 'sda' and 'sdb' by some contrived series of vm-attach/detach operations, assuming that one disk is always attached? It should leave them as-is. Basically what I mean is that vm-attach of a disk after a detach that was originally sda should not become sdc, so use the first unused drive letter when attaching a disk.
-	vm-device -u needs documentation or fixing:
-		I tried to update a MAC address by specifying:
-		vm-update -u interface.mac.address=11:22:33:44:55:66 vmname
-		but it gave an error and did not update the MAC.
-		I also tried adding -t interface to filter for interfaces only, but it did not like that either. What am I missing? We either need to fix documentation or fix a bug
-
-* $luks->snapshot(clone => 1)
-	drbd is unconfigured after clone
-
-* make vm-add use Template functions
 
 * In all scripts that print a list of items, only print a final carriage return if the list is not empty
 
