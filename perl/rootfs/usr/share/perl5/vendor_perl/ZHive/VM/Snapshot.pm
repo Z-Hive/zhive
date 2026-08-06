@@ -124,13 +124,15 @@ sub from_vm
 	$args{tag} //= $self->{tag};
 
 	my %disk_meta;
+	my @created_snaps;
 	foreach my $disk ($vm->get_disks()) {
 		my $disk_path = $disk->get_path();
 		my $ll_dev = $disk->get_ll_dev();
 
 		try {
 			if (! $skip) {
-				$disk->snapshot(%args);
+				my $snap = $disk->snapshot(%args);
+				push(@created_snaps, $snap) if defined($snap);
 			}
 			$disk_meta{$disk_path} = {
 				class => ref($disk),
@@ -140,7 +142,11 @@ sub from_vm
 			};
 		};
 		catch {
-			$vm->throw("$vm_name: Failed to snapshot attached disk " . $disk->get_name());
+			foreach my $s (@created_snaps) {
+				eval { $s->delete() };
+			}
+			$vm->throw("$vm_name: Failed to snapshot attached disk " . $disk->get_name(),
+				exception => $@);
 		};
 
 		# If delay_per_disk is specified, sleep that long after each snapshot

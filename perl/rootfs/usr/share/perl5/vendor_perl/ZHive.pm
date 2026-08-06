@@ -2071,6 +2071,29 @@ sub vm_revert
 	return 1;
 }
 
+# Delete cloned DRBD devices and their associated LUKS config files.
+# Accepts DRBD or LUKS device objects; errors during deletion are suppressed
+# so that all devices are attempted regardless of individual failures.
+sub _cleanup_cloned_devs
+{
+	my ($self, @devs) = @_;
+
+	my $config_dir = ZHive::Config->paths->gpg->config_dir();
+
+	foreach my $dev (@devs) {
+		my $drbd;
+		if (ref($dev) eq 'ZHive::Device::Disk::DM::LUKS') {
+			$drbd = $dev->get_ll_dev();
+			unlink("$config_dir/" . $drbd->get_name() . ".json");
+		}
+		else {
+			$drbd = $dev;
+		}
+
+		eval { $drbd->delete() };
+	}
+}
+
 # TODO: Come up with a way to get disks from XML
 sub vm_add_from_snapshot
 {
@@ -2109,7 +2132,13 @@ sub vm_add_from_snapshot
 	$snap->set_name($new_name);
 	$snap->delete_uuid();
 
-	return ZHive::VM->import_xml($snap->get_twig(), @devices);
+	try {
+		return ZHive::VM->import_xml($snap->get_twig(), @devices);
+	};
+	catch {
+		$self->_cleanup_cloned_devs(@new_drbds);
+		die $@;
+	};
 }
 
 sub _vm_clone_disks_from_snapshot
@@ -2170,8 +2199,14 @@ sub _vm_clone_disks_from_snapshot
 	# uses the same encryption key and opens as a LUKS volume.
 	for (my $j = 0; $j < @new_devs; $j++) {
 		if ($is_luks[$j]) {
-			ZHive::Device::Disk::DM::LUKS::_write_conf($new_devs[$j]->get_path());
-			$new_devs[$j] = ZHive::Device::Disk::DM::LUKS->new(ll_dev => $new_devs[$j]);
+			try {
+				ZHive::Device::Disk::DM::LUKS::_write_conf($new_devs[$j]->get_path());
+				$new_devs[$j] = ZHive::Device::Disk::DM::LUKS->new(ll_dev => $new_devs[$j]);
+			};
+			catch {
+				$self->_cleanup_cloned_devs(@new_devs);
+				die $@;
+			};
 		}
 	}
 
