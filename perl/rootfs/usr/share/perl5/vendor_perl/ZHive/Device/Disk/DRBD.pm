@@ -1736,26 +1736,28 @@ L<ZHive::Device::Disk>
 
 =over 4
 
-=item my $drbd = ZHive::Device::Disk::DRBD->add_from_snapshot(I<$opts>, I<$name>);
+=item my $drbd = ZHive::Device::Disk::DRBD->add_from_snapshot(I<$opts>, I<$new_name>);
 
 Create a L<ZHive::Device::Disk::DRBD> object from a snapshot, assuming
 the DRBD does not already exist.
 
-Required arguments:
+I<$new_name> is the name to give the new DRBD.
+
+Required keys in I<$opts>:
 
 =over 4
 
-=item B<date> I<date>
+=item B<config> I<hashref>
 
-ZHive::Date object of the snapshot's date
+DRBD configuration hashref, as returned by C<get_config()>
 
-=item B<tag> I<tag>
+=item B<snap_date> I<date>
+
+L<ZHive::Date> object of the snapshot's date
+
+=item B<snap_tag> I<tag>
 
 Tag of the snapshot
-
-=item B<name> I<name>
-
-Name of the snapshot, excluding date and tag
 
 =back
 
@@ -1831,6 +1833,12 @@ I<desc> reconnects largest first. DRBDs whose size cannot be determined
 are placed last regardless of direction. Sorting is stable within the
 Outdated-first, other-second priority groups.
 
+=item B<peer_role> I<arrayref>
+
+Filter DRBDs by the role reported by the peer node. The peer is queried
+directly because disconnected DRBDs always report Unknown for peer role
+locally.
+
 =back
 
 
@@ -1864,9 +1872,9 @@ specified, will only send a resize request to $drbd and not its lower
 level devices.
 
 
-=item my @drbds = Zhive::Device::Disk::DRBD->list(I<%filters>);
+=item my @drbds = ZHive::Device::Disk::DRBD->list(I<%filters>);
 
-Returns an list of L<Zhive::Device::Disk::DRBD> objects
+Returns an list of L<ZHive::Device::Disk::DRBD> objects
 
 For filters that support groups, you can prepend '@' to the name to
 denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group
@@ -1976,7 +1984,10 @@ Supported states:
 
 =item my $status = $drbd->status();
 
-Returns a hash of status flags return from `drbdadm sh-status $drbdname`.
+Returns the status of $drbd as a I<HASHREF>. Fields include flags_susp,
+pdsk, disk, volume, res_name, minor, flags_aftr_isp, resynced_percent,
+flags_peer_isp, sh_status_process, cstate, peer, known, role, secret,
+port, ll_dev, and flags_user_isp
 
 
 =item my $cstate = $drbd->cstate();
@@ -1991,25 +2002,27 @@ Returns the disk state of $drbd
 
 =item my $conn_status = $drbd->is_connected();
 
-Returns 1 if connected, otherwise returns 0
+Returns 1 if connected, otherwise returns 0. The following states are
+considered connected: Connected, SyncSource, SyncTarget, PausedSyncS,
+PausedSyncT, VerifyS, VerifyT
 
 
 =item my $uptodate_status = $drbd->is_uptodate();
 
-Returns 1 if connected and UpToDate/UpTodate, otherwise returns 0
+Returns 1 if connected and UpToDate/UpToDate, otherwise returns 0
 
 
-=item $drbd->up()
+=item $drbd->up();
 
 Up and connect $drbd
 
 
-=item $drbd->up_noconnect()
+=item $drbd->up_noconnect();
 
 Same as $drbd->up, but will not connect the volume
 
 
-=item $drbd->down()
+=item $drbd->down();
 
 Down $drbd
 
@@ -2058,7 +2071,7 @@ Set $drbd to primary
 Same as $drbd->primary()
 
 
-=item $drbd->secondary()
+=item $drbd->secondary();
 
 Set $drbd secondary
 
@@ -2086,7 +2099,7 @@ connects $drbd
 
 =item $drbd->new_current_uuid();
 
-Generate a new currend UUID. See L<drbdsetup> for details.
+Clear the bitmap and generate a new current UUID. See L<drbdsetup> for details.
 
 
 =item $state = $drbd->is_active();
@@ -2136,6 +2149,15 @@ Snapshot locally only
 
 Snapshot remotely only
 
+=item disconnect => 1
+
+Disconnect $drbd before snapshotting and reconnect after. Useful for
+producing cleaner clone resyncs.
+
+=item no_reconnect => 1
+
+When used with C<disconnect>, suppress the reconnect after snapshotting.
+
 =item date => I<date>
 
 Override the date with a L<ZHive::Date> object.
@@ -2173,104 +2195,6 @@ only snapshot the lower level devices and return true on success.
 See ll_dev_snapshot for additional options.
 
 
-=item my $status = $drbd->status();
-
-Returns the status of $drbd as a I<HASHREF>. Fields include flags_susp,
-pdsk, disk, volume, res_name, minor, flags_aftr_isp, resynced_percent,
-flags_peer_isp, sh_status_process, cstate, peer, known, role, secret,
-port, ll_dev, and flags_user_isp
-
-
-=item my $cstate = $drbd->cstate();
-
-Returns the cstate of $drbd
-
-
-=item my $dstate = $drbd->dstate();
-
-Returns the dstate of $drbd
-
-
-=item $drbd->is_connected();
-
-Returns 1 if $drbd is connected, otherwise 0. The following states are
-considered connected: Connected, SyncSource, SyncTarget, PausedSyncS,
-PausedSyncT, VerifyS, VerifyT
-
-=item $drbd->up_noconnect();
-
-Up $drbd without connecting it
-
-
-=item $drbd->up();
-
-Up $drbd
-
-
-=item $drbd->down();
-
-Down $drbd
-
-
-=item $drbd->connect(%opts);
-
-Allowed options are:
-
-=over
-
-=item 'ping-timeout' => I<timeout>
-
-The time the peer has time to answer to a keep-alive packet. The default
-is defined by the system DRBD configuration.
-
-=item 'ping-int' => I<int>
-
-If the TCP/IP connection linking a DRBD device pair is idle for more
-than time seconds, DRBD will generate a keep-alive packet to check if its
-partner is still alive. The default is defined by the system DRBD configuration.
-
-=item 'discard-my-data' => 1
-
-Discard data on connect, forcing a resync.
-
-=back
-
-
-=item $drbd->disconnect();
-
-Disconnect $drbd
-
-
-=item $drbd->primary();
-
-Primary $drbd
-
-
-=item $drbd->secondary();
-
-Secondary $drbd
-
-
-=item $drbd->attach();
-
-Attach $drbd's ll_dev
-
-
-=item $drbd->detach();
-
-Detach $drbd's ll_dev
-
-
-=item $drbd->adjust();
-
-Adjust $drbd
-
-
-=item $drbd->new_current_uuid();
-
-Clear the bitmap and generate a new UUID for $drbd
-
-
 =item my $ll_dev = $drbd->get_ll_dev();
 
 Get the lower level device of $drbd
@@ -2283,7 +2207,9 @@ Return the hostnames of hosts configured for $drbd
 
 =item my $remote_host = $drbd->get_remote_hosts();
 
-Returns an array of remote hosts if wantarray, otherwise returns the first detected remote host.
+Returns an array of remote hosts if wantarray, otherwise returns the
+single remote host. Throws if called in scalar context and more than one
+remote host is configured.
 
 
 =item my $port = $drbd->get_port();
@@ -2308,17 +2234,7 @@ Return the secret of $drbd
 
 =item my $drbd = ZHive::Device::Disk::DRBD->get_drbd_by_name($name);
 
-Returns a DRBD of the name $name
-
-
-=item my $active = $drbd->ll_dev_is_active();
-
-Returns 1 if $drbd's lower level device is active, otherwise returns 0.
-
-
-=item my $exists = $drbd->ll_dev_exists();
-
-Returns 1 if $drbd's lower level device exists, otherwise returns 0.
+Returns a DRBD of the name $name. Returns undef if not found.
 
 
 =item $drbd->waitfor(I<%opts>);
@@ -2331,7 +2247,7 @@ Options:
 
 =item B<timeout> I<num>
 
-How long to wait
+How long to wait, in seconds. A value of 0 waits indefinitely.
 
 =item B<disk> I<state>
 
@@ -2371,7 +2287,7 @@ Change the net options of $drbd. Format is I<option> => I<value>. See L<drbd.con
 =item my $status = ZHive::Device::Disk::DRBD::sh_status(I<$drbdname>);
 
 Same as $drbd->status(), but takes a DRBD name rather than being called
-classfully.
+on an object.
 
 
 =item my $hashref = ZHive::Device::Disk::DRBD::get_xml_hash();
@@ -2394,10 +2310,5 @@ Returns get_drbd_hash($drbd->get_name());
 
 Returns the common section as provided by
 ZHive::Device::Disk::DRBD::get_xml_hash()
-
-
-=item $drbd->is_uptodate();
-
-Returns 1 if $drbd is connected and UpToDate, otherwise returns 0.
 
 =back
