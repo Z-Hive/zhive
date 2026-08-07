@@ -383,6 +383,8 @@ sub start
 		return OCF::SUCCESS;
 	}
 
+	$vm->config_sync();
+
 	if (! vm_can_start()) {
 		$ocf->exit_reason("One or more DRBD is primary on peer.");
 		$ocf->log(OCF::ERR, "Refusing to start virtual domain.");

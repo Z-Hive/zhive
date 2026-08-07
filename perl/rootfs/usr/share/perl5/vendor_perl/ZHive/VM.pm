@@ -2078,7 +2078,7 @@ The name of the new L<ZHive::VM>
 
 =item ZHive::VM->list(I<%filters>);
 
-Returns an array of L<Zhive::VM> objects given the provided filters.
+Returns an array of L<ZHive::VM> objects given the provided filters.
 
 For filters that support groups, you can prepend '@' to the name to
 denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group

@@ -95,40 +95,14 @@ Release:
 			* ZHive::Corosync
 			* ZHive::Exception
 
-* if list is used for single object fetching, evaluate if it is appropriate
-
-* Updated documentation for list() in DRBD
-
 * firewalld functions do not currently work (at least not in EL8)
 
-* vm-migrate does not return if run from the destination host
-
-* Deduplicate code for --exclude-newest in zv
-
 * Update VM::Snapshot to fix name and disk paths
-
-* Make sure vm-drbd has the latest XML before start
 
 * test where primary and luks is open but VM didn't start (or is stopped)
 	Make sure it succeeds regardless of which HV it tries to start on
 
-* vm-clone: When cloning a VM with an LV instead of a DRBD, it tries to setup DRBD
-
 * vm-snapshot: Test with failed VM pacemaker resource
-
-* vm-clone: I would like to maintain the following:
-	scsi/bus ID for existing disks
-	the name of the disk if it ends in _N
-
-	Beyond that, renaming a disk provided that it maintains the correct bus ordering is acceptable. For example if we have the following bus order:
-		vm_0
-		foo-data
-		vm_1
-
-	Then it is acceptable to create the following:
-		vm_0
-		vm_2 (was foo-data)
-		vm_1
 
 * zhive:
 	Fix up usage to denote that either (or both) of --init and --add are required.

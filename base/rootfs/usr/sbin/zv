@@ -535,20 +535,7 @@ my $cmds = {
 				$list_opts->{quiet} = 1;
 				my @lvs = ZHive->lv_list($list_opts, %$filter_opts);
 
-				if ($exclude_newest) {
-					my %h;
-					foreach my $lv (@lvs) {
-						my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($lv->get_name());
-						push(@{ $h{$name} }, $lv);
-					}
-					foreach my $name (keys %h) {
-						my $x = $exclude_newest;
-						while (@{ $h{$name} } && $x--) {
-							pop(@{ $h{$name} });
-						}
-					}
-					@lvs = map { @$_ } values(%h);
-				}
+				@lvs = exclude_newest(\@lvs, $exclude_newest) if $exclude_newest;
 
 				if (! @lvs) {
 					return 0;
@@ -676,20 +663,7 @@ my $cmds = {
 						return 0;
 					}
 
-					if ($exclude_newest) {
-						my %h;
-						foreach my $lv (@lvs) {
-							my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($lv->get_name());
-							push(@{ $h{$name} }, $lv);
-						}
-						foreach my $name (keys %h) {
-							my $x = $exclude_newest;
-							while (@{ $h{$name} } && $x--) {
-								pop(@{ $h{$name} });
-							}
-						}
-						@lvs = map { @$_ } values(%h);
-					}
+					@lvs = exclude_newest(\@lvs, $exclude_newest) if $exclude_newest;
 
 					if (! @lvs) {
 						return 0;
@@ -1378,20 +1352,7 @@ my $cmds = {
 						return 0;
 					}
 
-					if ($exclude_newest) {
-						my %h;
-						foreach my $l (@luks) {
-							my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($l->get_name());
-							push(@{ $h{$name} }, $l);
-						}
-						foreach my $name (keys %h) {
-							my $x = $exclude_newest;
-							while (@{ $h{$name} } && $x--) {
-								pop(@{ $h{$name} });
-							}
-						}
-						@luks = map { @$_ } values(%h);
-					}
+					@luks = exclude_newest(\@luks, $exclude_newest) if $exclude_newest;
 
 					if (! @luks) {
 						return 0;
@@ -1552,6 +1513,26 @@ sub get_lv_list
 	};
 
 	return ZHive::Listing->new(structure => $structure);
+}
+
+sub exclude_newest
+{
+	my ($items, $n) = @_;
+
+	my %h;
+	foreach my $item (@$items) {
+		my ($date, $tag, $name) = ZHive::Device::Disk::_snapshot_name_parse($item->get_name());
+		push(@{ $h{$name} }, $item);
+	}
+
+	foreach my $name (keys %h) {
+		my $x = $n;
+		while (@{ $h{$name} } && $x--) {
+			pop(@{ $h{$name} });
+		}
+	}
+
+	return map { @$_ } values(%h);
 }
 
 __END__

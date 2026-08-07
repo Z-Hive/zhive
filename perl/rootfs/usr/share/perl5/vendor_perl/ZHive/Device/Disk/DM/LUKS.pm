@@ -935,7 +935,7 @@ L<ZHive::Device::Disk::DM>
 
 =item my @luks = ZHive::Device::Disk::DM::LUKS->list(I<%filters>);
 
-Returns an array of L<Zhive::Device::Disk::DM::LUKS> objects given the provided filters.
+Returns an array of L<ZHive::Device::Disk::DM::LUKS> objects given the provided filters.
 
 For filters that support groups, you can prepend '@' to the name to
 denote that it is a group (e.g. name => [ '@group1' ]). '@all' is the group

@@ -654,7 +654,7 @@ Tag for the snapshot name format
 
 =item B<date> I<date>
 
-Date for the snapshot format. I<date> must be a L<Zhive::Date> object.
+Date for the snapshot format. I<date> must be a L<ZHive::Date> object.
 
 =back
 

@@ -200,7 +200,7 @@ L<ZHive::Date::Partial> for more information
 =head2 Comparators
 
 All standard comparators are implemented for L<ZHive::Date> and allows
-comparison between two L<Zhive::Date> objects. These comparators also
+comparison between two L<ZHive::Date> objects. These comparators also
 work for L<ZHive::Date::Partial> objects
 
 These are the implemented comparators:
