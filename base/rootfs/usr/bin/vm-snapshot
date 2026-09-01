@@ -146,7 +146,7 @@ Snapshot or list snapshots of each of the specified VM(s) and/or VM group(s).
     --date must be a full date in the format of YYYY-MM-DD_HH-MM-SS
     --date-min and --date-max can be partial dates (e.g. 2017-07-21
       is acceptable).
-    --delete requires --tag unless --force or --orphan is specified.
+    --delete requires --tag unless --force or --orphans is specified.
 
   --help|-h                  Print this help menu.
 

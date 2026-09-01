@@ -22,6 +22,7 @@ use warnings;
 use ZHive;
 use ZHive::API::Request;
 use ZHive::Cmd;
+use ZHive::VM::Snapshot;
 use ZHive::Common;
 use ZHive::Date::Partial;
 use ZHive::Exception;
@@ -282,6 +283,20 @@ my $cmds = {
 				my $z = ZHive->new();
 				my @pools = $z->get_pools(%$filters);
 
+				# Build a reverse map from snapshot LV name to the owning VM::Snapshot.
+				# Disk paths in metadata may carry a -luks suffix that is absent from the
+				# actual LV name (the snapshot is taken of the underlying block device).
+				my %lv_to_vm_snap;
+				for my $vm_snap (ZHive::VM::Snapshot->list({ quiet => 1 }, name => ['@all'])) {
+					my $date = $vm_snap->snapshot_date();
+					my $tag  = $vm_snap->snapshot_tag();
+					for my $path (keys(%{ $vm_snap->get_disk_hosts() })) {
+						(my $n = $path) =~ s!^.*/!!;
+						$n =~ s!-luks$!!;
+						$lv_to_vm_snap{"${date}_${tag}_${n}"} = $vm_snap;
+					}
+				}
+
 				foreach my $pool (@pools) {
 					my $status = $pool->{_status};
 
@@ -291,11 +306,38 @@ my $cmds = {
 							name => ['/^\d{4}(-\d{2}){2}[-_]\d{2}(-\d{2}){2}_/']
 						);
 
-						@lvs = sort { $a->get_name() cmp $b->get_name() } @lvs;
-						while (@lvs && ($status->{data_percent} > $opts->{data} || $status->{metadata_percent} > $opts->{meta})) {
-							my $lv = shift(@lvs);
-							print "Deleting " . $lv->get_path() . "\n";
-							$lv->delete();
+						# Partition LVs: those owned by a VM snapshot are replaced by a
+						# single delete of the full snapshot (handling VM/LUKS/DRBD layers);
+						# unresolved LVs are deleted directly.
+						my (%vm_snaps_seen, @standalone_lvs);
+						for my $lv (@lvs) {
+							my $vm_snap = $lv_to_vm_snap{$lv->get_name()};
+							if ($vm_snap) {
+								$vm_snaps_seen{$vm_snap->snapshot_name()} //= $vm_snap;
+							} else {
+								push(@standalone_lvs, $lv);
+							}
+						}
+
+						# Build a unified chronological deletion queue. Both VM snapshot
+						# names and LV names share the YYYY-MM-DD_HH-MM-SS_tag_ prefix,
+						# so lexicographic order is chronological.
+						my @queue = (
+							(map { [$_->snapshot_name(), $_] } values(%vm_snaps_seen)),
+							(map { [$_->get_name(),      $_] } @standalone_lvs),
+						);
+						@queue = map { $_->[1] } sort { $a->[0] cmp $b->[0] } @queue;
+
+						while (@queue && ($status->{data_percent} > $opts->{data} || $status->{metadata_percent} > $opts->{meta})) {
+							my $item = shift(@queue);
+
+							if (ref($item) eq 'ZHive::VM::Snapshot') {
+								print "Deleting snapshot " . $item->snapshot_name() . "\n";
+								$item->delete();
+							} else {
+								print "Deleting " . $item->get_path() . "\n";
+								$item->delete();
+							}
 
 							foreach my $key (keys(%$status)) {
 								delete($status->{$key});

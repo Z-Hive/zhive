@@ -58,6 +58,9 @@ MAILTO=root
 # Cleanup Pools
 24  *  *  *  * root pool-cleanup @all
 
+# Clean up VM snapshots orphaned by manually deleted LVs
+30  3  *  *  * root vm-snapshot --quiet --delete --orphans @all
+
 # DRBD handler cleanup
 50  1  *  *  * root lvremove --force -An $(lv-list --noheading --path-only --exclude-newest 3 --tag after-resync-target @all) &> /dev/null
  0  2  *  *  * root lvremove --force -An $(lv-list --noheading --path-only --exclude-newest 3 --tag before-resync-target @all) &> /dev/null
