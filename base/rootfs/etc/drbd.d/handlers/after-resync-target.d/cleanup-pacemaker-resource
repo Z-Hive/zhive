@@ -29,6 +29,6 @@ if [ -z "$PCS_RESOURCE" ]; then
 fi
 
 if vm-list -q --failed $PCS_RESOURCE; then
-	pcs resource cleanup $PCS_RESOURCE
+	pcs resource refresh $PCS_RESOURCE
 fi
 ) &

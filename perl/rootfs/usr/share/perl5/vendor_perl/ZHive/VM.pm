@@ -571,7 +571,7 @@ sub cleanup
 		_pcs_resource($args{cib}, 'disable', $self->get_name());
 	}
 
-	return _pcs_resource($args{cib}, 'cleanup', $self->get_name());
+	return _pcs_resource($args{cib}, 'refresh', $self->get_name());
 }
 
 sub locate
