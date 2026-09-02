@@ -1214,7 +1214,13 @@ sub gpg_unlock
 
 	$gpg_cleanup = 0;
 
-	ZHive->vm_cleanup('@all');
+	# Run cleanup in the background; the GPG agent is unlocked and the
+	# caller does not need the result.
+	my $pid = fork();
+	if ($pid == 0) {
+		ZHive->vm_cleanup('@all');
+		POSIX::_exit(0);
+	}
 
 	return 1;
 }
@@ -1680,7 +1686,10 @@ sub vm_migrate
 			my $diskname = $disk->get_name();
 
 			my $drbd_remote;
-			my @drbd_remotes = grep { $_ ne $vm_status->{$vmname}->{assigned_node} } $disk->get_hosts();
+			my $assigned_node = $vm_status->{$vmname}->{assigned_node};
+			my @drbd_remotes = defined($assigned_node)
+				? grep { $_ ne $assigned_node } $disk->get_hosts()
+				: ($disk->get_hosts());
 			if (! defined($opts->{host}) && @drbd_remotes > 1) {
 				$self->throw("$diskname has multiple peers, you must specify host.");
 			}
@@ -1694,6 +1703,10 @@ sub vm_migrate
 			if (defined($opts->{host}) && ! (grep { $_ eq $opts->{host} } @drbd_remotes)) {
 				$self->throw("Cannot assign $vmname to $opts->{host}: $opts->{host} is not a peer of $diskname");
 			}
+
+			# When the target host is explicit and verified, use it directly so
+			# multi-disk consistency is not sensitive to DRBD peer-list ordering.
+			$drbd_remote = $opts->{host} if defined($opts->{host});
 
 			if (! defined($vm_assignments{$vmname})) {
 				$vm_assignments{$vmname} = $drbd_remote;
