@@ -1,3 +1,17 @@
+9a117f5 misc: fix vm-migrate without assignment, gpg-unlock blocking on refresh
+9cd65c4 misc: replace pcs resource cleanup with refresh
+2bedb38 zv/pool-cleanup,vm-snapshot,cron: snapshot-aware pool cleanup
+f5f320a ZHive::Device::Disk::DRBD: perldoc: fix and complete method documentation
+d09a61d misc: config_sync before start, exclude_newest helper, doc typos
+f64b408 TODO: move documented modules from Perldoc todo to Perldoc up to date
+1536ed9 perldoc: add missing POD for Cmd, DM::Linear, and Thin::Snapshot stubs
+2f0e539 TODO: mark vm-migrate allow-migrate item complete
+6a9e6f9 vm: fix: disk letter gap-fill and vm-device update documentation
+00456b0 vm: fix: clean up stale disks on partial snapshot and clone failure
+eae5977 vm: fix: expose sub-exceptions and reject LV snapshot
+cfd08cc vm-top: fix: dynamic column headers and IOPS field width
+5f8cd1e vm-top: decimal-align numeric columns and fix B/M unit formatting
+06bdab6 rpmbuild zhive-1.7-37.el9
 a2ba55c Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 6567193 rpmbuild zhive-1.7-36.el9
 c50afe6 vm-top: fix cumulative column overflow and sort consistency
