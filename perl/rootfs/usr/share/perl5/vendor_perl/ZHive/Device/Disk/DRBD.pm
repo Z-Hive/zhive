@@ -386,7 +386,9 @@ sub list
 	}
 
 	my @drbds = $c->_get_drbds();
-	my $status = sh_status();
+
+	# sh_status runs drbdadm sh-status; defer until needed (not used in snapshot path)
+	my $status;
 
 	my $drbd;
 	foreach my $d (@drbds) {
@@ -418,6 +420,7 @@ sub list
 			}
 		}
 		else {
+			$status //= sh_status();
 			$drbd->{$name} = $status->{$name};
 			$drbd->{$name}->{name} = $drbd->{$name}->{res_name};
 		}

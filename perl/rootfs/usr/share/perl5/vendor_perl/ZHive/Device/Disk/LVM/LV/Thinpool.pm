@@ -254,6 +254,8 @@ sub lvcreate
 		$self->throw($txt);
 	}
 
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
+
 	delete $args{size};
 
 	return ZHive::Device::Disk::LVM::LV::Thin->new(%args, vg => $self->{vg});
@@ -286,6 +288,8 @@ sub resize_meta
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
 
 	return 1;
 }

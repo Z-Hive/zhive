@@ -274,6 +274,8 @@ sub lvconvert
 		$self->throw($txt);
 	}
 
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
+
 	return 1;
 }
 
@@ -305,8 +307,10 @@ sub rename
 		$self->throw($txt);
 	}
 
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
+
 	$self->{name} = $name;
-	$self->{path} = '/dev/' . $self->{vg}->get_name() . "/$name"; 
+	$self->{path} = '/dev/' . $self->{vg}->get_name() . "/$name";
 
 	return 1;
 }
@@ -329,6 +333,8 @@ sub resize
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
 
 	return 1;
 }
@@ -366,6 +372,8 @@ sub delete
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
 
 	return 1;
 }
@@ -512,6 +520,8 @@ sub _lvchange
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
 
 	return 1;
 }

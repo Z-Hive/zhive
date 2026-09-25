@@ -102,6 +102,8 @@ sub snapshot
 		$self->throw($txt);
 	}
 
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
+
 	return $class->new(name => $flags{name}, vg => $self->{vg});
 }
 

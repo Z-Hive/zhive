@@ -87,6 +87,8 @@ sub lvcreate
 		$self->throw($txt);
 	}
 
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
+
 	delete($args{size});
 	delete($args{pvs});
 
@@ -114,6 +116,8 @@ sub delete
 	if (($? >> 8) != 0) {
 		$self->throw($txt);
 	}
+
+	ZHive::Device::Disk::LVM::_lvs_invalidate();
 
 	return 1;
 }

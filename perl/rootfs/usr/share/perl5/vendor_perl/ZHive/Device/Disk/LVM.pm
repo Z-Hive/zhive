@@ -140,11 +140,23 @@ sub vgcreate
 ### Class Internal Methods #####################################################
 ################################################################################
 
+# Process-lifetime cache keyed by the exact lvs argument list; invalidated by
+# any operation that creates, deletes, or structurally modifies an LV.
+my %_lvs_cache;
+
+sub _lvs_invalidate
+{
+	%_lvs_cache = ();
+}
+
 sub _lvs
 {
 	require JSON;
 
 	my @args = @_;
+
+	my $cache_key = join("\0", @args);
+	return @{ $_lvs_cache{$cache_key} } if exists($_lvs_cache{$cache_key});
 
 	my $lock = ZHive::Lock->new(file => '/var/lock/zhive_lvm.lock');
 
@@ -168,7 +180,10 @@ sub _lvs
 		throw("Invalid JSON from lvs: $json: $@", data => \@args);
 	};
 
-	return @{ $json_out->{report}[0]->{lv} };
+	my @result = @{ $json_out->{report}[0]->{lv} };
+	$_lvs_cache{$cache_key} = \@result;
+
+	return @result;
 }
 
 sub _vgs
