@@ -154,6 +154,9 @@ while (1) {
 			$hv_servers{$hv_sock}->{pids}->{$child} = $pid;
 			$api_sock_to_hv_server{$child} = $hv_sock;
 			$s->add($child);
+
+			# Enable client accepts now that the pool is non-empty.
+			$s->add($hv_sock);
 		}
 	}
 
@@ -168,6 +171,9 @@ while (1) {
 			# Get the first available API connection and remove it from the pool.
 			my $api = [ values %{ $hv_servers{$fh}->{prefork} } ]->[0];
 			delete($hv_servers{$fh}->{prefork}->{$api});
+
+			# Suspend client accepts until the preforker replenishes the pool.
+			$s->remove($fh) if !keys %{ $hv_servers{$fh}->{prefork} };
 
 			# No need to $s->add($api) because it was added by the preforker; just add the client:
 			$s->add($c);
@@ -239,6 +245,9 @@ while (1) {
 						# can be reused and so that it can complete whatever it was doing.
 						if (!$hv_servers{$hv_sock}->{busy}->{$peer}) {
 							$hv_servers{$hv_sock}->{prefork}->{$peer} = $peer;
+
+							# Re-enable client accepts now that a worker is back in the pool.
+							$s->add($hv_sock);
 						}
 						else {
 							kill(15, $hv_servers{$hv_sock}->{pids}->{$peer});
@@ -296,7 +305,8 @@ sub setup_hv_socket
 		Listen	=> 10,
 	) or die "$api_dir/$hv.sock: $!";
 
-	$s->add($server);
+	# The listening socket is added to the select set only when the pool is non-empty.
+	# See the prefork loop below.
 	$hv_servers{$server} = {
 		prefork	=> {},
 		name	=> $hv,
