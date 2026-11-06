@@ -156,7 +156,7 @@ while (1) {
 			$s->add($child);
 
 			# Enable client accepts now that the pool is non-empty.
-			$s->add($hv_sock);
+			$s->add($hv_servers{$hv_sock}->{socket});
 		}
 	}
 
@@ -247,7 +247,7 @@ while (1) {
 							$hv_servers{$hv_sock}->{prefork}->{$peer} = $peer;
 
 							# Re-enable client accepts now that a worker is back in the pool.
-							$s->add($hv_sock);
+							$s->add($hv_servers{$hv_sock}->{socket});
 						}
 						else {
 							kill(15, $hv_servers{$hv_sock}->{pids}->{$peer});
@@ -310,7 +310,8 @@ sub setup_hv_socket
 	$hv_servers{$server} = {
 		prefork	=> {},
 		name	=> $hv,
-		busy	=> {}
+		busy	=> {},
+		socket	=> $server
 	};
 
 	return 1;
