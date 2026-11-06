@@ -1,3 +1,5 @@
+fddb168 apid: fix: use socket object reference when re-adding to select set
+e86fc35 rpmbuild zhive-1.7-39.el9
 e8f4714 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 4d9f003 apid: fix: accept against empty pool causes migration failure
 0a6e7b0 rpmbuild zhive-perl-1.7-53.el9
