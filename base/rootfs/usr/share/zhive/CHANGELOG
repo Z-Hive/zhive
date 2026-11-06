@@ -1,3 +1,6 @@
+39b696e A few fixes
+2d7063d lvm,drbd: cache lvs output and defer sh_status in snapshot path
+d3b1160 rpmbuild zhive-perl-1.7-52.el9
 1d2aabe rpmbuild zhive-1.7-38.el9
 9a117f5 misc: fix vm-migrate without assignment, gpg-unlock blocking on refresh
 9cd65c4 misc: replace pcs resource cleanup with refresh
