@@ -27,6 +27,7 @@ use ZHive;
 use ZHive::Common;
 use ZHive::Config;
 use ZHive::Exception;
+use Errno qw(ENOENT);
 
 use overload
 	'cmp' => sub { my ($self, $other, $swap) = @_;
@@ -358,12 +359,13 @@ sub get_metadata
 {
 	require JSON;
 
-	my $self = shift;
+	my ($self, %args) = @_;
 
 	my $path = _snapshot_path() . "/" . $self->snapshot_name() . "/metadata.json";
 
 	my $fh;
 	if (! open($fh, '<', $path)) {
+		return undef if $args{quiet} && $! == ENOENT;
 		$self->throw("Unable to open $path: $!");
 	}
 
@@ -383,14 +385,9 @@ sub get_disk_hosts
 {
 	my $self = shift;
 
-	my $hash;
-	try {
-		$hash = $self->get_metadata();
-	};
-	catch {
-		Warn("Failed to get disk hosts for " . $self->snapshot_name());
-		return undef;
-	};
+	my $hash = $self->get_metadata(quiet => 1);
+
+	return undef if ! defined($hash);
 
 	return { map { $_ => $hash->{$_}->{hosts} } keys(%$hash) };
 }

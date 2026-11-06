@@ -53,6 +53,13 @@ sub add
 		return 1;
 	}
 
+	# 'pcs resource refresh' does not support -f staging; run it live
+	# CIB already holds the DC lock, so suppress locking in pcs()
+	if ($action[0] eq 'resource' && $action[1] eq 'refresh') {
+		ZHive::Pacemaker->pcs({lock => 0}, @action);
+		return 1;
+	}
+
 	my $err;
 	popen3([ qw/pcs -f/, $self->{_tmpfile}, @action ], undef, \$err, \$err);
 	if (($? >> 8) != 0) {

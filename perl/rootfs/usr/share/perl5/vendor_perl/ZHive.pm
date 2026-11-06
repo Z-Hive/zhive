@@ -2846,7 +2846,7 @@ sub _get_vm_snapshot_orphans
 		my $date = $snap->snapshot_date();
 		my $tag = $snap->snapshot_tag();
 		my $disks = $snap->get_disk_hosts();
-		my @disks = map { "${date}_${tag}_$_" } keys(%$disks);
+		my @disks = map { my $d = $_; $d =~ s!^.*/!!; $d =~ s!-luks$!!; "${date}_${tag}_${d}" } keys(%$disks);
 
 		foreach my $disk (@disks) {
 			if (! $lvs{$disk}) {
