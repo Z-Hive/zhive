@@ -1,3 +1,5 @@
+7a1ef9f misc: fix: SSH StrictModes rejects zhive authorized_keys under loose home
+f306ff0 rpmbuild zhive-1.7-40.el9
 fddb168 apid: fix: use socket object reference when re-adding to select set
 e86fc35 rpmbuild zhive-1.7-39.el9
 e8f4714 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
