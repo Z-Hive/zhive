@@ -372,7 +372,11 @@ sub authorize_ssh_key
 
 	umask(077);
 
-	my $authorized_keys = (getpwnam($user))[7] . '/.ssh/authorized_keys';
+	# The zhive home directory has loose permissions for libvirt access, so its
+	# authorized_keys is kept outside ~ to satisfy SSH StrictModes path checks.
+	my $authorized_keys = $user eq 'zhive'
+		? '/etc/ssh/authorized_keys/zhive'
+		: (getpwnam($user))[7] . '/.ssh/authorized_keys';
 	if (open(my $fh, '<', $authorized_keys)) {
 		my ($type, $key, $comment) = split(/\s+/, $pubkey);
 		if (! $type || ! $key) {
