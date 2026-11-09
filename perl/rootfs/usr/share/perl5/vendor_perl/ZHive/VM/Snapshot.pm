@@ -130,6 +130,11 @@ sub from_vm
 		my $disk_path = $disk->get_path();
 		my $ll_dev = $disk->get_ll_dev();
 
+		if (!$disk->supports_snapshot()) {
+			warn("$vm_name: Skipping disk " . $disk->get_name() . " ($disk_path): does not support snapshotting");
+			next;
+		}
+
 		try {
 			if (! $skip) {
 				my $snap = $disk->snapshot(%args);

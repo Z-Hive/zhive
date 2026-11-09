@@ -43,6 +43,11 @@ sub _class_vars_required
 ### Overloaded Methods #########################################################
 ################################################################################
 
+sub supports_snapshot
+{
+	return 1;
+}
+
 sub snapshot
 {
 	require ZHive::Device::Disk::LVM::LV::Thin::Snapshot;
@@ -426,6 +431,11 @@ L<ZHive::Device::Disk::LVM::LV>
 =head2 Methods
 
 =over 4
+
+=item my $bool = $thin->supports_snapshot();
+
+Returns 1 to indicate that $thin supports snapshotting.
+
 
 =item my $snap = $thin->snapshot(%args);
 

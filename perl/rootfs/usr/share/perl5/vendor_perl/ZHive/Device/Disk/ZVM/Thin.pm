@@ -343,6 +343,11 @@ sub rename
 	return $zvm->update_device($device);
 }
 
+sub supports_snapshot
+{
+	return 1;
+}
+
 sub snapshot
 {
 	my ($self, %args) = @_;
@@ -657,6 +662,11 @@ Tag for the snapshot name format
 Date for the snapshot format. I<date> must be a L<ZHive::Date> object.
 
 =back
+
+
+=item my $bool = $thin->supports_snapshot();
+
+Returns 1 to indicate that $thin supports snapshotting.
 
 
 =item my $snapshot = $thin->snapshot(I<%args>);

@@ -566,6 +566,11 @@ sub resize
 	}
 }
 
+sub supports_snapshot
+{
+	return 1;
+}
+
 sub snapshot
 {
 	require MIME::Base64;
@@ -1024,6 +1029,11 @@ Lock $luks and then deactivate the lower level devices.
 =item $luks->resize(I<$size>);
 
 Resize the lower level device and then resize $luks.
+
+
+=item my $bool = $luks->supports_snapshot();
+
+Returns 1 to indicate that $luks supports snapshotting.
 
 
 =item $luks->snapshot(I<%opts>);

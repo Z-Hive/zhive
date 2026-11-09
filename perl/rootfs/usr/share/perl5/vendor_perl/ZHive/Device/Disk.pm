@@ -820,6 +820,11 @@ sub ll_dev_snapshot
 	return $ll_dev->ll_dev_snapshot(@args);
 }
 
+sub supports_snapshot
+{
+	return 0;
+}
+
 sub snapshot
 {
 	my ($self, %args) = @_;
@@ -1123,6 +1128,12 @@ support this option. See documentation of the filesystem you wish to
 use for supported features.
 
 =back
+
+
+=item my $bool = $disk->supports_snapshot();
+
+Returns 1 if $disk supports snapshotting, 0 otherwise. The base class
+returns 0; subclasses that implement snapshot() override this to return 1.
 
 
 =item my $snapshot = $disk->snapshot(I<%args>);
