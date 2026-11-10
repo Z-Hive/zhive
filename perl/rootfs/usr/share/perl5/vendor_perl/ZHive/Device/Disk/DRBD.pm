@@ -1398,11 +1398,6 @@ sub get_ll_dev
 	return ZHive::Device::Disk->detect(path => $self->{ll_dev});
 }
 
-sub supports_snapshot
-{
-	return 1;
-}
-
 sub snapshot
 {
 	my ($self, %opts) = @_;
@@ -2183,11 +2178,6 @@ date and name.
 
 All non-drbd options are passed to $ll_dev->snapshot. For example,
 see L<ZHive::Device::Disk::LVM::LV::Thin>
-
-
-=item my $bool = $drbd->supports_snapshot();
-
-Returns 1 to indicate that $drbd supports snapshotting.
 
 
 =item my $snapshot = $drbd->snapshot(%opts);

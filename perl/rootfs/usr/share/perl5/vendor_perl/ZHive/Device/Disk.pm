@@ -822,7 +822,13 @@ sub ll_dev_snapshot
 
 sub supports_snapshot
 {
-	return 0;
+	my $self = shift;
+
+	# Delegate to the lower level device. Classes that snapshot natively
+	# (e.g. LVM::LV::Thin) override this to return 1 directly.
+	my $ll_dev = eval { $self->get_ll_dev() };
+	return 0 unless $ll_dev;
+	return $ll_dev->supports_snapshot();
 }
 
 sub snapshot
@@ -1132,8 +1138,11 @@ use for supported features.
 
 =item my $bool = $disk->supports_snapshot();
 
-Returns 1 if $disk supports snapshotting, 0 otherwise. The base class
-returns 0; subclasses that implement snapshot() override this to return 1.
+Returns 1 if $disk supports snapshotting, 0 otherwise. The default
+implementation delegates to the lower level device; if no lower level
+device exists or it does not support snapshotting, returns 0. Classes
+that snapshot natively (e.g. L<ZHive::Device::Disk::LVM::LV::Thin>)
+override this to return 1 directly.
 
 
 =item my $snapshot = $disk->snapshot(I<%args>);
