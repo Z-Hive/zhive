@@ -1,3 +1,6 @@
+c0a5b66 disk: delegate supports_snapshot() to ll_dev in base class
+5d487a2 vm/snapshot: skip disks that do not support snapshotting
+d55d7f4 rpmbuild zhive-1.7-41.el9
 7a1ef9f misc: fix: SSH StrictModes rejects zhive authorized_keys under loose home
 f306ff0 rpmbuild zhive-1.7-40.el9
 fddb168 apid: fix: use socket object reference when re-adding to select set
