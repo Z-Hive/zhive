@@ -34,7 +34,7 @@ pre_start()
 	perl -MZHive -e "ZHive::setup_varrun()"
 
 	for i in /etc/zhive/pre-start.d/*; do
-		[ -x "$i" ] && "$i"
+		[ -x "$i" ] && ( "$i" ) || true
 	done
 
 	# Test remote access to HV2 if more than one node
@@ -95,6 +95,10 @@ start()
 		sleep .1
 	done
 
+	# Clear any node attributes that may have persisted from an
+	# unclean shutdown.
+	pcs node attribute $(hostname) disable_migration=
+
 	if hv-list --quiet --reason-standby shutdown $(hostname); then
 		hv-unstandby $(hostname)
 	fi
@@ -105,19 +109,21 @@ start()
 post_start()
 {
 	for i in /etc/zhive/post-start.d/*; do
-		[ -x "$i" ] && "$i"
+		[ -x "$i" ] && ( "$i" ) || true
 	done
 }
 
 pre_stop()
 {
 	for i in /etc/zhive/pre-stop.d/*; do
-		[ -x "$i" ] && "$i"
+		[ -x "$i" ] && ( "$i" ) || true
 	done
 }
 
 stop()
 {
+	trap 'pcs node attribute $(hostname) disable_migration=' EXIT INT TERM
+
 	pre_stop
 
 	pcs node attribute $(hostname) disable_migration=true
@@ -153,6 +159,7 @@ stop()
 	fi
 
 	pcs node attribute $(hostname) disable_migration=
+	trap - EXIT INT TERM
 
 	COUNT=1
 	while vm-list --started --location $(hostname) --quiet @all; do
@@ -163,6 +170,11 @@ stop()
 			COUNT=1
 		fi
 	done
+
+	# Signal a clean cluster departure before tearing down local
+	# resources, so the peer sees an intentional leave rather than
+	# a node failure.
+	pcs cluster stop
 
 	if ! [ -x /usr/sbin/drbdadm ]; then
 		return
@@ -196,7 +208,7 @@ stop()
 post_stop()
 {
 	for i in /etc/zhive/post-stop.d/*; do
-		[ -x "$i" ] && "$i"
+		[ -x "$i" ] && ( "$i" ) || true
 	done
 }
 
