@@ -44,8 +44,16 @@ sub detect_class
 	else {
 		my @json;
 
+		# Use VG/LV notation rather than the device path; the path form
+		# requires an active device node, while VG/LV reads LVM metadata
+		# directly and works regardless of activation state.
+		my $lv_ref = $args{path};
+		if ($lv_ref =~ m!^/dev/(?!mapper/)([^/]+)/([^/]+)$!) {
+			$lv_ref = "$1/$2";
+		}
+
 		try {
-			@json = _lvs('-o', 'lv_name,lv_layout,vg_name', $args{path});
+			@json = _lvs('-o', 'lv_name,lv_layout,vg_name', $lv_ref);
 		};
 
 		if (! @json) {
