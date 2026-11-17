@@ -1,0 +1,8 @@
+#!/bin/bash
+# Sync all in-flight I/O to disk after all other freeze hooks have run.
+
+case "$1" in
+freeze)
+	sync
+	;;
+esac

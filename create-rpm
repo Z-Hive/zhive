@@ -4,7 +4,7 @@ PACKAGE=$1
 DIST=$2
 
 if [ -z "$PACKAGE" ]; then
-	echo "Usage: `basename $0` zhive|zhive-thintools|zhive-repo|zhive-optimizations|zhive-perl|zhive-zram [DIST]"
+	echo "Usage: `basename $0` zhive|zhive-thintools|zhive-repo|zhive-optimizations|zhive-perl|zhive-zram|zhive-guest [DIST]"
 	echo "Current supported distributions: el7 el8 el9"
 	exit 1
 fi
@@ -29,6 +29,9 @@ case $PACKAGE in
 	;;
 	zhive-testing)
 		ZHIVE_PATH="$BASE_DIR/testing"
+	;;
+	zhive-guest)
+		ZHIVE_PATH="$BASE_DIR/guest"
 	;;
 	zhive-zram)
 		if [ -z "$DIST" ]; then
