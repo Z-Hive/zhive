@@ -81,6 +81,7 @@ TARBALL="${PACKAGE}-$VERSION-${PKGRELEASE}.${ARCH}.tar"
 
 cd $BASE_DIR
 git log --oneline > base/rootfs/usr/share/zhive/CHANGELOG
+git add $ZHIVE_PATH/.release
 git commit base/rootfs/usr/share/zhive/CHANGELOG $ZHIVE_PATH/.release -m "rpmbuild $PACKAGE-$VERSION-$PKGRELEASE"
 
 # Build the RPM
