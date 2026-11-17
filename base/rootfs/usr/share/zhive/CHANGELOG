@@ -1,3 +1,4 @@
+9c54f3c rpmbuild zhive-perl-1.7-55.el9
 2244438 Updated guest/.release
 8d06b25 guest: add host-side virtio-serial agent support and freeze/thaw on snapshot
 c4495cc guest: remove qemu-ga fsfreeze hook scripts
