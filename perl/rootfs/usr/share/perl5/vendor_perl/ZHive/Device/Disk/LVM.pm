@@ -48,7 +48,7 @@ sub detect_class
 		# requires an active device node, while VG/LV reads LVM metadata
 		# directly and works regardless of activation state.
 		my $lv_ref = $args{path};
-		if ($lv_ref =~ m!^/dev/(?!mapper/)([^/]+)/([^/]+)$!) {
+		if ($lv_ref =~ m{^/dev/(?!mapper/)([^/]+)/([^/]+)$}) {
 			$lv_ref = "$1/$2";
 		}
 
