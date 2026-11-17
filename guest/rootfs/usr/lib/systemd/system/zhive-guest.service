@@ -1,0 +1,12 @@
+[Unit]
+Description=ZHive guest agent
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/zhive-guest
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
