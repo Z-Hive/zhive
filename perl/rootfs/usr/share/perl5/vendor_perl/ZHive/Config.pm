@@ -144,7 +144,14 @@ our $global_config = {
 		user					=> 'zhive',
 		group					=> 'zhive',
 		umask					=> 007,
-	}
+	},
+	guest => {
+		# Tags for which the freeze command includes a MySQL read lock.
+		# Snapshots with other tags (e.g. hourly) will still run sync.
+		mysql_freeze_tags		=> ['daily', 'weekly', 'monthly', 'yearly'],
+		# Seconds to wait for the guest agent to respond to freeze/thaw.
+		freeze_timeout			=> 15,
+	},
 };
 
 our $AUTOLOAD;
@@ -487,7 +494,11 @@ that JSON requires escaping '\' as '\\'):
 		user					=> 'zhive',
 		group					=> 'zhive',
 		umask					=> 007,
-	}
+	},
+	guest => {
+		mysql_freeze_tags		=> ['daily', 'weekly', 'monthly', 'yearly'],
+		freeze_timeout			=> 15,
+	},
 }
 
 =end text

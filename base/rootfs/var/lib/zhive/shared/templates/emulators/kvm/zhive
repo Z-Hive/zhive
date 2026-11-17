@@ -42,7 +42,12 @@
     </controller>
     <controller type='usb' index='0'>
     </controller>
+    <controller type='virtio-serial' index='0'/>
     <controller type='pci' index='0' model='pci-root'/>
+    <channel type='unix'>
+      <source mode='bind'/>
+      <target type='virtio' name='org.zhive.guest.0'/>
+    </channel>
     <serial type='pty'>
       <target port='0'/>
     </serial>

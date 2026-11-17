@@ -1418,16 +1418,37 @@ sub snapshot
 {
 	my ($self, %args) = @_;
 
+	my $active = $self->is_active();
+
 	# Cannot pause unless the VM is active.
-	my $pause = $args{pause} && $self->is_active();
-	delete($args{pause});
+	my $pause = delete($args{pause}) && $active;
+
+	# Freeze guest I/O before snapshotting active VMs. The agent flushes
+	# dirty buffers and optionally acquires a MySQL read lock. If the agent
+	# socket is absent or unresponsive the snapshot proceeds without it.
+	my $agent;
+	if ($active) {
+		require ZHive::VM::GuestAgent;
+		my $tag = $args{tag} // 'manual';
+		my @mysql_tags = ZHive::Config->guest->mysql_freeze_tags();
+		my $want_mysql = grep { $_ eq $tag } @mysql_tags;
+		$agent = ZHive::VM::GuestAgent->new(vm_name => $self->get_name());
+		$agent->freeze(mysql => $want_mysql) or undef($agent);
+	}
 
 	$self->libvirt_suspend() if $pause;
 
-	my $snap = ZHive::VM::Snapshot->from_vm($self, %args);
+	# Wrap from_vm so that resume and thaw always run even on failure.
+	my ($snap, $err);
+	eval {
+		$snap = ZHive::VM::Snapshot->from_vm($self, %args);
+	};
+	$err = $@;
 
 	$self->libvirt_resume() if $pause;
+	$agent->thaw() if $agent;
 
+	die $err if $err;
 	return $snap;
 }
 
