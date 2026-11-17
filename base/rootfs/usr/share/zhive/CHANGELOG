@@ -1,3 +1,10 @@
+8d06b25 guest: add host-side virtio-serial agent support and freeze/thaw on snapshot
+c4495cc guest: remove qemu-ga fsfreeze hook scripts
+64c490c guest: replace qemu-ga fsfreeze hooks with custom virtio-serial agent
+62a26d8 guest: add zhive-guest package with fsfreeze hooks
+e39f829 disk/lvm: fix: detect LV type without requiring active device node
+847ddee misc/zhive: fix: hook failures, migration attr, cluster stop order
+b7f5d00 rpmbuild zhive-perl-1.7-54.el9
 c0a5b66 disk: delegate supports_snapshot() to ll_dev in base class
 5d487a2 vm/snapshot: skip disks that do not support snapshotting
 d55d7f4 rpmbuild zhive-1.7-41.el9
