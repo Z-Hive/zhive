@@ -1,0 +1,6 @@
+# Options passed to zhive-guest on the command line.
+# See: zhive-guest --help
+#
+# Example: enable debug logging
+#OPTIONS="--debug"
+OPTIONS=""

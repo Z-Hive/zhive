@@ -15,10 +15,10 @@
 #   Response:  {"return": {}}
 #              {"error": {"class": "...", "desc": "..."}}
 
+import argparse
 import json
 import logging
 import os
-import shlex
 import subprocess
 import sys
 import threading
@@ -179,12 +179,15 @@ DISPATCH = {
 }
 
 
-def process_line(line, fh_out):
+def process_line(line, fd, debug=False):
+    if debug:
+        log.debug('recv: %s', line)
+
     try:
         req = json.loads(line)
     except json.JSONDecodeError as exc:
         resp = {'error': {'class': 'ParseError', 'desc': str(exc)}}
-        _send(fh_out, resp)
+        _send(fd, resp, debug)
         return
 
     execute = req.get('execute', '')
@@ -194,7 +197,7 @@ def process_line(line, fh_out):
     if handler is None:
         resp = {'error': {'class': 'CommandNotFound',
                           'desc': 'unknown command: ' + execute}}
-        _send(fh_out, resp)
+        _send(fd, resp, debug)
         return
 
     try:
@@ -204,18 +207,20 @@ def process_line(line, fh_out):
         log.exception('handler %s raised', execute)
         resp = {'error': {'class': 'InternalError', 'desc': str(exc)}}
 
-    _send(fh_out, resp)
+    _send(fd, resp, debug)
 
 
-def _send(fh, obj):
+def _send(fd, obj, debug=False):
+    data = (json.dumps(obj) + '\n').encode()
+    if debug:
+        log.debug('send: %s', data.decode().rstrip())
     try:
-        fh.write(json.dumps(obj) + '\n')
-        fh.flush()
+        os.write(fd, data)
     except OSError as exc:
         log.warning('write failed: %s', exc)
 
 
-def run():
+def run(debug=False):
     while True:
         if not os.path.exists(VIRTIO_PORT):
             log.info('waiting for %s', VIRTIO_PORT)
@@ -224,30 +229,35 @@ def run():
 
         log.info('opening %s', VIRTIO_PORT)
         try:
-            # Open in read/write so a single fd handles both directions.
-            fd = os.open(VIRTIO_PORT, os.O_RDWR)
-            fh_in = os.fdopen(fd, 'r', buffering=1)
-            fh_out = os.fdopen(os.dup(fd), 'w', buffering=1)
+            # O_NOCTTY: do not make this the controlling terminal.
+            # Open read/write so a single fd serves both directions.
+            fd = os.open(VIRTIO_PORT, os.O_RDWR | os.O_NOCTTY)
         except OSError as exc:
             log.warning('open failed: %s; retrying', exc)
             time.sleep(CONNECT_RETRY_INTERVAL)
             continue
 
         log.info('listening')
+        buf = b''
         try:
-            for line in fh_in:
-                line = line.rstrip('\n')
-                if line:
-                    process_line(line, fh_out)
+            while True:
+                # os.read() blocks until data arrives on the char device,
+                # unlike Python's file iterator which returns EOF immediately.
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    log.info('EOF on virtio port; reconnecting')
+                    break
+                buf += chunk
+                while b'\n' in buf:
+                    line_bytes, buf = buf.split(b'\n', 1)
+                    line = line_bytes.decode(errors='replace').strip()
+                    if line:
+                        process_line(line, fd, debug)
         except OSError as exc:
             log.warning('read error: %s; reconnecting', exc)
         finally:
             try:
-                fh_in.close()
-            except OSError:
-                pass
-            try:
-                fh_out.close()
+                os.close(fd)
             except OSError:
                 pass
 
@@ -255,4 +265,16 @@ def run():
 
 
 if __name__ == '__main__':
-    run()
+    parser = argparse.ArgumentParser(description='ZHive guest agent')
+    parser.add_argument(
+        '-d', '--debug',
+        action='store_true',
+        default=os.environ.get('ZHIVE_GUEST_DEBUG', '') != '',
+        help='log raw JSON requests and responses at DEBUG level',
+    )
+    args = parser.parse_args()
+
+    if args.debug:
+        log.setLevel(logging.DEBUG)
+
+    run(debug=args.debug)
