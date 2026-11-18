@@ -19,6 +19,7 @@ import argparse
 import json
 import logging
 import os
+import select
 import subprocess
 import sys
 import threading
@@ -239,13 +240,18 @@ def run(debug=False):
 
         log.info('listening')
         buf = b''
+        # Poll for POLLIN only — omitting POLLHUP causes poll() to block
+        # when no host process holds the socket open, rather than returning
+        # an immediately-readable EOF.  When the host connects and writes,
+        # POLLIN fires and os.read() returns real data.
+        poller = select.poll()
+        poller.register(fd, select.POLLIN)
         try:
             while True:
-                # os.read() blocks until data arrives on the char device,
-                # unlike Python's file iterator which returns EOF immediately.
+                poller.poll()  # block until data arrives
                 chunk = os.read(fd, 4096)
                 if not chunk:
-                    log.info('EOF on virtio port; reconnecting')
+                    log.info('host disconnected; reconnecting')
                     break
                 buf += chunk
                 while b'\n' in buf:
@@ -256,6 +262,7 @@ def run(debug=False):
         except OSError as exc:
             log.warning('read error: %s; reconnecting', exc)
         finally:
+            poller.unregister(fd)
             try:
                 os.close(fd)
             except OSError:
