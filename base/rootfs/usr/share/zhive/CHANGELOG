@@ -1,3 +1,6 @@
+0087b6d Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
+c53a3e1 rpmbuild zhive-guest-1.7-3.el9
+2a5313f guest: fix virtio-serial EOF spin by polling POLLIN before each read
 8297c65 rpmbuild zhive-guest-1.7-2.el9
 19b00c5 rpmbuild zhive-perl-1.7-57.el9
 b011609 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
