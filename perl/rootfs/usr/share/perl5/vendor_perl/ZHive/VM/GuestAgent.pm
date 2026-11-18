@@ -25,7 +25,6 @@ use IO::Socket::UNIX;
 use ZHive::Config;
 use ZHive::Exception;
 
-use constant SOCKET_BASE	=> '/var/lib/libvirt/qemu/channel/target';
 use constant CHANNEL_NAME	=> 'org.zhive.guest.0';
 
 ################################################################################
@@ -144,7 +143,14 @@ sub _socket_path
 {
 	my $self = shift;
 
-	return SOCKET_BASE . '/' . $self->{vm_name} . '/' . CHANNEL_NAME;
+	# libvirt >= 7.x: /run/libvirt/qemu/channel/<id>-<name>/<channel>
+	# The numeric domain-id prefix requires a glob to locate.
+	my ($new) = glob('/run/libvirt/qemu/channel/*-' . $self->{vm_name} . '/' . CHANNEL_NAME);
+	return $new if defined($new) && -S $new;
+
+	# libvirt < 7.x: /var/lib/libvirt/qemu/channel/target/<name>/<channel>
+	my $old = '/var/lib/libvirt/qemu/channel/target/' . $self->{vm_name} . '/' . CHANNEL_NAME;
+	return $old;
 }
 
 sub _connect

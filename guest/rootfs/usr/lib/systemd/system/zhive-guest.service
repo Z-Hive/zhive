@@ -4,7 +4,8 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/libexec/zhive-guest
+EnvironmentFile=-/etc/sysconfig/zhive-guest
+ExecStart=/usr/libexec/zhive-guest $OPTIONS
 Restart=on-failure
 RestartSec=5
 
