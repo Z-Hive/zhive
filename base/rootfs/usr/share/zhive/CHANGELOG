@@ -1,3 +1,4 @@
+19b00c5 rpmbuild zhive-perl-1.7-57.el9
 b011609 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 8b83587 guest: add debug mode and fix virtio-serial blocking read
 b9a6b1f guest: fix socket path for libvirt >= 7.x
