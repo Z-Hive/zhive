@@ -53,10 +53,10 @@ sub add
 		return 1;
 	}
 
-	# 'pcs resource refresh' does not support -f staging; run it live
-	# CIB already holds the DC lock, so suppress locking in pcs()
+	# 'pcs resource refresh' does not support -f staging; defer to commit()
+	# where all pending refreshes are run in parallel.
 	if ($action[0] eq 'resource' && $action[1] eq 'refresh') {
-		ZHive::Pacemaker->pcs({lock => 0}, @action);
+		push(@{ $self->{_to_refresh} }, $action[2]);
 		return 1;
 	}
 
@@ -78,6 +78,11 @@ sub commit
 	}
 
 	if (!defined($self->{_tmpfile}) || ! -e $self->{_tmpfile}) {
+		# No staged CIB changes; still run any deferred refreshes.
+		if ($self->{_to_refresh}) {
+			$self->_apply_refreshes();
+			return 1;
+		}
 		$self->throw("You must add an action before committing.");
 	}
 
@@ -99,6 +104,10 @@ sub commit
 	if ($ret != 0) {
 		$self->throw("Failed to commit cib file: $err");
 	}
+
+	# Run deferred refreshes after releasing the CIB lock to minimise
+	# lock hold time. Refreshes are independent of CIB content.
+	$self->_apply_refreshes();
 
 	return 1;
 }
@@ -165,6 +174,34 @@ sub _apply_cleanups
 	}
 
 	$twig->print_to_file($self->{_tmpfile});
+}
+
+sub _apply_refreshes
+{
+	my $self = shift;
+
+	return unless $self->{_to_refresh};
+
+	# Fork one child per resource so all refreshes run concurrently.
+	my @pids;
+	for my $resource (@{ $self->{_to_refresh} }) {
+		my $pid = fork();
+		if (!defined($pid)) {
+			# Fall back to serial on fork failure.
+			ZHive::Pacemaker->pcs({lock => 0}, 'resource', 'refresh', $resource);
+		}
+		elsif ($pid == 0) {
+			ZHive::Pacemaker->pcs({lock => 0}, 'resource', 'refresh', $resource);
+			exit(0);
+		}
+		else {
+			push(@pids, $pid);
+		}
+	}
+
+	waitpid($_, 0) for @pids;
+
+	delete $self->{_to_refresh};
 }
 
 sub _init_tmpfile
