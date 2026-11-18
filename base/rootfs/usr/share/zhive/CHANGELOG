@@ -1,3 +1,8 @@
+b011609 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
+8b83587 guest: add debug mode and fix virtio-serial blocking read
+b9a6b1f guest: fix socket path for libvirt >= 7.x
+2915425 pacemaker/cib: parallelize deferred resource refreshes at commit time
+3ebbc64 rpmbuild zhive-perl-1.7-56.el9
 f99efff disk/lvm: fix: regex delimiter conflict with negative lookahead
 62cf5d6 create-rpm: stage .release before commit to handle new packages
 dc5f15c rpmbuild zhive-1.7-42.el9
