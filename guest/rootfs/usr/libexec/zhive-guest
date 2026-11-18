@@ -240,18 +240,25 @@ def run(debug=False):
 
         log.info('listening')
         buf = b''
-        # Poll for POLLIN only — omitting POLLHUP causes poll() to block
-        # when no host process holds the socket open, rather than returning
-        # an immediately-readable EOF.  When the host connects and writes,
-        # POLLIN fires and os.read() returns real data.
         poller = select.poll()
         poller.register(fd, select.POLLIN)
         try:
             while True:
-                poller.poll()  # block until data arrives
+                events = poller.poll()
+                if not events:
+                    continue
+                revents = events[0][1]
+                # poll(2) always reports POLLHUP in revents regardless of the
+                # events mask.  POLLHUP without POLLIN means no data and no
+                # host connection; sleep briefly rather than spinning, and do
+                # NOT close the fd — closing it while the host is about to
+                # write causes messages to be lost.
+                if not (revents & select.POLLIN):
+                    time.sleep(0.5)
+                    continue
                 chunk = os.read(fd, 4096)
                 if not chunk:
-                    log.info('host disconnected; reconnecting')
+                    log.warning('unexpected EOF after POLLIN; reopening')
                     break
                 buf += chunk
                 while b'\n' in buf:
