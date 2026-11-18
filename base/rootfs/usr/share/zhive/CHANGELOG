@@ -1,3 +1,5 @@
+2bb91f7 guest: fix virtio-serial EOF spin with sleep-on-empty-read
+33eb751 rpmbuild zhive-guest-1.7-5.el9
 2439b90 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 9853d57 guest: fix virtio-serial poll spin and missed-message window
 d956113 rpmbuild zhive-guest-1.7-4.el9
