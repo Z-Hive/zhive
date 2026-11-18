@@ -19,7 +19,6 @@ import argparse
 import json
 import logging
 import os
-import select
 import subprocess
 import sys
 import threading
@@ -240,26 +239,19 @@ def run(debug=False):
 
         log.info('listening')
         buf = b''
-        poller = select.poll()
-        poller.register(fd, select.POLLIN)
         try:
             while True:
-                events = poller.poll()
-                if not events:
-                    continue
-                revents = events[0][1]
-                # poll(2) always reports POLLHUP in revents regardless of the
-                # events mask.  POLLHUP without POLLIN means no data and no
-                # host connection; sleep briefly rather than spinning, and do
-                # NOT close the fd — closing it while the host is about to
-                # write causes messages to be lost.
-                if not (revents & select.POLLIN):
-                    time.sleep(0.5)
-                    continue
+                # When no host process holds the host-side socket, the
+                # virtio-serial device is at EOF: reads return b'' immediately
+                # and poll() fires POLLIN regardless (POSIX: EOF is readable).
+                # Keep the fd open so the kernel can buffer incoming data, and
+                # sleep briefly to avoid spinning.  When the host connects and
+                # writes, os.read() will block until data arrives, then return
+                # real bytes.
                 chunk = os.read(fd, 4096)
                 if not chunk:
-                    log.warning('unexpected EOF after POLLIN; reopening')
-                    break
+                    time.sleep(0.5)
+                    continue
                 buf += chunk
                 while b'\n' in buf:
                     line_bytes, buf = buf.split(b'\n', 1)
@@ -269,7 +261,6 @@ def run(debug=False):
         except OSError as exc:
             log.warning('read error: %s; reconnecting', exc)
         finally:
-            poller.unregister(fd)
             try:
                 os.close(fd)
             except OSError:
