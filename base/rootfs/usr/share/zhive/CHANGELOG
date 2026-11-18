@@ -1,3 +1,4 @@
+8297c65 rpmbuild zhive-guest-1.7-2.el9
 19b00c5 rpmbuild zhive-perl-1.7-57.el9
 b011609 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
 8b83587 guest: add debug mode and fix virtio-serial blocking read
