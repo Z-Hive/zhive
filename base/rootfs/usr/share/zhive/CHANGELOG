@@ -1,3 +1,6 @@
+225c999 guest: log mysql unlock reason and lock duration at debug level
+2c02084 guest: fix readline timeout and add freeze-id pairing
+87da812 rpmbuild zhive-guest-1.7-6.el9
 2bb91f7 guest: fix virtio-serial EOF spin with sleep-on-empty-read
 33eb751 rpmbuild zhive-guest-1.7-5.el9
 2439b90 Merge branch 'v1.7-devel' of git.ewi:root/zhive into v1.7-devel
