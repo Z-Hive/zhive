@@ -145,7 +145,13 @@ class MysqlLockState:
         log.info('mysql FLUSH TABLES WITH READ LOCK acquired')
 
         # Wait for thaw signal or 10-second safety timeout.
-        self._release.wait(timeout=10.0)
+        lock_start = time.monotonic()
+        released = self._release.wait(timeout=10.0)
+        lock_duration = time.monotonic() - lock_start
+        if released:
+            log.debug('mysql unlock: thaw signal received after %.3fs', lock_duration)
+        else:
+            log.debug('mysql unlock: safety timeout expired after %.3fs', lock_duration)
 
         log.info('releasing mysql lock')
         try:
