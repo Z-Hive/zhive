@@ -1,3 +1,4 @@
+eba9338 rpmbuild zhive-guest-1.7-7.el9
 225c999 guest: log mysql unlock reason and lock duration at debug level
 2c02084 guest: fix readline timeout and add freeze-id pairing
 87da812 rpmbuild zhive-guest-1.7-6.el9
