@@ -35,7 +35,7 @@ sub new
 {
 	my ($class, %args) = @_;
 
-	return bless { vm_name => $args{vm_name} }, $class;
+	return bless { vm_name => $args{vm_name}, _seq => 0 }, $class;
 }
 
 ################################################################################
@@ -57,51 +57,67 @@ sub freeze
 
 	require JSON;
 
-	my $sock = $self->_connect() or return 0;
+	my $freeze_id = sprintf('%08x%04x%04x', time(), $$ & 0xffff, $self->{_seq}++ & 0xffff);
 
-	my $cmd = JSON::to_json({
-		execute		=> 'freeze',
-		arguments	=> { mysql => $args{mysql} ? JSON::true() : JSON::false() },
-	}) . "\n";
+	# Retry budget for LockConflict: the guest's safety timeout releases any
+	# held lock within 10 seconds, so 15 seconds is sufficient headroom.
+	my $deadline = time() + 15;
 
-	print $sock $cmd or do {
-		Warn($self->{vm_name} . ": guest agent write failed during freeze");
-		$sock->close();
-		return 0;
-	};
+	while (1) {
+		my $sock = $self->_connect() or return 0;
 
-	my $timeout = ZHive::Config->guest->freeze_timeout();
-	my $sel = IO::Select->new($sock);
+		my $cmd = JSON::to_json({
+			execute		=> 'freeze',
+			arguments	=> {
+				mysql		=> $args{mysql} ? JSON::true() : JSON::false(),
+				'freeze-id'	=> $freeze_id,
+			},
+		}) . "\n";
 
-	if (!$sel->can_read($timeout)) {
-		Warn($self->{vm_name} . ": guest agent freeze timed out after ${timeout}s");
-		$sock->close();
-		return 0;
+		print $sock $cmd or do {
+			Warn($self->{vm_name} . ": guest agent write failed during freeze");
+			$sock->close();
+			return 0;
+		};
+
+		my $timeout = ZHive::Config->guest->freeze_timeout();
+		my $sel = IO::Select->new($sock);
+
+		if (!$sel->can_read($timeout)) {
+			Warn($self->{vm_name} . ": guest agent freeze timed out after ${timeout}s");
+			$sock->close();
+			return 0;
+		}
+
+		my $resp = <$sock>;
+		if (!defined($resp)) {
+			Warn($self->{vm_name} . ": guest agent closed connection during freeze");
+			$sock->close();
+			return 0;
+		}
+
+		my $decoded = eval { JSON::from_json($resp) };
+		if ($@) {
+			Warn($self->{vm_name} . ": guest agent returned invalid JSON during freeze: $resp");
+			$sock->close();
+			return 0;
+		}
+
+		if (exists($decoded->{error})) {
+			$sock->close();
+			if ($decoded->{error}{class} eq 'LockConflict' && time() < $deadline) {
+				sleep(1);
+				next;
+			}
+			Warn($self->{vm_name} . ": guest agent freeze error: " . $decoded->{error}->{desc});
+			return 0;
+		}
+
+		# Keep socket open so thaw can reuse the same connection.
+		$self->{_sock}      = $sock;
+		$self->{_freeze_id} = $freeze_id;
+		return 1;
 	}
-
-	my $resp = <$sock>;
-	if (!defined($resp)) {
-		Warn($self->{vm_name} . ": guest agent closed connection during freeze");
-		$sock->close();
-		return 0;
-	}
-
-	my $decoded = eval { JSON::from_json($resp) };
-	if ($@) {
-		Warn($self->{vm_name} . ": guest agent returned invalid JSON during freeze: $resp");
-		$sock->close();
-		return 0;
-	}
-
-	if (exists($decoded->{error})) {
-		Warn($self->{vm_name} . ": guest agent freeze error: " . $decoded->{error}->{desc});
-		$sock->close();
-		return 0;
-	}
-
-	# Keep socket open so thaw can reuse the same connection.
-	$self->{_sock} = $sock;
-	return 1;
 }
 
 =head2 thaw
@@ -117,10 +133,15 @@ sub thaw
 
 	require JSON;
 
-	my $sock = $self->{_sock} or return;
+	my $sock      = $self->{_sock} or return;
+	my $freeze_id = $self->{_freeze_id};
 	delete $self->{_sock};
+	delete $self->{_freeze_id};
 
-	my $cmd = JSON::to_json({ execute => 'thaw' }) . "\n";
+	my $cmd = JSON::to_json({
+		execute		=> 'thaw',
+		arguments	=> { 'freeze-id' => $freeze_id },
+	}) . "\n";
 
 	print $sock $cmd or do {
 		Warn($self->{vm_name} . ": guest agent write failed during thaw");
@@ -214,13 +235,16 @@ Construct a guest agent handle for I<$name>.
 =item my $ok = $agent->freeze(mysql => 0|1);
 
 Send a freeze command.  When C<mysql> is true the guest agent acquires
-C<FLUSH TABLES WITH READ LOCK> before syncing dirty buffers.  Returns 1 on
-success, 0 if the agent is absent or unresponsive (snapshot proceeds without
-guest consistency).
+C<FLUSH TABLES WITH READ LOCK> before syncing dirty buffers.  A unique
+freeze-id is generated and included in the request; the guest uses it to
+detect and reject overlapping freeze requests from different callers.
+Returns 1 on success, 0 if the agent is absent, unresponsive, or returns
+an error (snapshot proceeds without guest consistency).
 
 =item $agent->thaw();
 
-Release the freeze.  Must be called after a successful C<freeze> regardless of
-whether the snapshot succeeded.
+Release the freeze.  Sends the freeze-id from the preceding C<freeze> call
+so the guest can verify the thaw matches the active lock.  Must be called
+after a successful C<freeze> regardless of whether the snapshot succeeded.
 
 =back

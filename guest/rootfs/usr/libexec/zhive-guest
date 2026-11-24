@@ -10,8 +10,8 @@
 #
 # Protocol: newline-delimited JSON over /dev/virtio-ports/org.zhive.guest.0
 #
-#   Request:   {"execute": "freeze", "arguments": {"mysql": true}}
-#              {"execute": "thaw"}
+#   Request:   {"execute": "freeze", "arguments": {"mysql": true, "freeze-id": "<id>"}}
+#              {"execute": "thaw", "arguments": {"freeze-id": "<id>"}}
 #   Response:  {"return": {}}
 #              {"error": {"class": "...", "desc": "..."}}
 
@@ -21,6 +21,7 @@ import logging
 import os
 import subprocess
 import sys
+import select
 import threading
 import time
 
@@ -36,35 +37,57 @@ logging.basicConfig(
 log = logging.getLogger('zhive-guest')
 
 
+class GuestError(Exception):
+    """Protocol-level error returned to the caller with a named error class."""
+    def __init__(self, code, desc):
+        super().__init__(desc)
+        self.code = code
+
+
 # MySQL lock state shared between the freeze handler and thaw handler.
 class MysqlLockState:
     def __init__(self):
         self._lock = threading.Lock()
         self._thread = None
         self._release = threading.Event()
+        self._freeze_id = None
 
-    def acquire(self, mysql_args):
+    def acquire(self, freeze_id, mysql_args):
         """
         Spawn a background thread that opens a MySQL session, issues FLUSH
         TABLES WITH READ LOCK, and waits up to 10 seconds for a release
-        signal.  Returns immediately; the lock is held until release() or
-        timeout.
+        signal.  Returns None on success or an error string if the lock is
+        already held by a different freeze-id.
         """
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
-                log.warning('mysql lock already held; ignoring duplicate acquire')
-                return
+                if self._freeze_id == freeze_id:
+                    log.warning('duplicate acquire for freeze-id %s; ignoring', freeze_id)
+                    return None
+                return ('mysql lock held by freeze-id %s; cannot acquire for %s'
+                        % (self._freeze_id, freeze_id))
             self._release.clear()
+            self._freeze_id = freeze_id
             self._thread = threading.Thread(
                 target=self._hold_lock,
                 args=(mysql_args,),
                 daemon=True,
             )
             self._thread.start()
+        return None
 
-    def release(self):
-        """Signal the background thread to release the lock early."""
-        self._release.set()
+    def release(self, freeze_id):
+        """
+        Signal the background thread to release the lock.  Returns None on
+        success or an error string if freeze_id does not match the active lock.
+        """
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                if self._freeze_id != freeze_id:
+                    return ('thaw freeze-id %s does not match active freeze-id %s'
+                            % (freeze_id, self._freeze_id))
+            self._release.set()
+        return None
 
     def _hold_lock(self, mysql_args):
         cmd = ['mysql', '--batch', '--skip-column-names'] + mysql_args
@@ -94,9 +117,18 @@ class MysqlLockState:
             return
 
         # Read stdout until we see the sentinel, confirming lock is held.
+        # select() enforces the deadline on each read so that a blocked
+        # FTWRL (waiting for a long-running transaction) cannot cause
+        # readline() to hang indefinitely inside a loop iteration.
         locked = False
         deadline = time.monotonic() + 5.0
-        while time.monotonic() < deadline:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            ready, _, _ = select.select([proc.stdout], [], [], remaining)
+            if not ready:
+                break
             line = proc.stdout.readline()
             if not line:
                 break
@@ -157,19 +189,31 @@ def load_config():
 
 
 def handle_freeze(arguments):
+    freeze_id = arguments.get('freeze-id')
+    if freeze_id is None:
+        raise ValueError('freeze-id is required')
+
     want_mysql = arguments.get('mysql', False)
 
     if want_mysql:
         mysql_args = load_config()
-        mysql_state.acquire(mysql_args)
+        err = mysql_state.acquire(freeze_id, mysql_args)
+        if err is not None:
+            raise GuestError('LockConflict', err)
 
     # Drain dirty buffers after the MySQL lock is confirmed (or skipped).
     subprocess.run(['sync'], check=False)
     return {}
 
 
-def handle_thaw(_arguments):
-    mysql_state.release()
+def handle_thaw(arguments):
+    freeze_id = arguments.get('freeze-id')
+    if freeze_id is None:
+        raise ValueError('freeze-id is required')
+
+    err = mysql_state.release(freeze_id)
+    if err is not None:
+        raise RuntimeError(err)
     return {}
 
 
@@ -203,6 +247,8 @@ def process_line(line, fd, debug=False):
     try:
         result = handler(arguments)
         resp = {'return': result}
+    except GuestError as exc:
+        resp = {'error': {'class': exc.code, 'desc': str(exc)}}
     except Exception as exc:
         log.exception('handler %s raised', execute)
         resp = {'error': {'class': 'InternalError', 'desc': str(exc)}}
