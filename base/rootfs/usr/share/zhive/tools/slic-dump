@@ -24,13 +24,22 @@
 # You should have received a copy of the GNU General Public License
 # along with ZHive.  If not, see <http://www.gnu.org/licenses/>.
 
+#!/bin/bash
+
 SLIC_DIR="/var/lib/libvirt/qemu/slic"
 
 mkdir $SLIC_DIR &> /dev/null
 
-cat /sys/firmware/acpi/tables/SLIC > $SLIC_DIR/slic.bin
-cat /sys/firmware/acpi/tables/MSDM > $SLIC_DIR/msdm.bin
-dmidecode -t 0 -u | grep $'^\t\t[^"]' | xargs -n1 | perl -lne 'binmode(STDOUT, "encoding(UTF-8)"); printf "%c", hex($_)' > $SLIC_DIR/smbios_type_0.bin
-dmidecode -t 1 -u | grep $'^\t\t[^"]' | xargs -n1 | perl -lne 'binmode(STDOUT, "encoding(UTF-8)"); printf "%c", hex($_)' > $SLIC_DIR/smbios_type_1.bin
+[ -e /sys/firmware/acpi/tables/SLIC ] && cat /sys/firmware/acpi/tables/SLIC > $SLIC_DIR/slic.bin
+[ -e /sys/firmware/acpi/tables/MSDM ] && cat /sys/firmware/acpi/tables/MSDM > $SLIC_DIR/msdm.bin
+[ -e /sys/firmware/acpi/tables/OEMD ] && cat /sys/firmware/acpi/tables/OEMD > $SLIC_DIR/oemd.bin
+# SMBIOS structures copied byte-exact from kernel DMI sysfs, which preserves
+# the formatted area, string set, and trailing terminators the guest parser requires
+for TYPE in 0 1 2 3 11; do
+	RAW=/sys/firmware/dmi/entries/$TYPE-0/raw
+	if [ -e $RAW ]; then
+		cat $RAW > $SLIC_DIR/smbios_type_$TYPE.bin
+	fi
+done
 
 chown -R qemu.qemu $SLIC_DIR
