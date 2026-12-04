@@ -1,0 +1,76 @@
+ZHive Guest Agent
+=================
+
+zhive-guest is a lightweight agent that runs inside KVM/libvirt virtual
+machines to coordinate snapshot consistency with the ZHive host.  When the
+host takes a snapshot it sends a freeze command over a virtio-serial channel;
+the agent optionally flushes and locks MySQL, then calls sync(1) to drain
+dirty buffers before acknowledging.  The host then takes the snapshot and
+sends a thaw command.
+
+
+Host-side setup
+---------------
+
+The VM must have a virtio-serial channel named org.zhive.guest.0.  This is a
+one-time change to the VM definition on the host.
+
+1. The VM must have a virtio-serial controller.  Skip this step if one is
+   already present (check with: virsh dumpxml <vmname> | grep virtio-serial).
+
+   Create /tmp/zhive-controller.xml:
+
+       <controller type='virtio-serial' index='0'/>
+
+   Attach it to the running VM and persist it:
+
+       virsh attach-device <vmname> /tmp/zhive-controller.xml --live --config
+
+   If the VM is not currently running, omit --live:
+
+       virsh attach-device <vmname> /tmp/zhive-controller.xml --config
+
+2. Create /tmp/zhive-channel.xml:
+
+       <channel type='unix'>
+         <target type='virtio' name='org.zhive.guest.0'/>
+       </channel>
+
+   Attach the channel to the running VM and persist it:
+
+       virsh attach-device <vmname> /tmp/zhive-channel.xml --live --config
+
+   If the VM is not currently running, omit --live:
+
+       virsh attach-device <vmname> /tmp/zhive-channel.xml --config
+
+3. Verify inside the guest that the device appeared:
+
+       ls /dev/virtio-ports/org.zhive.guest.0
+
+The agent will detect the port automatically and begin listening.  No restart
+of the agent is required after the channel is attached.
+
+
+MySQL integration
+-----------------
+
+If MySQL/MariaDB is running in the guest, the agent can hold a
+FLUSH TABLES WITH READ LOCK for the duration of the snapshot.  Configure
+credentials in /etc/zhive-guest.conf (mode 0600):
+
+    MYSQL_USER=zhive
+    MYSQL_PASSWORD=secret
+    MYSQL_SOCKET=/var/lib/mysql/mysql.sock
+
+Leave the file unconfigured to skip database locking (safe if MySQL is not
+present or if crash-consistent snapshots are acceptable).
+
+
+Service
+-------
+
+The agent runs as a systemd service:
+
+    systemctl status zhive-guest
+    journalctl -u zhive-guest -f
