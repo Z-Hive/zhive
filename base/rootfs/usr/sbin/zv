@@ -1487,7 +1487,7 @@ sub split_names_paths
 		}
 	}
 
-	my $ret;
+	my $ret = {};
 
 	$ret->{name} = \@names if @names;
 	$ret->{path} = \@paths if @paths;
